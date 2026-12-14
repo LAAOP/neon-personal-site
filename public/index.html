@@ -430,41 +430,64 @@
     </div>
   </section>
 
-  <!-- ==================== 3. 聊天助手 ==================== -->
+  <!-- ==================== 3. 聊天助手（LobeChat 风格赛博 AI 工作台） ==================== -->
   <section class="view-section" id="view-chat">
     <div class="container page-pad">
       <div class="section-head">
         <div>
-          <div class="section-kicker">NEURAL LINK // 赛博 AI 助手</div>
-          <h2 class="section-title">聊天助手</h2>
+          <div class="section-kicker">NEURAL LINK // 多人设 · SSE 流式输出 · 全站指令 · AI 一键建房</div>
+          <h2 class="section-title">赛博聊天助手</h2>
         </div>
-        <span class="chip chip-magenta">支持 /todo · /spark · /roll · /status 与外部 LLM API</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="chatHeaderTools">
+          <button class="btn btn-sm" id="chatClearMsgsBtn" type="button">🧹 清空对话</button>
+          <button class="btn btn-sm btn-yellow" id="chatExportMdBtn" type="button">⬇ 导出对话 .md</button>
+        </div>
       </div>
 
       <div id="chatGate" class="auth-gate" style="display:none;">
         <h3>[ 聊天终端需要身份验证 ]</h3>
-        <p>登录后可保存多条历史对话，并通过快捷指令直接操控你的待办、灵感和跑团骰子。</p>
+        <p>登录后解锁多角色人设切换、流式打字机回复、历史会话搜索，以及 `/todo`、`/spark`、`/newroom` 全站指令。</p>
         <button class="btn btn-primary" data-open-auth="1" type="button">立即登录 / 注册</button>
       </div>
 
       <div id="chatApp" class="chat-shell" style="display:none;">
         <div class="cyber-card chat-sidebar">
           <button class="btn btn-primary" id="newChatSessionBtn" type="button" style="width:100%;">+ 新建神经会话</button>
+          <input id="chatSessionSearch" type="text" placeholder="🔍 搜索历史会话..." style="padding:7px 10px;font-size:0.82rem;" />
           <div class="chat-session-list" id="chatSessionList"></div>
         </div>
 
         <div class="cyber-card chat-main">
+          <!-- 会话顶栏：人设选择 + 提示词 + 重命名 -->
+          <div class="chat-top-toolbar">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;" id="chatPersonaBar"></div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button class="btn btn-sm" id="chatRenameBtn" type="button">✎ 重命名</button>
+              <button class="btn btn-sm" id="chatPromptToggleBtn" type="button">⚙ 提示词</button>
+            </div>
+          </div>
+
+          <div id="chatPromptDrawer" class="chat-prompt-drawer" style="display:none;">
+            <input id="chatSystemPromptInput" type="text" maxlength="600" placeholder="为当前会话附加专属 System Prompt（例如：请始终用赛博黑话回答）..." />
+            <button class="btn btn-sm btn-primary" id="chatSavePromptBtn" type="button">保存</button>
+          </div>
+
           <div class="chat-messages" id="chatMessages"></div>
+
           <div class="quick-cmds">
-            <button class="quick-cmd" data-cmd="/help" type="button">/help</button>
-            <button class="quick-cmd" data-cmd="/status" type="button">/status</button>
-            <button class="quick-cmd" data-cmd="/todo " type="button">/todo 记待办</button>
-            <button class="quick-cmd" data-cmd="/spark " type="button">/spark 记灵感</button>
-            <button class="quick-cmd" data-cmd="/roll 1d100" type="button">/roll 1d100</button>
+            <button class="quick-cmd" data-cmd="/newroom 雨夜霓虹失踪案" type="button">🎭 /newroom 一键建剧本房</button>
+            <button class="quick-cmd" data-cmd="/todo " type="button">📋 /todo 记待办</button>
+            <button class="quick-cmd" data-cmd="/spark " type="button">⚡ /spark 记灵感</button>
+            <button class="quick-cmd" data-cmd="/roll 1d100" type="button">🎲 /roll 1d100</button>
+            <button class="quick-cmd" data-cmd="/status" type="button">📡 /status</button>
+            <button class="quick-cmd" data-cmd="/help" type="button">❓ /help</button>
           </div>
           <form class="chat-input-bar" id="chatForm">
-            <textarea id="chatInput" placeholder="输入消息或指令（Enter 发送，Shift+Enter 换行）..."></textarea>
-            <button class="btn btn-primary" id="chatSendBtn" type="submit">发送</button>
+            <textarea id="chatInput" placeholder="输入问题或指令（Enter 发送，Shift+Enter 换行）..."></textarea>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <button class="btn btn-primary" id="chatSendBtn" type="submit">发送</button>
+              <button class="btn btn-sm btn-danger" id="chatStopBtn" type="button" style="display:none;">⏹ 停止</button>
+            </div>
           </form>
         </div>
       </div>
