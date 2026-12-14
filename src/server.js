@@ -72,6 +72,8 @@ const server = app.listen(config.port, config.host, () => {
     `[personal-site] running at http://${config.host}:${config.port} (DB: ${config.dbPath})`
   );
 });
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 
 function shutdown(signal) {
   console.log(`[personal-site] received ${signal}, shutting down...`);

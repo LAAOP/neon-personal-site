@@ -3,7 +3,7 @@ import { initCyberParticles, initAmbientSynth } from './modules/fx.js';
 import { initTodos, loadTodos } from './modules/todos.js';
 import { initSparks, loadSparks } from './modules/sparks.js';
 import { initChat, loadChat } from './modules/chat.js';
-import { initTrpg, loadTrpgLobby } from './modules/trpg.js';
+import { initTrpg, loadTrpgLobby, enterRoomById } from './modules/trpg.js';
 
 let currentUser = null;
 let currentView = 'home';
@@ -671,8 +671,19 @@ async function bootstrap() {
   initAmbientSynth();
   bindGlobalEvents();
   initTodos(getUser);
-  initSparks(getUser, () => {});
-  initChat(getUser, () => switchView('trpg'));
+  initSparks(getUser, () => switchView('todos'));
+  initChat(getUser, (roomId) => {
+    if (roomId) {
+      currentView = 'trpg';
+      $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === 'view-trpg'));
+      $$('.nav-tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.nav === 'trpg'));
+      history.replaceState(null, '', '#trpg');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      enterRoomById(roomId, getUser).catch(() => loadTrpgLobby());
+    } else {
+      switchView('trpg');
+    }
+  });
   initTrpg(getUser, () => openModal('authModal'));
 
   const me = await api('/api/auth/me');

@@ -1,4 +1,4 @@
-import { $, $$, api, escapeHtml } from '../api.js';
+import { $, $$, api, escapeHtml, showToast } from '../api.js';
 
 let sessions = [];
 let personas = [];
@@ -113,7 +113,7 @@ function renderMessages(messages, extraRoomId = null) {
       const isLastAssistant = m.role === 'assistant' && idx === messages.length - 1;
       const roomJump =
         isLastAssistant && extraRoomId
-          ? `<button class="btn btn-sm btn-magenta" data-jump-trpg="1" type="button">🎭 前往剧本杀大厅进入房间 #${extraRoomId}</button>`
+          ? `<button class="btn btn-sm btn-magenta" data-jump-trpg-room="${extraRoomId}" type="button">🎭 立即进入房间 #${extraRoomId} →</button>`
           : '';
       return `
         <div class="chat-bubble ${m.role === 'user' ? 'user' : 'assistant'}">
@@ -203,11 +203,16 @@ export function initChat(getUser, onJumpTrpg) {
   $('#chatPersonaBar').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-pick-persona]');
     if (!btn || !activeSessionId) return;
-    await api(`/api/chat/sessions/${activeSessionId}`, {
-      method: 'PUT',
-      body: JSON.stringify({ persona: btn.dataset.pickPersona }),
-    });
-    await loadChat(getUser());
+    try {
+      await api(`/api/chat/sessions/${activeSessionId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ persona: btn.dataset.pickPersona }),
+      });
+      await loadChat(getUser());
+      showToast('已切换 AI 角色人设', 'ok');
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
   });
 
   // 重命名会话
@@ -288,8 +293,9 @@ export function initChat(getUser, onJumpTrpg) {
       }
       return;
     }
-    if (e.target.closest('[data-jump-trpg]') && onJumpTrpg) {
-      onJumpTrpg();
+    const jumpBtn = e.target.closest('[data-jump-trpg-room]');
+    if (jumpBtn && onJumpTrpg) {
+      onJumpTrpg(Number(jumpBtn.dataset.jumpTrpgRoom));
     }
   });
 

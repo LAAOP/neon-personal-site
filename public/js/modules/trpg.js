@@ -1,4 +1,4 @@
-import { $, $$, api, closeModal, escapeHtml, openModal, setNotice } from '../api.js';
+import { $, $$, api, closeModal, escapeHtml, openModal, setNotice, showToast } from '../api.js';
 
 let currentRoomId = null;
 let currentRoomData = null;
@@ -11,9 +11,26 @@ let initialized = false;
 
 function stopPolling() {
   if (pollTimer) {
-    clearInterval(pollTimer);
+    clearTimeout(pollTimer);
     pollTimer = null;
   }
+}
+
+function scheduleNextPoll(getUser) {
+  stopPolling();
+  pollTimer = setTimeout(async () => {
+    if (!currentRoomId) return;
+    const isVisible = $('#view-trpg')?.classList.contains('active') && !document.hidden;
+    const modalOpen = Boolean(document.querySelector('.modal-backdrop.open'));
+    if (isVisible && !modalOpen) {
+      try {
+        await refreshRoomDelta(getUser);
+      } catch {
+        // 静默忽略偶发网络抖动
+      }
+    }
+    if (currentRoomId) scheduleNextPoll(getUser);
+  }, 3500);
 }
 
 export async function loadTrpgLobby() {
@@ -261,7 +278,7 @@ async function refreshRoomDelta(getUser) {
   appendLogs(fresh.logs, false);
 }
 
-async function enterRoom(roomId, getUser) {
+export async function enterRoomById(roomId, getUser) {
   stopPolling();
   currentRoomId = roomId;
   activeClueCat = '';
@@ -281,16 +298,10 @@ async function enterRoom(roomId, getUser) {
   renderActs(data.room, data.isHost);
   renderRoomSide(data, user);
   appendLogs(data.logs, true);
-
-  pollTimer = setInterval(async () => {
-    if (!currentRoomId || !$('#view-trpg').classList.contains('active')) return;
-    try {
-      await refreshRoomDelta(getUser);
-    } catch {
-      // 静默忽略偶发抖动
-    }
-  }, 3000);
+  scheduleNextPoll(getUser);
 }
+
+const enterRoom = enterRoomById;
 
 function exportBattleReport() {
   if (!currentRoomData) return;
