@@ -619,25 +619,37 @@
         <div class="rooms-grid" id="trpgRoomsGrid"></div>
       </div>
 
-      <!-- 房间沉浸桌面 -->
+      <!-- 房间沉浸桌面（Foundry VTT / 谜圈风格） -->
       <div id="trpgRoomView" style="display:none;">
-        <div class="cyber-card" style="margin-bottom:18px;">
+        <div class="cyber-card" style="margin-bottom:16px;">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
             <div>
               <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
                 <button class="btn btn-sm" id="backToLobbyBtn" type="button">← 返回大厅</button>
                 <span class="chip chip-magenta" id="roomTypeBadge">剧本杀</span>
-                <span class="chip chip-green">每 3 秒自动同步剧情</span>
+                <span class="chip chip-green">3s 实时同步</span>
               </div>
               <h2 id="roomTitleHeading" style="margin:6px 0 4px;"></h2>
               <p id="roomSynopsisText" style="margin:0;color:var(--text-muted);font-size:0.92rem;"></p>
             </div>
-            <button class="btn btn-sm btn-danger" id="deleteRoomBtn" type="button" style="display:none;">关闭并删除房间</button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-sm btn-yellow" id="exportReportBtn" type="button">📜 导出复盘战报</button>
+              <button class="btn btn-sm btn-danger" id="deleteRoomBtn" type="button" style="display:none;">删除房间</button>
+            </div>
+          </div>
+
+          <!-- 多幕剧情推进条 -->
+          <div class="act-tracker-wrap">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+              <span class="section-kicker" style="margin:0;color:var(--cyan);">🎬 ACT TRACKER // 剧本幕次进度</span>
+              <button class="btn btn-sm btn-primary" id="nextActBtn" type="button" style="display:none;">推进至下一幕 →</button>
+            </div>
+            <div class="act-steps" id="roomActSteps"></div>
           </div>
         </div>
 
         <div class="room-table-grid">
-          <!-- 左列：角色卡 + 线索板 -->
+          <!-- 左列：角色卡 + 投票台 + 线索板 -->
           <div style="display:flex;flex-direction:column;gap:16px;">
             <div class="cyber-card">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
@@ -649,37 +661,63 @@
 
             <div class="cyber-card">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                <h3 style="margin:0;color:var(--yellow);">🔎 公开线索板</h3>
+                <h3 style="margin:0;color:var(--magenta);">🗳️ 投票指认台</h3>
+                <button class="btn btn-sm btn-magenta" id="openPollModalBtn" type="button">+ 发起投票</button>
+              </div>
+              <div id="roomPollsList"></div>
+            </div>
+
+            <div class="cyber-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <h3 style="margin:0;color:var(--yellow);">🔎 线索证据板</h3>
                 <button class="btn btn-sm btn-yellow" id="openClueModalBtn" type="button">+ 发布线索</button>
+              </div>
+              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;" id="clueCatFilter">
+                <button class="btn btn-sm btn-primary" data-clue-cat="" type="button">全部</button>
+                <button class="btn btn-sm" data-clue-cat="物证" type="button">物证</button>
+                <button class="btn btn-sm" data-clue-cat="口供" type="button">口供</button>
+                <button class="btn btn-sm" data-clue-cat="监控" type="button">监控</button>
+                <button class="btn btn-sm" data-clue-cat="密档" type="button">密档</button>
               </div>
               <div id="roomCluesList"></div>
             </div>
           </div>
 
-          <!-- 右列：剧情日志 + 掷骰器 + 发言 -->
+          <!-- 右列：剧情日志 + 公开/暗骰掷骰器 + 公开/密语发言 -->
           <div class="cyber-card">
-            <h3 style="margin:0 0 10px;color:var(--magenta);">📡 实时推演日志</h3>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+              <h3 style="margin:0;color:var(--magenta);">📡 实时推演日志</h3>
+              <span class="chip" style="border-color:var(--purple);color:var(--purple);">🔒 紫框内容为仅相关方可见的密语/暗骰</span>
+            </div>
             <div class="trpg-log-box" id="trpgLogBox"></div>
 
             <div class="dice-bar">
-              <span class="chip chip-yellow">🎲 后端防作弊掷骰</span>
+              <span class="chip chip-yellow">🎲 防作弊掷骰</span>
               <button class="btn btn-sm" data-dice="1d100" type="button">1d100</button>
               <button class="btn btn-sm" data-dice="1d20" type="button">1d20</button>
               <button class="btn btn-sm" data-dice="2d6" type="button">2d6</button>
               <button class="btn btn-sm" data-dice="1d6" type="button">1d6</button>
-              <input id="customDiceExpr" type="text" placeholder="自定义如 2d10+3" style="width:130px;padding:5px 8px;" />
-              <input id="customDiceReason" type="text" placeholder="检定项(如:侦查)" style="width:130px;padding:5px 8px;" />
+              <input id="customDiceExpr" type="text" placeholder="如 2d10+3" style="width:110px;padding:5px 8px;" />
+              <input id="customDiceReason" type="text" placeholder="检定项(侦查)" style="width:115px;padding:5px 8px;" />
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.8rem;color:var(--purple);cursor:pointer;">
+                <input id="secretRollCheck" type="checkbox" style="width:auto;accent-color:var(--purple);" />
+                🕵️ 暗骰
+              </label>
               <button class="btn btn-sm btn-yellow" id="rollCustomBtn" type="button">掷骰</button>
             </div>
 
             <form id="trpgMsgForm">
               <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-                <select id="trpgMsgType" style="width:180px;">
+                <select id="trpgMsgType" style="width:155px;">
                   <option value="ic">🎭 角色扮演 (IC)</option>
                   <option value="ooc">💬 场外讨论 (OOC)</option>
-                  <option value="kp">🎙️ 主持人旁白 (KP/DM)</option>
+                  <option value="kp">🎙️ 主持人 (KP)</option>
                 </select>
-                <input id="trpgMsgInput" type="text" maxlength="1000" placeholder="输入角色的台词、行动或推理发言..." style="flex:1;" />
+                <select id="trpgWhisperTarget" style="width:170px;">
+                  <option value="all">🌐 全员公开</option>
+                  <option value="kp">🔒 密语给房主/KP</option>
+                </select>
+                <input id="trpgMsgInput" type="text" maxlength="1000" placeholder="输入角色的台词、推理或秘密纸条..." style="flex:1;min-width:180px;" />
                 <button class="btn btn-primary" type="submit">发送</button>
               </div>
               <div class="notice" id="trpgNotice"></div>
@@ -989,12 +1027,29 @@
   </div>
 
   <div class="modal-backdrop" id="clueModal">
-    <div class="modal-panel" style="max-width:480px;">
+    <div class="modal-panel" style="max-width:500px;">
       <div class="modal-head">
-        <h3>发布公开线索</h3>
+        <h3>发布线索 / 秘密档案</h3>
         <button class="btn btn-sm" data-close-modal="clueModal" type="button">关闭</button>
       </div>
       <form id="clueForm">
+        <div class="form-row form-row-2">
+          <div class="field">
+            <label for="clCategory">线索分类</label>
+            <select id="clCategory">
+              <option value="物证">🔎 物证</option>
+              <option value="口供">🗣️ 口供</option>
+              <option value="监控">📹 监控</option>
+              <option value="密档">🔒 密档</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="clTargetUser">可见范围</label>
+            <select id="clTargetUser">
+              <option value="">🌐 全员公开</option>
+            </select>
+          </div>
+        </div>
         <div class="field">
           <label for="clTitle">线索标题 *</label>
           <input id="clTitle" type="text" maxlength="60" required placeholder="例如：带血的门禁卡" />
@@ -1003,8 +1058,29 @@
           <label for="clDetail">线索详情 *</label>
           <textarea id="clDetail" maxlength="600" required placeholder="详细描述线索的发现地点、文字或细节..."></textarea>
         </div>
-        <button class="btn btn-yellow" type="submit" style="width:100%;">公开至线索板</button>
+        <button class="btn btn-yellow" type="submit" style="width:100%;">发布线索</button>
         <div class="notice" id="clueNotice"></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="pollModal">
+    <div class="modal-panel" style="max-width:480px;">
+      <div class="modal-head">
+        <h3>🗳️ 发起凶手指认 / 行动投票</h3>
+        <button class="btn btn-sm" data-close-modal="pollModal" type="button">关闭</button>
+      </div>
+      <form id="pollForm">
+        <div class="field">
+          <label for="pollQuestion">投票议题 *</label>
+          <input id="pollQuestion" type="text" maxlength="120" required placeholder="例如：你认为谁是记忆失窃案的真凶？" />
+        </div>
+        <div class="field">
+          <label for="pollOptions">选项列表（每行一个，至少 2 项）*</label>
+          <textarea id="pollOptions" style="min-height:110px;" required placeholder="诊所院长&#10;夜班黑客&#10;神秘雇佣兵"></textarea>
+        </div>
+        <button class="btn btn-magenta" type="submit" style="width:100%;">发布投票</button>
+        <div class="notice" id="pollNotice"></div>
       </form>
     </div>
   </div>
