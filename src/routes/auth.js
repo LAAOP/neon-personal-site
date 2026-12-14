@@ -1,0 +1,149 @@
+import { Router } from 'express';
+import { getDb } from '../db/index.js';
+import { hashPassword, verifyPassword } from '../db/init.js';
+import {
+  clearSessionCookie,
+  createSessionToken,
+  requireAdmin,
+  requireUser,
+  setSessionCookie,
+} from '../middleware/auth.js';
+
+const router = Router();
+const ALLOWED_COLORS = ['#00f0ff', '#ff007f', '#fcee0a', '#a855f7', '#22c55e', '#fb923c'];
+
+router.get('/me', (req, res) => {
+  if (!req.user) {
+    return res.json({ authenticated: false, user: null });
+  }
+  return res.json({ authenticated: true, user: req.user });
+});
+
+router.post('/register', (req, res) => {
+  const username = String(req.body?.username || '').trim().toLowerCase();
+  const nickname = String(req.body?.nickname || '').trim() || username;
+  const password = String(req.body?.password || '');
+
+  if (!/^[a-z0-9_-]{3,24}$/.test(username)) {
+    return res.status(400).json({ error: '用户名需为 3–24 位小写字母、数字、下划线或连字符' });
+  }
+  if (nickname.length > 24) {
+    return res.status(400).json({ error: '昵称不能超过 24 个字符' });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ error: '密码至少需要 6 位' });
+  }
+
+  const db = getDb();
+  const exists = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
+  if (exists) {
+    return res.status(409).json({ error: '该用户名已被注册' });
+  }
+
+  const color = ALLOWED_COLORS[Math.floor(Math.random() * ALLOWED_COLORS.length)];
+  const info = db
+    .prepare(
+      `INSERT INTO users (username, nickname, password_hash, role, bio, avatar_color)
+       VALUES (?, ?, ?, 'user', ?, ?)`
+    )
+    .run(username, nickname, hashPassword(password), '新接入的赛博旅人', color);
+
+  const user = db
+    .prepare('SELECT id, username, nickname, role, bio, avatar_color, created_at FROM users WHERE id = ?')
+    .get(info.lastInsertRowid);
+
+  const token = createSessionToken(user);
+  setSessionCookie(res, token);
+  return res.status(201).json({ authenticated: true, user });
+});
+
+router.post('/login', (req, res) => {
+  const username = String(req.body?.username || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
+
+  if (!username || !password) {
+    return res.status(400).json({ error: '请输入用户名和密码' });
+  }
+
+  const db = getDb();
+  const user = db
+    .prepare('SELECT * FROM users WHERE lower(username) = ?')
+    .get(username);
+
+  if (!user || !verifyPassword(password, user.password_hash)) {
+    return res.status(401).json({ error: '用户名或密码错误' });
+  }
+
+  const safeUser = {
+    id: user.id,
+    username: user.username,
+    nickname: user.nickname,
+    role: user.role,
+    bio: user.bio,
+    avatar_color: user.avatar_color,
+    created_at: user.created_at,
+  };
+
+  const token = createSessionToken(safeUser);
+  setSessionCookie(res, token);
+  return res.json({ authenticated: true, user: safeUser });
+});
+
+router.post('/logout', (_req, res) => {
+  clearSessionCookie(res);
+  return res.json({ ok: true });
+});
+
+router.put('/me', requireUser, (req, res) => {
+  const nickname = String(req.body?.nickname || '').trim();
+  const bio = String(req.body?.bio || '').trim().slice(0, 200);
+  const avatarColor = String(req.body?.avatar_color || '').trim();
+
+  if (!nickname || nickname.length > 24) {
+    return res.status(400).json({ error: '昵称必填且不超过 24 个字符' });
+  }
+  const color = ALLOWED_COLORS.includes(avatarColor) ? avatarColor : req.user.avatar_color;
+
+  const db = getDb();
+  db.prepare('UPDATE users SET nickname = ?, bio = ?, avatar_color = ? WHERE id = ?').run(
+    nickname,
+    bio,
+    color,
+    req.user.id
+  );
+  const user = db
+    .prepare('SELECT id, username, nickname, role, bio, avatar_color, created_at FROM users WHERE id = ?')
+    .get(req.user.id);
+  return res.json({ user });
+});
+
+router.post('/password', requireUser, (req, res) => {
+  const currentPassword = String(req.body?.currentPassword || '');
+  const newPassword = String(req.body?.newPassword || '');
+
+  if (newPassword.length < 6) {
+    return res.status(400).json({ error: '新密码长度至少需要 6 位' });
+  }
+
+  const db = getDb();
+  const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.user.id);
+  if (!user || !verifyPassword(currentPassword, user.password_hash)) {
+    return res.status(400).json({ error: '当前密码不正确' });
+  }
+
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(
+    hashPassword(newPassword),
+    user.id
+  );
+  return res.json({ ok: true, message: '密码已更新' });
+});
+
+router.get('/users', requireAdmin, (_req, res) => {
+  const db = getDb();
+  const users = db
+    .prepare('SELECT id, username, nickname, role, bio, avatar_color, created_at FROM users ORDER BY id DESC')
+    .all();
+  return res.json({ users });
+});
+
+export default router;

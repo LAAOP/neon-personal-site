@@ -1,0 +1,34 @@
+name: CI Quality Check
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm install --omit=dev --no-audit --no-fund
+
+      - name: Syntax check all JS modules
+        run: |
+          for f in $(find src public/js -name '*.js'); do
+            echo "Checking $f"
+            node --check "$f"
+          done
+
+      - name: Smoke test SQLite database init
+        run: |
+          DB_PATH=./data/ci-test.db SESSION_SECRET=ci-test-secret-0123456789abcdef node src/db/init.js
+          rm -f ./data/ci-test.db ./data/ci-test.db-wal ./data/ci-test.db-shm

@@ -1,0 +1,89 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import { config, ROOT_DIR } from './config.js';
+import { closeDb } from './db/index.js';
+import { initDatabase } from './db/init.js';
+import { attachUser } from './middleware/auth.js';
+import authRoutes from './routes/auth.js';
+import profileRoutes from './routes/profile.js';
+import slidesRoutes from './routes/slides.js';
+import todosRoutes from './routes/todos.js';
+import sparksRoutes from './routes/sparks.js';
+import chatRoutes from './routes/chat.js';
+import trpgRoutes from './routes/trpg.js';
+import guestbookRoutes from './routes/guestbook.js';
+import healthRoutes from './routes/health.js';
+
+initDatabase();
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+
+app.use(express.json({ limit: '8mb' }));
+app.use(attachUser);
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+// 托管用户上传图片目录
+const uploadsDir = path.join(ROOT_DIR, 'data', 'uploads');
+fs.mkdirSync(uploadsDir, { recursive: true });
+app.use('/uploads', express.static(uploadsDir, { maxAge: '7d' }));
+
+// API 路由
+app.use('/api', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/profile', profileRoutes);
+app.use('/api/slides', slidesRoutes);
+app.use('/api/todos', todosRoutes);
+app.use('/api/sparks', sparksRoutes);
+app.use('/api/chat', chatRoutes);
+app.use('/api/trpg', trpgRoutes);
+app.use('/api/guestbook', guestbookRoutes);
+
+// 静态前端资源
+const publicDir = path.join(ROOT_DIR, 'public');
+app.use(express.static(publicDir, { extensions: ['html'] }));
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API 接口不存在' });
+});
+
+app.get('*', (_req, res) => {
+  res.sendFile(path.join(publicDir, 'index.html'));
+});
+
+app.use((err, _req, res, _next) => {
+  console.error('[ServerError]', err);
+  if (err?.type === 'entity.too.large') {
+    return res.status(413).json({ error: '上传文件过大，请控制在 5 MB 以内' });
+  }
+  return res.status(500).json({ error: '服务器内部错误' });
+});
+
+const server = app.listen(config.port, config.host, () => {
+  console.log(
+    `[personal-site] running at http://${config.host}:${config.port} (DB: ${config.dbPath})`
+  );
+});
+
+function shutdown(signal) {
+  console.log(`[personal-site] received ${signal}, shutting down...`);
+  server.close(() => {
+    closeDb();
+    process.exit(0);
+  });
+  setTimeout(() => {
+    closeDb();
+    process.exit(1);
+  }, 5000).unref();
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));

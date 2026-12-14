@@ -1,0 +1,12 @@
+node_modules/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/uploads/
+logs/
+.env
+.env.deploy
+.DS_Store
+*.key
+*_ed25519
+*.pem

@@ -1,0 +1,365 @@
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getDb } from './index.js';
+import { config } from '../config.js';
+
+export function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password, storedHash) {
+  const parts = String(storedHash || '').split(':');
+  if (parts.length !== 2) return false;
+  const [salt, keyHex] = parts;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const storedBuf = Buffer.from(keyHex, 'hex');
+  if (derived.length !== storedBuf.length) return false;
+  return crypto.timingSafeEqual(derived, storedBuf);
+}
+
+export function initDatabase() {
+  const db = getDb();
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS site_profile (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      site_title TEXT NOT NULL,
+      display_name TEXT NOT NULL,
+      tagline TEXT NOT NULL,
+      bio TEXT NOT NULL,
+      location TEXT DEFAULT '',
+      email TEXT DEFAULT '',
+      github_url TEXT DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
+    );
+
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      nickname TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'user',
+      bio TEXT NOT NULL DEFAULT '',
+      avatar_color TEXT NOT NULL DEFAULT '#00f0ff',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
+    );
+
+    CREATE TABLE IF NOT EXISTS admins (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
+    );
+
+    CREATE TABLE IF NOT EXISTS hero_slides (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      subtitle TEXT NOT NULL DEFAULT '',
+      tag TEXT NOT NULL DEFAULT 'FEATURED',
+      image_url TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
+    );
+
+    CREATE TABLE IF NOT EXISTS guestbook (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
+      nickname TEXT NOT NULL,
+      email TEXT DEFAULT '',
+      message TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
+    );
+
+    CREATE TABLE IF NOT EXISTS todos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT '',
+      priority TEXT NOT NULL DEFAULT 'medium',
+      category TEXT NOT NULL DEFAULT '日常',
+      due_date TEXT DEFAULT '',
+      completed INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS sparks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      content TEXT NOT NULL,
+      tags TEXT NOT NULL DEFAULT '',
+      color TEXT NOT NULL DEFAULT 'cyan',
+      pinned INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS chat_sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      title TEXT NOT NULL DEFAULT '新神经链接',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS chat_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id INTEGER NOT NULL,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (session_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS trpg_rooms (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL,
+      room_type TEXT NOT NULL DEFAULT '剧本杀',
+      synopsis TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'recruiting',
+      max_players INTEGER NOT NULL DEFAULT 6,
+      creator_id INTEGER,
+      creator_name TEXT NOT NULL DEFAULT 'SYSTEM',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
+    );
+
+    CREATE TABLE IF NOT EXISTS trpg_characters (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      char_name TEXT NOT NULL,
+      char_role TEXT NOT NULL DEFAULT '调查员',
+      hp INTEGER NOT NULL DEFAULT 100,
+      san INTEGER NOT NULL DEFAULT 80,
+      secret_note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(room_id, user_id),
+      FOREIGN KEY (room_id) REFERENCES trpg_rooms(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS trpg_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id INTEGER NOT NULL,
+      user_id INTEGER,
+      speaker TEXT NOT NULL,
+      msg_type TEXT NOT NULL DEFAULT 'ic',
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (room_id) REFERENCES trpg_rooms(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS trpg_clues (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      detail TEXT NOT NULL,
+      author TEXT NOT NULL DEFAULT 'KP',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (room_id) REFERENCES trpg_rooms(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS site_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL DEFAULT ''
+    );
+
+    CREATE TABLE IF NOT EXISTS site_stats (
+      key TEXT PRIMARY KEY,
+      value INTEGER NOT NULL DEFAULT 0
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_todos_user ON todos(user_id, completed, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_sparks_user ON sparks(user_id, pinned DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_chat_msg_session ON chat_messages(session_id, id ASC);
+    CREATE INDEX IF NOT EXISTS idx_trpg_logs_room ON trpg_logs(room_id, id ASC);
+    CREATE INDEX IF NOT EXISTS idx_guestbook_created ON guestbook(id DESC);
+  `);
+
+  // 兼容旧版 guestbook 表增加 user_id 列
+  const gbCols = db.prepare('PRAGMA table_info(guestbook)').all().map((c) => c.name);
+  if (!gbCols.includes('user_id')) {
+    db.exec('ALTER TABLE guestbook ADD COLUMN user_id INTEGER;');
+  }
+
+  // 初始化站点统计
+  db.prepare(
+    `INSERT OR IGNORE INTO site_stats (key, value) VALUES ('total_visits', 0)`
+  ).run();
+
+  // 迁移或初始化管理员到 users 表
+  const adminUserExists = db
+    .prepare('SELECT id FROM users WHERE username = ?')
+    .get(config.adminUser);
+  if (!adminUserExists) {
+    const legacyAdmin = db
+      .prepare('SELECT username, password_hash FROM admins WHERE username = ?')
+      .get(config.adminUser);
+    const pwdHash = legacyAdmin
+      ? legacyAdmin.password_hash
+      : hashPassword(config.adminPassword);
+    db.prepare(
+      `INSERT INTO users (username, nickname, password_hash, role, bio, avatar_color)
+       VALUES (?, ?, ?, 'admin', ?, '#00f0ff')`
+    ).run(
+      config.adminUser,
+      '夜之城主理人',
+      pwdHash,
+      '赛博空间构建者 // 欢迎接入神经节点'
+    );
+  }
+
+  // 更新或初始化个人资料
+  const profileExists = db.prepare('SELECT id FROM site_profile WHERE id = 1').get();
+  if (!profileExists) {
+    db.prepare(`
+      INSERT INTO site_profile (id, site_title, display_name, tagline, bio, location, email, github_url)
+      VALUES (1, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      'NEON // 个人赛博空间',
+      'CYBER_HOST',
+      '在霓虹与数据洪流之间，记录日常、捕捉灵感与推演未知剧情',
+      '欢迎接入我的个人赛博终端。这里集成精选视觉画廊、日常待办矩阵、神经聊天助手、灵感一闪碎片墙、剧本杀跑团大厅与访客留言板。',
+      'Night Sector · CN',
+      'hello@example.com',
+      'https://github.com'
+    );
+  }
+
+  // 初始化默认精选轮播照片
+  const slideCount = db.prepare('SELECT COUNT(*) AS count FROM hero_slides').get().count;
+  if (slideCount === 0) {
+    const ins = db.prepare(`
+      INSERT INTO hero_slides (title, subtitle, tag, image_url, sort_order)
+      VALUES (?, ?, ?, ?, ?)
+    `);
+    ins.run(
+      '雨夜天台 · 霓虹天际线',
+      '高空俯瞰潮湿反光的未来都会，在赛博光影里开启今晚的灵感巡航。',
+      'NIGHT CITY // 01',
+      '/images/hero-1.jpg',
+      1
+    );
+    ins.run(
+      '赛博终端 · 深夜创作工位',
+      '雨滴敲击玻璃窗，全息界面亮起——待办、代码与脑洞都在此刻上线。',
+      'NEURAL DESK // 02',
+      '/images/hero-2.jpg',
+      2
+    );
+    ins.run(
+      '霓虹深巷 · 赛博漫游切片',
+      '穿梭在电光青与品红交织的街角，把现实世界与平行剧本连接在一起。',
+      'STREET PULSE // 03',
+      '/images/hero-3.jpg',
+      3
+    );
+  }
+
+  // 初始化默认剧本杀 / 跑团房间
+  const roomCount = db.prepare('SELECT COUNT(*) AS count FROM trpg_rooms').get().count;
+  if (roomCount === 0) {
+    const adminRow = db.prepare("SELECT id, nickname FROM users WHERE role = 'admin' LIMIT 1").get();
+    const r1 = db
+      .prepare(`
+        INSERT INTO trpg_rooms (title, room_type, synopsis, status, max_players, creator_id, creator_name)
+        VALUES (?, ?, ?, 'playing', 6, ?, ?)
+      `)
+      .run(
+        '《霓虹雨夜：第七区记忆失窃案》',
+        '剧本杀',
+        '2089 年暴雨夜，第七区顶层义体诊所的记忆核心离奇失窃。六名各怀秘密的访客被反锁在安全屋内，黎明前必须找出真正的篡改者。',
+        adminRow?.id || null,
+        adminRow?.nickname || 'SYSTEM'
+      );
+
+    db.prepare(
+      `INSERT INTO trpg_logs (room_id, speaker, msg_type, content) VALUES (?, 'KP 主持人', 'kp', ?)`
+    ).run(
+      r1.lastInsertRowid,
+      '暴雨拍打着防弹落地窗，全息警戒线瞬间降下。主控台屏幕闪烁出一行血红色警告：「记忆核心已被物理拔除，安全门将在 60 分钟后重启」。各位请先亮明你们今晚出现在诊所的身份。'
+    );
+    db.prepare(
+      `INSERT INTO trpg_clues (room_id, title, detail, author) VALUES (?, ?, ?, 'KP 主持人')`
+    ).run(
+      r1.lastInsertRowid,
+      '线索 #01：碎裂的神经芯片',
+      '在吧台下方发现半枚烧焦的民用级神经接口芯片，残留时间戳显示为 22:17，正是停电前 3 分钟。'
+    );
+    db.prepare(
+      `INSERT INTO trpg_clues (room_id, title, detail, author) VALUES (?, ?, ?, 'KP 主持人')`
+    ).run(
+      r1.lastInsertRowid,
+      '线索 #02：异常门禁记录',
+      '电梯日志显示 22:15 有人使用临时访客卡进入了顶层，但监控画面在同一秒被一段 5 秒循环录像覆盖。'
+    );
+
+    const r2 = db
+      .prepare(`
+        INSERT INTO trpg_rooms (title, room_type, synopsis, status, max_players, creator_id, creator_name)
+        VALUES (?, ?, ?, 'recruiting', 5, ?, ?)
+      `)
+      .run(
+        '《深渊频段：失联的轨道空间站》',
+        '跑团 TRPG',
+        '近地轨道科考站“赫尔墨斯-4”在接收一段未知低频信号后彻底失联。小队成员携带有限补给登舱调查，任何一次理智检定都可能改变结局。',
+        adminRow?.id || null,
+        adminRow?.nickname || 'SYSTEM'
+      );
+
+    db.prepare(
+      `INSERT INTO trpg_logs (room_id, speaker, msg_type, content) VALUES (?, 'KP 主持人', 'kp', ?)`
+    ).run(
+      r2.lastInsertRowid,
+      '对接气闸缓缓开启，失重舱内漂浮着淡蓝色冷却液微粒。远处的通讯终端里传来规律的“滴——滴——”声。请各位创建角色后，尝试投掷一次 1d100 进行侦查检定。'
+    );
+  }
+
+  // 为站长初始化两条示例待办与灵感，登录后立马有内容
+  const adminRow = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
+  if (adminRow) {
+    const todoCount = db.prepare('SELECT COUNT(*) AS c FROM todos WHERE user_id = ?').get(adminRow.id).c;
+    if (todoCount === 0) {
+      db.prepare(
+        `INSERT INTO todos (user_id, title, note, priority, category, due_date) VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(adminRow.id, '上传我的第一组个人精选照片', '在个人主页顶部点击「管理轮播」上传本地图片', 'high', '建站', '今天');
+      db.prepare(
+        `INSERT INTO todos (user_id, title, note, priority, category, due_date) VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(adminRow.id, '体验剧本杀跑团掷骰与线索推理', '前往「剧本杀跑团」板块加入房间并创建角色', 'medium', '娱乐', '本周');
+    }
+
+    const sparkCount = db.prepare('SELECT COUNT(*) AS c FROM sparks WHERE user_id = ?').get(adminRow.id).c;
+    if (sparkCount === 0) {
+      db.prepare(
+        `INSERT INTO sparks (user_id, content, tags, color, pinned) VALUES (?, ?, ?, ?, 1)`
+      ).run(adminRow.id, '把每一次突如其来的脑洞都丢进「灵感一闪」，有价值的点子一键转成日常待办执行！', '效率,脑洞', 'cyan');
+      db.prepare(
+        `INSERT INTO sparks (user_id, content, tags, color, pinned) VALUES (?, ?, ?, ?, 0)`
+      ).run(adminRow.id, '下周末可以和朋友开一局赛博朋克主题的原创短剧本杀，背景就定在雨夜地下城。', '剧本杀,创意', 'magenta');
+    }
+  }
+
+  // 初始化留言板
+  const msgCount = db.prepare('SELECT COUNT(*) AS count FROM guestbook').get().count;
+  if (msgCount === 0) {
+    db.prepare(
+      `INSERT INTO guestbook (nickname, email, message) VALUES (?, '', ?)`
+    ).run(
+      'CYBER_BOT',
+      '欢迎接入赛博空间！顶部精选画廊支持切换与自定义上传，下方随时留下你的访客信号。'
+    );
+  }
+
+  return db;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  initDatabase();
+  console.log('Database initialized successfully:', config.dbPath);
+}
