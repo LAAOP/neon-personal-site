@@ -207,6 +207,25 @@ export function initDatabase() {
     db.exec("ALTER TABLE sparks ADD COLUMN image_url TEXT NOT NULL DEFAULT '';");
   }
 
+  // Sprint 2: site_profile 实时状态、hero_slides 拍摄元数据、guestbook 心情与点赞
+  const profileCols = db.prepare('PRAGMA table_info(site_profile)').all().map((c) => c.name);
+  if (!profileCols.includes('status_text')) {
+    db.exec("ALTER TABLE site_profile ADD COLUMN status_emoji TEXT NOT NULL DEFAULT '⚡';");
+    db.exec("ALTER TABLE site_profile ADD COLUMN status_text TEXT NOT NULL DEFAULT '正在构建赛博空间';");
+    db.exec("ALTER TABLE site_profile ADD COLUMN status_color TEXT NOT NULL DEFAULT '#00ff9d';");
+  }
+
+  const slideCols = db.prepare('PRAGMA table_info(hero_slides)').all().map((c) => c.name);
+  if (!slideCols.includes('location')) {
+    db.exec("ALTER TABLE hero_slides ADD COLUMN location TEXT NOT NULL DEFAULT '';");
+    db.exec("ALTER TABLE hero_slides ADD COLUMN shot_date TEXT NOT NULL DEFAULT '';");
+  }
+
+  if (!gbCols.includes('mood')) {
+    db.exec("ALTER TABLE guestbook ADD COLUMN mood TEXT NOT NULL DEFAULT '👋 路过';");
+    db.exec('ALTER TABLE guestbook ADD COLUMN likes INTEGER NOT NULL DEFAULT 0;');
+  }
+
   // 初始化站点统计
   db.prepare(
     `INSERT OR IGNORE INTO site_stats (key, value) VALUES ('total_visits', 0)`
