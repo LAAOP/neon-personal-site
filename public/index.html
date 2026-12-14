@@ -177,74 +177,207 @@
     </div>
   </section>
 
-  <!-- ==================== 2. 日常待办 ==================== -->
+  <!-- ==================== 2. 日常待办（TickTick / Linear 赛博工作台） ==================== -->
   <section class="view-section" id="view-todos">
     <div class="container page-pad">
       <div class="section-head">
         <div>
-          <div class="section-kicker">TASK MATRIX // 个人待办终端</div>
-          <h2 class="section-title">日常待办</h2>
+          <div class="section-kicker">TASK MATRIX // 智能清单 · 看板 · 子任务 · 番茄专注</div>
+          <h2 class="section-title">日常待办工作台</h2>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" id="todosHeaderTools">
+          <span class="chip chip-yellow" id="todoPomoTotalBadge">🍅 累计专注 0 次</span>
+          <button class="btn btn-sm btn-primary" data-todo-view="list" type="button">📋 清单视图</button>
+          <button class="btn btn-sm" data-todo-view="kanban" type="button">🗂️ 看板视图</button>
         </div>
       </div>
 
       <div id="todosGate" class="auth-gate" style="display:none;">
         <h3>[ 需要接入个人神经账号 ]</h3>
-        <p>登录或免费注册账号后，即可开启专属的云端日常待办列表，数据按账号独立持久化。</p>
+        <p>登录或免费注册账号后，即可开启专属的云端日常待办工作台（智能清单、拖拽看板、子任务拆解与番茄专注钟）。</p>
         <button class="btn btn-primary" data-open-auth="1" type="button">立即登录 / 注册</button>
       </div>
 
-      <div id="todosApp" style="display:none;">
-        <div class="cyber-card charge-bar-wrap">
-          <div class="charge-meta">
-            <span>MISSION COMPLETION // 任务充能进度</span>
-            <span id="todoProgressText">0 / 0 (0%)</span>
+      <div id="todosApp" class="todo-workbench" style="display:none;">
+        <!-- 左栏：智能清单 & 分类 -->
+        <aside class="cyber-card todo-sidebar">
+          <div class="sidebar-group-title">SMART LISTS // 智能清单</div>
+          <div class="smart-list-nav" id="todoSmartNav">
+            <button class="smart-item active" data-smart-list="all" type="button">
+              <span>📥 全部任务</span><span class="smart-badge" id="cntAll">0</span>
+            </button>
+            <button class="smart-item" data-smart-list="today" type="button">
+              <span>🔥 今日聚焦</span><span class="smart-badge" id="cntToday">0</span>
+            </button>
+            <button class="smart-item" data-smart-list="high" type="button">
+              <span>⚡ 紧急高优</span><span class="smart-badge" id="cntHigh">0</span>
+            </button>
+            <button class="smart-item" data-smart-list="doing" type="button">
+              <span>🔄 进行中</span><span class="smart-badge" id="cntDoing">0</span>
+            </button>
+            <button class="smart-item" data-smart-list="done" type="button">
+              <span>✅ 已完成</span><span class="smart-badge" id="cntDone">0</span>
+            </button>
           </div>
-          <div class="charge-track">
-            <div class="charge-fill" id="todoProgressFill"></div>
+
+          <div class="sidebar-group-title" style="margin-top:18px;">CATEGORIES // 分类标签</div>
+          <div class="smart-list-nav" id="todoCategoryNav"></div>
+        </aside>
+
+        <!-- 中栏：充能进度 + 极速新建 + 清单/看板 -->
+        <div class="todo-main">
+          <div class="cyber-card" style="padding:16px 18px;margin-bottom:14px;">
+            <div class="charge-meta">
+              <span>MISSION COMPLETION // 任务充能进度</span>
+              <span id="todoProgressText">0 / 0 (0%)</span>
+            </div>
+            <div class="charge-track" style="margin-bottom:12px;">
+              <div class="charge-fill" id="todoProgressFill"></div>
+            </div>
+
+            <form id="todoForm" class="quick-todo-form">
+              <div class="quick-todo-top">
+                <input id="todoTitle" type="text" maxlength="120" required placeholder="+ 输入新任务标题，按回车秒建..." />
+                <button class="btn btn-primary btn-sm" type="submit">添加</button>
+              </div>
+              <div class="quick-todo-meta">
+                <select id="todoPriority" aria-label="优先级">
+                  <option value="critical">🔴 CRITICAL 紧急</option>
+                  <option value="high">🟣 HIGH 高优</option>
+                  <option value="medium" selected>🔵 MEDIUM 中等</option>
+                  <option value="low">🟢 LOW 低优</option>
+                </select>
+                <input id="todoCategory" type="text" maxlength="20" value="日常" placeholder="分类(如:工作)" />
+                <input id="todoDue" type="date" aria-label="截止日期" />
+                <input id="todoSearch" type="text" placeholder="🔍 搜索任务..." />
+              </div>
+              <div class="notice" id="todoNotice"></div>
+            </form>
+          </div>
+
+          <!-- 清单视图容器 -->
+          <div id="todoList"></div>
+
+          <!-- 看板视图容器（3 列可拖拽） -->
+          <div id="todoKanban" class="kanban-board" style="display:none;">
+            <div class="kanban-col" data-kanban-col="todo">
+              <div class="kanban-col-head">
+                <span>📋 待办 TODO</span>
+                <span class="smart-badge" id="kbCountTodo">0</span>
+              </div>
+              <div class="kanban-col-body" id="kanbanColTodo"></div>
+            </div>
+            <div class="kanban-col" data-kanban-col="doing">
+              <div class="kanban-col-head" style="border-color:var(--magenta);color:var(--magenta);">
+                <span>🔄 进行中 DOING</span>
+                <span class="smart-badge" id="kbCountDoing">0</span>
+              </div>
+              <div class="kanban-col-body" id="kanbanColDoing"></div>
+            </div>
+            <div class="kanban-col" data-kanban-col="done">
+              <div class="kanban-col-head" style="border-color:var(--green);color:var(--green);">
+                <span>✅ 已完成 DONE</span>
+                <span class="smart-badge" id="kbCountDone">0</span>
+              </div>
+              <div class="kanban-col-body" id="kanbanColDone"></div>
+            </div>
           </div>
         </div>
 
-        <form class="cyber-card" id="todoForm" style="margin-bottom:20px;">
-          <div class="form-row form-row-3">
-            <div class="field" style="grid-column: span 2;">
-              <label for="todoTitle">新任务标题 *</label>
-              <input id="todoTitle" type="text" maxlength="120" required placeholder="输入今天要搞定的事..." />
+        <!-- 右栏：番茄专注钟 + 任务详情/子任务抽屉 -->
+        <aside class="todo-inspector-col">
+          <!-- 嵌入式赛博番茄钟 -->
+          <div class="cyber-card pomo-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <span class="section-kicker" style="margin:0;">🍅 POMODORO FOCUS</span>
+              <span class="gb-time" id="pomoModeLabel">专注模式</span>
             </div>
-            <div class="field">
-              <label for="todoPriority">优先级</label>
-              <select id="todoPriority">
-                <option value="critical">CRITICAL / 紧急</option>
-                <option value="high">HIGH / 高</option>
-                <option value="medium" selected>MEDIUM / 中</option>
-                <option value="low">LOW / 低</option>
-              </select>
+            <div class="pomo-modes">
+              <button class="btn btn-sm btn-primary" data-pomo-min="25" data-pomo-name="专注模式" type="button">25m 专注</button>
+              <button class="btn btn-sm" data-pomo-min="5" data-pomo-name="短休模式" type="button">5m 短休</button>
+              <button class="btn btn-sm" data-pomo-min="15" data-pomo-name="长休模式" type="button">15m 长休</button>
             </div>
-          </div>
-          <div class="form-row form-row-3">
-            <div class="field">
-              <label for="todoCategory">分类标签</label>
-              <input id="todoCategory" type="text" maxlength="20" value="日常" placeholder="工作 / 学习 / 生活" />
+            <div class="pomo-clock" id="pomoClockDisplay">25:00</div>
+            <div class="charge-track" style="height:6px;margin-bottom:10px;">
+              <div class="charge-fill" id="pomoBarFill" style="width:100%;background:linear-gradient(90deg,var(--magenta),var(--yellow));"></div>
             </div>
-            <div class="field">
-              <label for="todoDue">截止时间</label>
-              <input id="todoDue" type="text" maxlength="32" placeholder="如：今天 22:00 / 周五" />
-            </div>
-            <div class="field">
-              <label for="todoNote">备注</label>
-              <input id="todoNote" type="text" maxlength="300" placeholder="补充细节（可选）" />
+            <div class="gb-time" id="pomoBoundTask" style="margin-bottom:10px;text-align:center;">未绑定任务（点击左侧任务自动绑定）</div>
+            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+              <button class="btn btn-sm btn-primary" id="pomoStartBtn" type="button">▶ 开始</button>
+              <button class="btn btn-sm" id="pomoResetBtn" type="button">↺ 重置</button>
+              <button class="btn btn-sm btn-yellow" id="pomoFinishNowBtn" type="button" title="记录完成 1 次番茄专注">+1 打卡</button>
             </div>
           </div>
-          <button class="btn btn-primary" type="submit">+ 写入任务队列</button>
-          <div class="notice" id="todoNotice"></div>
-        </form>
 
-        <div class="filter-bar">
-          <button class="btn btn-sm btn-primary" data-todo-status="all" type="button">全部</button>
-          <button class="btn btn-sm" data-todo-status="active" type="button">进行中</button>
-          <button class="btn btn-sm" data-todo-status="done" type="button">已完成</button>
-        </div>
+          <!-- 任务详情与子任务拆解 -->
+          <div class="cyber-card" id="todoInspectorCard">
+            <div id="todoInspectorEmpty" style="text-align:center;padding:24px 8px;color:var(--text-muted);font-size:0.86rem;">
+              点击任意任务卡片，在此拆解子任务、编辑备注与状态，或绑定到上方番茄专注钟。
+            </div>
+            <div id="todoInspectorBody" style="display:none;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <span class="section-kicker" style="margin:0;">TASK INSPECTOR</span>
+                <span class="chip chip-yellow" id="inspPomoBadge">🍅 0</span>
+              </div>
+              <form id="todoInspectorForm">
+                <div class="field">
+                  <label for="inspTitle">任务标题</label>
+                  <input id="inspTitle" type="text" maxlength="120" required />
+                </div>
+                <div class="form-row form-row-2">
+                  <div class="field">
+                    <label for="inspStatus">阶段状态</label>
+                    <select id="inspStatus">
+                      <option value="todo">待办 TODO</option>
+                      <option value="doing">进行中 DOING</option>
+                      <option value="done">已完成 DONE</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="inspPriority">优先级</label>
+                    <select id="inspPriority">
+                      <option value="critical">CRITICAL</option>
+                      <option value="high">HIGH</option>
+                      <option value="medium">MEDIUM</option>
+                      <option value="low">LOW</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-row form-row-2">
+                  <div class="field">
+                    <label for="inspCategory">分类</label>
+                    <input id="inspCategory" type="text" maxlength="20" />
+                  </div>
+                  <div class="field">
+                    <label for="inspDue">截止日期</label>
+                    <input id="inspDue" type="date" />
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="inspNote">详细备注</label>
+                  <textarea id="inspNote" style="min-height:66px;" maxlength="500" placeholder="补充执行要点或链接..."></textarea>
+                </div>
+                <div style="display:flex;gap:8px;justify-content:space-between;">
+                  <button class="btn btn-sm btn-primary" type="submit">保存修改</button>
+                  <button class="btn btn-sm btn-danger" id="inspDeleteBtn" type="button">删除任务</button>
+                </div>
+                <div class="notice" id="inspNotice"></div>
+              </form>
 
-        <div id="todoList"></div>
+              <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <span class="section-kicker" style="margin:0;">SUBTASKS // 子任务拆解</span>
+                <span class="gb-time" id="inspSubtaskStat">0/0</span>
+              </div>
+              <div id="inspSubtasksList" class="subtasks-list"></div>
+              <form id="subtaskAddForm" style="display:flex;gap:6px;margin-top:8px;">
+                <input id="subtaskNewInput" type="text" maxlength="120" placeholder="+ 输入子步骤按回车..." />
+                <button class="btn btn-sm" type="submit">+</button>
+              </form>
+            </div>
+          </div>
+        </aside>
       </div>
     </div>
   </section>
@@ -290,50 +423,112 @@
     </div>
   </section>
 
-  <!-- ==================== 4. 灵感一闪 ==================== -->
+  <!-- ==================== 4. 灵感一闪（flomo / UseMemos 赛博微笔记） ==================== -->
   <section class="view-section" id="view-sparks">
     <div class="container page-pad">
       <div class="section-head">
         <div>
-          <div class="section-kicker">FLASH MEMORY // 灵感一闪</div>
+          <div class="section-kicker">FLASH MEMORY // 热力图 · 内联标签 · 每日漫步 · 极速捕捉</div>
           <h2 class="section-title">灵感一闪</h2>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="sparksHeaderTools">
+          <button class="btn btn-sm" id="sparkPinnedToggle" type="button">📌 仅看置顶</button>
+          <button class="btn btn-sm btn-yellow" id="sparkExportMdBtn" type="button">⬇ 导出 Markdown</button>
         </div>
       </div>
 
       <div id="sparksGate" class="auth-gate" style="display:none;">
         <h3>[ 灵感保险库已加密 ]</h3>
-        <p>登录或注册账号后，随时捕捉一闪而过的脑洞，支持置顶、标签检索与一键转待办。</p>
+        <p>登录或注册账号后，享受 flomo / Memos 风格的零阻力捕捉、12 周霓虹热力图、每日随机回顾与一键转待办。</p>
         <button class="btn btn-primary" data-open-auth="1" type="button">立即登录 / 注册</button>
       </div>
 
-      <div id="sparksApp" style="display:none;">
-        <form class="cyber-card" id="sparkForm" style="margin-bottom:20px;">
-          <div class="field">
-            <label for="sparkContent">捕捉此刻的灵感（Ctrl + Enter 秒存） *</label>
-            <textarea id="sparkContent" maxlength="2000" required placeholder="记下一个故事设定、产品点子、金句或梦境碎片..."></textarea>
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;flex:1;">
-              <input id="sparkTags" type="text" placeholder="标签（逗号分隔，如：脑洞,剧本,代码）" style="max-width:300px;" />
-              <div class="spark-colors" id="sparkColorPicker">
-                <button type="button" class="color-dot active" data-color="cyan" style="background:var(--cyan);" title="电光青"></button>
-                <button type="button" class="color-dot" data-color="magenta" style="background:var(--magenta);" title="霓虹品红"></button>
-                <button type="button" class="color-dot" data-color="yellow" style="background:var(--yellow);" title="赛博黄"></button>
-                <button type="button" class="color-dot" data-color="purple" style="background:var(--purple);" title="紫外紫"></button>
-                <button type="button" class="color-dot" data-color="green" style="background:var(--green);" title="矩阵绿"></button>
+      <div id="sparksApp" class="sparks-workbench" style="display:none;">
+        <!-- 左栏：统计 + 12周热力图 + 每日随机漫步 + 标签树 -->
+        <aside class="sparks-sidebar">
+          <div class="cyber-card" style="padding:18px;">
+            <div class="spark-kpi-row">
+              <div class="spark-kpi">
+                <strong id="sparkStatTotal">0</strong>
+                <span>总灵感</span>
+              </div>
+              <div class="spark-kpi">
+                <strong id="sparkStatDays" style="color:var(--magenta);">0</strong>
+                <span>活跃天</span>
+              </div>
+              <div class="spark-kpi">
+                <strong id="sparkStatTags" style="color:var(--yellow);">0</strong>
+                <span>标签数</span>
               </div>
             </div>
-            <button class="btn btn-yellow" type="submit">⚡ 捕捉灵感</button>
+
+            <div class="sidebar-group-title" style="margin-top:14px;">ACTIVITY HEATMAP // 近 12 周热力图</div>
+            <div class="heatmap-grid" id="sparkHeatmap"></div>
+            <div class="heatmap-legend">
+              <span>少</span>
+              <i class="hm-cell lv-0"></i>
+              <i class="hm-cell lv-1"></i>
+              <i class="hm-cell lv-2"></i>
+              <i class="hm-cell lv-3"></i>
+              <span>多（点击格子按日筛选）</span>
+            </div>
           </div>
-          <div class="notice" id="sparkNotice"></div>
-        </form>
 
-        <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;align-items:center;">
-          <input id="sparkSearch" type="text" placeholder="搜索灵感关键词或标签..." style="max-width:320px;" />
-          <div id="sparkTagFilters" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+          <!-- 每日随机漫步 Daily Review -->
+          <div class="cyber-card" style="padding:18px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span class="section-kicker" style="margin:0;color:var(--yellow);">🎲 DAILY REVIEW // 灵感漫步</span>
+              <button class="btn btn-sm" id="sparkShuffleBtn" type="button">换一条</button>
+            </div>
+            <div id="sparkDailyReview" class="daily-review-box">暂无历史灵感，先写下几条吧。</div>
+          </div>
+
+          <!-- 内联标签树 -->
+          <div class="cyber-card" style="padding:18px;">
+            <div class="sidebar-group-title">TAGS // 全部标签</div>
+            <div class="smart-list-nav" id="sparkTagTree"></div>
+          </div>
+        </aside>
+
+        <!-- 右栏：Memos 风格极速捕捉器 + 筛选栏 + 时间流 -->
+        <div class="sparks-main">
+          <form class="cyber-card spark-composer" id="sparkForm">
+            <textarea id="sparkContent" maxlength="3000" required placeholder="记录此刻一闪而过的想法... 支持直接输入 #标签 或 #主标签/子标签、Markdown 语法、Ctrl+V 粘贴截图，Ctrl+Enter 秒存"></textarea>
+
+            <div id="sparkImgPreviewWrap" class="spark-img-preview" style="display:none;">
+              <img id="sparkImgPreview" alt="灵感配图预览" />
+              <button class="btn btn-sm btn-danger" id="sparkImgRemoveBtn" type="button">移除图片</button>
+            </div>
+
+            <div class="spark-toolbar">
+              <div class="spark-tools-left">
+                <button class="quick-cmd" data-md-insert="#灵感 " type="button">#标签</button>
+                <button class="quick-cmd" data-md-insert="**重点** " type="button">B 加粗</button>
+                <button class="quick-cmd" data-md-insert="- " type="button">• 列表</button>
+                <button class="quick-cmd" data-md-insert="`代码` " type="button">&lt;/&gt;</button>
+                <label class="quick-cmd" for="sparkImageFile" style="cursor:pointer;">📷 配图</label>
+                <input id="sparkImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" />
+                <div class="spark-colors" id="sparkColorPicker" style="margin-left:4px;">
+                  <button type="button" class="color-dot active" data-color="cyan" style="background:var(--cyan);" title="电光青"></button>
+                  <button type="button" class="color-dot" data-color="magenta" style="background:var(--magenta);" title="霓虹品红"></button>
+                  <button type="button" class="color-dot" data-color="yellow" style="background:var(--yellow);" title="赛博黄"></button>
+                  <button type="button" class="color-dot" data-color="purple" style="background:var(--purple);" title="紫外紫"></button>
+                  <button type="button" class="color-dot" data-color="green" style="background:var(--green);" title="矩阵绿"></button>
+                </div>
+              </div>
+              <button class="btn btn-yellow btn-sm" type="submit">⚡ 捕捉 (Ctrl+Enter)</button>
+            </div>
+            <div class="notice" id="sparkNotice"></div>
+          </form>
+
+          <!-- 搜索与当前筛选条 -->
+          <div class="sparks-filter-strip">
+            <input id="sparkSearch" type="text" placeholder="🔍 搜索灵感内容或 #标签..." style="max-width:320px;" />
+            <div id="sparkActiveFilters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"></div>
+          </div>
+
+          <div class="sparks-stream" id="sparksGrid"></div>
         </div>
-
-        <div class="sparks-grid" id="sparksGrid"></div>
       </div>
     </div>
   </section>

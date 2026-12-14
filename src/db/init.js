@@ -188,6 +188,25 @@ export function initDatabase() {
     db.exec('ALTER TABLE guestbook ADD COLUMN user_id INTEGER;');
   }
 
+  // Sprint 1: 兼容旧版 todos 表增量迁移（看板状态、子任务、番茄钟计数）
+  const todoCols = db.prepare('PRAGMA table_info(todos)').all().map((c) => c.name);
+  if (!todoCols.includes('status')) {
+    db.exec("ALTER TABLE todos ADD COLUMN status TEXT NOT NULL DEFAULT 'todo';");
+    db.exec("UPDATE todos SET status = 'done' WHERE completed = 1;");
+  }
+  if (!todoCols.includes('subtasks')) {
+    db.exec("ALTER TABLE todos ADD COLUMN subtasks TEXT NOT NULL DEFAULT '[]';");
+  }
+  if (!todoCols.includes('pomodoros')) {
+    db.exec('ALTER TABLE todos ADD COLUMN pomodoros INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  // Sprint 1: 兼容旧版 sparks 表增量迁移（图片附件）
+  const sparkCols = db.prepare('PRAGMA table_info(sparks)').all().map((c) => c.name);
+  if (!sparkCols.includes('image_url')) {
+    db.exec("ALTER TABLE sparks ADD COLUMN image_url TEXT NOT NULL DEFAULT '';");
+  }
+
   // 初始化站点统计
   db.prepare(
     `INSERT OR IGNORE INTO site_stats (key, value) VALUES ('total_visits', 0)`
