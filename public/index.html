@@ -7,12 +7,13 @@
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
+  <canvas id="cyberFxCanvas" class="cyber-fx-canvas" aria-hidden="true"></canvas>
   <header class="cyber-header">
     <div class="container header-inner">
       <div class="brand-wrap" data-nav="home">
         <div class="brand-glyph">NX</div>
         <div class="brand-text">
-          <span class="brand-title" id="navSiteTitle">NEON // 赛博空间</span>
+          <span class="brand-title glitch-text" id="navSiteTitle" data-text="NEON // 赛博空间">NEON // 赛博空间</span>
           <span class="brand-sub">NODE_PORT:9000 // ONLINE</span>
         </div>
       </div>
@@ -26,6 +27,8 @@
       </nav>
 
       <div class="header-actions">
+        <button class="btn btn-sm" id="fxToggleBtn" type="button" title="开关动态赛博粒子背景">✨ 粒子开</button>
+        <button class="btn btn-sm" id="navAudioBtn" type="button" title="快捷开关赛博氛围音景">🔇 音景</button>
         <span class="hud-clock" id="hudClock">--:--:--</span>
         <button class="btn btn-sm btn-magenta" id="adminConsoleBtn" type="button" style="display:none;">系统配置</button>
         <div id="authHeaderSlot">
@@ -38,7 +41,7 @@
   <!-- ==================== 1. 个人主页 ==================== -->
   <section class="view-section active" id="view-home">
     <!-- 首屏：大画幅精选照片轮换舞台 -->
-    <div class="hero-showcase" id="heroShowcase">
+    <div class="hero-showcase fx-fade" id="heroShowcase">
       <div class="hero-slides-track" id="heroSlidesTrack"></div>
       <div class="hero-vignette"></div>
       <div class="hero-hud-frame"></div>
@@ -49,7 +52,13 @@
             <span class="pulse-dot"></span>
             <span id="heroSlideCounter">GALLERY // 01 / 03</span>
           </div>
-          <div style="display:flex;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="heroTransitionSelect" class="hero-fx-select" aria-label="切换轮播特效">
+              <option value="fade">🎬 淡入特效</option>
+              <option value="glitch">⚡ 赛博故障闪切</option>
+              <option value="zoom">🔭 电影推进缩放</option>
+            </select>
+            <button class="btn btn-sm" id="heroLightboxBtn" type="button">⛶ 全屏欣赏</button>
             <button class="btn btn-sm" id="heroToggleAuto" type="button">暂停轮播</button>
             <button class="btn btn-sm btn-yellow" id="manageSlidesQuickBtn" type="button" style="display:none;">+ 管理轮播图</button>
           </div>
@@ -60,6 +69,7 @@
             <span class="hero-slide-tag" id="heroSlideTag">FEATURED</span>
             <h1 id="heroSlideTitle">正在接入精选影像流...</h1>
             <p id="heroSlideSubtitle"></p>
+            <div class="gb-time" id="heroSlideMeta" style="margin-top:8px;color:var(--cyan);"></div>
           </div>
 
           <div class="hero-controls">
@@ -78,18 +88,44 @@
     </div>
 
     <div class="container page-pad">
-      <!-- 站长名片与实时 HUD 数据 -->
+      <!-- 站长名片 + 实时状态 + HUD 数据 + 赛博氛围合成器 -->
       <div class="home-profile-grid">
         <div class="cyber-card">
           <div class="profile-identity">
             <div class="profile-avatar" id="profileAvatar">N</div>
-            <div>
-              <h2 id="profileName">CYBER_HOST</h2>
-              <p class="profile-tagline" id="profileTagline"></p>
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h2 id="profileName" style="margin:0;">CYBER_HOST</h2>
+                <button class="live-status-pill" id="liveStatusPill" type="button" title="站长点击可切换实时状态">
+                  <span class="live-status-dot" id="liveStatusDot"></span>
+                  <span id="liveStatusText">⚡ 正在构建赛博空间</span>
+                </button>
+              </div>
+              <p class="profile-tagline" id="profileTagline" style="margin-top:6px;"></p>
               <p class="profile-bio" id="profileBio"></p>
             </div>
           </div>
           <div id="profileMetaPills" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;"></div>
+
+          <!-- 内置赛博氛围音景合成器 -->
+          <div class="ambient-deck">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+              <span class="section-kicker" style="margin:0;color:var(--cyan);">🎧 CYBER AMBIENT SYNTH // 赛博氛围音景</span>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <input id="ambientVolume" type="range" min="0.05" max="0.8" step="0.05" value="0.35" style="width:82px;accent-color:var(--cyan);" title="音量" />
+                <button class="btn btn-sm btn-primary" id="ambientPlayBtn" type="button">▶ 启动音景</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <canvas id="ambientVizCanvas" width="210" height="40" class="ambient-viz-canvas"></canvas>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-sm btn-primary" data-ambient-scene="rain" type="button">🌧️ 霓虹雨夜</button>
+                <button class="btn btn-sm" data-ambient-scene="synth" type="button">🎹 赛博合成器</button>
+                <button class="btn btn-sm" data-ambient-scene="lofi" type="button">📻 深夜电台</button>
+                <button class="btn btn-sm" data-ambient-scene="orbit" type="button">🌌 深空脉冲</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="cyber-card">
@@ -126,32 +162,32 @@
         <div class="portal-card" data-nav="todos">
           <span class="portal-code">MODULE 01 // TASKS</span>
           <h3>日常待办</h3>
-          <p>个人任务优先级矩阵、分类标签与霓虹完成进度充能条。</p>
+          <p>智能清单、三列拖拽看板、子任务拆解与嵌入式赛博番茄专注钟。</p>
         </div>
         <div class="portal-card" data-nav="chat">
           <span class="portal-code" style="color:var(--magenta);">MODULE 02 // NEURAL AI</span>
           <h3>聊天助手</h3>
-          <p>多会话记忆终端，支持内置全站联动指令与 OpenAI 兼容大模型接入。</p>
+          <p>多角色人设、SSE 流式打字机、全站联动指令与 AI 一键剧本建房。</p>
         </div>
         <div class="portal-card" data-nav="sparks">
           <span class="portal-code" style="color:var(--yellow);">MODULE 03 // SPARKS</span>
           <h3>灵感一闪</h3>
-          <p>极速捕捉碎片脑洞，支持霓虹色标、置顶筛选与一键转为待办。</p>
+          <p>12 周霓虹热力图、每日漫步、内联 #标签、贴图捕捉与一键转待办。</p>
         </div>
         <div class="portal-card" data-nav="trpg">
           <span class="portal-code" style="color:var(--purple);">MODULE 04 // ARENA</span>
           <h3>剧本杀跑团</h3>
-          <p>联机开房、角色卡、KP 旁白、防作弊后端真随机掷骰与公开线索板。</p>
+          <p>多幕进度、私聊密语与暗骰、角色卡、线索板、凶手投票与战报导出。</p>
         </div>
       </div>
 
-      <!-- 访客留言板（完整保留） -->
+      <!-- 访客留言板（完整保留并升级心情与点赞） -->
       <div class="section-head" id="guestbookSection">
         <div>
           <div class="section-kicker">SIGNAL BOARD // 访客留言板</div>
           <h2 class="section-title">留下你的赛博信号</h2>
         </div>
-        <span class="chip">游客可直接留言 · 登录用户自动带身份徽章</span>
+        <span class="chip">游客可直接留言 · 支持心情标签与霓虹点赞</span>
       </div>
       <div class="guestbook-grid">
         <form class="cyber-card" id="guestbookForm">
@@ -160,9 +196,21 @@
             <label for="gbNickname">代号 / 昵称 *</label>
             <input id="gbNickname" type="text" maxlength="32" placeholder="你的称呼" />
           </div>
-          <div class="field">
-            <label for="gbEmail">邮箱（选填，不公开）</label>
-            <input id="gbEmail" type="email" maxlength="80" placeholder="runner@nightcity.io" />
+          <div class="form-row form-row-2">
+            <div class="field">
+              <label for="gbMood">心情信号</label>
+              <select id="gbMood">
+                <option value="🔥 超酷">🔥 超酷</option>
+                <option value="👋 路过" selected>👋 路过</option>
+                <option value="💡 建议">💡 建议</option>
+                <option value="🤝 交友">🤝 交友</option>
+                <option value="🎮 开黑">🎮 开黑</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="gbEmail">邮箱（选填）</label>
+              <input id="gbEmail" type="email" maxlength="80" placeholder="可选，不公开" />
+            </div>
           </div>
           <div class="field">
             <label for="gbMessage">留言内容 *</label>
@@ -753,6 +801,16 @@
           </div>
           <div class="form-row form-row-2">
             <div class="field">
+              <label for="slideLocation">拍摄地点（可选）</label>
+              <input id="slideLocation" type="text" placeholder="例如：上海 · 外滩 / 赛博夜城" />
+            </div>
+            <div class="field">
+              <label for="slideShotDate">拍摄日期（可选）</label>
+              <input id="slideShotDate" type="text" placeholder="例如：2026-12" />
+            </div>
+          </div>
+          <div class="form-row form-row-2">
+            <div class="field">
               <label for="slideFile">上传本地图片（PNG/JPG/WebP，≤5MB）</label>
               <input id="slideFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
             </div>
@@ -924,6 +982,66 @@
         </div>
         <button class="btn btn-yellow" type="submit" style="width:100%;">公开至线索板</button>
         <div class="notice" id="clueNotice"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗：全屏精选灯箱 & 站长实时状态 ==================== -->
+  <div class="modal-backdrop" id="lightboxModal">
+    <div class="lightbox-panel">
+      <div class="lightbox-bar">
+        <div>
+          <strong id="lbTitle" style="color:var(--cyan);"></strong>
+          <span class="gb-time" id="lbMeta" style="margin-left:10px;"></span>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-sm" id="lbPrevBtn" type="button">◀ 上一张</button>
+          <button class="btn btn-sm" id="lbNextBtn" type="button">下一张 ▶</button>
+          <button class="btn btn-sm btn-danger" data-close-modal="lightboxModal" type="button">✕ 关闭</button>
+        </div>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lbImage" alt="全屏精选大图" />
+      </div>
+      <p id="lbSubtitle" style="margin:10px 0 0;color:#d6e6ff;font-size:0.94rem;text-align:center;"></p>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="statusModal">
+    <div class="modal-panel" style="max-width:460px;">
+      <div class="modal-head">
+        <h3>⚡ 切换站长实时状态</h3>
+        <button class="btn btn-sm" data-close-modal="statusModal" type="button">关闭</button>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
+        <button class="btn btn-sm" data-preset-status="⚡|正在写代码|#00ff9d" type="button">⚡ 正在写代码</button>
+        <button class="btn btn-sm" data-preset-status="🎲|剧本杀推演中|#ff007f" type="button">🎲 剧本杀推演中</button>
+        <button class="btn btn-sm" data-preset-status="🎧|深夜霓虹巡航|#00f0ff" type="button">🎧 深夜霓虹巡航</button>
+        <button class="btn btn-sm" data-preset-status="☕|离线充电中|#fcee0a" type="button">☕ 离线充电中</button>
+      </div>
+      <form id="liveStatusForm">
+        <div class="form-row form-row-3">
+          <div class="field">
+            <label for="stEmoji">图标</label>
+            <input id="stEmoji" type="text" maxlength="8" value="⚡" />
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <label for="stText">当前状态文案 *</label>
+            <input id="stText" type="text" maxlength="40" required placeholder="正在做什么..." />
+          </div>
+        </div>
+        <div class="field">
+          <label for="stColor">脉冲指示色</label>
+          <select id="stColor">
+            <option value="#00ff9d">矩阵绿 (#00ff9d)</option>
+            <option value="#00f0ff">电光青 (#00f0ff)</option>
+            <option value="#ff007f">霓虹品红 (#ff007f)</option>
+            <option value="#fcee0a">赛博黄 (#fcee0a)</option>
+            <option value="#b56bff">紫外紫 (#b56bff)</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" type="submit" style="width:100%;">同步实时状态</button>
+        <div class="notice" id="statusNotice"></div>
       </form>
     </div>
   </div>

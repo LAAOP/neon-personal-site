@@ -28,7 +28,7 @@ function saveDataUrlImage(dataUrl) {
 router.get('/', (_req, res) => {
   const db = getDb();
   const slides = db
-    .prepare('SELECT * FROM hero_slides ORDER BY sort_order ASC, id DESC')
+    .prepare('SELECT * FROM hero_slides ORDER BY sort_order ASC, id ASC')
     .all();
   return res.json({ slides });
 });
@@ -37,7 +37,9 @@ router.post('/', requireAdmin, (req, res) => {
   const title = String(req.body?.title || '').trim();
   const subtitle = String(req.body?.subtitle || '').trim().slice(0, 200);
   const tag = String(req.body?.tag || 'FEATURED').trim().slice(0, 32);
-  const sort_order = Number.parseInt(req.body?.sort_order ?? 10, 10) || 10;
+  const location = String(req.body?.location || '').trim().slice(0, 60);
+  const shot_date = String(req.body?.shot_date || '').trim().slice(0, 32);
+  const sort_order = Number.parseInt(req.body?.sort_order ?? 100, 10) || 100;
   let image_url = String(req.body?.image_url || '').trim();
   const imageData = String(req.body?.imageData || '').trim();
 
@@ -60,12 +62,27 @@ router.post('/', requireAdmin, (req, res) => {
   const db = getDb();
   const info = db
     .prepare(
-      'INSERT INTO hero_slides (title, subtitle, tag, image_url, sort_order) VALUES (?, ?, ?, ?, ?)'
+      `INSERT INTO hero_slides (title, subtitle, tag, image_url, location, shot_date, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(title, subtitle, tag, image_url, sort_order);
+    .run(title, subtitle, tag, image_url, location, shot_date, sort_order);
 
   const slide = db.prepare('SELECT * FROM hero_slides WHERE id = ?').get(info.lastInsertRowid);
   return res.status(201).json({ slide });
+});
+
+router.put('/reorder', requireAdmin, (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
+  if (!ids.length) {
+    return res.status(400).json({ error: '缺少排序 ID 列表' });
+  }
+  const db = getDb();
+  const stmt = db.prepare('UPDATE hero_slides SET sort_order = ? WHERE id = ?');
+  ids.forEach((id, index) => {
+    stmt.run(index + 1, id);
+  });
+  const slides = db.prepare('SELECT * FROM hero_slides ORDER BY sort_order ASC, id ASC').all();
+  return res.json({ slides });
 });
 
 router.delete('/:id', requireAdmin, (req, res) => {

@@ -1,4 +1,5 @@
 import { $, $$, api, closeModal, escapeHtml, openModal, readFileAsDataUrl, setNotice } from './api.js';
+import { initCyberParticles, initAmbientSynth } from './modules/fx.js';
 import { initTodos, loadTodos } from './modules/todos.js';
 import { initSparks, loadSparks } from './modules/sparks.js';
 import { initChat, loadChat } from './modules/chat.js';
@@ -6,6 +7,7 @@ import { initTrpg, loadTrpgLobby } from './modules/trpg.js';
 
 let currentUser = null;
 let currentView = 'home';
+let currentProfile = null;
 
 // 轮播状态
 let slides = [];
@@ -28,7 +30,17 @@ function startHudClock() {
   setInterval(tick, 1000);
 }
 
-/* ==================== 2. 精选照片轮播 ==================== */
+/* ==================== 2. 精选照片轮播 + 特效 + 全屏灯箱 ==================== */
+function syncLightbox() {
+  const s = slides[slideIndex];
+  if (!s) return;
+  $('#lbTitle').textContent = s.title;
+  const metaParts = [s.tag, s.location, s.shot_date].filter(Boolean);
+  $('#lbMeta').textContent = metaParts.join(' · ');
+  $('#lbImage').src = s.image_url;
+  $('#lbSubtitle').textContent = s.subtitle || '';
+}
+
 function showSlide(idx) {
   if (!slides.length) return;
   slideIndex = (idx + slides.length) % slides.length;
@@ -43,13 +55,22 @@ function showSlide(idx) {
   $('#heroSlideTag').textContent = s.tag || 'FEATURED';
   $('#heroSlideTitle').textContent = s.title;
   $('#heroSlideSubtitle').textContent = s.subtitle || '';
+  const metaText = [s.location ? `📍 ${s.location}` : '', s.shot_date ? `🗓 ${s.shot_date}` : '']
+    .filter(Boolean)
+    .join('   ');
+  $('#heroSlideMeta').textContent = metaText;
   $('#heroProgressFill').style.width = '0%';
+
+  if ($('#lightboxModal')?.classList.contains('open')) {
+    syncLightbox();
+  }
 }
 
 function startCarouselLoop() {
   if (carouselTick) clearInterval(carouselTick);
   carouselTick = setInterval(() => {
     if (!autoPlay || slides.length <= 1 || currentView !== 'home') return;
+    if ($('#lightboxModal')?.classList.contains('open')) return;
     progressVal += 100;
     const pct = Math.min((progressVal / SLIDE_DURATION_MS) * 100, 100);
     $('#heroProgressFill').style.width = `${pct}%`;
@@ -92,7 +113,7 @@ async function loadSlides() {
     )
     .join('');
 
-  showSlide(0);
+  showSlide(Math.min(slideIndex, slides.length - 1));
   startCarouselLoop();
   renderAdminSlidesList();
 }
@@ -102,23 +123,44 @@ function renderAdminSlidesList() {
   if (!el) return;
   el.innerHTML = slides
     .map(
-      (s) => `
+      (s, i) => `
       <div class="todo-item" style="align-items:center;">
-        <div style="display:flex;gap:12px;align-items:center;">
-          <img src="${escapeHtml(s.image_url)}" alt="" style="width:72px;height:44px;object-fit:cover;border:1px solid var(--border);" />
-          <div>
+        <div style="display:flex;gap:12px;align-items:center;min-width:0;">
+          <img src="${escapeHtml(s.image_url)}" alt="" style="width:72px;height:44px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;" />
+          <div style="min-width:0;">
             <strong>${escapeHtml(s.title)}</strong>
-            <div class="gb-time">${escapeHtml(s.tag)} · ${escapeHtml(s.subtitle || '')}</div>
+            <div class="gb-time">${escapeHtml(s.tag)} ${s.location ? `· ${escapeHtml(s.location)}` : ''} ${s.shot_date ? `· ${escapeHtml(s.shot_date)}` : ''}</div>
           </div>
         </div>
-        <button class="btn btn-sm btn-danger" data-del-slide="${s.id}" type="button">移除</button>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          ${i > 0 ? `<button class="btn btn-sm" data-move-slide="${i}" data-dir="-1" type="button" title="上移">↑</button>` : ''}
+          ${i < slides.length - 1 ? `<button class="btn btn-sm" data-move-slide="${i}" data-dir="1" type="button" title="下移">↓</button>` : ''}
+          <button class="btn btn-sm btn-danger" data-del-slide="${s.id}" type="button">移除</button>
+        </div>
       </div>
     `
     )
     .join('');
 }
 
-/* ==================== 3. 个人主页资料、统计、留言板 ==================== */
+/* ==================== 3. 个人主页资料、实时状态、统计、留言板 ==================== */
+function renderLiveStatus(profile) {
+  if (!profile) return;
+  const color = profile.status_color || '#00ff9d';
+  const emoji = profile.status_emoji || '⚡';
+  const text = profile.status_text || '正在构建赛博空间';
+  const pill = $('#liveStatusPill');
+  const dot = $('#liveStatusDot');
+  $('#liveStatusText').textContent = `${emoji} ${text}`;
+  if (dot) {
+    dot.style.background = color;
+    dot.style.boxShadow = `0 0 10px ${color}`;
+  }
+  if (pill) {
+    pill.style.borderColor = color;
+  }
+}
+
 async function loadProfileAndStats(countVisit = false) {
   const [{ profile }, { stats }] = await Promise.all([
     api('/api/profile'),
@@ -126,13 +168,16 @@ async function loadProfileAndStats(countVisit = false) {
   ]);
 
   if (profile) {
+    currentProfile = profile;
     document.title = profile.site_title;
     $('#navSiteTitle').textContent = profile.site_title;
+    $('#navSiteTitle').dataset.text = profile.site_title;
     $('#profileName').textContent = profile.display_name;
     $('#profileTagline').textContent = profile.tagline;
     $('#profileBio').textContent = profile.bio;
     $('#profileAvatar').textContent = (profile.display_name || 'N').slice(0, 1).toUpperCase();
     $('#footerCopy').textContent = `© ${new Date().getFullYear()} ${profile.display_name} // ${profile.site_title}`;
+    renderLiveStatus(profile);
 
     const pills = [];
     if (profile.location) pills.push(`<span class="chip">📍 ${escapeHtml(profile.location)}</span>`);
@@ -140,7 +185,6 @@ async function loadProfileAndStats(countVisit = false) {
     if (profile.github_url) pills.push(`<a class="chip chip-magenta" href="${escapeHtml(profile.github_url)}" target="_blank" rel="noopener">↗ GITHUB / LINK</a>`);
     $('#profileMetaPills').innerHTML = pills.join('');
 
-    // 回填站长表单
     $('#spTitle').value = profile.site_title || '';
     $('#spName').value = profile.display_name || '';
     $('#spTagline').value = profile.tagline || '';
@@ -174,10 +218,12 @@ async function loadGuestbook() {
           <span class="gb-author">
             <span style="width:9px;height:9px;display:inline-block;background:${escapeHtml(m.avatar_color || '#00f0ff')};"></span>
             ${escapeHtml(m.nickname)}
-            ${m.user_role === 'admin' ? '<span class="role-pill">ADMIN</span>' : m.user_id ? '<span class="chip" style="padding:0 5px;font-size:0.66rem;">USER</span>' : ''}
+            <span class="chip" style="padding:0 6px;font-size:0.7rem;">${escapeHtml(m.mood || '👋 路过')}</span>
+            ${m.user_role === 'admin' ? '<span class="role-pill">ADMIN</span>' : m.user_id ? '<span class="chip chip-magenta" style="padding:0 5px;font-size:0.66rem;">USER</span>' : ''}
           </span>
           <div style="display:flex;align-items:center;gap:8px;">
             <span class="gb-time">${escapeHtml(m.created_at)}</span>
+            <button class="like-btn" data-like-gb="${m.id}" type="button">⚡ ${m.likes || 0}</button>
             ${isAdmin ? `<button class="btn btn-sm btn-danger" data-del-gb="${m.id}" type="button" style="padding:2px 8px;">删除</button>` : ''}
           </div>
         </div>
@@ -238,7 +284,7 @@ async function refreshCurrentView() {
   }
 }
 
-function switchView(view) {
+export function switchView(view) {
   const valid = ['home', 'todos', 'chat', 'sparks', 'trpg'];
   currentView = valid.includes(view) ? view : 'home';
 
@@ -254,7 +300,6 @@ function switchView(view) {
 
 /* ==================== 5. 事件绑定 ==================== */
 function bindGlobalEvents() {
-  // 导航切换
   document.addEventListener('click', (e) => {
     const navTarget = e.target.closest('[data-nav]');
     if (navTarget) {
@@ -280,9 +325,31 @@ function bindGlobalEvents() {
     if (e.key === 'Escape') {
       $$('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
     }
+    if ($('#lightboxModal')?.classList.contains('open')) {
+      if (e.key === 'ArrowLeft') showSlide(slideIndex - 1);
+      if (e.key === 'ArrowRight') showSlide(slideIndex + 1);
+    }
   });
 
-  // 轮播控制
+  // 轮播控制 + 转场特效 + 全屏灯箱
+  const savedFx = localStorage.getItem('hero_fx') || 'fade';
+  $('#heroTransitionSelect').value = savedFx;
+  $('#heroShowcase').className = `hero-showcase fx-${savedFx}`;
+
+  $('#heroTransitionSelect').addEventListener('change', (e) => {
+    const mode = e.target.value;
+    localStorage.setItem('hero_fx', mode);
+    $('#heroShowcase').className = `hero-showcase fx-${mode}`;
+  });
+
+  $('#heroLightboxBtn').addEventListener('click', () => {
+    if (!slides.length) return;
+    syncLightbox();
+    openModal('lightboxModal');
+  });
+
+  $('#lbPrevBtn').addEventListener('click', () => showSlide(slideIndex - 1));
+  $('#lbNextBtn').addEventListener('click', () => showSlide(slideIndex + 1));
   $('#heroPrevBtn').addEventListener('click', () => showSlide(slideIndex - 1));
   $('#heroNextBtn').addEventListener('click', () => showSlide(slideIndex + 1));
   $('#heroToggleAuto').addEventListener('click', () => {
@@ -294,7 +361,45 @@ function bindGlobalEvents() {
     if (thumb) showSlide(Number(thumb.dataset.slideIdx));
   });
 
-  // 留言板
+  // 站长实时状态切换
+  $('#liveStatusPill').addEventListener('click', () => {
+    if (currentUser?.role !== 'admin') return;
+    $('#stEmoji').value = currentProfile?.status_emoji || '⚡';
+    $('#stText').value = currentProfile?.status_text || '';
+    $('#stColor').value = currentProfile?.status_color || '#00ff9d';
+    openModal('statusModal');
+  });
+
+  $$('[data-preset-status]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [emoji, text, color] = btn.dataset.presetStatus.split('|');
+      $('#stEmoji').value = emoji;
+      $('#stText').value = text;
+      $('#stColor').value = color;
+    });
+  });
+
+  $('#liveStatusForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const { profile } = await api('/api/profile/status', {
+        method: 'PUT',
+        body: JSON.stringify({
+          status_emoji: $('#stEmoji').value,
+          status_text: $('#stText').value,
+          status_color: $('#stColor').value,
+        }),
+      });
+      currentProfile = profile;
+      renderLiveStatus(profile);
+      setNotice('#statusNotice', '✅ 状态已实时广播', 'ok');
+      setTimeout(() => closeModal('statusModal'), 500);
+    } catch (err) {
+      setNotice('#statusNotice', err.message, 'err');
+    }
+  });
+
+  // 留言板（含心情 + 点赞）
   $('#guestbookForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     setNotice('#gbNotice', '发射信号中...');
@@ -303,6 +408,7 @@ function bindGlobalEvents() {
         method: 'POST',
         body: JSON.stringify({
           nickname: currentUser ? currentUser.nickname : $('#gbNickname').value,
+          mood: $('#gbMood').value,
           email: $('#gbEmail').value,
           message: $('#gbMessage').value,
         }),
@@ -316,13 +422,19 @@ function bindGlobalEvents() {
   });
 
   $('#guestbookList').addEventListener('click', async (e) => {
+    const likeBtn = e.target.closest('[data-like-gb]');
+    if (likeBtn) {
+      const res = await api(`/api/guestbook/${likeBtn.dataset.likeGb}/like`, { method: 'POST' });
+      likeBtn.textContent = `⚡ ${res.likes}`;
+      return;
+    }
     const delBtn = e.target.closest('[data-del-gb]');
     if (!delBtn || !confirm('确定删除这条留言吗？')) return;
     await api(`/api/guestbook/${delBtn.dataset.delGb}`, { method: 'DELETE' });
     await Promise.all([loadGuestbook(), loadProfileAndStats(false)]);
   });
 
-  // 登录 / 注册切换与提交
+  // 登录 / 注册
   $('#switchLoginTab').addEventListener('click', () => {
     $('#loginForm').style.display = 'block';
     $('#registerForm').style.display = 'none';
@@ -468,12 +580,16 @@ function bindGlobalEvents() {
           title: $('#slideTitle').value,
           tag: $('#slideTag').value,
           subtitle: $('#slideSubtitle').value,
+          location: $('#slideLocation').value,
+          shot_date: $('#slideShotDate').value,
           image_url: $('#slideUrl').value,
           imageData,
         }),
       });
       $('#slideTitle').value = '';
       $('#slideSubtitle').value = '';
+      $('#slideLocation').value = '';
+      $('#slideShotDate').value = '';
       $('#slideUrl').value = '';
       $('#slideFile').value = '';
       setNotice('#slideNotice', '✅ 已添加到精选轮播！', 'ok');
@@ -484,6 +600,22 @@ function bindGlobalEvents() {
   });
 
   $('#adminSlidesList').addEventListener('click', async (e) => {
+    const moveBtn = e.target.closest('[data-move-slide]');
+    if (moveBtn) {
+      const idx = Number(moveBtn.dataset.moveSlide);
+      const dir = Number(moveBtn.dataset.dir);
+      const target = idx + dir;
+      if (target < 0 || target >= slides.length) return;
+      const reordered = slides.map((s) => s.id);
+      [reordered[idx], reordered[target]] = [reordered[target], reordered[idx]];
+      await api('/api/slides/reorder', {
+        method: 'PUT',
+        body: JSON.stringify({ ids: reordered }),
+      });
+      await loadSlides();
+      return;
+    }
+
     const delBtn = e.target.closest('[data-del-slide]');
     if (!delBtn || !confirm('确定从轮播中移除这张照片吗？')) return;
     await api(`/api/slides/${delBtn.dataset.delSlide}`, { method: 'DELETE' });
@@ -535,10 +667,12 @@ function bindGlobalEvents() {
 /* ==================== 6. 启动入口 ==================== */
 async function bootstrap() {
   startHudClock();
+  initCyberParticles();
+  initAmbientSynth();
   bindGlobalEvents();
   initTodos(getUser);
   initSparks(getUser, () => {});
-  initChat(getUser);
+  initChat(getUser, () => switchView('trpg'));
   initTrpg(getUser, () => openModal('authModal'));
 
   const me = await api('/api/auth/me');
