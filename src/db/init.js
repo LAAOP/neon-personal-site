@@ -233,6 +233,53 @@ export function initDatabase() {
     db.exec("ALTER TABLE chat_sessions ADD COLUMN system_prompt TEXT NOT NULL DEFAULT '';");
   }
 
+  // Sprint 4: 剧本杀跑团多幕进度、私聊密语/暗骰、线索分类/定向、投票台表
+  const roomCols = db.prepare('PRAGMA table_info(trpg_rooms)').all().map((c) => c.name);
+  if (!roomCols.includes('current_act')) {
+    db.exec('ALTER TABLE trpg_rooms ADD COLUMN current_act INTEGER NOT NULL DEFAULT 1;');
+    db.exec(
+      `ALTER TABLE trpg_rooms ADD COLUMN acts_json TEXT NOT NULL DEFAULT '["第一幕：案发封锁","第二幕：搜证调查","第三幕：圆桌质证","最终幕：投票指认与复盘"]';`
+    );
+  }
+
+  const logCols = db.prepare('PRAGMA table_info(trpg_logs)').all().map((c) => c.name);
+  if (!logCols.includes('is_secret')) {
+    db.exec('ALTER TABLE trpg_logs ADD COLUMN is_secret INTEGER NOT NULL DEFAULT 0;');
+    db.exec('ALTER TABLE trpg_logs ADD COLUMN target_user_id INTEGER;');
+    db.exec("ALTER TABLE trpg_logs ADD COLUMN target_name TEXT NOT NULL DEFAULT '';");
+  }
+
+  const clueCols = db.prepare('PRAGMA table_info(trpg_clues)').all().map((c) => c.name);
+  if (!clueCols.includes('category')) {
+    db.exec("ALTER TABLE trpg_clues ADD COLUMN category TEXT NOT NULL DEFAULT '物证';");
+    db.exec('ALTER TABLE trpg_clues ADD COLUMN target_user_id INTEGER;');
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS trpg_polls (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id INTEGER NOT NULL,
+      question TEXT NOT NULL,
+      options_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'open',
+      creator_id INTEGER,
+      creator_name TEXT NOT NULL DEFAULT 'KP',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (room_id) REFERENCES trpg_rooms(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS trpg_votes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      poll_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      voter_name TEXT NOT NULL,
+      option_index INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(poll_id, user_id),
+      FOREIGN KEY (poll_id) REFERENCES trpg_polls(id) ON DELETE CASCADE
+    );
+  `);
+
   // 初始化站点统计
   db.prepare(
     `INSERT OR IGNORE INTO site_stats (key, value) VALUES ('total_visits', 0)`

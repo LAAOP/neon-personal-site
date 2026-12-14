@@ -2085,3 +2085,124 @@ textarea {
   vertical-align: middle;
   animation: pulse 0.8s infinite;
 }
+
+
+/* ==================== Sprint 4: 剧本杀跑团深度桌面（幕次、密语、血条、投票） ==================== */
+.act-tracker-wrap {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+
+.act-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.act-step {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  background: rgba(5, 9, 18, 0.72);
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: left;
+  clip-path: var(--cut-sm);
+  transition: all 0.16s ease;
+}
+
+.act-step.clickable {
+  cursor: pointer;
+}
+
+.act-step.clickable:hover {
+  border-color: var(--cyan);
+  color: #fff;
+}
+
+.act-step.passed {
+  border-color: rgba(0, 255, 157, 0.45);
+  color: var(--green);
+  background: rgba(0, 255, 157, 0.08);
+}
+
+.act-step.current {
+  border-color: var(--cyan);
+  background: var(--cyan);
+  color: #040812;
+  box-shadow: var(--glow-cyan);
+}
+
+.trpg-log-item.type-whisper {
+  border-left-color: var(--purple);
+  background: rgba(181, 107, 255, 0.14);
+  border: 1px solid rgba(181, 107, 255, 0.35);
+  border-left-width: 4px;
+}
+
+.stat-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+
+.stat-mini-bar {
+  flex: 1;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.stat-mini-bar > i {
+  display: block;
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.poll-card {
+  padding: 12px;
+  border: 1px solid rgba(255, 0, 127, 0.4);
+  background: rgba(255, 0, 127, 0.06);
+  margin-bottom: 10px;
+  clip-path: var(--cut-sm);
+}
+
+.poll-opt-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  margin-top: 7px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  background: rgba(5, 9, 18, 0.75);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.poll-opt-btn:hover {
+  border-color: var(--cyan);
+}
+
+.poll-opt-btn.voted {
+  border-color: var(--yellow);
+  background: rgba(252, 238, 10, 0.12);
+}
+
+.poll-bar-track {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  width: 100%;
+}
+
+.poll-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--magenta), var(--yellow));
+}
