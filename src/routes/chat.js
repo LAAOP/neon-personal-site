@@ -46,6 +46,16 @@ function setSetting(db, key, value) {
   ).run(key, String(value || ''));
 }
 
+function getEngineInfo(db) {
+  const apiUrl = getSetting(db, 'llm_api_url');
+  const apiKey = getSetting(db, 'llm_api_key');
+  const model = getSetting(db, 'llm_model') || 'gpt-4o-mini';
+  if (apiUrl && apiKey) {
+    return { mode: 'cloud', model, label: `CLOUD · ${model}` };
+  }
+  return { mode: 'local', model: 'local-engine', label: 'LOCAL MODE' };
+}
+
 function rollDiceExpr(exprRaw) {
   const expr = String(exprRaw || '1d20').trim().toLowerCase();
   const match = /^(\d{1,2})d(\d{1,3})([+-]\d{1,3})?$/.exec(expr);
@@ -301,7 +311,7 @@ router.get('/sessions', (req, res) => {
       .prepare('SELECT * FROM chat_sessions WHERE user_id = ? ORDER BY id DESC')
       .all(req.user.id);
   }
-  return res.json({ sessions, personas: Object.values(PERSONAS) });
+  return res.json({ sessions, personas: Object.values(PERSONAS), engine: getEngineInfo(db) });
 });
 
 router.post('/sessions', (req, res) => {
@@ -460,7 +470,7 @@ router.post('/sessions/:id/stream', async (req, res) => {
   const userMessage = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(userMsgInfo.lastInsertRowid);
   writeSse(res, 'user', { message: userMessage });
 
-  const streamTextLocally = async (fullText, meta = null) => {
+  const streamTextLocally = async (fullText, meta = null, engineLabel = 'LOCAL') => {
     const chunkSize = 8;
     let acc = '';
     for (let i = 0; i < fullText.length; i += chunkSize) {
@@ -472,8 +482,8 @@ router.post('/sessions/:id/stream', async (req, res) => {
     }
     const saved = acc || fullText;
     const botInfo = db
-      .prepare('INSERT INTO chat_messages (session_id, role, content) VALUES (?, ?, ?)')
-      .run(id, 'assistant', saved);
+      .prepare('INSERT INTO chat_messages (session_id, role, content, engine_label) VALUES (?, ?, ?, ?)')
+      .run(id, 'assistant', saved, engineLabel);
     const botMsg = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(botInfo.lastInsertRowid);
     if (!aborted) {
       writeSse(res, 'done', { message: botMsg, meta });
@@ -484,7 +494,7 @@ router.post('/sessions/:id/stream', async (req, res) => {
   // 1. 优先处理站内联动命令
   const cmdRes = handleLocalCommand(db, req.user, session, content);
   if (cmdRes) {
-    await streamTextLocally(cmdRes.reply, cmdRes.meta || null);
+    await streamTextLocally(cmdRes.reply, cmdRes.meta || null, 'LOCAL · CMD');
     return;
   }
 
@@ -496,9 +506,10 @@ router.post('/sessions/:id/stream', async (req, res) => {
   if (apiUrl && apiKey) {
     try {
       const persona = PERSONAS[session.persona] || PERSONAS.cyber;
+      const runtimeFact = `【运行状态事实】你当前已经成功接入云端大模型（模型：${model}）并正在通过真实 API 生成回复。如果早期对话历史中曾出现“零密钥本地高速模式 / 未配置 API Key / 规则引擎”等字样，那是配置前的旧记录，请直接忽略，切勿再自称本地模式或未配置。`;
       const sysPrompt = session.system_prompt
-        ? `${persona.prompt}\n附加指令：${session.system_prompt}`
-        : persona.prompt;
+        ? `${persona.prompt}\n${runtimeFact}\n附加指令：${session.system_prompt}`
+        : `${persona.prompt}\n${runtimeFact}`;
 
       const history = db
         .prepare('SELECT role, content FROM chat_messages WHERE session_id = ? ORDER BY id DESC LIMIT 14')
@@ -527,7 +538,9 @@ router.post('/sessions/:id/stream', async (req, res) => {
       if (!upstream.ok || !upstream.body) {
         const errTxt = await upstream.text().catch(() => '');
         await streamTextLocally(
-          `⚠️ 外部大模型接口返回 HTTP ${upstream.status}（${errTxt.slice(0, 120)}）。可先使用 \`/help\` 本地指令。`
+          `⚠️ 外部大模型接口返回 HTTP ${upstream.status}（${errTxt.slice(0, 120)}）。可先使用 \`/help\` 本地指令。`,
+          null,
+          'FALLBACK · ERROR'
         );
         return;
       }
@@ -536,6 +549,7 @@ router.post('/sessions/:id/stream', async (req, res) => {
       const decoder = new TextDecoder();
       let buffer = '';
       let fullReply = '';
+      let actualModel = model;
 
       while (!aborted) {
         const { done, value } = await reader.read();
@@ -550,10 +564,11 @@ router.post('/sessions/:id/stream', async (req, res) => {
           if (payload === '[DONE]') continue;
           try {
             const parsed = JSON.parse(payload);
+            if (parsed?.model) actualModel = parsed.model;
             const delta = parsed?.choices?.[0]?.delta?.content;
             if (delta) {
               fullReply += delta;
-              writeSse(res, 'delta', { delta });
+              writeSse(res, 'delta', { delta, engine: `CLOUD · ${actualModel}` });
             }
           } catch {
             // 忽略非标准片段
@@ -562,9 +577,10 @@ router.post('/sessions/:id/stream', async (req, res) => {
       }
 
       const finalText = fullReply.trim() || '（空响应）';
+      const engineLabel = `CLOUD · ${actualModel}`;
       const botInfo = db
-        .prepare('INSERT INTO chat_messages (session_id, role, content) VALUES (?, ?, ?)')
-        .run(id, 'assistant', finalText);
+        .prepare('INSERT INTO chat_messages (session_id, role, content, engine_label) VALUES (?, ?, ?, ?)')
+        .run(id, 'assistant', finalText, engineLabel);
       const botMsg = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(botInfo.lastInsertRowid);
       if (!aborted) {
         writeSse(res, 'done', { message: botMsg, meta: null });
@@ -572,13 +588,13 @@ router.post('/sessions/:id/stream', async (req, res) => {
       }
       return;
     } catch (err) {
-      await streamTextLocally(`⚠️ 外部大模型流式连接失败：${err.message}。已回退本地模式。`);
+      await streamTextLocally(`⚠️ 外部大模型流式连接失败：${err.message}。已回退本地模式。`, null, 'FALLBACK · ERROR');
       return;
     }
   }
 
   // 3. 本地人设流式输出
-  await streamTextLocally(buildLocalPersonaReply(req.user, session, content));
+  await streamTextLocally(buildLocalPersonaReply(req.user, session, content), null, 'LOCAL');
 });
 
 export default router;

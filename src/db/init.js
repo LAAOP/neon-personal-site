@@ -233,6 +233,12 @@ export function initDatabase() {
     db.exec("ALTER TABLE chat_sessions ADD COLUMN system_prompt TEXT NOT NULL DEFAULT '';");
   }
 
+  // chat_messages 增量记录回复来源引擎（CLOUD · <model> / LOCAL）
+  const chatMsgCols = db.prepare('PRAGMA table_info(chat_messages)').all().map((c) => c.name);
+  if (!chatMsgCols.includes('engine_label')) {
+    db.exec("ALTER TABLE chat_messages ADD COLUMN engine_label TEXT NOT NULL DEFAULT '';");
+  }
+
   // Sprint 4: 剧本杀跑团多幕进度、私聊密语/暗骰、线索分类/定向、投票台表
   const roomCols = db.prepare('PRAGMA table_info(trpg_rooms)').all().map((c) => c.name);
   if (!roomCols.includes('current_act')) {
