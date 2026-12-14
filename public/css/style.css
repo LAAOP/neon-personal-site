@@ -2000,3 +2000,88 @@ textarea {
   color: #05070e;
   box-shadow: 0 0 12px rgba(252, 238, 10, 0.5);
 }
+
+
+/* ==================== Sprint 3: LobeChat 风格赛博 AI 聊天台 ==================== */
+.chat-main {
+  height: 640px;
+}
+
+.chat-top-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.chat-prompt-drawer {
+  display: flex;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px dashed var(--border);
+}
+
+.chat-bubble {
+  white-space: normal;
+}
+
+.chat-md p { margin: 0 0 8px; }
+.chat-md p:last-child { margin-bottom: 0; }
+.chat-md ul, .chat-md ol { margin: 0 0 8px; padding-left: 20px; }
+.chat-md blockquote {
+  margin: 6px 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--cyan);
+  background: rgba(0, 240, 255, 0.06);
+}
+
+.code-block-wrap {
+  margin: 8px 0;
+  border: 1px solid var(--border-strong);
+  background: #04070f;
+}
+
+.code-block-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 10px;
+  background: rgba(0, 240, 255, 0.1);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--cyan);
+}
+
+.code-block-wrap pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: #e6f4ff;
+}
+
+.chat-msg-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+  opacity: 0.78;
+}
+
+.chat-msg-actions:hover {
+  opacity: 1;
+}
+
+.streaming-cursor {
+  display: inline-block;
+  width: 8px;
+  height: 1em;
+  background: var(--cyan);
+  margin-left: 3px;
+  vertical-align: middle;
+  animation: pulse 0.8s infinite;
+}

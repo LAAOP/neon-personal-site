@@ -226,6 +226,13 @@ export function initDatabase() {
     db.exec('ALTER TABLE guestbook ADD COLUMN likes INTEGER NOT NULL DEFAULT 0;');
   }
 
+  // Sprint 3: chat_sessions 增量支持角色人设与自定义 System Prompt
+  const chatSessCols = db.prepare('PRAGMA table_info(chat_sessions)').all().map((c) => c.name);
+  if (!chatSessCols.includes('persona')) {
+    db.exec("ALTER TABLE chat_sessions ADD COLUMN persona TEXT NOT NULL DEFAULT 'cyber';");
+    db.exec("ALTER TABLE chat_sessions ADD COLUMN system_prompt TEXT NOT NULL DEFAULT '';");
+  }
+
   // 初始化站点统计
   db.prepare(
     `INSERT OR IGNORE INTO site_stats (key, value) VALUES ('total_visits', 0)`
