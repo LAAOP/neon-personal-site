@@ -7,6 +7,7 @@ let pollTimer = null;
 let myCharacter = null;
 let activeClueCat = '';
 let cachedLogs = [];
+let seenLogIds = new Set();
 let initialized = false;
 
 function stopPolling() {
@@ -102,12 +103,18 @@ function appendLogs(logs, reset = false) {
   if (reset) {
     box.innerHTML = '';
     cachedLogs = [];
+    seenLogIds = new Set();
     lastLogId = 0;
   }
-  if (!logs.length) return;
+  const freshLogs = (logs || []).filter((l) => {
+    if (seenLogIds.has(l.id)) return false;
+    seenLogIds.add(l.id);
+    return true;
+  });
+  if (!freshLogs.length) return;
 
   const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 65;
-  const html = logs
+  const html = freshLogs
     .map((l) => {
       if (l.id > lastLogId) lastLogId = l.id;
       cachedLogs.push(l);

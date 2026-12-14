@@ -235,6 +235,14 @@ async function loadGuestbook() {
 }
 
 /* ==================== 4. 用户系统 UI 同步 ==================== */
+function openAuthLoginModal() {
+  $('#loginForm').style.display = 'block';
+  $('#registerForm').style.display = 'none';
+  $('#switchLoginTab').classList.add('btn-primary');
+  $('#switchRegisterTab').classList.remove('btn-primary');
+  openModal('authModal');
+}
+
 function syncAuthUI() {
   const slot = $('#authHeaderSlot');
   const adminBtn = $('#adminConsoleBtn');
@@ -263,7 +271,7 @@ function syncAuthUI() {
     gbNickField.style.display = 'none';
   } else {
     slot.innerHTML = '<button class="btn btn-primary btn-sm" id="openAuthBtn" type="button">登录 / 注册</button>';
-    $('#openAuthBtn').addEventListener('click', () => openModal('authModal'));
+    $('#openAuthBtn').addEventListener('click', openAuthLoginModal);
     adminBtn.style.display = 'none';
     slidesQuickBtn.style.display = 'none';
     gbNickField.style.display = 'flex';
@@ -313,7 +321,7 @@ function bindGlobalEvents() {
     }
     const openAuth = e.target.closest('[data-open-auth]');
     if (openAuth) {
-      openModal('authModal');
+      openAuthLoginModal();
       return;
     }
     if (e.target.classList.contains('modal-backdrop')) {
@@ -658,6 +666,9 @@ function bindGlobalEvents() {
       $('#llmApiKey').value = '';
       setNotice('#llmNotice', '✅ 模型配置已更新', 'ok');
       await openAdminWithTab('llm');
+      if (currentView === 'chat') {
+        await loadChat(currentUser);
+      }
     } catch (err) {
       setNotice('#llmNotice', err.message, 'err');
     }

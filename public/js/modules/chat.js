@@ -2,10 +2,25 @@ import { $, $$, api, escapeHtml, showToast } from '../api.js';
 
 let sessions = [];
 let personas = [];
+let currentEngine = { mode: 'local', model: 'local-engine', label: 'LOCAL MODE' };
 let activeSessionId = null;
 let cachedMessages = [];
 let streamAbortCtrl = null;
 let initialized = false;
+
+function renderEngineBadge() {
+  const el = $('#chatEngineBadge');
+  if (!el) return;
+  if (currentEngine.mode === 'cloud') {
+    el.className = 'chip chip-green';
+    el.textContent = `🟢 CLOUD · ${currentEngine.model}`;
+    el.title = `当前已接入云端大模型：${currentEngine.model}`;
+  } else {
+    el.className = 'chip chip-yellow';
+    el.textContent = '🟡 LOCAL MODE';
+    el.title = '当前为零密钥本地模式（站长可在系统配置中接入云端大模型）';
+  }
+}
 
 function renderChatMarkdown(text) {
   const escaped = escapeHtml(text);
@@ -115,10 +130,14 @@ function renderMessages(messages, extraRoomId = null) {
         isLastAssistant && extraRoomId
           ? `<button class="btn btn-sm btn-magenta" data-jump-trpg-room="${extraRoomId}" type="button">🎭 立即进入房间 #${extraRoomId} →</button>`
           : '';
+      const engineTag =
+        m.role === 'assistant' && m.engine_label
+          ? `<span class="chip ${m.engine_label.startsWith('CLOUD') ? 'chip-green' : 'chip-yellow'}" style="padding:0 5px;font-size:0.65rem;margin-left:6px;">${escapeHtml(m.engine_label)}</span>`
+          : '';
       return `
         <div class="chat-bubble ${m.role === 'user' ? 'user' : 'assistant'}">
-          <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);margin-bottom:5px;">
-            ${m.role === 'user' ? 'YOU' : 'NEURAL LINK'} · ${escapeHtml(m.created_at || '')}
+          <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);margin-bottom:5px;display:flex;align-items:center;flex-wrap:wrap;">
+            <span>${m.role === 'user' ? 'YOU' : 'NEURAL LINK'} · ${escapeHtml(m.created_at || '')}</span>${engineTag}
           </div>
           <div class="chat-md">${renderChatMarkdown(m.content)}</div>
           <div class="chat-msg-actions">
@@ -157,6 +176,10 @@ export async function loadChat(user) {
   const res = await api('/api/chat/sessions');
   sessions = res.sessions || [];
   if (res.personas?.length) personas = res.personas;
+  if (res.engine) {
+    currentEngine = res.engine;
+    renderEngineBadge();
+  }
   if (!activeSessionId || !sessions.some((s) => s.id === activeSessionId)) {
     activeSessionId = sessions[0]?.id || null;
   }
@@ -334,8 +357,9 @@ export function initChat(getUser, onJumpTrpg) {
 
     const streamBubble = document.createElement('div');
     streamBubble.className = 'chat-bubble assistant';
+    const streamLabel = currentEngine.mode === 'cloud' ? `CLOUD · ${currentEngine.model}` : 'LOCAL';
     streamBubble.innerHTML =
-      '<div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);margin-bottom:5px;">NEURAL LINK · STREAMING</div><div class="chat-md"><span class="streaming-cursor"></span></div>';
+      `<div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);margin-bottom:5px;">NEURAL LINK · STREAMING [${escapeHtml(streamLabel)}]</div><div class="chat-md"><span class="streaming-cursor"></span></div>`;
     box.appendChild(streamBubble);
     const mdContainer = streamBubble.querySelector('.chat-md');
     box.scrollTop = box.scrollHeight;
