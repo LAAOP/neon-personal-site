@@ -17,16 +17,31 @@ export function renderInlineMd(text) {
 }
 
 export async function api(url, options = {}) {
-  const res = await fetch(url, {
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
-    ...options,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || `请求失败 (${res.status})`);
+  const method = String(options.method || 'GET').toUpperCase();
+  const maxAttempts = method === 'GET' ? 2 : 1;
+  let lastErr = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(url, {
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `请求失败 (${res.status})`);
+      }
+      return data;
+    } catch (err) {
+      lastErr = err;
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 260));
+        continue;
+      }
+    }
   }
-  return data;
+  throw lastErr || new Error('网络连接异常，请稍后重试');
 }
 
 export function setNotice(sel, text, type = '') {
@@ -34,6 +49,36 @@ export function setNotice(sel, text, type = '') {
   if (!el) return;
   el.textContent = text;
   el.className = `notice ${type}`.trim();
+}
+
+export function showToast(message, type = 'ok', action = null) {
+  const container = $('#cyberToastContainer');
+  if (!container) return;
+
+  const toast = document.createElement('div');
+  toast.className = `cyber-toast toast-${type}`;
+
+  const span = document.createElement('span');
+  span.textContent = message;
+  toast.appendChild(span);
+
+  if (action?.label && typeof action.onClick === 'function') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-sm btn-yellow';
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => {
+      action.onClick();
+      toast.remove();
+    });
+    toast.appendChild(btn);
+  }
+
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.classList.add('toast-leave');
+    setTimeout(() => toast.remove(), 260);
+  }, action ? 4200 : 2800);
 }
 
 export function openModal(id) {

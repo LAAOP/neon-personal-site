@@ -1,4 +1,4 @@
-import { $, $$, api, escapeHtml, readFileAsDataUrl, setNotice } from '../api.js';
+import { $, $$, api, escapeHtml, readFileAsDataUrl, setNotice, showToast } from '../api.js';
 
 let selectedColor = 'cyan';
 let activeTag = '';
@@ -122,10 +122,18 @@ function renderSparksStream() {
         `;
       }
 
-      const tags = String(s.tags || '')
+      // 仅展示未在正文内联高亮过的额外标签，避免重复刷屏
+      const inlineSet = new Set();
+      const inlineRe = /(?:^|[\s\n])#([\p{L}\p{N}_/-]{1,24})/gu;
+      let im;
+      while ((im = inlineRe.exec(String(s.content || ''))) !== null) {
+        inlineSet.add(im[1].replace(/^\/+|\/+$/g, ''));
+      }
+
+      const extraTags = String(s.tags || '')
         .split(/[,，]/)
         .map((t) => t.trim())
-        .filter(Boolean)
+        .filter((t) => t && !inlineSet.has(t))
         .map((t) => `<span class="inline-hashtag" data-click-hashtag="${escapeHtml(t)}">#${escapeHtml(t)}</span>`)
         .join(' ');
 
@@ -142,7 +150,7 @@ function renderSparksStream() {
 
           ${s.image_url ? `<div><img class="spark-attach-img" src="${escapeHtml(s.image_url)}" alt="灵感配图" data-zoom-img="${escapeHtml(s.image_url)}" /></div>` : ''}
 
-          ${tags ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">${tags}</div>` : ''}
+          ${extraTags ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">${extraTags}</div>` : ''}
 
           <div class="spark-foot">
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -167,9 +175,10 @@ async function loadDailyReview() {
       box.textContent = '暂无历史灵感，先写下几条，再来触发随机灵感碰撞吧！';
       return;
     }
+    const preview = spark.content.length > 180 ? `${spark.content.slice(0, 180)}...` : spark.content;
     box.innerHTML = `
       <div class="gb-time" style="margin-bottom:4px;">${escapeHtml(spark.created_at)}</div>
-      <div>${escapeHtml(spark.content.slice(0, 180))}${spark.content.length > 180 ? '...' : ''}</div>
+      <div class="spark-md-body">${renderSparkMarkdown(preview)}</div>
     `;
   } catch {
     box.textContent = '灵感回顾加载失败';
@@ -428,17 +437,19 @@ export function initSparks(getUser, onTodoCreated) {
       const spark = cachedSparks.find((s) => String(s.id) === copyBtn.dataset.copySpark);
       if (spark && navigator.clipboard) {
         await navigator.clipboard.writeText(spark.content);
-        setNotice('#sparkNotice', '📋 已复制该条灵感内容', 'ok');
+        showToast('📋 已复制该条灵感内容', 'ok');
       }
       return;
     }
 
     const pinBtn = e.target.closest('[data-pin-spark]');
     if (pinBtn) {
+      const nextPin = pinBtn.dataset.pinned !== '1';
       await api(`/api/sparks/${pinBtn.dataset.pinSpark}`, {
         method: 'PUT',
-        body: JSON.stringify({ pinned: pinBtn.dataset.pinned !== '1' }),
+        body: JSON.stringify({ pinned: nextPin }),
       });
+      showToast(nextPin ? '📌 灵感已置顶' : '已取消置顶', 'ok');
       await loadSparks(getUser());
       return;
     }
@@ -446,8 +457,10 @@ export function initSparks(getUser, onTodoCreated) {
     const toTodoBtn = e.target.closest('[data-spark-to-todo]');
     if (toTodoBtn) {
       await api(`/api/sparks/${toTodoBtn.dataset.sparkToTodo}/to-todo`, { method: 'POST' });
-      setNotice('#sparkNotice', '✅ 已一键转化为「日常待办」，切到待办工作台即可执行！', 'ok');
-      if (onTodoCreated) onTodoCreated();
+      showToast('✅ 已一键转化为「日常待办」', 'ok', {
+        label: '前往待办 →',
+        onClick: () => { if (onTodoCreated) onTodoCreated(); },
+      });
       return;
     }
 

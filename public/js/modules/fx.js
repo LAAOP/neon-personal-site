@@ -36,12 +36,20 @@ export function initCyberParticles() {
     mouse.y = -9999;
   });
 
-  const draw = () => {
+  let lastFrameTime = 0;
+  const draw = (ts = 0) => {
     if (!fxEnabled) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       fxRaf = null;
       return;
     }
+    fxRaf = requestAnimationFrame(draw);
+
+    // 弹窗打开或标签页后台时跳过重绘，大幅降低 GPU 占用，并节流至 ~28fps
+    if (document.hidden || document.querySelector('.modal-backdrop.open')) return;
+    if (ts - lastFrameTime < 35) return;
+    lastFrameTime = ts;
+
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     for (let i = 0; i < nodes.length; i++) {
       const a = nodes[i];
@@ -68,19 +76,18 @@ export function initCyberParticles() {
       for (let j = i + 1; j < nodes.length; j++) {
         const b = nodes[j];
         const dist = Math.hypot(a.x - b.x, a.y - b.y);
-        if (dist < 135) {
+        if (dist < 130) {
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
           ctx.strokeStyle = a.color;
-          ctx.globalAlpha = (1 - dist / 135) * 0.22;
+          ctx.globalAlpha = (1 - dist / 130) * 0.2;
           ctx.lineWidth = 1;
           ctx.stroke();
         }
       }
     }
     ctx.globalAlpha = 1;
-    fxRaf = requestAnimationFrame(draw);
   };
 
   const syncBtn = () => {

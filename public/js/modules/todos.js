@@ -1,4 +1,4 @@
-import { $, $$, api, escapeHtml, setNotice } from '../api.js';
+import { $, $$, api, escapeHtml, setNotice, showToast } from '../api.js';
 
 let currentList = 'all';
 let currentCategory = '';
@@ -64,7 +64,7 @@ function updatePomoUI() {
 async function recordPomodoroComplete(getUser) {
   playBeep();
   if (!selectedTodoId) {
-    setNotice('#todoNotice', '🍅 本轮番茄钟结束！选中任务可自动累计番茄数。', 'ok');
+    showToast('🍅 本轮番茄专注结束！点击任意任务可绑定累计次数', 'ok');
     return;
   }
   try {
@@ -72,10 +72,10 @@ async function recordPomodoroComplete(getUser) {
       method: 'PUT',
       body: JSON.stringify({ incrementPomodoro: true }),
     });
-    setNotice('#inspNotice', '🍅 专注完成！已为该任务 +1 番茄', 'ok');
+    showToast('🍅 专注完成！已为当前任务 +1 番茄', 'ok');
     await loadTodos(getUser());
   } catch (err) {
-    setNotice('#inspNotice', err.message, 'err');
+    showToast(err.message, 'err');
   }
 }
 
@@ -135,15 +135,15 @@ function renderKanbanCard(t) {
   const isSelected = t.id === selectedTodoId;
   const prevBtn =
     t.status === 'doing'
-      ? `<button class="btn btn-sm" data-move-status="${t.id}" data-next-status="todo" type="button" style="padding:2px 6px;">←</button>`
+      ? `<button class="btn btn-sm" draggable="false" data-move-status="${t.id}" data-next-status="todo" type="button" style="padding:3px 8px;">←</button>`
       : t.status === 'done'
-        ? `<button class="btn btn-sm" data-move-status="${t.id}" data-next-status="doing" type="button" style="padding:2px 6px;">←</button>`
+        ? `<button class="btn btn-sm" draggable="false" data-move-status="${t.id}" data-next-status="doing" type="button" style="padding:3px 8px;">←</button>`
         : '';
   const nextBtn =
     t.status === 'todo'
-      ? `<button class="btn btn-sm" data-move-status="${t.id}" data-next-status="doing" type="button" style="padding:2px 6px;">→</button>`
+      ? `<button class="btn btn-sm" draggable="false" data-move-status="${t.id}" data-next-status="doing" type="button" style="padding:3px 8px;">→</button>`
       : t.status === 'doing'
-        ? `<button class="btn btn-sm btn-primary" data-move-status="${t.id}" data-next-status="done" type="button" style="padding:2px 6px;">✓</button>`
+        ? `<button class="btn btn-sm btn-primary" draggable="false" data-move-status="${t.id}" data-next-status="done" type="button" style="padding:3px 8px;">✓</button>`
         : '';
 
   return `
@@ -345,10 +345,18 @@ export function initTodos(getUser) {
       });
       $('#todoTitle').value = '';
       selectedTodoId = todo.id;
-      setNotice('#todoNotice', '✅ 任务已写入，可在右侧拆解子任务或开启番茄钟', 'ok');
+      setNotice('#todoNotice', '');
+      showToast('✅ 任务已创建，可在详情面板拆解子任务或开启番茄钟', 'ok');
       await loadTodos(getUser());
     } catch (err) {
       setNotice('#todoNotice', err.message, 'err');
+    }
+  });
+
+  // 防止看板内按钮在 mousedown 时触发父卡片 drag 导致首点无效
+  $('#todoKanban').addEventListener('mousedown', (e) => {
+    if (e.target.closest('button[data-move-status]')) {
+      e.stopPropagation();
     }
   });
 
@@ -357,11 +365,15 @@ export function initTodos(getUser) {
     const moveBtn = e.target.closest('[data-move-status]');
     if (moveBtn) {
       e.stopPropagation();
-      await api(`/api/todos/${moveBtn.dataset.moveStatus}`, {
-        method: 'PUT',
-        body: JSON.stringify({ status: moveBtn.dataset.nextStatus }),
-      });
-      await loadTodos(getUser());
+      try {
+        await api(`/api/todos/${moveBtn.dataset.moveStatus}`, {
+          method: 'PUT',
+          body: JSON.stringify({ status: moveBtn.dataset.nextStatus }),
+        });
+        await loadTodos(getUser());
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
       return;
     }
 

@@ -1,9 +1,10 @@
 :root {
+  color-scheme: dark;
   --bg: #05070e;
   --bg-elevated: #0b101d;
-  --surface: rgba(13, 19, 34, 0.86);
+  --surface: rgba(11, 17, 32, 0.94);
   --surface-solid: #0f1629;
-  --surface-alt: rgba(20, 30, 52, 0.78);
+  --surface-alt: rgba(18, 28, 49, 0.88);
   --text: #eaf4ff;
   --text-muted: #8ca3c4;
   --border: rgba(0, 240, 255, 0.22);
@@ -29,12 +30,17 @@
 html, body {
   margin: 0;
   padding: 0;
-  min-height: 100%;
+  min-height: 100vh;
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.6;
   overflow-x: hidden;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
 }
 
 /* 赛博网格与光晕背景 */
@@ -592,8 +598,7 @@ a:hover {
   border: 1px solid var(--border);
   padding: 22px 24px;
   clip-path: var(--cut-md);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
 }
 
 .cyber-card::before {
@@ -1267,8 +1272,7 @@ textarea {
   position: fixed;
   inset: 0;
   z-index: 120;
-  background: rgba(3, 5, 12, 0.78);
-  backdrop-filter: blur(6px);
+  background: rgba(3, 5, 12, 0.86);
   display: none;
   align-items: center;
   justify-content: center;
@@ -2205,4 +2209,146 @@ textarea {
 .poll-bar-fill {
   height: 100%;
   background: linear-gradient(90deg, var(--magenta), var(--yellow));
+}
+
+
+/* ==================== Sprint 5: 体验精修、防折行、顶栏单行自适应与悬浮 Toast ==================== */
+.btn,
+.nav-tab,
+.chip,
+.quick-cmd,
+.user-chip,
+.like-btn,
+.smart-badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.cyber-header {
+  backdrop-filter: none;
+  background: rgba(5, 8, 16, 0.95);
+}
+
+.header-inner {
+  gap: 10px;
+}
+
+.brand-wrap {
+  flex-shrink: 0;
+}
+
+.main-nav {
+  flex-wrap: nowrap;
+  gap: 4px;
+}
+
+.header-actions {
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+.cyber-footer {
+  margin-top: auto;
+  width: 100%;
+}
+
+input[type="date"] {
+  min-height: 41px;
+  color-scheme: dark;
+}
+
+.quick-todo-meta input[type="date"] {
+  min-height: 33px;
+}
+
+.stat-lbl {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 中宽屏（960px–1220px）保持优雅单行顶栏不折行 */
+@media (max-width: 1220px) {
+  .brand-sub,
+  .hud-clock {
+    display: none;
+  }
+  .brand-title {
+    font-size: 0.92rem;
+  }
+  .nav-tab {
+    padding: 8px 11px;
+    font-size: 0.84rem;
+  }
+  .header-actions .btn-sm {
+    padding: 6px 9px;
+    font-size: 0.76rem;
+  }
+}
+
+@media (max-width: 860px) {
+  .header-inner {
+    flex-wrap: wrap;
+    padding: 8px 0;
+  }
+  .main-nav {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+}
+
+/* 全局赛博悬浮 Toast */
+.cyber-toast-container {
+  position: fixed;
+  top: 78px;
+  right: 20px;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+  max-width: min(380px, calc(100vw - 32px));
+}
+
+.cyber-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 16px;
+  background: rgba(8, 14, 28, 0.96);
+  border: 1px solid var(--cyan);
+  border-left: 4px solid var(--cyan);
+  color: #fff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  clip-path: var(--cut-sm);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(0, 240, 255, 0.25);
+  animation: toastSlideIn 0.22s ease;
+}
+
+.cyber-toast.toast-err {
+  border-color: var(--danger);
+  border-left-color: var(--danger);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6), 0 0 18px rgba(255, 51, 92, 0.3);
+}
+
+.cyber-toast.toast-leave {
+  opacity: 0;
+  transform: translateX(20px);
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
