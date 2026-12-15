@@ -12,11 +12,12 @@ import {
   timeTagHtml,
 } from './api.js';
 import { initAmbientSynth, initCyberParticles, notifyRouteForFx } from './modules/fx.js';
+import { initNeuralHomepage, refreshNeuralHomepage } from './modules/home/index.js';
 import { initTodayCockpit, loadTodayCockpit } from './modules/today.js';
 import { initCommandPalette } from './modules/cmdk.js';
 import { initTodos, loadTodos } from './modules/todos.js';
 import { initSparks, loadSparks } from './modules/sparks.js';
-import { initChat, loadChat } from './modules/chat.js';
+import { initChat, loadChat, queueChatSummonPrompt } from './modules/chat.js';
 import { enterRoomById, initTrpg, loadTrpgLobby } from './modules/trpg.js';
 
 let currentUser = null;
@@ -37,19 +38,7 @@ const SLIDE_DURATION_MS = 6000;
 
 const getUser = () => currentUser;
 
-/* ==================== 1. 实时 HUD 时钟 ==================== */
-function startHudClock() {
-  const tick = () => {
-    const now = new Date();
-    const pad = (n) => String(n).padStart(2, '0');
-    const el = $('#hudClock');
-    if (el) el.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  };
-  tick();
-  setInterval(tick, 10000);
-}
-
-/* ==================== 2. 精选照片轮播 + 灯箱（含计数/元数据/触屏滑动） ==================== */
+/* ==================== 1. 精选照片轮播 + 灯箱（含计数/元数据/触屏滑动） ==================== */
 function syncLightbox() {
   const s = slides[slideIndex];
   if (!s) return;
@@ -188,19 +177,21 @@ async function loadProfileAndStats(countVisit = false) {
   if (profile) {
     currentProfile = profile;
     document.title = profile.site_title;
-    $('#navSiteTitle').textContent = profile.site_title;
-    $('#profileName').textContent = profile.display_name;
-    $('#heroMiniName').textContent = profile.display_name;
-    $('#heroMiniTagline').textContent = profile.tagline;
-    $('#profileTagline').textContent = profile.tagline;
-    $('#profileBio').textContent = profile.bio;
-    const initial = (profile.display_name || 'N').slice(0, 1).toUpperCase();
-    $('#profileAvatar').textContent = initial;
-    $('#heroMiniAvatar').textContent = initial;
+    if ($('#navSiteTitle')) $('#navSiteTitle').textContent = profile.site_title;
+    // 若站长在控制台自定义了非默认模板代号，则同步覆盖主页 CharacterHUD，否则保留 homepageConfig.js 配置
+    if (profile.display_name && profile.display_name !== 'CYBER_HOST') {
+      if ($('#profileName')) $('#profileName').textContent = profile.display_name;
+      if ($('#profileTagline')) $('#profileTagline').textContent = profile.tagline;
+      if ($('#profileBio')) $('#profileBio').textContent = profile.bio;
+    }
+    if ($('#heroMiniName')) $('#heroMiniName').textContent = profile.display_name;
+    if ($('#heroMiniTagline')) $('#heroMiniTagline').textContent = profile.tagline;
+    const initial = (profile.display_name || 'L').slice(0, 1).toUpperCase();
+    if ($('#profileAvatar')) $('#profileAvatar').textContent = initial;
+    if ($('#heroMiniAvatar')) $('#heroMiniAvatar').textContent = initial;
     $('#footerCopy').textContent = `© ${new Date().getFullYear()} ${profile.display_name} · ${profile.site_title}`;
     renderLiveStatus(profile);
 
-    // 站长未修改模板信息友好提醒徽章（评审 3.1 #03）
     const isTemplate =
       profile.email === 'hello@example.com' ||
       profile.github_url === 'https://github.com' ||
@@ -216,7 +207,7 @@ async function loadProfileAndStats(countVisit = false) {
     if (profile.github_url && profile.github_url !== 'https://github.com') {
       pills.push(`<a class="badge badge-primary" href="${escapeHtml(profile.github_url)}" target="_blank" rel="noopener">↗ GITHUB / 主页</a>`);
     }
-    $('#profileMetaPills').innerHTML = pills.join('');
+    if ($('#profileMetaPills')) $('#profileMetaPills').innerHTML = pills.join('');
 
     $('#spTitle').value = profile.site_title || '';
     $('#spName').value = profile.display_name || '';
@@ -227,24 +218,14 @@ async function loadProfileAndStats(countVisit = false) {
     $('#spGithub').value = profile.github_url || '';
   }
 
-  // 生命力指标（评审 2.3：展示累计专注分钟、灵感沉淀、活跃战局、访问脉冲）
   if (stats) {
-    $('#statFocus').textContent = `${stats.focusMinutes ?? 0}m`;
-    $('#statSparks').textContent = stats.sparksCount ?? 0;
-    $('#statRooms').textContent = stats.roomsCount ?? 0;
-    $('#statVisits').textContent = stats.totalVisits ?? 0;
+    if ($('#statFocus')) $('#statFocus').textContent = `${stats.focusMinutes ?? 0}m`;
+    if ($('#statSparks')) $('#statSparks').textContent = stats.sparksCount ?? 0;
+    if ($('#statRooms')) $('#statRooms').textContent = stats.roomsCount ?? 0;
+    if ($('#statVisits')) $('#statVisits').textContent = stats.totalVisits ?? 0;
   }
 
-  // 登录后在首页传送门卡片显示实时个人摘要（评审 3.1 #03）
-  if (currentUser) {
-    try {
-      const [td, sp] = await Promise.all([api('/api/todos'), api('/api/sparks')]);
-      $('#portalSubTodos').textContent = `待推进 ${td.summary?.active ?? 0} 项 · 累计专注 ${td.summary?.focusMinutes ?? 0} 分钟`;
-      $('#portalSubSparks').textContent = `已沉淀 ${sp.stats?.total ?? 0} 条灵感 · ${sp.stats?.tagCount ?? 0} 个标签`;
-    } catch {
-      // ignore
-    }
-  }
+  await refreshNeuralHomepage(stats);
 }
 
 async function loadGuestbook() {
@@ -727,7 +708,7 @@ function bindGlobalEvents() {
       closeModal('authModal');
       syncAuthUI();
       showToast(`欢迎回来，${user.nickname}`, 'ok');
-      switchView(currentView === 'home' ? 'today' : currentView);
+      switchView(currentView);
     } catch (err) {
       setNotice('#loginNotice', err.message, 'err');
     }
@@ -750,8 +731,8 @@ function bindGlobalEvents() {
       setNotice('#registerNotice', '');
       closeModal('authModal');
       syncAuthUI();
-      showToast(`🎉 注册成功，欢迎进入今日驾驶舱！`, 'ok');
-      switchView('today');
+      showToast(`🎉 注册成功，神经节点已接入！`, 'ok');
+      switchView(currentView);
     } catch (err) {
       setNotice('#registerNotice', err.message, 'err');
     }
@@ -988,8 +969,19 @@ function bindGlobalEvents() {
 
 /* ==================== 7. 启动入口 ==================== */
 async function bootstrap() {
-  startHudClock();
   initCyberParticles();
+  initNeuralHomepage({
+    getUser,
+    onNavigate: (view) => switchView(view),
+    onSummonChat: (promptText) => {
+      queueChatSummonPrompt(promptText);
+      const url = new URL(window.location.href);
+      url.searchParams.set('chatPrompt', promptText);
+      url.hash = '#chat';
+      history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+      switchView('chat');
+    },
+  });
   initAmbientSynth();
   bindGlobalEvents();
 
@@ -1023,10 +1015,8 @@ async function bootstrap() {
   const hashView = window.location.hash.replace('#', '');
   if (hashView) {
     switchView(hashView);
-  } else if (currentUser) {
-    // 评审 2.3 & 4.2.1：登录用户默认进入「今日驾驶舱」
-    switchView('today');
   } else {
+    // 默认落地展示重构升级后的【个人主页 · 赛博神经中控台】
     switchView('home');
   }
 }

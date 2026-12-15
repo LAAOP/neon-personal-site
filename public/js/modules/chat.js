@@ -7,6 +7,15 @@ let activeSessionId = null;
 let cachedMessages = [];
 let streamAbortCtrl = null;
 let initialized = false;
+let externalSendHandler = null;
+
+const PENDING_CHAT_KEY = 'neon_pending_chat_prompt';
+
+export function queueChatSummonPrompt(promptText) {
+  const q = String(promptText || '').trim();
+  if (!q) return;
+  sessionStorage.setItem(PENDING_CHAT_KEY, q);
+}
 
 const SLASH_COMMANDS = [
   { cmd: '/todo ', desc: '快速添加日常待办（支持 #分类 !高 明天）' },
@@ -218,10 +227,28 @@ export async function loadChat(user) {
   const gate = $('#chatGate');
   const app = $('#chatApp');
   const tools = $('#chatHeaderTools');
+  const pendingFromUrl = new URLSearchParams(window.location.search).get('chatPrompt');
+  if (pendingFromUrl) {
+    sessionStorage.setItem(PENDING_CHAT_KEY, pendingFromUrl);
+  }
+  const pendingPrompt = sessionStorage.getItem(PENDING_CHAT_KEY) || '';
+
   if (!user) {
     gate.style.display = 'block';
     app.style.display = 'none';
     if (tools) tools.style.display = 'none';
+    let hintEl = gate.querySelector('.summon-carry-hint');
+    if (pendingPrompt) {
+      if (!hintEl) {
+        hintEl = document.createElement('div');
+        hintEl.className = 'badge badge-primary summon-carry-hint';
+        hintEl.style.marginBottom = '14px';
+        gate.prepend(hintEl);
+      }
+      hintEl.textContent = `⚡ 已携带召唤指令：「${pendingPrompt.slice(0, 60)}」— 登录后自动接入`;
+    } else if (hintEl) {
+      hintEl.remove();
+    }
     return;
   }
   gate.style.display = 'none';
@@ -241,6 +268,18 @@ export async function loadChat(user) {
     await openSession(activeSessionId);
   } else {
     renderEngineBadge();
+  }
+
+  if (pendingPrompt) {
+    sessionStorage.removeItem(PENDING_CHAT_KEY);
+    const inp = $('#chatInput');
+    if (inp) {
+      inp.value = pendingPrompt;
+      inp.focus();
+    }
+    if (externalSendHandler && activeSessionId && !streamAbortCtrl) {
+      externalSendHandler(pendingPrompt, false);
+    }
   }
 }
 
@@ -490,6 +529,7 @@ export function initChat(getUser, onJumpTrpg) {
       inputEl.focus();
     }
   };
+  externalSendHandler = sendMessage;
 
   // 消息内交互：示例提问、复制、重新生成、编辑重发、存为灵感、跳转房间
   $('#chatMessages').addEventListener('click', async (e) => {
