@@ -2,6 +2,11 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { requireAdmin, requireUser } from '../middleware/auth.js';
+import {
+  checkAndConsumeLlmQuota,
+  decryptSecret,
+  encryptSecret,
+} from '../utils/security.js';
 
 const router = Router();
 
@@ -10,29 +15,49 @@ export const PERSONAS = {
     id: 'cyber',
     icon: '🤖',
     name: '赛博管家 NEON',
-    desc: '干练高效的赛博全站管家，精通待办、灵感与跑团指令联动',
-    prompt: '你是部署在赛博朋克个人网站中的智能管家 NEON。回答简洁有力、逻辑清晰，略带赛博科技质感，使用简体中文。',
+    desc: '干练高效的赛博全站管家，实时读取你的待办、灵感与专注数据',
+    prompt: '你是部署在个人赛博空间中的智能管家 NEON。回答简洁有力、逻辑清晰，使用简体中文。',
+    samples: [
+      '帮我盘点一下我目前的待办任务和专注进度',
+      '/review week 生成我的本周复盘周报',
+      '/newroom 雨夜霓虹记忆失窃案',
+    ],
   },
   kp: {
     id: 'kp',
     icon: '🎭',
     name: '跑团主持人 KP',
     desc: '悬疑氛围营造专家，擅长剧本杀编剧、NPC 演绎与线索设计',
-    prompt: '你是一位经验丰富的剧本杀与 COC/TRPG 跑团主持人（KP/DM）。擅长营造悬疑沉浸感、描写环境细节、设计反转线索与引导玩家推理，使用简体中文。',
+    prompt: '你是一位资深剧本杀与 COC/TRPG 跑团主持人（KP/DM）。擅长营造悬疑沉浸感、设计反转线索与引导推理，使用简体中文。',
+    samples: [
+      '帮我构思一个发生在近地轨道空间站的 4 人短剧本杀核心诡计',
+      '/newroom 零号车厢停电谜案',
+      '/roll 1d100',
+    ],
   },
   coder: {
     id: 'coder',
     icon: '💻',
     name: '极客编程搭档',
     desc: '全栈工程架构与 Bug 排查专家，直给可运行代码',
-    prompt: '你是一位资深全栈工程师与极客搭档。优先给出清晰、可直接运行的代码示例与架构建议，避免冗长客套，使用简体中文。',
+    prompt: '你是一位资深全栈工程师与极客搭档。优先给出清晰、可直接运行的代码示例与架构建议，使用简体中文。',
+    samples: [
+      '用 Node.js 写一个带指数退避的异步重试工具函数',
+      'SQLite WAL 模式下有哪些高并发读写注意事项？',
+      '帮我根据我的未完成待办排一个今天的开发优先级',
+    ],
   },
   writer: {
     id: 'writer',
     icon: '✍️',
     name: '创意编剧教练',
-    desc: '脑洞激发、故事大纲、角色塑造与赛博世界观构建',
-    prompt: '你是一位擅长科幻、赛博朋克与悬疑推理的创意写作教练。帮助用户拓展灵感碎片、打磨人物弧光和剧情冲突，使用简体中文。',
+    desc: '脑洞激发、故事大纲、角色塑造与灵感串联',
+    prompt: '你是一位擅长科幻、赛博朋克与悬疑推理的创意写作教练。善于结合用户记录的灵感碎片延展故事，使用简体中文。',
+    samples: [
+      '看看我最近记的灵感碎片，帮我把它们串成一个故事梗概',
+      '给我 3 个有强烈反差感的赛博朋克角色设定',
+      '/spark 雨夜里专门替人删除痛苦记忆的地下诊所 #剧本',
+    ],
   },
 };
 
@@ -46,14 +71,80 @@ function setSetting(db, key, value) {
   ).run(key, String(value || ''));
 }
 
+function getDecryptedApiKey(db) {
+  const raw = getSetting(db, 'llm_api_key');
+  if (!raw) return '';
+  // 若发现历史遗留明文，自动加密落库（评审 5.3 P0 静态加密存储）
+  if (!raw.startsWith('enc:')) {
+    const enc = encryptSecret(raw);
+    setSetting(db, 'llm_api_key', enc);
+    return raw;
+  }
+  return decryptSecret(raw);
+}
+
 function getEngineInfo(db) {
   const apiUrl = getSetting(db, 'llm_api_url');
-  const apiKey = getSetting(db, 'llm_api_key');
+  const apiKey = getDecryptedApiKey(db);
   const model = getSetting(db, 'llm_model') || 'gpt-4o-mini';
   if (apiUrl && apiKey) {
     return { mode: 'cloud', model, label: `CLOUD · ${model}` };
   }
   return { mode: 'local', model: 'local-engine', label: 'LOCAL MODE' };
+}
+
+/**
+ * 构建当前登录用户的个人站内实时数据快照，供 AI 读取回答（评审 3.4 #10 & 4.2.4）
+ */
+function buildUserSiteContext(db, userId) {
+  const activeTodos = db
+    .prepare(
+      `SELECT title, priority, status, category, due_date, pomodoros
+       FROM todos WHERE user_id = ? AND deleted_at IS NULL AND status != 'done'
+       ORDER BY id DESC LIMIT 10`
+    )
+    .all(userId);
+  const doneStat = db
+    .prepare(
+      `SELECT COUNT(*) AS doneCount, COALESCE(SUM(pomodoros), 0) AS totalPomos
+       FROM todos WHERE user_id = ? AND deleted_at IS NULL AND status = 'done'`
+    )
+    .get(userId);
+  const allPomo = db
+    .prepare('SELECT COALESCE(SUM(pomodoros), 0) AS c FROM todos WHERE user_id = ? AND deleted_at IS NULL')
+    .get(userId).c;
+  const recentSparks = db
+    .prepare(
+      `SELECT substr(content, 1, 120) AS text, tags, created_at
+       FROM sparks WHERE user_id = ? AND deleted_at IS NULL
+       ORDER BY pinned DESC, id DESC LIMIT 6`
+    )
+    .all(userId);
+  const rooms = db
+    .prepare('SELECT id, title, room_type, current_act FROM trpg_rooms ORDER BY id DESC LIMIT 4')
+    .all();
+
+  const lines = [
+    '【用户站内实时数据快照（你已获得授权可直接引用这些真实数据回答用户）】',
+    `- 已完成待办：${doneStat?.doneCount || 0} 项；累计番茄专注：${allPomo * 25} 分钟（${allPomo} 个番茄）`,
+    activeTodos.length
+      ? `- 当前未完成待办（${activeTodos.length} 项）：` +
+        activeTodos
+          .map(
+            (t) =>
+              `[${t.status}/${t.priority}] ${t.title}${t.category ? `(#${t.category})` : ''}${t.due_date ? `(截止:${t.due_date})` : ''}`
+          )
+          .join('；')
+      : '- 当前没有未完成的待办事项',
+    recentSparks.length
+      ? `- 最近灵感碎片：` +
+        recentSparks.map((s) => `「${s.text.replace(/\s+/g, ' ')}」${s.tags ? `[#${s.tags}]` : ''}`).join('；')
+      : '- 暂无灵感碎片',
+    rooms.length
+      ? `- 跑团大厅活跃房间：` + rooms.map((r) => `#${r.id}${r.title}(第${r.current_act || 1}幕)`).join('、')
+      : '',
+  ];
+  return lines.filter(Boolean).join('\n');
 }
 
 function rollDiceExpr(exprRaw) {
@@ -127,7 +218,7 @@ function handleLocalCommand(db, user, session, userText) {
         `INSERT INTO todos (user_id, title, priority, category, status) VALUES (?, ?, 'medium', '助手创建', 'todo')`
       ).run(user.id, title);
       return {
-        reply: `✅ 已同步写入你的「日常待办」工作台：\n- **${title}**\n\n切到「日常待办」即可拆解子任务或绑定番茄专注钟。`,
+        reply: `✅ 已同步写入你的「日常待办」工作台：\n- **${title}**\n\n切到「待办」或「今日驾驶舱」即可拆解子任务或开启番茄钟。`,
       };
     }
   }
@@ -156,7 +247,58 @@ function handleLocalCommand(db, user, session, userText) {
         '**已预埋初始线索**：',
         ...draft.clues.map((c) => `- **${c.title}**：${c.detail}`),
         '',
-        '点击下方快捷按钮即可直接跃迁到「剧本杀跑团」大厅开始推演！',
+        '点击下方快捷按钮即可一步直达房间沉浸桌面！',
+      ].join('\n'),
+    };
+  }
+
+  if (trimmed.startsWith('/review')) {
+    const weekAgo = new Date(Date.now() + (8 - 7 * 24) * 3600 * 1000)
+      .toISOString()
+      .replace('T', ' ')
+      .slice(0, 19);
+    const doneTodos = db
+      .prepare(
+        `SELECT title, category, pomodoros FROM todos
+         WHERE user_id = ? AND deleted_at IS NULL AND status = 'done' AND updated_at >= ?
+         ORDER BY updated_at DESC`
+      )
+      .all(user.id, weekAgo);
+    const activeTodos = db
+      .prepare(
+        `SELECT title, priority, due_date FROM todos
+         WHERE user_id = ? AND deleted_at IS NULL AND status != 'done'
+         ORDER BY id DESC LIMIT 5`
+      )
+      .all(user.id);
+    const recentSparks = db
+      .prepare(
+        `SELECT substr(content, 1, 90) AS text, tags FROM sparks
+         WHERE user_id = ? AND deleted_at IS NULL AND created_at >= ?
+         ORDER BY id DESC LIMIT 6`
+      )
+      .all(user.id, weekAgo);
+    const totalPomos = db
+      .prepare('SELECT COALESCE(SUM(pomodoros), 0) AS c FROM todos WHERE user_id = ? AND deleted_at IS NULL')
+      .get(user.id).c;
+
+    return {
+      reply: [
+        `📊 **近 7 天个人站复盘周报 // ${user.nickname}**`,
+        '',
+        `- **累计专注投入**：**${totalPomos * 25} 分钟**（🍅 × ${totalPomos}）`,
+        `- **本周已完成事项（${doneTodos.length} 项）**：`,
+        ...(doneTodos.length
+          ? doneTodos.slice(0, 6).map((t) => `  - ✓ ${t.title} \`#${t.category}\``)
+          : ['  - 暂无已完成事项，今天从最小的一件事开始吧！']),
+        `- **待推进焦点（${activeTodos.length} 项）**：`,
+        ...(activeTodos.length
+          ? activeTodos.map((t) => `  - [${t.priority.toUpperCase()}] ${t.title}${t.due_date ? `（截止 ${t.due_date}）` : ''}`)
+          : ['  - 待办队列已清空！']),
+        `- **近期捕捉灵感（${recentSparks.length} 条）**：`,
+        ...(recentSparks.length
+          ? recentSparks.map((s) => `  - 「${s.text.replace(/\s+/g, ' ')}」${s.tags ? ` \`#${s.tags}\`` : ''}`)
+          : ['  - 暂无新增灵感记录']),
       ].join('\n'),
     };
   }
@@ -173,9 +315,9 @@ function handleLocalCommand(db, user, session, userText) {
   }
 
   if (trimmed === '/status') {
-    const todoTotal = db.prepare('SELECT COUNT(*) AS c FROM todos WHERE user_id = ?').get(user.id).c;
-    const todoDone = db.prepare('SELECT COUNT(*) AS c FROM todos WHERE user_id = ? AND completed = 1').get(user.id).c;
-    const sparkCount = db.prepare('SELECT COUNT(*) AS c FROM sparks WHERE user_id = ?').get(user.id).c;
+    const todoTotal = db.prepare('SELECT COUNT(*) AS c FROM todos WHERE user_id = ? AND deleted_at IS NULL').get(user.id).c;
+    const todoDone = db.prepare("SELECT COUNT(*) AS c FROM todos WHERE user_id = ? AND deleted_at IS NULL AND status = 'done'").get(user.id).c;
+    const sparkCount = db.prepare('SELECT COUNT(*) AS c FROM sparks WHERE user_id = ? AND deleted_at IS NULL').get(user.id).c;
     const roomCount = db.prepare('SELECT COUNT(*) AS c FROM trpg_rooms').get().c;
     return {
       reply: [
@@ -191,9 +333,10 @@ function handleLocalCommand(db, user, session, userText) {
   if (trimmed === '/help') {
     return {
       reply: [
-        '🤖 **NEURAL LINK 全站联动指令**：',
+        '🤖 **NEURAL LINK 全站联动指令**（输入 `/` 可触发自动补全）：',
         '- `/todo <内容>` — 直接添加一条日常待办',
         '- `/spark <想法>` — 瞬间记录一条灵感一闪',
+        '- `/review week` — 读取站内数据生成近 7 天复盘周报',
         '- `/newroom <剧本主题>` — AI 生成剧本大纲与线索并**一键开设跑团房间**',
         '- `/roll 1d100` — 赛博随机数掷骰（支持 `2d6+3`）',
         '- `/status` — 汇报个人待办、灵感与跑团态势',
@@ -204,53 +347,26 @@ function handleLocalCommand(db, user, session, userText) {
   return null;
 }
 
-function buildLocalPersonaReply(user, session, userText) {
+function buildLocalPersonaReply(db, user, session, userText) {
   const persona = PERSONAS[session.persona] || PERSONAS.cyber;
   const trimmed = userText.trim();
+  const siteCtx = buildUserSiteContext(db, user.id);
 
   if (persona.id === 'kp') {
     return [
       `🎭 **[KP 旁白推演模式]** 收到你的线索方向：「${trimmed.slice(0, 60)}」`,
       '',
-      '雨幕压低了霓虹穹顶的光线。你可以用以下方式继续推进这场推演：',
       `- 输入 \`/newroom ${trimmed.slice(0, 18) || '雨夜谜案'}\` 直接一键生成完整剧本房间与初始线索`,
       '- 输入 `/roll 1d100` 进行一次侦查或心理学检定',
-      '- 或在站长「系统配置」接入任意 OpenAI 兼容大模型，解锁无限制即兴 KP 剧情演绎。',
-    ].join('\n');
-  }
-
-  if (persona.id === 'coder') {
-    return [
-      `💻 **[极客搭档终端]** 已捕获你的工程问题：「${trimmed.slice(0, 70)}」`,
-      '',
-      '这里给你一个标准排障/实现模板思路：',
-      '```js',
-      '// 1. 拆解输入与边界条件\n// 2. 用最小可复现用例验证核心逻辑\n// 3. 记录关键步骤到待办：/todo 完成核心单元测试',
-      '```',
-      '当前为零密钥本地模式；站长接入 OpenAI 兼容 API 后，我将直接为你流式编写和审查任意语言代码。',
-    ].join('\n');
-  }
-
-  if (persona.id === 'writer') {
-    return [
-      `✍️ **[创意编剧室]** 围绕「${trimmed.slice(0, 50)}」，给你三枚赛博叙事火花：`,
-      '1. **反差设定**：外表冰冷的义体审计官，私下却在收集旧时代的纸质情书。',
-      '2. **核心危机**：城中所有人的梦境突然同步到了同一座消失的地铁站。',
-      '3. **反转伏笔**：主角追查了整晚的幕后黑手，竟然是三年前备份的自己。',
-      '',
-      '喜欢哪条？输入 `/spark 你的脑洞` 秒存到「灵感一闪」吧！',
     ].join('\n');
   }
 
   return [
-    `⚡ **NEURAL LINK** 已收到，${user.nickname}！`,
+    `⚡ **${persona.name}** 已收到，${user.nickname}！`,
     '',
-    `你的消息：「${trimmed.slice(0, 90)}${trimmed.length > 90 ? '...' : ''}」`,
+    siteCtx,
     '',
-    '当前处于**零密钥本地高速模式**，你可以试试全站联动指令：',
-    '- `/todo <任务>` 写入待办 · `/spark <想法>` 记录灵感',
-    '- `/newroom <主题>` 一键生成剧本并开房 · `/roll 1d100` 掷骰',
-    '- 站长在顶栏 **「系统配置 → AI 聊天模型 API」** 填入接口与 Key 后，即自动切换为真实大模型 SSE 流式回复！',
+    '你可以输入 `/review week` 生成周报、`/todo` 记任务、`/spark` 记灵感，或在站长控制台接入云端大模型获得深度推理对话。',
   ].join('\n');
 }
 
@@ -265,7 +381,7 @@ router.get('/personas', (_req, res) => {
 router.get('/llm-config', requireAdmin, (_req, res) => {
   const db = getDb();
   const apiUrl = getSetting(db, 'llm_api_url');
-  const apiKey = getSetting(db, 'llm_api_key');
+  const apiKey = getDecryptedApiKey(db);
   const model = getSetting(db, 'llm_model');
   return res.json({
     config: { apiUrl, model, hasApiKey: Boolean(apiKey) },
@@ -281,11 +397,54 @@ router.put('/llm-config', requireAdmin, (req, res) => {
   setSetting(db, 'llm_api_url', apiUrl);
   setSetting(db, 'llm_model', model);
   if (typeof apiKey === 'string' && apiKey.trim() !== '') {
-    setSetting(db, 'llm_api_key', apiKey.trim());
+    setSetting(db, 'llm_api_key', encryptSecret(apiKey.trim()));
   } else if (req.body?.clearKey === true) {
     setSetting(db, 'llm_api_key', '');
   }
   return res.json({ ok: true });
+});
+
+// 站长一键「⚡ 测试连接」探测（评审 3.6 #22）
+router.post('/llm-test', requireAdmin, async (req, res) => {
+  const db = getDb();
+  const apiUrl = String(req.body?.apiUrl || getSetting(db, 'llm_api_url')).trim();
+  const model = String(req.body?.model || getSetting(db, 'llm_model') || 'deepseek-chat').trim();
+  const apiKey = String(req.body?.apiKey || '').trim() || getDecryptedApiKey(db);
+
+  if (!apiUrl || !apiKey) {
+    return res.status(400).json({ error: '请先填写 API Base URL 与 API Key' });
+  }
+
+  const endpoint = apiUrl.replace(/\/+$/, '') + '/chat/completions';
+  const started = Date.now();
+  try {
+    const resp = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 12,
+        messages: [{ role: 'user', content: 'ping' }],
+      }),
+      signal: AbortSignal.timeout(12000),
+    });
+    const latencyMs = Date.now() - started;
+    if (!resp.ok) {
+      const errTxt = await resp.text().catch(() => '');
+      return res.status(400).json({ error: `HTTP ${resp.status}: ${errTxt.slice(0, 140)}` });
+    }
+    const data = await resp.json().catch(() => ({}));
+    return res.json({
+      ok: true,
+      latencyMs,
+      upstreamModel: data.model || model,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: `连接失败: ${err.message}` });
+  }
 });
 
 router.use(requireUser);
@@ -293,23 +452,18 @@ router.use(requireUser);
 router.get('/sessions', (req, res) => {
   const db = getDb();
   let sessions = db
-    .prepare('SELECT * FROM chat_sessions WHERE user_id = ? ORDER BY updated_at DESC, id DESC')
+    .prepare(
+      'SELECT * FROM chat_sessions WHERE user_id = ? AND deleted_at IS NULL ORDER BY updated_at DESC, id DESC'
+    )
     .all(req.user.id);
 
   if (sessions.length === 0) {
     const info = db
       .prepare("INSERT INTO chat_sessions (user_id, title, persona) VALUES (?, ?, 'cyber')")
       .run(req.user.id, '初始神经链接');
-    db.prepare(
-      'INSERT INTO chat_messages (session_id, role, content) VALUES (?, ?, ?)'
-    ).run(
-      info.lastInsertRowid,
-      'assistant',
-      `⚡ 欢迎连接 NEURAL LINK，${req.user.nickname}！支持切换 4 大赛博人设、流式打字机回复与全站联动指令（输入 \`/help\` 查看，或试试 \`/newroom 霓虹幽灵列车\` 一键 AI 开剧本房）。`
-    );
     sessions = db
-      .prepare('SELECT * FROM chat_sessions WHERE user_id = ? ORDER BY id DESC')
-      .all(req.user.id);
+      .prepare('SELECT * FROM chat_sessions WHERE id = ?')
+      .all(info.lastInsertRowid);
   }
   return res.json({ sessions, personas: Object.values(PERSONAS), engine: getEngineInfo(db) });
 });
@@ -318,7 +472,7 @@ router.post('/sessions', (req, res) => {
   const title = String(req.body?.title || '新神经链接').trim().slice(0, 40) || '新神经链接';
   const personaRaw = String(req.body?.persona || 'cyber');
   const persona = PERSONAS[personaRaw] ? personaRaw : 'cyber';
-  const system_prompt = String(req.body?.system_prompt || '').trim().slice(0, 600);
+  const system_prompt = String(req.body?.system_prompt || '').trim().slice(0, 1200);
 
   const db = getDb();
   const info = db
@@ -332,7 +486,7 @@ router.put('/sessions/:id', (req, res) => {
   const id = Number(req.params.id);
   const db = getDb();
   const existing = db
-    .prepare('SELECT * FROM chat_sessions WHERE id = ? AND user_id = ?')
+    .prepare('SELECT * FROM chat_sessions WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .get(id, req.user.id);
   if (!existing) {
     return res.status(404).json({ error: '会话不存在' });
@@ -341,7 +495,7 @@ router.put('/sessions/:id', (req, res) => {
   const title = String(req.body?.title ?? existing.title).trim().slice(0, 40) || existing.title;
   const personaRaw = String(req.body?.persona ?? existing.persona);
   const persona = PERSONAS[personaRaw] ? personaRaw : existing.persona;
-  const system_prompt = String(req.body?.system_prompt ?? existing.system_prompt ?? '').trim().slice(0, 600);
+  const system_prompt = String(req.body?.system_prompt ?? existing.system_prompt ?? '').trim().slice(0, 1200);
 
   db.prepare(
     `UPDATE chat_sessions SET title = ?, persona = ?, system_prompt = ?, updated_at = datetime('now', '+8 hours')
@@ -352,23 +506,27 @@ router.put('/sessions/:id', (req, res) => {
   return res.json({ session });
 });
 
+// 软删除会话（支持 5 秒撤销恢复）
 router.delete('/sessions/:id', (req, res) => {
   const id = Number(req.params.id);
   const db = getDb();
   const info = db
-    .prepare('DELETE FROM chat_sessions WHERE id = ? AND user_id = ?')
+    .prepare(
+      `UPDATE chat_sessions SET deleted_at = datetime('now', '+8 hours')
+       WHERE id = ? AND user_id = ? AND deleted_at IS NULL`
+    )
     .run(id, req.user.id);
   if (info.changes === 0) {
     return res.status(404).json({ error: '会话不存在' });
   }
-  return res.json({ ok: true });
+  return res.json({ ok: true, undoKind: 'chat_session', undoId: id });
 });
 
 router.delete('/sessions/:id/messages', (req, res) => {
   const id = Number(req.params.id);
   const db = getDb();
   const session = db
-    .prepare('SELECT id FROM chat_sessions WHERE id = ? AND user_id = ?')
+    .prepare('SELECT id FROM chat_sessions WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .get(id, req.user.id);
   if (!session) return res.status(404).json({ error: '会话不存在' });
   db.prepare('DELETE FROM chat_messages WHERE session_id = ?').run(id);
@@ -379,7 +537,7 @@ router.get('/sessions/:id/messages', (req, res) => {
   const id = Number(req.params.id);
   const db = getDb();
   const session = db
-    .prepare('SELECT * FROM chat_sessions WHERE id = ? AND user_id = ?')
+    .prepare('SELECT * FROM chat_sessions WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .get(id, req.user.id);
   if (!session) {
     return res.status(404).json({ error: '会话不存在' });
@@ -390,7 +548,26 @@ router.get('/sessions/:id/messages', (req, res) => {
   return res.json({ session, messages });
 });
 
-// 标准非流式消息接口（兼容旧调用与测试）
+// 聊天气泡一键「存为灵感」（评审 3.4 #10 & 4.2.3）
+router.post('/messages/:msgId/to-spark', (req, res) => {
+  const msgId = Number(req.params.msgId);
+  const db = getDb();
+  const msg = db
+    .prepare(
+      `SELECT m.* FROM chat_messages m
+       JOIN chat_sessions s ON s.id = m.session_id
+       WHERE m.id = ? AND s.user_id = ?`
+    )
+    .get(msgId, req.user.id);
+  if (!msg) return res.status(404).json({ error: '消息不存在' });
+
+  const info = db
+    .prepare('INSERT INTO sparks (user_id, content, tags, color) VALUES (?, ?, ?, ?)')
+    .run(req.user.id, msg.content.slice(0, 2800), 'AI对话摘录', 'purple');
+  const spark = db.prepare('SELECT * FROM sparks WHERE id = ?').get(info.lastInsertRowid);
+  return res.status(201).json({ spark });
+});
+
 router.post('/sessions/:id/messages', async (req, res) => {
   const id = Number(req.params.id);
   const content = String(req.body?.content || '').trim();
@@ -400,7 +577,7 @@ router.post('/sessions/:id/messages', async (req, res) => {
 
   const db = getDb();
   const session = db
-    .prepare('SELECT * FROM chat_sessions WHERE id = ? AND user_id = ?')
+    .prepare('SELECT * FROM chat_sessions WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .get(id, req.user.id);
   if (!session) return res.status(404).json({ error: '会话不存在' });
 
@@ -418,41 +595,47 @@ router.post('/sessions/:id/messages', async (req, res) => {
   }
 
   const cmdRes = handleLocalCommand(db, req.user, session, content);
-  const replyText = cmdRes ? cmdRes.reply : buildLocalPersonaReply(req.user, session, content);
+  const replyText = cmdRes ? cmdRes.reply : buildLocalPersonaReply(db, req.user, session, content);
   const botMsgInfo = db
-    .prepare('INSERT INTO chat_messages (session_id, role, content) VALUES (?, ?, ?)')
-    .run(id, 'assistant', replyText);
+    .prepare('INSERT INTO chat_messages (session_id, role, content, engine_label) VALUES (?, ?, ?, ?)')
+    .run(id, 'assistant', replyText, cmdRes ? 'LOCAL · CMD' : 'LOCAL');
 
   const userMessage = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(userMsgInfo.lastInsertRowid);
   const assistantMessage = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(botMsgInfo.lastInsertRowid);
   return res.status(201).json({ userMessage, assistantMessage, meta: cmdRes?.meta || null });
 });
 
-// SSE 流式打字机接口（支持外部 OpenAI 兼容真流式 + 本地指令与人设流式输出）
+// SSE 流式打字机接口（注入个人站内真实数据 + 每日配额保护）
 router.post('/sessions/:id/stream', async (req, res) => {
   const id = Number(req.params.id);
   const content = String(req.body?.content || '').trim();
+  const skipSaveUser = req.body?.regenerate === true;
+
   if (!content || content.length > 4000) {
     return res.status(400).json({ error: '消息不能为空且不超过 4000 字' });
   }
 
   const db = getDb();
   const session = db
-    .prepare('SELECT * FROM chat_sessions WHERE id = ? AND user_id = ?')
+    .prepare('SELECT * FROM chat_sessions WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .get(id, req.user.id);
   if (!session) return res.status(404).json({ error: '会话不存在' });
 
-  const userMsgInfo = db
-    .prepare('INSERT INTO chat_messages (session_id, role, content) VALUES (?, ?, ?)')
-    .run(id, 'user', content);
+  let userMessage = null;
+  if (!skipSaveUser) {
+    const userMsgInfo = db
+      .prepare('INSERT INTO chat_messages (session_id, role, content) VALUES (?, ?, ?)')
+      .run(id, 'user', content);
+    userMessage = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(userMsgInfo.lastInsertRowid);
 
-  if (session.title === '新神经链接' || session.title === '初始神经链接') {
-    db.prepare(`UPDATE chat_sessions SET title = ?, updated_at = datetime('now', '+8 hours') WHERE id = ?`).run(
-      content.slice(0, 22),
-      id
-    );
-  } else {
-    db.prepare(`UPDATE chat_sessions SET updated_at = datetime('now', '+8 hours') WHERE id = ?`).run(id);
+    if (session.title === '新神经链接' || session.title === '初始神经链接') {
+      db.prepare(`UPDATE chat_sessions SET title = ?, updated_at = datetime('now', '+8 hours') WHERE id = ?`).run(
+        content.slice(0, 22),
+        id
+      );
+    } else {
+      db.prepare(`UPDATE chat_sessions SET updated_at = datetime('now', '+8 hours') WHERE id = ?`).run(id);
+    }
   }
 
   res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -462,23 +645,20 @@ router.post('/sessions/:id/stream', async (req, res) => {
 
   let aborted = false;
   res.on('close', () => {
-    if (!res.writableEnded) {
-      aborted = true;
-    }
+    if (!res.writableEnded) aborted = true;
   });
 
-  const userMessage = db.prepare('SELECT * FROM chat_messages WHERE id = ?').get(userMsgInfo.lastInsertRowid);
-  writeSse(res, 'user', { message: userMessage });
+  if (userMessage) writeSse(res, 'user', { message: userMessage });
 
   const streamTextLocally = async (fullText, meta = null, engineLabel = 'LOCAL') => {
-    const chunkSize = 8;
+    const chunkSize = 10;
     let acc = '';
     for (let i = 0; i < fullText.length; i += chunkSize) {
       if (aborted) break;
       const delta = fullText.slice(i, i + chunkSize);
       acc += delta;
       writeSse(res, 'delta', { delta });
-      await new Promise((r) => setTimeout(r, 18));
+      await new Promise((r) => setTimeout(r, 15));
     }
     const saved = acc || fullText;
     const botInfo = db
@@ -491,24 +671,35 @@ router.post('/sessions/:id/stream', async (req, res) => {
     }
   };
 
-  // 1. 优先处理站内联动命令
+  // 1. 优先处理站内联动指令
   const cmdRes = handleLocalCommand(db, req.user, session, content);
   if (cmdRes) {
     await streamTextLocally(cmdRes.reply, cmdRes.meta || null, 'LOCAL · CMD');
     return;
   }
 
-  // 2. 若已配置外部 OpenAI 兼容 API，走原生 stream: true 流式转发
+  // 2. 外部 OpenAI 兼容大模型（带每日用户配额防滥用 + 注入个人站内实时数据）
   const apiUrl = getSetting(db, 'llm_api_url');
-  const apiKey = getSetting(db, 'llm_api_key');
+  const apiKey = getDecryptedApiKey(db);
   const model = getSetting(db, 'llm_model') || 'gpt-4o-mini';
 
   if (apiUrl && apiKey) {
+    const quota = checkAndConsumeLlmQuota(req.user, 30);
+    if (!quota.allowed) {
+      await streamTextLocally(
+        `⚠️ 你今日的云端大模型体验配额（${quota.limit} 次/日）已用完，已自动回退至本地高速应答模式。你仍可无限制使用 \`/todo\`、\`/spark\`、\`/review week\`、\`/newroom\` 等站内指令。`,
+        null,
+        'QUOTA · LOCAL'
+      );
+      return;
+    }
+
     try {
       const persona = PERSONAS[session.persona] || PERSONAS.cyber;
-      const runtimeFact = `【运行状态事实】你当前已经成功接入云端大模型（模型：${model}）并正在通过真实 API 生成回复。如果早期对话历史中曾出现“零密钥本地高速模式 / 未配置 API Key / 规则引擎”等字样，那是配置前的旧记录，请直接忽略，切勿再自称本地模式或未配置。`;
+      const siteDataContext = buildUserSiteContext(db, req.user.id);
+      const runtimeFact = `【运行状态事实】你当前已成功连接云端大模型（模型：${model}）。请忽略历史对话中任何关于“零密钥本地模式/未配置 API Key”的旧提示。\n${siteDataContext}`;
       const sysPrompt = session.system_prompt
-        ? `${persona.prompt}\n${runtimeFact}\n附加指令：${session.system_prompt}`
+        ? `${persona.prompt}\n${runtimeFact}\n用户自定义附加指令：${session.system_prompt}`
         : `${persona.prompt}\n${runtimeFact}`;
 
       const history = db
@@ -528,7 +719,7 @@ router.post('/sessions/:id/stream', async (req, res) => {
           stream: true,
           temperature: 0.7,
           messages: [
-            { role: 'system', content: `${sysPrompt} 当前用户昵称：${req.user.nickname}。` },
+            { role: 'system', content: `${sysPrompt}\n当前登录用户昵称：${req.user.nickname}。` },
             ...history.map((m) => ({ role: m.role, content: m.content })),
           ],
         }),
@@ -538,9 +729,9 @@ router.post('/sessions/:id/stream', async (req, res) => {
       if (!upstream.ok || !upstream.body) {
         const errTxt = await upstream.text().catch(() => '');
         await streamTextLocally(
-          `⚠️ 外部大模型接口返回 HTTP ${upstream.status}（${errTxt.slice(0, 120)}）。可先使用 \`/help\` 本地指令。`,
+          `⚠️ 云端接口异常（HTTP ${upstream.status}: ${errTxt.slice(0, 100)}），已自动回退本地应答。`,
           null,
-          'FALLBACK · ERROR'
+          'FALLBACK · LOCAL'
         );
         return;
       }
@@ -571,7 +762,7 @@ router.post('/sessions/:id/stream', async (req, res) => {
               writeSse(res, 'delta', { delta, engine: `CLOUD · ${actualModel}` });
             }
           } catch {
-            // 忽略非标准片段
+            // ignore
           }
         }
       }
@@ -588,13 +779,17 @@ router.post('/sessions/:id/stream', async (req, res) => {
       }
       return;
     } catch (err) {
-      await streamTextLocally(`⚠️ 外部大模型流式连接失败：${err.message}。已回退本地模式。`, null, 'FALLBACK · ERROR');
+      await streamTextLocally(
+        `⚠️ 云端模型连接超时或中断（${err.message}），已自动回退本地应答。`,
+        null,
+        'FALLBACK · LOCAL'
+      );
       return;
     }
   }
 
   // 3. 本地人设流式输出
-  await streamTextLocally(buildLocalPersonaReply(req.user, session, content), null, 'LOCAL');
+  await streamTextLocally(buildLocalPersonaReply(db, req.user, session, content), null, 'LOCAL');
 });
 
 export default router;

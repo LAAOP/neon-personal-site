@@ -284,7 +284,62 @@ export function initDatabase() {
       UNIQUE(poll_id, user_id),
       FOREIGN KEY (poll_id) REFERENCES trpg_polls(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS guestbook_likes (
+      guestbook_id INTEGER NOT NULL,
+      fingerprint TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      PRIMARY KEY (guestbook_id, fingerprint),
+      FOREIGN KEY (guestbook_id) REFERENCES guestbook(id) ON DELETE CASCADE
+    );
   `);
+
+  // Sprint 6-8: 安全令牌版本、软删除、双向链接、留言回复、跑团技能与按幕解锁线索
+  const userCols = db.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
+  if (!userCols.includes('token_version')) {
+    db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1;');
+    db.exec('ALTER TABLE users ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0;');
+  }
+
+  const gbColsLatest = db.prepare('PRAGMA table_info(guestbook)').all().map((c) => c.name);
+  if (!gbColsLatest.includes('reply_text')) {
+    db.exec("ALTER TABLE guestbook ADD COLUMN reply_text TEXT NOT NULL DEFAULT '';");
+    db.exec("ALTER TABLE guestbook ADD COLUMN reply_at TEXT NOT NULL DEFAULT '';");
+    db.exec('ALTER TABLE guestbook ADD COLUMN deleted_at TEXT DEFAULT NULL;');
+  }
+
+  const todoColsLatest = db.prepare('PRAGMA table_info(todos)').all().map((c) => c.name);
+  if (!todoColsLatest.includes('source_spark_id')) {
+    db.exec('ALTER TABLE todos ADD COLUMN source_spark_id INTEGER DEFAULT NULL;');
+    db.exec('ALTER TABLE todos ADD COLUMN deleted_at TEXT DEFAULT NULL;');
+  }
+
+  const sparkColsLatest = db.prepare('PRAGMA table_info(sparks)').all().map((c) => c.name);
+  if (!sparkColsLatest.includes('linked_todo_id')) {
+    db.exec('ALTER TABLE sparks ADD COLUMN linked_todo_id INTEGER DEFAULT NULL;');
+    db.exec('ALTER TABLE sparks ADD COLUMN deleted_at TEXT DEFAULT NULL;');
+  }
+
+  const chatSessColsLatest = db.prepare('PRAGMA table_info(chat_sessions)').all().map((c) => c.name);
+  if (!chatSessColsLatest.includes('deleted_at')) {
+    db.exec('ALTER TABLE chat_sessions ADD COLUMN deleted_at TEXT DEFAULT NULL;');
+  }
+
+  const charCols = db.prepare('PRAGMA table_info(trpg_characters)').all().map((c) => c.name);
+  if (!charCols.includes('hp_max')) {
+    db.exec('ALTER TABLE trpg_characters ADD COLUMN hp_max INTEGER NOT NULL DEFAULT 100;');
+    db.exec('ALTER TABLE trpg_characters ADD COLUMN san_max INTEGER NOT NULL DEFAULT 80;');
+    db.exec(
+      `ALTER TABLE trpg_characters ADD COLUMN skills_json TEXT NOT NULL DEFAULT '{"侦查":65,"聆听":55,"说服":60,"潜行":50,"黑客":60}';`
+    );
+  }
+
+  const clueColsLatest = db.prepare('PRAGMA table_info(trpg_clues)').all().map((c) => c.name);
+  if (!clueColsLatest.includes('unlock_act')) {
+    db.exec('ALTER TABLE trpg_clues ADD COLUMN unlock_act INTEGER NOT NULL DEFAULT 1;');
+    db.exec("ALTER TABLE trpg_clues ADD COLUMN image_url TEXT NOT NULL DEFAULT '';");
+    db.exec('ALTER TABLE trpg_clues ADD COLUMN deleted_at TEXT DEFAULT NULL;');
+  }
 
   // 初始化站点统计
   db.prepare(

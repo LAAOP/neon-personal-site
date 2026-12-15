@@ -4,6 +4,7 @@ import express from 'express';
 import { config, ROOT_DIR } from './config.js';
 import { closeDb } from './db/index.js';
 import { initDatabase } from './db/init.js';
+import { scheduleDailyBackup } from './db/backup.js';
 import { attachUser } from './middleware/auth.js';
 import authRoutes from './routes/auth.js';
 import profileRoutes from './routes/profile.js';
@@ -16,6 +17,7 @@ import guestbookRoutes from './routes/guestbook.js';
 import healthRoutes from './routes/health.js';
 
 initDatabase();
+scheduleDailyBackup();
 
 const app = express();
 app.disable('x-powered-by');
@@ -24,17 +26,30 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '8mb' }));
 app.use(attachUser);
 
+// 安全响应头与 CSP（遵循评审 5.3 P0 & P2）
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+  );
   next();
 });
 
 // 托管用户上传图片目录
 const uploadsDir = path.join(ROOT_DIR, 'data', 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
-app.use('/uploads', express.static(uploadsDir, { maxAge: '7d' }));
+app.use(
+  '/uploads',
+  (_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    next();
+  },
+  express.static(uploadsDir, { maxAge: '7d' })
+);
 
 // API 路由
 app.use('/api', healthRoutes);

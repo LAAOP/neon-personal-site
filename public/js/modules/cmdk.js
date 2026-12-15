@@ -1,0 +1,224 @@
+import { $, api, closeModal, escapeHtml, openModal, parseQuickTodoInput, showToast } from '../api.js';
+
+let cmdItems = [];
+let activeIdx = 0;
+let initialized = false;
+
+export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptLogin) {
+  if (initialized) return;
+  initialized = true;
+
+  const input = $('#cmdkInput');
+  const listEl = $('#cmdkList');
+  if (!input || !listEl) return;
+
+  const buildBaseActions = (user) => {
+    const base = [
+      ...(user ? [{ icon: '🧭', title: '前往：今日驾驶舱', sub: '一屏查看今日待办、灵感与活跃战局', run: () => onSwitchView('today') }] : []),
+      { icon: '🏠', title: '前往：个人主页 / 精选画廊', sub: '公开名片、轮播大图与访客留言板', run: () => onSwitchView('home') },
+      { icon: '📋', title: '前往：日常待办工作台', sub: '智能清单、看板拖拽、子任务与番茄钟', run: () => onSwitchView('todos') },
+      { icon: '⚡', title: '前往：灵感一闪微笔记', sub: '标签树、12 周热力图与 Markdown 捕捉', run: () => onSwitchView('sparks') },
+      { icon: '🤖', title: '前往：AI 聊天助手', sub: '读取站内数据的云端大模型与多人设', run: () => onSwitchView('chat') },
+      { icon: '🎲', title: '前往：剧本杀 / 跑团大厅', sub: 'SSE 实时联机推演桌面与防作弊掷骰', run: () => onSwitchView('trpg') },
+    ];
+    return base;
+  };
+
+  const renderList = () => {
+    if (!cmdItems.length) {
+      listEl.innerHTML = '<div class="empty-hint">未找到匹配项。可直接输入 `/todo 任务`、`/spark 想法` 或 `/newroom 剧本名` 回车执行。</div>';
+      return;
+    }
+    activeIdx = Math.min(Math.max(activeIdx, 0), cmdItems.length - 1);
+    listEl.innerHTML = cmdItems
+      .map(
+        (it, i) => `
+        <button type="button" class="cmdk-item ${i === activeIdx ? 'active' : ''}" data-cmdk-idx="${i}">
+          <span class="cmdk-icon">${it.icon}</span>
+          <span class="cmdk-main">
+            <strong>${escapeHtml(it.title)}</strong>
+            <small>${escapeHtml(it.sub || '')}</small>
+          </span>
+        </button>
+      `
+      )
+      .join('');
+  };
+
+  const updateCandidates = async () => {
+    const q = input.value.trim();
+    const user = getUser();
+
+    if (q.startsWith('/todo ')) {
+      const parsed = parseQuickTodoInput(q.slice(6));
+      cmdItems = [
+        {
+          icon: '➕',
+          title: `新建待办：${parsed.title}`,
+          sub: `分类 #${parsed.category} · 优先级 ${parsed.priority.toUpperCase()}${parsed.due_date ? ` · 截止 ${parsed.due_date}` : ''}`,
+          run: async () => {
+            if (!user) return onPromptLogin();
+            await api('/api/todos', { method: 'POST', body: JSON.stringify(parsed) });
+            showToast('✅ 待办已创建', 'ok', { label: '查看 →', onClick: () => onSwitchView('todos') });
+          },
+        },
+      ];
+      activeIdx = 0;
+      renderList();
+      return;
+    }
+
+    if (q.startsWith('/spark ')) {
+      const content = q.slice(7).trim();
+      cmdItems = [
+        {
+          icon: '⚡',
+          title: `记录灵感：${content.slice(0, 48)}`,
+          sub: '立即存入灵感一闪（自动提取 #标签）',
+          run: async () => {
+            if (!user) return onPromptLogin();
+            await api('/api/sparks', { method: 'POST', body: JSON.stringify({ content, color: 'cyan' }) });
+            showToast('⚡ 灵感已归档', 'ok', { label: '查看 →', onClick: () => onSwitchView('sparks') });
+          },
+        },
+      ];
+      activeIdx = 0;
+      renderList();
+      return;
+    }
+
+    if (q.startsWith('/newroom')) {
+      const theme = q.slice(8).trim() || '雨夜赛博谜案';
+      cmdItems = [
+        {
+          icon: '🎭',
+          title: `AI 速开剧本房：《${theme}》`,
+          sub: '自动生成背景、KP 开场白与初始线索并直接进入桌面',
+          run: async () => {
+            if (!user) return onPromptLogin();
+            const { sessions } = await api('/api/chat/sessions');
+            const sid = sessions[0]?.id;
+            const res = await api(`/api/chat/sessions/${sid}/messages`, {
+              method: 'POST',
+              body: JSON.stringify({ content: `/newroom ${theme}` }),
+            });
+            if (res.meta?.createdRoomId) {
+              onEnterRoom(res.meta.createdRoomId);
+            } else {
+              onSwitchView('trpg');
+            }
+          },
+        },
+      ];
+      activeIdx = 0;
+      renderList();
+      return;
+    }
+
+    const lower = q.toLowerCase();
+    let pool = buildBaseActions(user);
+
+    if (q.length >= 1) {
+      try {
+        const { rooms } = await api('/api/trpg/rooms');
+        for (const r of (rooms || []).slice(0, 6)) {
+          pool.push({
+            icon: '🎭',
+            title: `进入房间：${r.title}`,
+            sub: `${r.room_type} · 第 ${r.current_act || 1} 幕`,
+            run: () => onEnterRoom(r.id),
+          });
+        }
+        if (user) {
+          const [{ todos }, { sparks }] = await Promise.all([
+            api(`/api/todos?q=${encodeURIComponent(q)}`),
+            api(`/api/sparks?q=${encodeURIComponent(q)}`),
+          ]);
+          for (const t of (todos || []).slice(0, 4)) {
+            pool.push({
+              icon: '☑',
+              title: `待办：${t.title}`,
+              sub: `#${t.category} · ${t.status.toUpperCase()}`,
+              run: () => onSwitchView('todos'),
+            });
+          }
+          for (const s of (sparks || []).slice(0, 4)) {
+            pool.push({
+              icon: '💡',
+              title: `灵感：${s.content.slice(0, 50)}`,
+              sub: s.tags ? `#${s.tags}` : '灵感碎片',
+              run: () => onSwitchView('sparks'),
+            });
+          }
+        }
+      } catch {
+        // ignore transient search errors
+      }
+    }
+
+    cmdItems = lower
+      ? pool.filter(
+          (it) =>
+            it.title.toLowerCase().includes(lower) ||
+            String(it.sub || '').toLowerCase().includes(lower)
+        )
+      : pool;
+    activeIdx = 0;
+    renderList();
+  };
+
+  const openPalette = () => {
+    openModal('cmdkModal');
+    input.value = '';
+    updateCandidates();
+    setTimeout(() => input.focus(), 30);
+  };
+
+  $('#openCmdkBtn')?.addEventListener('click', openPalette);
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if ($('#cmdkModal')?.classList.contains('open')) {
+        closeModal('cmdkModal');
+      } else {
+        openPalette();
+      }
+      return;
+    }
+
+    if (!$('#cmdkModal')?.classList.contains('open')) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      activeIdx = (activeIdx + 1) % Math.max(cmdItems.length, 1);
+      renderList();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      activeIdx = (activeIdx - 1 + Math.max(cmdItems.length, 1)) % Math.max(cmdItems.length, 1);
+      renderList();
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = cmdItems[activeIdx];
+      if (chosen) {
+        closeModal('cmdkModal');
+        Promise.resolve(chosen.run()).catch((err) => showToast(err.message, 'err'));
+      }
+    }
+  });
+
+  let timer = null;
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(updateCandidates, 120);
+  });
+
+  listEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-cmdk-idx]');
+    if (!btn) return;
+    const chosen = cmdItems[Number(btn.dataset.cmdkIdx)];
+    if (chosen) {
+      closeModal('cmdkModal');
+      Promise.resolve(chosen.run()).catch((err) => showToast(err.message, 'err'));
+    }
+  });
+}

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { hashPassword, verifyPassword } from '../db/init.js';
@@ -8,9 +9,14 @@ import {
   requireUser,
   setSessionCookie,
 } from '../middleware/auth.js';
+import {
+  checkLoginRateLimit,
+  clearLoginFailures,
+  recordLoginFailure,
+} from '../utils/security.js';
 
 const router = Router();
-const ALLOWED_COLORS = ['#00f0ff', '#ff007f', '#fcee0a', '#a855f7', '#22c55e', '#fb923c'];
+const ALLOWED_COLORS = ['#00f0ff', '#ff2a6d', '#fcee0a', '#b26bff', '#00ff9d', '#fb923c', '#ff007f', '#a855f7', '#22c55e'];
 
 router.get('/me', (req, res) => {
   if (!req.user) {
@@ -20,6 +26,9 @@ router.get('/me', (req, res) => {
 });
 
 router.post('/register', (req, res) => {
+  if (req.body?.website) {
+    return res.status(400).json({ error: '请求异常' });
+  }
   const username = String(req.body?.username || '').trim().toLowerCase();
   const nickname = String(req.body?.nickname || '').trim() || username;
   const password = String(req.body?.password || '');
@@ -40,16 +49,16 @@ router.post('/register', (req, res) => {
     return res.status(409).json({ error: '该用户名已被注册' });
   }
 
-  const color = ALLOWED_COLORS[Math.floor(Math.random() * ALLOWED_COLORS.length)];
+  const color = ALLOWED_COLORS[Math.floor(Math.random() * 5)];
   const info = db
     .prepare(
-      `INSERT INTO users (username, nickname, password_hash, role, bio, avatar_color)
-       VALUES (?, ?, ?, 'user', ?, ?)`
+      `INSERT INTO users (username, nickname, password_hash, role, bio, avatar_color, token_version, is_guest)
+       VALUES (?, ?, ?, 'user', ?, ?, 1, 0)`
     )
     .run(username, nickname, hashPassword(password), '新接入的赛博旅人', color);
 
   const user = db
-    .prepare('SELECT id, username, nickname, role, bio, avatar_color, created_at FROM users WHERE id = ?')
+    .prepare('SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, created_at FROM users WHERE id = ?')
     .get(info.lastInsertRowid);
 
   const token = createSessionToken(user);
@@ -57,9 +66,42 @@ router.post('/register', (req, res) => {
   return res.status(201).json({ authenticated: true, user });
 });
 
+// 跑团邀请免注册快速游客通行证
+router.post('/guest', (req, res) => {
+  const nickname = String(req.body?.nickname || '').trim().slice(0, 20);
+  if (!nickname) {
+    return res.status(400).json({ error: '请输入你的临时访客昵称' });
+  }
+  const suffix = crypto.randomBytes(3).toString('hex');
+  const username = `guest_${suffix}`;
+  const randomPwd = crypto.randomBytes(12).toString('hex');
+
+  const db = getDb();
+  const info = db
+    .prepare(
+      `INSERT INTO users (username, nickname, password_hash, role, bio, avatar_color, token_version, is_guest)
+       VALUES (?, ?, ?, 'user', '受邀跑团访客', '#b26bff', 1, 1)`
+    )
+    .run(username, nickname, hashPassword(randomPwd));
+
+  const user = db
+    .prepare('SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, created_at FROM users WHERE id = ?')
+    .get(info.lastInsertRowid);
+
+  setSessionCookie(res, createSessionToken(user));
+  return res.status(201).json({ authenticated: true, user });
+});
+
 router.post('/login', (req, res) => {
   const username = String(req.body?.username || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const rateKey = `${ip}:${username}`;
+
+  const limit = checkLoginRateLimit(rateKey);
+  if (!limit.allowed) {
+    return res.status(429).json({ error: `登录尝试过于频繁，请 ${limit.waitSec} 秒后再试` });
+  }
 
   if (!username || !password) {
     return res.status(400).json({ error: '请输入用户名和密码' });
@@ -71,8 +113,11 @@ router.post('/login', (req, res) => {
     .get(username);
 
   if (!user || !verifyPassword(password, user.password_hash)) {
+    recordLoginFailure(rateKey);
     return res.status(401).json({ error: '用户名或密码错误' });
   }
+
+  clearLoginFailures(rateKey);
 
   const safeUser = {
     id: user.id,
@@ -81,11 +126,12 @@ router.post('/login', (req, res) => {
     role: user.role,
     bio: user.bio,
     avatar_color: user.avatar_color,
+    token_version: user.token_version || 1,
+    is_guest: user.is_guest || 0,
     created_at: user.created_at,
   };
 
-  const token = createSessionToken(safeUser);
-  setSessionCookie(res, token);
+  setSessionCookie(res, createSessionToken(safeUser));
   return res.json({ authenticated: true, user: safeUser });
 });
 
@@ -112,7 +158,7 @@ router.put('/me', requireUser, (req, res) => {
     req.user.id
   );
   const user = db
-    .prepare('SELECT id, username, nickname, role, bio, avatar_color, created_at FROM users WHERE id = ?')
+    .prepare('SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, created_at FROM users WHERE id = ?')
     .get(req.user.id);
   return res.json({ user });
 });
@@ -120,28 +166,61 @@ router.put('/me', requireUser, (req, res) => {
 router.post('/password', requireUser, (req, res) => {
   const currentPassword = String(req.body?.currentPassword || '');
   const newPassword = String(req.body?.newPassword || '');
+  const confirmPassword = req.body?.confirmPassword;
 
   if (newPassword.length < 6) {
     return res.status(400).json({ error: '新密码长度至少需要 6 位' });
   }
+  if (confirmPassword !== undefined && newPassword !== String(confirmPassword)) {
+    return res.status(400).json({ error: '两次输入的新密码不一致' });
+  }
 
   const db = getDb();
-  const user = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(req.user.id);
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   if (!user || !verifyPassword(currentPassword, user.password_hash)) {
     return res.status(400).json({ error: '当前密码不正确' });
   }
 
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(
+  const nextTv = Number(user.token_version || 1) + 1;
+  db.prepare('UPDATE users SET password_hash = ?, token_version = ? WHERE id = ?').run(
     hashPassword(newPassword),
+    nextTv,
     user.id
   );
-  return res.json({ ok: true, message: '密码已更新' });
+
+  // 重新为当前设备签发新版本 Cookie，使其他设备会话立即失效
+  setSessionCookie(
+    res,
+    createSessionToken({
+      id: user.id,
+      username: user.username,
+      role: user.role,
+      token_version: nextTv,
+    })
+  );
+  return res.json({ ok: true, message: '密码已更新，其他设备会话已自动注销' });
+});
+
+// 导出个人全部数据 JSON（数据主权）
+router.get('/export', requireUser, (req, res) => {
+  const db = getDb();
+  const uid = req.user.id;
+  const todos = db.prepare('SELECT * FROM todos WHERE user_id = ? AND deleted_at IS NULL').all(uid);
+  const sparks = db.prepare('SELECT * FROM sparks WHERE user_id = ? AND deleted_at IS NULL').all(uid);
+  const sessions = db.prepare('SELECT * FROM chat_sessions WHERE user_id = ? AND deleted_at IS NULL').all(uid);
+  return res.json({
+    exportedAt: new Date().toISOString(),
+    user: { username: req.user.username, nickname: req.user.nickname, bio: req.user.bio },
+    todos,
+    sparks,
+    chatSessionsCount: sessions.length,
+  });
 });
 
 router.get('/users', requireAdmin, (_req, res) => {
   const db = getDb();
   const users = db
-    .prepare('SELECT id, username, nickname, role, bio, avatar_color, created_at FROM users ORDER BY id DESC')
+    .prepare('SELECT id, username, nickname, role, bio, avatar_color, is_guest, created_at FROM users ORDER BY id DESC')
     .all();
   return res.json({ users });
 });

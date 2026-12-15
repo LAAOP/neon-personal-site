@@ -14,6 +14,7 @@ export function createSessionToken(user) {
     id: user.id,
     username: user.username,
     role: user.role || 'user',
+    tv: Number(user.token_version || 1),
     exp: Date.now() + config.sessionMaxAgeMs,
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
@@ -67,9 +68,15 @@ export function attachUser(req, _res, next) {
   if (decoded?.id) {
     const db = getDb();
     const user = db
-      .prepare('SELECT id, username, nickname, role, bio, avatar_color, created_at FROM users WHERE id = ?')
+      .prepare(
+        'SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, created_at FROM users WHERE id = ?'
+      )
       .get(decoded.id);
-    req.user = user || null;
+    if (user && Number(user.token_version || 1) === Number(decoded.tv || 1)) {
+      req.user = user;
+    } else {
+      req.user = null;
+    }
   } else {
     req.user = null;
   }

@@ -1,13 +1,31 @@
-import { $, $$, api, closeModal, escapeHtml, openModal, readFileAsDataUrl, setNotice } from './api.js';
-import { initCyberParticles, initAmbientSynth } from './modules/fx.js';
+import {
+  $,
+  $$,
+  api,
+  closeModal,
+  escapeHtml,
+  openModal,
+  readFileAsDataUrl,
+  setNotice,
+  showToast,
+  showUndoToast,
+  timeTagHtml,
+} from './api.js';
+import { initAmbientSynth, initCyberParticles, notifyRouteForFx } from './modules/fx.js';
+import { initTodayCockpit, loadTodayCockpit } from './modules/today.js';
+import { initCommandPalette } from './modules/cmdk.js';
 import { initTodos, loadTodos } from './modules/todos.js';
 import { initSparks, loadSparks } from './modules/sparks.js';
 import { initChat, loadChat } from './modules/chat.js';
-import { initTrpg, loadTrpgLobby, enterRoomById } from './modules/trpg.js';
+import { enterRoomById, initTrpg, loadTrpgLobby } from './modules/trpg.js';
 
 let currentUser = null;
 let currentView = 'home';
 let currentProfile = null;
+let selectedMood = '👋 路过';
+let selectedAccColor = '#00f0ff';
+let selectedStatusColor = '#00ff9d';
+let editingSlideId = null;
 
 // 轮播状态
 let slides = [];
@@ -24,18 +42,20 @@ function startHudClock() {
   const tick = () => {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
-    $('#hudClock').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} CST`;
+    const el = $('#hudClock');
+    if (el) el.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
   };
   tick();
-  setInterval(tick, 1000);
+  setInterval(tick, 10000);
 }
 
-/* ==================== 2. 精选照片轮播 + 特效 + 全屏灯箱 ==================== */
+/* ==================== 2. 精选照片轮播 + 灯箱（含计数/元数据/触屏滑动） ==================== */
 function syncLightbox() {
   const s = slides[slideIndex];
   if (!s) return;
-  $('#lbTitle').textContent = s.title;
-  const metaParts = [s.tag, s.location, s.shot_date].filter(Boolean);
+  const pad = (n) => String(n).padStart(2, '0');
+  $('#lbTitle').textContent = `${pad(slideIndex + 1)} / ${pad(slides.length)} · ${s.title}`;
+  const metaParts = [s.tag, s.location ? `📍${s.location}` : '', s.shot_date ? `🗓${s.shot_date}` : ''].filter(Boolean);
   $('#lbMeta').textContent = metaParts.join(' · ');
   $('#lbImage').src = s.image_url;
   $('#lbSubtitle').textContent = s.subtitle || '';
@@ -51,7 +71,7 @@ function showSlide(idx) {
 
   const s = slides[slideIndex];
   const pad = (n) => String(n).padStart(2, '0');
-  $('#heroSlideCounter').textContent = `GALLERY // ${pad(slideIndex + 1)} / ${pad(slides.length)}`;
+  $('#heroSlideCounter').textContent = `${pad(slideIndex + 1)} / ${pad(slides.length)}`;
   $('#heroSlideTag').textContent = s.tag || 'FEATURED';
   $('#heroSlideTitle').textContent = s.title;
   $('#heroSlideSubtitle').textContent = s.subtitle || '';
@@ -124,18 +144,19 @@ function renderAdminSlidesList() {
   el.innerHTML = slides
     .map(
       (s, i) => `
-      <div class="todo-item" style="align-items:center;">
-        <div style="display:flex;gap:12px;align-items:center;min-width:0;">
-          <img src="${escapeHtml(s.image_url)}" alt="" style="width:72px;height:44px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;" />
+      <div class="todo-item" style="align-items:center;padding:10px 12px;">
+        <div style="display:flex;gap:10px;align-items:center;min-width:0;flex:1;" data-edit-slide="${s.id}" title="点击回填编辑">
+          <img src="${escapeHtml(s.image_url)}" alt="" style="width:64px;height:40px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;" />
           <div style="min-width:0;">
-            <strong>${escapeHtml(s.title)}</strong>
-            <div class="gb-time">${escapeHtml(s.tag)} ${s.location ? `· ${escapeHtml(s.location)}` : ''} ${s.shot_date ? `· ${escapeHtml(s.shot_date)}` : ''}</div>
+            <strong style="font-size:0.88rem;">${escapeHtml(s.title)}</strong>
+            <div class="gb-time">${escapeHtml(s.tag)} ${s.location ? `· ${escapeHtml(s.location)}` : ''}</div>
           </div>
         </div>
-        <div style="display:flex;gap:6px;flex-shrink:0;">
-          ${i > 0 ? `<button class="btn btn-sm" data-move-slide="${i}" data-dir="-1" type="button" title="上移">↑</button>` : ''}
-          ${i < slides.length - 1 ? `<button class="btn btn-sm" data-move-slide="${i}" data-dir="1" type="button" title="下移">↓</button>` : ''}
-          <button class="btn btn-sm btn-danger" data-del-slide="${s.id}" type="button">移除</button>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button class="icon-act-btn" data-edit-slide="${s.id}" type="button" title="编辑信息">✎</button>
+          ${i > 0 ? `<button class="icon-act-btn" data-move-slide="${i}" data-dir="-1" type="button" title="上移">↑</button>` : ''}
+          ${i < slides.length - 1 ? `<button class="icon-act-btn" data-move-slide="${i}" data-dir="1" type="button" title="下移">↓</button>` : ''}
+          <button class="icon-act-btn danger" data-del-slide="${s.id}" type="button" title="移除">🗑</button>
         </div>
       </div>
     `
@@ -143,22 +164,19 @@ function renderAdminSlidesList() {
     .join('');
 }
 
-/* ==================== 3. 个人主页资料、实时状态、统计、留言板 ==================== */
+/* ==================== 3. 个人主页名片、生命力统计、传送门摘要、留言板 ==================== */
 function renderLiveStatus(profile) {
   if (!profile) return;
   const color = profile.status_color || '#00ff9d';
   const emoji = profile.status_emoji || '⚡';
   const text = profile.status_text || '正在构建赛博空间';
-  const pill = $('#liveStatusPill');
-  const dot = $('#liveStatusDot');
-  $('#liveStatusText').textContent = `${emoji} ${text}`;
-  if (dot) {
+  $$('.live-status-text-target').forEach((el) => {
+    el.textContent = `${emoji} ${text}`;
+  });
+  $$('.live-status-dot-target').forEach((dot) => {
     dot.style.background = color;
-    dot.style.boxShadow = `0 0 10px ${color}`;
-  }
-  if (pill) {
-    pill.style.borderColor = color;
-  }
+    dot.style.boxShadow = `0 0 8px ${color}`;
+  });
 }
 
 async function loadProfileAndStats(countVisit = false) {
@@ -171,18 +189,33 @@ async function loadProfileAndStats(countVisit = false) {
     currentProfile = profile;
     document.title = profile.site_title;
     $('#navSiteTitle').textContent = profile.site_title;
-    $('#navSiteTitle').dataset.text = profile.site_title;
     $('#profileName').textContent = profile.display_name;
+    $('#heroMiniName').textContent = profile.display_name;
+    $('#heroMiniTagline').textContent = profile.tagline;
     $('#profileTagline').textContent = profile.tagline;
     $('#profileBio').textContent = profile.bio;
-    $('#profileAvatar').textContent = (profile.display_name || 'N').slice(0, 1).toUpperCase();
-    $('#footerCopy').textContent = `© ${new Date().getFullYear()} ${profile.display_name} // ${profile.site_title}`;
+    const initial = (profile.display_name || 'N').slice(0, 1).toUpperCase();
+    $('#profileAvatar').textContent = initial;
+    $('#heroMiniAvatar').textContent = initial;
+    $('#footerCopy').textContent = `© ${new Date().getFullYear()} ${profile.display_name} · ${profile.site_title}`;
     renderLiveStatus(profile);
 
+    // 站长未修改模板信息友好提醒徽章（评审 3.1 #03）
+    const isTemplate =
+      profile.email === 'hello@example.com' ||
+      profile.github_url === 'https://github.com' ||
+      profile.display_name === 'CYBER_HOST';
+    const tplWarn = $('#templateDefaultWarn');
+    if (tplWarn) tplWarn.style.display = isTemplate ? 'inline-flex' : 'none';
+
     const pills = [];
-    if (profile.location) pills.push(`<span class="chip">📍 ${escapeHtml(profile.location)}</span>`);
-    if (profile.email) pills.push(`<a class="chip" href="mailto:${escapeHtml(profile.email)}">✉ ${escapeHtml(profile.email)}</a>`);
-    if (profile.github_url) pills.push(`<a class="chip chip-magenta" href="${escapeHtml(profile.github_url)}" target="_blank" rel="noopener">↗ GITHUB / LINK</a>`);
+    if (profile.location) pills.push(`<span class="badge">📍 ${escapeHtml(profile.location)}</span>`);
+    if (profile.email && profile.email !== 'hello@example.com') {
+      pills.push(`<a class="badge" href="mailto:${escapeHtml(profile.email)}">✉ ${escapeHtml(profile.email)}</a>`);
+    }
+    if (profile.github_url && profile.github_url !== 'https://github.com') {
+      pills.push(`<a class="badge badge-primary" href="${escapeHtml(profile.github_url)}" target="_blank" rel="noopener">↗ GITHUB / 主页</a>`);
+    }
     $('#profileMetaPills').innerHTML = pills.join('');
 
     $('#spTitle').value = profile.site_title || '';
@@ -194,11 +227,23 @@ async function loadProfileAndStats(countVisit = false) {
     $('#spGithub').value = profile.github_url || '';
   }
 
+  // 生命力指标（评审 2.3：展示累计专注分钟、灵感沉淀、活跃战局、访问脉冲）
   if (stats) {
-    $('#statVisits').textContent = stats.totalVisits;
-    $('#statUsers').textContent = stats.usersCount;
-    $('#statRooms').textContent = stats.roomsCount;
-    $('#statMessages').textContent = stats.guestbookCount;
+    $('#statFocus').textContent = `${stats.focusMinutes ?? 0}m`;
+    $('#statSparks').textContent = stats.sparksCount ?? 0;
+    $('#statRooms').textContent = stats.roomsCount ?? 0;
+    $('#statVisits').textContent = stats.totalVisits ?? 0;
+  }
+
+  // 登录后在首页传送门卡片显示实时个人摘要（评审 3.1 #03）
+  if (currentUser) {
+    try {
+      const [td, sp] = await Promise.all([api('/api/todos'), api('/api/sparks')]);
+      $('#portalSubTodos').textContent = `待推进 ${td.summary?.active ?? 0} 项 · 累计专注 ${td.summary?.focusMinutes ?? 0} 分钟`;
+      $('#portalSubSparks').textContent = `已沉淀 ${sp.stats?.total ?? 0} 条灵感 · ${sp.stats?.tagCount ?? 0} 个标签`;
+    } catch {
+      // ignore
+    }
   }
 }
 
@@ -206,7 +251,8 @@ async function loadGuestbook() {
   const { messages } = await api('/api/guestbook');
   const list = $('#guestbookList');
   if (!messages.length) {
-    list.innerHTML = '<div class="cyber-card"><p style="margin:0;color:var(--text-muted);">还没有访客信号，来做第一个留言的人吧！</p></div>';
+    list.innerHTML =
+      '<div class="cyber-card"><p style="margin:0;color:var(--fg-2);">📡 信号板目前很安静 —— 留下第一条足迹、打个招呼或约一局跑团吧！</p></div>';
     return;
   }
   const isAdmin = currentUser?.role === 'admin';
@@ -216,70 +262,131 @@ async function loadGuestbook() {
       <div class="gb-item">
         <div class="gb-item-head">
           <span class="gb-author">
-            <span style="width:9px;height:9px;display:inline-block;background:${escapeHtml(m.avatar_color || '#00f0ff')};"></span>
+            <span style="width:8px;height:8px;border-radius:50%;display:inline-block;background:${escapeHtml(m.avatar_color || '#00f0ff')};"></span>
             ${escapeHtml(m.nickname)}
-            <span class="chip" style="padding:0 6px;font-size:0.7rem;">${escapeHtml(m.mood || '👋 路过')}</span>
-            ${m.user_role === 'admin' ? '<span class="role-pill">ADMIN</span>' : m.user_id ? '<span class="chip chip-magenta" style="padding:0 5px;font-size:0.66rem;">USER</span>' : ''}
+            <span class="badge">${escapeHtml(m.mood || '👋 路过')}</span>
+            ${m.user_role === 'admin' ? '<span class="role-pill">ADMIN</span>' : ''}
           </span>
           <div style="display:flex;align-items:center;gap:8px;">
-            <span class="gb-time">${escapeHtml(m.created_at)}</span>
-            <button class="like-btn" data-like-gb="${m.id}" type="button">⚡ ${m.likes || 0}</button>
-            ${isAdmin ? `<button class="btn btn-sm btn-danger" data-del-gb="${m.id}" type="button" style="padding:2px 8px;">删除</button>` : ''}
+            ${timeTagHtml(m.created_at)}
+            <button class="like-btn ${m.liked_by_me ? 'liked' : ''}" data-like-gb="${m.id}" type="button" title="每条信号可点亮 1 次">⚡ ${m.likes || 0}</button>
+            ${isAdmin ? `<button class="gb-hover-act icon-act-btn" data-reply-gb="${m.id}" data-prev-reply="${escapeHtml(m.reply_text || '')}" type="button" title="站长回复">↩</button>` : ''}
+            ${isAdmin ? `<button class="gb-hover-act icon-act-btn danger" data-del-gb="${m.id}" type="button" title="删除">🗑</button>` : ''}
           </div>
         </div>
         <p class="gb-body">${escapeHtml(m.message)}</p>
+        ${m.reply_text ? `<div class="gb-reply-box"><strong>站长回复：</strong>${escapeHtml(m.reply_text)}</div>` : ''}
       </div>
     `
     )
     .join('');
 }
 
-/* ==================== 4. 用户系统 UI 同步 ==================== */
+/* ==================== 4. 两层空间导航与用户下拉菜单（评审 2.1 & 2.2） ==================== */
 function openAuthLoginModal() {
   $('#loginForm').style.display = 'block';
   $('#registerForm').style.display = 'none';
-  $('#switchLoginTab').classList.add('btn-primary');
-  $('#switchRegisterTab').classList.remove('btn-primary');
+  $('#switchLoginTab').classList.add('active');
+  $('#switchRegisterTab').classList.remove('active');
   openModal('authModal');
 }
 
 function syncAuthUI() {
   const slot = $('#authHeaderSlot');
-  const adminBtn = $('#adminConsoleBtn');
-  const slidesQuickBtn = $('#manageSlidesQuickBtn');
   const gbNickField = $('#gbNickField');
+  const isAdmin = currentUser?.role === 'admin';
+
+  // 按角色控制轮播管理控件显隐（评审 2.3 & 3.1 #01：访客看不到管理型下拉框）
+  $$('.admin-only-ctrl').forEach((el) => {
+    el.style.display = isAdmin ? 'inline-flex' : 'none';
+  });
+
+  // 顶栏导航：登录用户显示「今日驾驶舱」与无锁工具；访客显示公开入口 + 带 🔒 标识的私人模块
+  const navToday = $('#navTabToday');
+  if (navToday) navToday.style.display = currentUser ? 'inline-flex' : 'none';
+  const mobToday = $('#mobTabToday');
+  const mobHome = $('#mobTabHome');
+  if (mobToday) mobToday.style.display = currentUser ? 'flex' : 'none';
+  if (mobHome) mobHome.style.display = currentUser ? 'none' : 'flex';
+
+  $$('.private-lock-icon').forEach((ic) => {
+    ic.style.display = currentUser ? 'none' : 'inline';
+  });
 
   if (currentUser) {
     const initial = (currentUser.nickname || currentUser.username).slice(0, 1).toUpperCase();
     slot.innerHTML = `
-      <button class="user-chip" id="openAccountBtn" type="button">
-        <span class="user-avatar-dot" style="background:${escapeHtml(currentUser.avatar_color || '#00f0ff')};">${escapeHtml(initial)}</span>
-        <span>${escapeHtml(currentUser.nickname)}</span>
-        ${currentUser.role === 'admin' ? '<span class="role-pill">ADMIN</span>' : ''}
-      </button>
+      <div class="dropdown-wrap">
+        <button class="user-chip" id="userMenuTrigger" type="button">
+          <span class="user-avatar-dot" style="background:${escapeHtml(currentUser.avatar_color || '#00f0ff')};">${escapeHtml(initial)}</span>
+          <span>${escapeHtml(currentUser.nickname)}</span>
+          ${isAdmin ? '<span class="role-pill">ADMIN</span>' : ''}
+          <span style="font-size:0.7rem;opacity:0.7;">▾</span>
+        </button>
+        <div class="cyber-dropdown" id="userDropdownMenu">
+          <button type="button" class="dropdown-item" data-nav="home">🏠 公开个人主页</button>
+          <button type="button" class="dropdown-item" id="menuAccountBtn">👤 个人账号中心</button>
+          ${isAdmin ? '<button type="button" class="dropdown-item" id="menuAdminConsoleBtn">⚙ 站长控制台 & 备份</button>' : ''}
+          <hr class="dropdown-sep" />
+          <button type="button" class="dropdown-item danger" id="menuLogoutBtn">⏻ 退出登录</button>
+        </div>
+      </div>
     `;
-    $('#openAccountBtn').addEventListener('click', () => {
-      $('#accNickname').value = currentUser.nickname;
-      $('#accBio').value = currentUser.bio || '';
-      $('#accColor').value = currentUser.avatar_color || '#00f0ff';
-      openModal('accountModal');
+
+    $('#userMenuTrigger').addEventListener('click', (e) => {
+      e.stopPropagation();
+      $('#hudDropdownPanel')?.classList.remove('open');
+      $('#userDropdownMenu')?.classList.toggle('open');
     });
 
-    const isAdmin = currentUser.role === 'admin';
-    adminBtn.style.display = isAdmin ? 'inline-flex' : 'none';
-    slidesQuickBtn.style.display = isAdmin ? 'inline-flex' : 'none';
+    $('#menuAccountBtn').addEventListener('click', () => {
+      $('#userDropdownMenu')?.classList.remove('open');
+      openAccountCenter();
+    });
+
+    $('#menuAdminConsoleBtn')?.addEventListener('click', () => {
+      $('#userDropdownMenu')?.classList.remove('open');
+      openAdminWithTab('slides');
+    });
+
+    $('#menuLogoutBtn').addEventListener('click', async () => {
+      $('#userDropdownMenu')?.classList.remove('open');
+      await performLogout();
+    });
+
     gbNickField.style.display = 'none';
   } else {
     slot.innerHTML = '<button class="btn btn-primary btn-sm" id="openAuthBtn" type="button">登录 / 注册</button>';
     $('#openAuthBtn').addEventListener('click', openAuthLoginModal);
-    adminBtn.style.display = 'none';
-    slidesQuickBtn.style.display = 'none';
     gbNickField.style.display = 'flex';
   }
 }
 
+function openAccountCenter() {
+  if (!currentUser) return;
+  $('#accNickname').value = currentUser.nickname;
+  $('#accBio').value = currentUser.bio || '';
+  selectedAccColor = currentUser.avatar_color || '#00f0ff';
+  $$('#accColorSwatches .swatch-btn').forEach((b) =>
+    b.classList.toggle('active', b.dataset.colorVal === selectedAccColor)
+  );
+  openModal('accountModal');
+}
+
+async function performLogout() {
+  await api('/api/auth/logout', { method: 'POST' });
+  currentUser = null;
+  closeModal('accountModal');
+  syncAuthUI();
+  switchView('home');
+  showToast('已安全退出登录', 'ok');
+}
+
 async function refreshCurrentView() {
-  if (currentView === 'home') {
+  if (currentView === 'today') {
+    if (!currentUser) return switchView('home');
+    await loadTodayCockpit(currentUser);
+  } else if (currentView === 'home') {
     await Promise.all([loadProfileAndStats(false), loadGuestbook()]);
   } else if (currentView === 'todos') {
     await loadTodos(currentUser);
@@ -293,27 +400,95 @@ async function refreshCurrentView() {
 }
 
 export function switchView(view) {
-  const valid = ['home', 'todos', 'chat', 'sparks', 'trpg'];
-  currentView = valid.includes(view) ? view : 'home';
+  const valid = ['today', 'home', 'todos', 'chat', 'sparks', 'trpg'];
+  let target = valid.includes(view) ? view : currentUser ? 'today' : 'home';
+  if (target === 'today' && !currentUser) target = 'home';
+  currentView = target;
 
+  notifyRouteForFx(currentView);
   $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === `view-${currentView}`));
-  $$('.nav-tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.nav === currentView));
+  $$('.nav-tab, .mobile-tab-btn').forEach((btn) =>
+    btn.classList.toggle('active', btn.dataset.nav === currentView)
+  );
 
   if (window.location.hash !== `#${currentView}`) {
-    history.replaceState(null, '', `#${currentView}`);
+    history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${currentView}`);
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
   refreshCurrentView().catch((err) => console.error(err));
 }
 
-/* ==================== 5. 事件绑定 ==================== */
+function jumpToTrpgRoom(roomId) {
+  currentView = 'trpg';
+  notifyRouteForFx('trpg');
+  $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === 'view-trpg'));
+  $$('.nav-tab, .mobile-tab-btn').forEach((btn) =>
+    btn.classList.toggle('active', btn.dataset.nav === 'trpg')
+  );
+  history.replaceState(null, '', '#trpg');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  enterRoomById(roomId, getUser).catch(() => loadTrpgLobby());
+}
+
+/* ==================== 5. 站长控制台 & 在线备份 & 测试连接 ==================== */
+async function openAdminWithTab(tab) {
+  openModal('adminModal');
+  $$('[data-admin-tab]').forEach((b) => b.classList.toggle('active', b.dataset.adminTab === tab));
+  ['slides', 'site', 'llm', 'backup'].forEach((t) => {
+    const pane = $(`#adminTab-${t}`);
+    if (pane) pane.style.display = t === tab ? 'block' : 'none';
+  });
+
+  if (tab === 'llm') {
+    const { config } = await api('/api/chat/llm-config');
+    $('#llmApiUrl').value = config.apiUrl || '';
+    $('#llmModel').value = config.model || '';
+    $('#llmKeyStatus').textContent = config.hasApiKey ? '● 密钥已加密存储' : '未配置密钥';
+  } else if (tab === 'backup') {
+    await loadAdminTelemetry();
+  }
+}
+
+async function loadAdminTelemetry() {
+  const data = await api('/api/admin/telemetry');
+  $('#admTelemetryInfo').textContent = `运行时间：${Math.floor(data.uptimeSec / 60)} 分钟 · 常驻内存：${data.memoryRssMB} MB · Node ${data.nodeVersion}`;
+  const listEl = $('#admBackupsList');
+  if (!data.backups?.length) {
+    listEl.innerHTML = '<div class="empty-hint">暂无快照记录</div>';
+  } else {
+    listEl.innerHTML = data.backups
+      .map(
+        (b) => `
+        <div class="cockpit-todo-row">
+          <span style="font-family:var(--font-mono);font-size:0.82rem;">${escapeHtml(b.filename)}</span>
+          <span class="gb-time">${Math.round(b.sizeBytes / 1024)} KB · ${escapeHtml(b.createdAt)}</span>
+        </div>
+      `
+      )
+      .join('');
+  }
+}
+
+/* ==================== 6. 全局事件绑定 ==================== */
 function bindGlobalEvents() {
   document.addEventListener('click', (e) => {
+    // 点击空白处收起所有下拉浮层
+    if (!e.target.closest('.dropdown-wrap')) {
+      $$('.cyber-dropdown.open').forEach((d) => d.classList.remove('open'));
+    }
+
     const navTarget = e.target.closest('[data-nav]');
     if (navTarget) {
+      $$('.cyber-dropdown.open').forEach((d) => d.classList.remove('open'));
       switchView(navTarget.dataset.nav);
       return;
     }
+
+    if (e.target.closest('#heroScrollGuestbookBtn')) {
+      $('#guestbookSection')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+
     const closeBtn = e.target.closest('[data-close-modal]');
     if (closeBtn) {
       closeModal(closeBtn.dataset.closeModal);
@@ -329,9 +504,18 @@ function bindGlobalEvents() {
     }
   });
 
+  // 环境 HUD 胶囊浮层开关
+  $('#hudCapsuleBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('#userDropdownMenu')?.classList.remove('open');
+    $('#hudDropdownPanel')?.classList.toggle('open');
+  });
+  $('#hudDropdownPanel')?.addEventListener('click', (e) => e.stopPropagation());
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       $$('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
+      $$('.cyber-dropdown.open').forEach((d) => d.classList.remove('open'));
     }
     if ($('#lightboxModal')?.classList.contains('open')) {
       if (e.key === 'ArrowLeft') showSlide(slideIndex - 1);
@@ -339,21 +523,32 @@ function bindGlobalEvents() {
     }
   });
 
-  // 轮播控制 + 转场特效 + 全屏灯箱
+  // 轮播控制 + 灯箱 Pointer 滑动手势（评审 3.1 #01–02）
   const savedFx = localStorage.getItem('hero_fx') || 'fade';
-  $('#heroTransitionSelect').value = savedFx;
-  $('#heroShowcase').className = `hero-showcase fx-${savedFx}`;
-
-  $('#heroTransitionSelect').addEventListener('change', (e) => {
-    const mode = e.target.value;
-    localStorage.setItem('hero_fx', mode);
-    $('#heroShowcase').className = `hero-showcase fx-${mode}`;
-  });
+  if ($('#heroTransitionSelect')) {
+    $('#heroTransitionSelect').value = savedFx;
+    $('#heroShowcase').className = `hero-showcase fx-${savedFx}`;
+    $('#heroTransitionSelect').addEventListener('change', (e) => {
+      const mode = e.target.value;
+      localStorage.setItem('hero_fx', mode);
+      $('#heroShowcase').className = `hero-showcase fx-${mode}`;
+    });
+  }
 
   $('#heroLightboxBtn').addEventListener('click', () => {
     if (!slides.length) return;
     syncLightbox();
     openModal('lightboxModal');
+  });
+
+  let ptrStartX = null;
+  const lbStage = $('#lbStage');
+  lbStage?.addEventListener('pointerdown', (e) => { ptrStartX = e.clientX; });
+  lbStage?.addEventListener('pointerup', (e) => {
+    if (ptrStartX === null) return;
+    const dx = e.clientX - ptrStartX;
+    ptrStartX = null;
+    if (Math.abs(dx) > 45) showSlide(dx < 0 ? slideIndex + 1 : slideIndex - 1);
   });
 
   $('#lbPrevBtn').addEventListener('click', () => showSlide(slideIndex - 1));
@@ -362,20 +557,40 @@ function bindGlobalEvents() {
   $('#heroNextBtn').addEventListener('click', () => showSlide(slideIndex + 1));
   $('#heroToggleAuto').addEventListener('click', () => {
     autoPlay = !autoPlay;
-    $('#heroToggleAuto').textContent = autoPlay ? '暂停轮播' : '恢复轮播';
+    const btn = $('#heroToggleAuto');
+    btn.textContent = autoPlay ? '⏸' : '▶';
+    btn.setAttribute('aria-label', autoPlay ? '轮播播放中，点击暂停' : '轮播已暂停，点击继续播放');
+    btn.title = btn.getAttribute('aria-label');
   });
   $('#heroThumbs').addEventListener('click', (e) => {
     const thumb = e.target.closest('[data-slide-idx]');
     if (thumb) showSlide(Number(thumb.dataset.slideIdx));
   });
 
-  // 站长实时状态切换
-  $('#liveStatusPill').addEventListener('click', () => {
-    if (currentUser?.role !== 'admin') return;
-    $('#stEmoji').value = currentProfile?.status_emoji || '⚡';
-    $('#stText').value = currentProfile?.status_text || '';
-    $('#stColor').value = currentProfile?.status_color || '#00ff9d';
-    openModal('statusModal');
+  // 站长实时状态（Emoji 芯片网格 + 色块单选，评审 3.1 #05）
+  $$('.open-live-status-trigger').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (currentUser?.role !== 'admin') return;
+      $('#stEmoji').value = currentProfile?.status_emoji || '⚡';
+      $('#stText').value = currentProfile?.status_text || '';
+      selectedStatusColor = currentProfile?.status_color || '#00ff9d';
+      $$('#stColorSwatches .swatch-btn').forEach((b) =>
+        b.classList.toggle('active', b.dataset.colorVal === selectedStatusColor)
+      );
+      openModal('statusModal');
+    });
+  });
+
+  $('#stEmojiGrid')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pick-emoji]');
+    if (b) $('#stEmoji').value = b.dataset.pickEmoji;
+  });
+
+  $('#stColorSwatches')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-color-val]');
+    if (!b) return;
+    selectedStatusColor = b.dataset.colorVal;
+    $$('#stColorSwatches .swatch-btn').forEach((s) => s.classList.toggle('active', s === b));
   });
 
   $$('[data-preset-status]').forEach((btn) => {
@@ -383,7 +598,10 @@ function bindGlobalEvents() {
       const [emoji, text, color] = btn.dataset.presetStatus.split('|');
       $('#stEmoji').value = emoji;
       $('#stText').value = text;
-      $('#stColor').value = color;
+      selectedStatusColor = color;
+      $$('#stColorSwatches .swatch-btn').forEach((b) =>
+        b.classList.toggle('active', b.dataset.colorVal === selectedStatusColor)
+      );
     });
   });
 
@@ -395,34 +613,41 @@ function bindGlobalEvents() {
         body: JSON.stringify({
           status_emoji: $('#stEmoji').value,
           status_text: $('#stText').value,
-          status_color: $('#stColor').value,
+          status_color: selectedStatusColor,
         }),
       });
       currentProfile = profile;
       renderLiveStatus(profile);
-      setNotice('#statusNotice', '✅ 状态已实时广播', 'ok');
-      setTimeout(() => closeModal('statusModal'), 500);
+      closeModal('statusModal');
+      showToast('✅ 实时状态已广播', 'ok');
     } catch (err) {
       setNotice('#statusNotice', err.message, 'err');
     }
   });
 
-  // 留言板（含心情 + 点赞）
+  // 留言板：表情芯片选择 + 蜜罐 + 限赞 + 站长回复 + 5s撤销删除（评审 1.4 & 3.1 #04）
+  $('#gbMoodChips')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-mood]');
+    if (!chip) return;
+    selectedMood = chip.dataset.mood;
+    $$('#gbMoodChips button').forEach((b) => b.classList.toggle('active', b === chip));
+  });
+
   $('#guestbookForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    setNotice('#gbNotice', '发射信号中...');
     try {
       await api('/api/guestbook', {
         method: 'POST',
         body: JSON.stringify({
           nickname: currentUser ? currentUser.nickname : $('#gbNickname').value,
-          mood: $('#gbMood').value,
+          mood: selectedMood,
           email: $('#gbEmail').value,
           message: $('#gbMessage').value,
+          website: $('#gbHoneypot')?.value || '',
         }),
       });
       $('#gbMessage').value = '';
-      setNotice('#gbNotice', '✅ 信号已写入留言板！', 'ok');
+      showToast('✅ 信号已写入留言板！', 'ok');
       await Promise.all([loadGuestbook(), loadProfileAndStats(false)]);
     } catch (err) {
       setNotice('#gbNotice', err.message, 'err');
@@ -434,27 +659,55 @@ function bindGlobalEvents() {
     if (likeBtn) {
       const res = await api(`/api/guestbook/${likeBtn.dataset.likeGb}/like`, { method: 'POST' });
       likeBtn.textContent = `⚡ ${res.likes}`;
+      likeBtn.classList.add('liked');
+      if (res.alreadyLiked) showToast('你已经点亮过这条信号啦', 'ok');
       return;
     }
+
+    const replyBtn = e.target.closest('[data-reply-gb]');
+    if (replyBtn) {
+      const text = prompt('站长回复（留空可清除回复）：', replyBtn.dataset.prevReply || '');
+      if (text === null) return;
+      await api(`/api/guestbook/${replyBtn.dataset.replyGb}/reply`, {
+        method: 'PUT',
+        body: JSON.stringify({ reply_text: text }),
+      });
+      showToast('✅ 回复已更新', 'ok');
+      await loadGuestbook();
+      return;
+    }
+
     const delBtn = e.target.closest('[data-del-gb]');
-    if (!delBtn || !confirm('确定删除这条留言吗？')) return;
-    await api(`/api/guestbook/${delBtn.dataset.delGb}`, { method: 'DELETE' });
+    if (!delBtn) return;
+    const gid = Number(delBtn.dataset.delGb);
+    await api(`/api/guestbook/${gid}`, { method: 'DELETE' });
     await Promise.all([loadGuestbook(), loadProfileAndStats(false)]);
+    showUndoToast('留言', 'guestbook', gid, () => loadGuestbook());
   });
 
-  // 登录 / 注册
+  // 登录 / 注册 + 👁 密码显隐切换（评审 3.6 #18）
+  $$('[data-toggle-pwd]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const inp = document.getElementById(btn.dataset.togglePwd);
+      if (!inp) return;
+      const show = inp.type === 'password';
+      inp.type = show ? 'text' : 'password';
+      btn.textContent = show ? '🙈' : '👁';
+    });
+  });
+
   $('#switchLoginTab').addEventListener('click', () => {
     $('#loginForm').style.display = 'block';
     $('#registerForm').style.display = 'none';
-    $('#switchLoginTab').classList.add('btn-primary');
-    $('#switchRegisterTab').classList.remove('btn-primary');
+    $('#switchLoginTab').classList.add('active');
+    $('#switchRegisterTab').classList.remove('active');
   });
 
   $('#switchRegisterTab').addEventListener('click', () => {
     $('#loginForm').style.display = 'none';
     $('#registerForm').style.display = 'block';
-    $('#switchRegisterTab').classList.add('btn-primary');
-    $('#switchLoginTab').classList.remove('btn-primary');
+    $('#switchRegisterTab').classList.add('active');
+    $('#switchLoginTab').classList.remove('active');
   });
 
   $('#loginForm').addEventListener('submit', async (e) => {
@@ -473,7 +726,8 @@ function bindGlobalEvents() {
       setNotice('#loginNotice', '');
       closeModal('authModal');
       syncAuthUI();
-      await refreshCurrentView();
+      showToast(`欢迎回来，${user.nickname}`, 'ok');
+      switchView(currentView === 'home' ? 'today' : currentView);
     } catch (err) {
       setNotice('#loginNotice', err.message, 'err');
     }
@@ -496,14 +750,21 @@ function bindGlobalEvents() {
       setNotice('#registerNotice', '');
       closeModal('authModal');
       syncAuthUI();
-      await loadProfileAndStats(false);
-      await refreshCurrentView();
+      showToast(`🎉 注册成功，欢迎进入今日驾驶舱！`, 'ok');
+      switchView('today');
     } catch (err) {
       setNotice('#registerNotice', err.message, 'err');
     }
   });
 
-  // 账号中心
+  // 账号中心（色块单选 + 确认新密码 + 导出我的数据 + 独立退出区，评审 3.6 #19）
+  $('#accColorSwatches')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-color-val]');
+    if (!b) return;
+    selectedAccColor = b.dataset.colorVal;
+    $$('#accColorSwatches .swatch-btn').forEach((s) => s.classList.toggle('active', s === b));
+  });
+
   $('#accountProfileForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
@@ -512,12 +773,12 @@ function bindGlobalEvents() {
         body: JSON.stringify({
           nickname: $('#accNickname').value,
           bio: $('#accBio').value,
-          avatar_color: $('#accColor').value,
+          avatar_color: selectedAccColor,
         }),
       });
       currentUser = user;
       syncAuthUI();
-      setNotice('#accProfileNotice', '个人资料已更新', 'ok');
+      showToast('✅ 个人资料已更新', 'ok');
     } catch (err) {
       setNotice('#accProfileNotice', err.message, 'err');
     }
@@ -525,82 +786,91 @@ function bindGlobalEvents() {
 
   $('#accountPwdForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    if ($('#accNewPwd').value !== $('#accConfirmPwd').value) {
+      setNotice('#accPwdNotice', '两次输入的新密码不一致', 'err');
+      return;
+    }
     try {
-      await api('/api/auth/password', {
+      const res = await api('/api/auth/password', {
         method: 'POST',
         body: JSON.stringify({
           currentPassword: $('#accOldPwd').value,
           newPassword: $('#accNewPwd').value,
+          confirmPassword: $('#accConfirmPwd').value,
         }),
       });
       $('#accOldPwd').value = '';
       $('#accNewPwd').value = '';
-      setNotice('#accPwdNotice', '✅ 密码修改成功', 'ok');
+      $('#accConfirmPwd').value = '';
+      setNotice('#accPwdNotice', '');
+      showToast(`✅ ${res.message}`, 'ok');
     } catch (err) {
       setNotice('#accPwdNotice', err.message, 'err');
     }
   });
 
-  $('#logoutBtn').addEventListener('click', async () => {
-    await api('/api/auth/logout', { method: 'POST' });
-    currentUser = null;
-    closeModal('accountModal');
-    syncAuthUI();
-    await refreshCurrentView();
+  $('#exportMyDataBtn')?.addEventListener('click', async () => {
+    const data = await api('/api/auth/export');
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `neon-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('✅ 已导出你的个人数据备份', 'ok');
   });
 
-  // 站长控制台
-  const openAdminWithTab = async (tab) => {
-    openModal('adminModal');
-    $$('[data-admin-tab]').forEach((b) => {
-      b.classList.toggle('btn-primary', b.dataset.adminTab === tab);
-    });
-    ['slides', 'site', 'llm'].forEach((t) => {
-      $(`#adminTab-${t}`).style.display = t === tab ? 'block' : 'none';
-    });
-    if (tab === 'llm') {
-      const { config } = await api('/api/chat/llm-config');
-      $('#llmApiUrl').value = config.apiUrl || '';
-      $('#llmModel').value = config.model || '';
-      $('#llmKeyStatus').textContent = config.hasApiKey ? '已配置密钥' : '未配置密钥';
-    }
-  };
+  $('#logoutBtn').addEventListener('click', performLogout);
 
-  $('#adminConsoleBtn').addEventListener('click', () => openAdminWithTab('slides'));
-  $('#manageSlidesQuickBtn').addEventListener('click', () => openAdminWithTab('slides'));
+  // 站长控制台：轮播图新增 & 回填编辑、测试 LLM 连接、手动在线备份
+  $('#manageSlidesQuickBtn')?.addEventListener('click', () => openAdminWithTab('slides'));
 
   $$('[data-admin-tab]').forEach((btn) => {
     btn.addEventListener('click', () => openAdminWithTab(btn.dataset.adminTab));
   });
 
+  const resetSlideForm = () => {
+    editingSlideId = null;
+    $('#slideFormHeading').textContent = '新增精选轮播照片';
+    $('#slideSubmitBtn').textContent = '添加到轮播';
+    $('#slideCancelEditBtn').style.display = 'none';
+    $('#slideTitle').value = '';
+    $('#slideTag').value = 'FEATURED';
+    $('#slideSubtitle').value = '';
+    $('#slideLocation').value = '';
+    $('#slideShotDate').value = '';
+    $('#slideUrl').value = '';
+    $('#slideFile').value = '';
+  };
+
+  $('#slideCancelEditBtn')?.addEventListener('click', resetSlideForm);
+
   $('#slideUploadForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    setNotice('#slideNotice', '上传处理中...');
+    setNotice('#slideNotice', '处理图片中（自动剥离 EXIF）...');
     try {
       const file = $('#slideFile').files?.[0];
       let imageData = '';
-      if (file) {
-        imageData = await readFileAsDataUrl(file);
+      if (file) imageData = await readFileAsDataUrl(file);
+      const payload = {
+        title: $('#slideTitle').value,
+        tag: $('#slideTag').value,
+        subtitle: $('#slideSubtitle').value,
+        location: $('#slideLocation').value,
+        shot_date: $('#slideShotDate').value,
+        image_url: $('#slideUrl').value,
+        imageData,
+      };
+      if (editingSlideId) {
+        await api(`/api/slides/${editingSlideId}`, { method: 'PUT', body: JSON.stringify(payload) });
+        showToast('✅ 照片信息已更新', 'ok');
+      } else {
+        await api('/api/slides', { method: 'POST', body: JSON.stringify(payload) });
+        showToast('✅ 已添加到精选轮播', 'ok');
       }
-      await api('/api/slides', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: $('#slideTitle').value,
-          tag: $('#slideTag').value,
-          subtitle: $('#slideSubtitle').value,
-          location: $('#slideLocation').value,
-          shot_date: $('#slideShotDate').value,
-          image_url: $('#slideUrl').value,
-          imageData,
-        }),
-      });
-      $('#slideTitle').value = '';
-      $('#slideSubtitle').value = '';
-      $('#slideLocation').value = '';
-      $('#slideShotDate').value = '';
-      $('#slideUrl').value = '';
-      $('#slideFile').value = '';
-      setNotice('#slideNotice', '✅ 已添加到精选轮播！', 'ok');
+      resetSlideForm();
+      setNotice('#slideNotice', '');
       await loadSlides();
     } catch (err) {
       setNotice('#slideNotice', err.message, 'err');
@@ -608,25 +878,39 @@ function bindGlobalEvents() {
   });
 
   $('#adminSlidesList').addEventListener('click', async (e) => {
+    const editBtn = e.target.closest('[data-edit-slide]');
+    if (editBtn) {
+      const s = slides.find((it) => it.id === Number(editBtn.dataset.editSlide));
+      if (!s) return;
+      editingSlideId = s.id;
+      $('#slideFormHeading').textContent = `编辑照片 #${s.id}`;
+      $('#slideSubmitBtn').textContent = '保存修改';
+      $('#slideCancelEditBtn').style.display = 'inline-flex';
+      $('#slideTitle').value = s.title || '';
+      $('#slideTag').value = s.tag || '';
+      $('#slideSubtitle').value = s.subtitle || '';
+      $('#slideLocation').value = s.location || '';
+      $('#slideShotDate').value = s.shot_date || '';
+      $('#slideUrl').value = s.image_url || '';
+      return;
+    }
+
     const moveBtn = e.target.closest('[data-move-slide]');
     if (moveBtn) {
       const idx = Number(moveBtn.dataset.moveSlide);
-      const dir = Number(moveBtn.dataset.dir);
-      const target = idx + dir;
+      const target = idx + Number(moveBtn.dataset.dir);
       if (target < 0 || target >= slides.length) return;
       const reordered = slides.map((s) => s.id);
       [reordered[idx], reordered[target]] = [reordered[target], reordered[idx]];
-      await api('/api/slides/reorder', {
-        method: 'PUT',
-        body: JSON.stringify({ ids: reordered }),
-      });
+      await api('/api/slides/reorder', { method: 'PUT', body: JSON.stringify({ ids: reordered }) });
       await loadSlides();
       return;
     }
 
     const delBtn = e.target.closest('[data-del-slide]');
-    if (!delBtn || !confirm('确定从轮播中移除这张照片吗？')) return;
+    if (!delBtn || !confirm('确定移除这张轮播照片吗？')) return;
     await api(`/api/slides/${delBtn.dataset.delSlide}`, { method: 'DELETE' });
+    if (editingSlideId === Number(delBtn.dataset.delSlide)) resetSlideForm();
     await loadSlides();
   });
 
@@ -645,7 +929,7 @@ function bindGlobalEvents() {
           github_url: $('#spGithub').value,
         }),
       });
-      setNotice('#siteProfileNotice', '✅ 站点信息已保存', 'ok');
+      showToast('✅ 站点名片信息已保存', 'ok');
       await loadProfileAndStats(false);
     } catch (err) {
       setNotice('#siteProfileNotice', err.message, 'err');
@@ -664,38 +948,63 @@ function bindGlobalEvents() {
         }),
       });
       $('#llmApiKey').value = '';
-      setNotice('#llmNotice', '✅ 模型配置已更新', 'ok');
+      showToast('✅ 模型配置已加密保存', 'ok');
       await openAdminWithTab('llm');
-      if (currentView === 'chat') {
-        await loadChat(currentUser);
-      }
+      if (currentView === 'chat') await loadChat(currentUser);
     } catch (err) {
       setNotice('#llmNotice', err.message, 'err');
     }
   });
+
+  // 一键测试大模型连接（评审 3.6 #22）
+  $('#llmTestConnBtn')?.addEventListener('click', async () => {
+    setNotice('#llmNotice', '⚡ 正在探测上游连接与延迟...');
+    try {
+      const res = await api('/api/chat/llm-test', {
+        method: 'POST',
+        body: JSON.stringify({
+          apiUrl: $('#llmApiUrl').value,
+          model: $('#llmModel').value,
+          apiKey: $('#llmApiKey').value,
+        }),
+      });
+      setNotice('#llmNotice', `✅ 连接成功！模型：${res.upstreamModel} · 响应延迟：${res.latencyMs} ms`, 'ok');
+    } catch (err) {
+      setNotice('#llmNotice', err.message, 'err');
+    }
+  });
+
+  // 一键 SQLite VACUUM INTO 在线一致性备份（评审 5.3）
+  $('#createBackupNowBtn')?.addEventListener('click', async () => {
+    try {
+      const { backup } = await api('/api/admin/backup', { method: 'POST' });
+      showToast(`✅ 在线快照已生成：${backup.filename}`, 'ok');
+      await loadAdminTelemetry();
+    } catch (err) {
+      showToast(err.message, 'err');
+    }
+  });
 }
 
-/* ==================== 6. 启动入口 ==================== */
+/* ==================== 7. 启动入口 ==================== */
 async function bootstrap() {
   startHudClock();
   initCyberParticles();
   initAmbientSynth();
   bindGlobalEvents();
-  initTodos(getUser);
+
+  initTodayCockpit(getUser, switchView, jumpToTrpgRoom);
+  initCommandPalette(getUser, switchView, jumpToTrpgRoom, openAuthLoginModal);
+  initTodos(getUser, () => switchView('sparks'));
   initSparks(getUser, () => switchView('todos'));
   initChat(getUser, (roomId) => {
-    if (roomId) {
-      currentView = 'trpg';
-      $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === 'view-trpg'));
-      $$('.nav-tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.nav === 'trpg'));
-      history.replaceState(null, '', '#trpg');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      enterRoomById(roomId, getUser).catch(() => loadTrpgLobby());
-    } else {
-      switchView('trpg');
-    }
+    if (roomId) jumpToTrpgRoom(roomId);
+    else switchView('trpg');
   });
-  initTrpg(getUser, () => openModal('authModal'));
+  initTrpg(getUser, openAuthLoginModal, (guestUser) => {
+    currentUser = guestUser;
+    syncAuthUI();
+  });
 
   const me = await api('/api/auth/me');
   currentUser = me.authenticated ? me.user : null;
@@ -703,9 +1012,22 @@ async function bootstrap() {
 
   await Promise.all([loadSlides(), loadProfileAndStats(true), loadGuestbook()]);
 
+  // 检查跑团邀请直达链接 ?inviteRoom=<id>
+  const urlParams = new URLSearchParams(window.location.search);
+  const inviteRoom = Number(urlParams.get('inviteRoom') || 0);
+  if (inviteRoom > 0) {
+    jumpToTrpgRoom(inviteRoom);
+    return;
+  }
+
   const hashView = window.location.hash.replace('#', '');
-  if (hashView && hashView !== 'home') {
+  if (hashView) {
     switchView(hashView);
+  } else if (currentUser) {
+    // 评审 2.3 & 4.2.1：登录用户默认进入「今日驾驶舱」
+    switchView('today');
+  } else {
+    switchView('home');
   }
 }
 
