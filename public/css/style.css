@@ -2188,6 +2188,8 @@ input[type="file"]::file-selector-button:hover {
   background: var(--bg-0);
   color: var(--fg-2);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .quick-cmd:hover {

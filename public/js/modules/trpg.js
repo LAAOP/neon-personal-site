@@ -202,7 +202,7 @@ function syncWhisperAndSkillOptions(characters, user) {
   }
   $('#trpgComposerWrap')?.classList.toggle('whisper-mode', sel.value !== 'all');
 
-  if (clueSel) {
+  if (clueSel && !$('#clueModal')?.classList.contains('open')) {
     clueSel.innerHTML = [
       '<option value="">🌐 全员公开</option>',
       ...(characters || []).map((c) => `<option value="${c.user_id}">🔒 仅发给 ${escapeHtml(c.char_name)}</option>`),
@@ -374,7 +374,6 @@ function renderRoomSide(data, user) {
 
 async function syncRoomStateOnly(getUser) {
   if (!currentRoomId) return;
-  if (document.querySelector('.modal-backdrop.open')) return;
   const fresh = await api(`/api/trpg/rooms/${currentRoomId}?after=${lastLogId}`);
   currentRoomData = fresh;
   renderActs(fresh.room, fresh.isHost);
@@ -778,6 +777,7 @@ export function initTrpg(getUser, promptLogin, onGuestLoggedIn) {
       closeModal('pollModal');
       activeLeftTab = 'polls';
       syncLeftTabsUI();
+      await syncRoomStateOnly(getUser);
     } catch (err) {
       setNotice('#pollNotice', err.message, 'err');
     }
@@ -868,6 +868,7 @@ export function initTrpg(getUser, promptLogin, onGuestLoggedIn) {
       });
       closeModal('charModal');
       showToast('🎭 角色卡已保存', 'ok');
+      await syncRoomStateOnly(getUser);
     } catch (err) {
       setNotice('#charNotice', err.message, 'err');
     }
@@ -900,6 +901,7 @@ export function initTrpg(getUser, promptLogin, onGuestLoggedIn) {
       pendingClueImgData = '';
       closeModal('clueModal');
       showToast('🔎 线索已归档', 'ok');
+      await syncRoomStateOnly(getUser);
     } catch (err) {
       setNotice('#clueNotice', err.message, 'err');
     }
