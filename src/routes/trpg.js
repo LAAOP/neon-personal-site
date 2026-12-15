@@ -1,11 +1,66 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
+import { ROOT_DIR } from '../config.js';
 import { requireUser } from '../middleware/auth.js';
+import { validateAndSanitizeImageBuffer } from '../utils/security.js';
 
 const router = Router();
 const DEFAULT_ACTS = ['第一幕：案发封锁', '第二幕：搜证调查', '第三幕：圆桌质证', '最终幕：投票指认与复盘'];
+const DEFAULT_SKILLS = { 侦查: 65, 聆听: 55, 说服: 60, 潜行: 50, 黑客: 60 };
 const VALID_CLUE_CATS = new Set(['物证', '口供', '监控', '密档']);
+const UPLOADS_DIR = path.join(ROOT_DIR, 'data', 'uploads');
+
+// ==================== SSE 房间实时广播总线（评审 5.2：替代 3s 轮询） ====================
+// Map<roomId, Set<{ res, userId, isHost }>>
+const roomStreams = new Map();
+
+function getOnlineUserIds(roomId) {
+  const subs = roomStreams.get(roomId);
+  if (!subs) return [];
+  const ids = new Set();
+  for (const s of subs) {
+    if (s.userId > 0) ids.add(s.userId);
+  }
+  return Array.from(ids);
+}
+
+function sendSse(res, event, data, id = null) {
+  if (res.writableEnded) return;
+  if (id !== null) res.write(`id: ${id}\n`);
+  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+}
+
+function broadcastRoomEvent(roomId, event, payloadBuilder) {
+  const subs = roomStreams.get(roomId);
+  if (!subs || !subs.size) return;
+  for (const sub of subs) {
+    const data = typeof payloadBuilder === 'function' ? payloadBuilder(sub) : payloadBuilder;
+    if (data !== null && data !== undefined) {
+      sendSse(sub.res, event, data, event === 'log' && data.log?.id ? data.log.id : null);
+    }
+  }
+}
+
+function broadcastLog(roomId, log) {
+  broadcastRoomEvent(roomId, 'log', (sub) => {
+    if (!log.is_secret) return { log };
+    if (sub.isHost || sub.userId === log.user_id || (log.target_user_id && sub.userId === log.target_user_id)) {
+      return { log };
+    }
+    return null;
+  });
+}
+
+function broadcastSyncTrigger(roomId, reason = 'state', extra = {}) {
+  broadcastRoomEvent(roomId, 'sync', {
+    reason,
+    onlineUserIds: getOnlineUserIds(roomId),
+    ...extra,
+  });
+}
 
 function parseActs(raw) {
   try {
@@ -19,15 +74,47 @@ function parseActs(raw) {
   return DEFAULT_ACTS;
 }
 
+function parseSkills(raw) {
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    const out = {};
+    for (const [k, v] of Object.entries(raw).slice(0, 12)) {
+      const name = String(k).trim().slice(0, 14);
+      if (name) out[name] = Math.min(Math.max(Number.parseInt(v, 10) || 50, 1), 99);
+    }
+    return Object.keys(out).length ? out : DEFAULT_SKILLS;
+  }
+  try {
+    const parsed = JSON.parse(String(raw || '{}'));
+    return parseSkills(parsed);
+  } catch {
+    return DEFAULT_SKILLS;
+  }
+}
+
 function hydrateRoom(row) {
   if (!row) return null;
   const acts = parseActs(row.acts_json);
   const current_act = Math.min(Math.max(Number(row.current_act || 1), 1), acts.length);
-  return { ...row, acts, current_act };
+  return {
+    ...row,
+    acts,
+    current_act,
+    online_count: getOnlineUserIds(row.id).length,
+  };
+}
+
+function hydrateCharacter(row) {
+  if (!row) return null;
+  return {
+    ...row,
+    hp_max: Math.max(Number(row.hp_max || 100), Number(row.hp || 100), 1),
+    san_max: Math.max(Number(row.san_max || 80), Number(row.san || 80), 1),
+    skills: parseSkills(row.skills_json),
+  };
 }
 
 function isRoomHost(room, user) {
-  if (!user) return false;
+  if (!user || !room) return false;
   return user.role === 'admin' || (room.creator_id && room.creator_id === user.id);
 }
 
@@ -72,29 +159,42 @@ function loadRoomPolls(db, roomId, userId) {
   });
 }
 
-router.get('/rooms', (_req, res) => {
+router.get('/rooms', (req, res) => {
   const db = getDb();
+  const uid = req.user?.id || -1;
   const rooms = db
     .prepare(
       `SELECT r.*,
               (SELECT COUNT(*) FROM trpg_characters c WHERE c.room_id = r.id) AS player_count,
-              (SELECT COUNT(*) FROM trpg_logs l WHERE l.room_id = r.id AND l.is_secret = 0) AS log_count
+              (SELECT COUNT(*) FROM trpg_logs l WHERE l.room_id = r.id AND l.is_secret = 0) AS log_count,
+              (SELECT MAX(l.created_at) FROM trpg_logs l WHERE l.room_id = r.id) AS last_active_at,
+              EXISTS(SELECT 1 FROM trpg_characters c WHERE c.room_id = r.id AND c.user_id = ?) AS joined_by_me
        FROM trpg_rooms r
        ORDER BY r.id DESC`
     )
-    .all()
-    .map(hydrateRoom);
+    .all(uid)
+    .map((r) => {
+      const players = db
+        .prepare(
+          `SELECT c.char_name, u.avatar_color
+           FROM trpg_characters c JOIN users u ON u.id = c.user_id
+           WHERE c.room_id = ? LIMIT 6`
+        )
+        .all(r.id);
+      return { ...hydrateRoom(r), players, joined_by_me: Boolean(r.joined_by_me || r.creator_id === uid) };
+    });
   return res.json({ rooms });
 });
 
 router.post('/rooms', requireUser, (req, res) => {
   const title = String(req.body?.title || '').trim();
   const room_type = String(req.body?.room_type || '剧本杀').trim().slice(0, 20);
-  const synopsis = String(req.body?.synopsis || '').trim().slice(0, 600);
+  const synopsis = String(req.body?.synopsis || '').trim().slice(0, 800);
   const max_players = Math.min(Math.max(Number.parseInt(req.body?.max_players || '6', 10) || 6, 2), 16);
-  const acts = Array.isArray(req.body?.acts) && req.body.acts.length >= 2
-    ? req.body.acts.slice(0, 8).map((s) => String(s).trim().slice(0, 28)).filter(Boolean)
-    : DEFAULT_ACTS;
+  const acts =
+    Array.isArray(req.body?.acts) && req.body.acts.length >= 2
+      ? req.body.acts.slice(0, 8).map((s) => String(s).trim().slice(0, 28)).filter(Boolean)
+      : DEFAULT_ACTS;
 
   if (!title || title.length > 60) {
     return res.status(400).json({ error: '剧本/房间名称必填且不超过 60 字' });
@@ -122,6 +222,60 @@ router.post('/rooms', requireUser, (req, res) => {
   return res.status(201).json({ room });
 });
 
+// 原生 SSE 房间实时事件流（支持 Last-Event-ID / ?after= 断线续传）
+router.get('/rooms/:id/stream', (req, res) => {
+  const id = Number(req.params.id);
+  const db = getDb();
+  const rawRoom = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(id);
+  if (!rawRoom) return res.status(404).json({ error: '房间不存在' });
+
+  const uid = req.user?.id || -1;
+  const hostMode = isRoomHost(rawRoom, req.user);
+
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  const sub = { res, userId: uid, isHost: hostMode };
+  if (!roomStreams.has(id)) roomStreams.set(id, new Set());
+  roomStreams.get(id).add(sub);
+
+  // 断线续传补发遗漏日志
+  const lastIdHeader = Number.parseInt(req.headers['last-event-id'] || req.query.after || '0', 10) || 0;
+  if (lastIdHeader > 0) {
+    const missed = hostMode
+      ? db.prepare('SELECT * FROM trpg_logs WHERE room_id = ? AND id > ? ORDER BY id ASC LIMIT 100').all(id, lastIdHeader)
+      : db
+          .prepare(
+            `SELECT * FROM trpg_logs
+             WHERE room_id = ? AND id > ? AND (is_secret = 0 OR user_id = ? OR target_user_id = ?)
+             ORDER BY id ASC LIMIT 100`
+          )
+          .all(id, lastIdHeader, uid, uid);
+    for (const log of missed) {
+      sendSse(res, 'log', { log }, log.id);
+    }
+  }
+
+  broadcastSyncTrigger(id, 'presence');
+
+  const heartbeat = setInterval(() => {
+    if (!res.writableEnded) res.write(': ping\n\n');
+  }, 20000);
+  heartbeat.unref?.();
+
+  res.on('close', () => {
+    clearInterval(heartbeat);
+    const set = roomStreams.get(id);
+    if (set) {
+      set.delete(sub);
+      if (set.size === 0) roomStreams.delete(id);
+      else broadcastSyncTrigger(id, 'presence');
+    }
+  });
+});
+
 router.get('/rooms/:id', (req, res) => {
   const id = Number(req.params.id);
   const db = getDb();
@@ -135,7 +289,8 @@ router.get('/rooms/:id', (req, res) => {
 
   const characters = db
     .prepare(
-      `SELECT c.id, c.room_id, c.user_id, c.char_name, c.char_role, c.hp, c.san,
+      `SELECT c.id, c.room_id, c.user_id, c.char_name, c.char_role,
+              c.hp, c.hp_max, c.san, c.san_max, c.skills_json,
               CASE WHEN c.user_id = ? OR ? = 1 THEN c.secret_note ELSE '' END AS secret_note,
               u.nickname AS player_nickname, u.avatar_color
        FROM trpg_characters c
@@ -143,79 +298,102 @@ router.get('/rooms/:id', (req, res) => {
        WHERE c.room_id = ?
        ORDER BY c.id ASC`
     )
-    .all(uid, hostMode ? 1 : 0, id);
+    .all(uid, hostMode ? 1 : 0, id)
+    .map(hydrateCharacter);
 
-  // 严格过滤密语与暗骰：仅公开内容 OR 发送者本人 OR 指定接收者 OR 房主/KP 可见
   const afterId = Number.parseInt(req.query.after || '0', 10) || 0;
   let logs;
   if (hostMode) {
-    logs = afterId > 0
-      ? db.prepare('SELECT * FROM trpg_logs WHERE room_id = ? AND id > ? ORDER BY id ASC LIMIT 120').all(id, afterId)
-      : db.prepare('SELECT * FROM trpg_logs WHERE room_id = ? ORDER BY id DESC LIMIT 100').all(id).reverse();
+    logs =
+      afterId > 0
+        ? db.prepare('SELECT * FROM trpg_logs WHERE room_id = ? AND id > ? ORDER BY id ASC LIMIT 120').all(id, afterId)
+        : db.prepare('SELECT * FROM trpg_logs WHERE room_id = ? ORDER BY id DESC LIMIT 100').all(id).reverse();
   } else {
-    logs = afterId > 0
-      ? db
-          .prepare(
-            `SELECT * FROM trpg_logs
-             WHERE room_id = ? AND id > ? AND (is_secret = 0 OR user_id = ? OR target_user_id = ?)
-             ORDER BY id ASC LIMIT 120`
-          )
-          .all(id, afterId, uid, uid)
-      : db
-          .prepare(
-            `SELECT * FROM trpg_logs
-             WHERE room_id = ? AND (is_secret = 0 OR user_id = ? OR target_user_id = ?)
-             ORDER BY id DESC LIMIT 100`
-          )
-          .all(id, uid, uid)
-          .reverse();
+    logs =
+      afterId > 0
+        ? db
+            .prepare(
+              `SELECT * FROM trpg_logs
+               WHERE room_id = ? AND id > ? AND (is_secret = 0 OR user_id = ? OR target_user_id = ?)
+               ORDER BY id ASC LIMIT 120`
+            )
+            .all(id, afterId, uid, uid)
+        : db
+            .prepare(
+              `SELECT * FROM trpg_logs
+               WHERE room_id = ? AND (is_secret = 0 OR user_id = ? OR target_user_id = ?)
+               ORDER BY id DESC LIMIT 100`
+            )
+            .all(id, uid, uid)
+            .reverse();
   }
 
-  // 线索过滤：公开线索 OR 定向发给自己的密档 OR 房主可见
+  // 线索过滤：未删除 + （KP全可见 OR (已到解锁幕次 且 (公开 或 定向发给自己))）
   const clues = hostMode
-    ? db.prepare('SELECT * FROM trpg_clues WHERE room_id = ? ORDER BY id DESC').all(id)
+    ? db.prepare('SELECT * FROM trpg_clues WHERE room_id = ? AND deleted_at IS NULL ORDER BY id DESC').all(id)
     : db
         .prepare(
-          'SELECT * FROM trpg_clues WHERE room_id = ? AND (target_user_id IS NULL OR target_user_id = ?) ORDER BY id DESC'
+          `SELECT * FROM trpg_clues
+           WHERE room_id = ? AND deleted_at IS NULL
+             AND COALESCE(unlock_act, 1) <= ?
+             AND (target_user_id IS NULL OR target_user_id = ?)
+           ORDER BY id DESC`
         )
-        .all(id, uid);
+        .all(id, room.current_act, uid);
 
   const polls = loadRoomPolls(db, id, req.user?.id || null);
 
-  return res.json({ room, characters, logs, clues, polls, isHost: hostMode });
+  return res.json({
+    room,
+    characters,
+    logs,
+    clues,
+    polls,
+    isHost: hostMode,
+    onlineUserIds: getOnlineUserIds(id),
+  });
 });
 
-// 推进 / 切换幕次（仅房主或管理员）
+// 推进 / 回退剧本幕次（插入醒目 act 分隔线并触发音景联动信号）
 router.put('/rooms/:id/act', requireUser, (req, res) => {
   const id = Number(req.params.id);
   const db = getDb();
   const rawRoom = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(id);
   if (!rawRoom) return res.status(404).json({ error: '房间不存在' });
   if (!isRoomHost(rawRoom, req.user)) {
-    return res.status(403).json({ error: '仅房主或管理员可推进剧本幕次' });
+    return res.status(403).json({ error: '仅房主或管理员可切换剧本幕次' });
   }
 
-  const acts = Array.isArray(req.body?.acts) && req.body.acts.length >= 2
-    ? req.body.acts.slice(0, 8).map((s) => String(s).trim().slice(0, 28)).filter(Boolean)
-    : parseActs(rawRoom.acts_json);
+  const acts =
+    Array.isArray(req.body?.acts) && req.body.acts.length >= 2
+      ? req.body.acts.slice(0, 8).map((s) => String(s).trim().slice(0, 28)).filter(Boolean)
+      : parseActs(rawRoom.acts_json);
   const actNum = Math.min(Math.max(Number.parseInt(req.body?.act || rawRoom.current_act, 10) || 1, 1), acts.length);
+  const status = actNum >= acts.length ? 'playing' : 'playing';
 
-  db.prepare('UPDATE trpg_rooms SET current_act = ?, acts_json = ? WHERE id = ?').run(
+  db.prepare('UPDATE trpg_rooms SET current_act = ?, acts_json = ?, status = ? WHERE id = ?').run(
     actNum,
     JSON.stringify(acts),
+    status,
     id
   );
 
-  db.prepare(
-    `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
-     VALUES (?, ?, 'SYSTEM // 场控', 'system', ?, 0)`
-  ).run(id, req.user.id, `🎬 剧情推进至【${acts[actNum - 1]}】！请各位调查员注意新的时间线与行动目标。`);
+  const logInfo = db
+    .prepare(
+      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
+       VALUES (?, ?, 'ACT // 幕次切换', 'act', ?, 0)`
+    )
+    .run(id, req.user.id, `═══ 🎬 第 ${actNum} 幕 · ${acts[actNum - 1]} ═══`);
+
+  const log = db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(logInfo.lastInsertRowid);
+  broadcastLog(id, log);
+  broadcastSyncTrigger(id, 'act', { currentAct: actNum });
 
   const room = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(id));
   return res.json({ room });
 });
 
-// 创建 / 编辑角色卡
+// 创建 / 编辑角色卡（含 HP/SAN 上限与 COC 技能字典）
 router.post('/rooms/:id/character', requireUser, (req, res) => {
   const roomId = Number(req.params.id);
   const db = getDb();
@@ -224,9 +402,12 @@ router.post('/rooms/:id/character', requireUser, (req, res) => {
 
   const char_name = String(req.body?.char_name || '').trim().slice(0, 32);
   const char_role = String(req.body?.char_role || '调查员').trim().slice(0, 32);
-  const hp = Math.min(Math.max(Number.parseInt(req.body?.hp ?? 100, 10) || 100, 0), 999);
-  const san = Math.min(Math.max(Number.parseInt(req.body?.san ?? 80, 10) || 80, 0), 999);
-  const secret_note = String(req.body?.secret_note || '').trim().slice(0, 400);
+  const hp_max = Math.min(Math.max(Number.parseInt(req.body?.hp_max ?? req.body?.hp ?? 100, 10) || 100, 1), 999);
+  const hp = Math.min(Math.max(Number.parseInt(req.body?.hp ?? hp_max, 10) || 0, 0), hp_max);
+  const san_max = Math.min(Math.max(Number.parseInt(req.body?.san_max ?? req.body?.san ?? 80, 10) || 80, 1), 999);
+  const san = Math.min(Math.max(Number.parseInt(req.body?.san ?? san_max, 10) || 0, 0), san_max);
+  const secret_note = String(req.body?.secret_note || '').trim().slice(0, 500);
+  const skills = JSON.stringify(parseSkills(req.body?.skills));
 
   if (!char_name) return res.status(400).json({ error: '角色名称不能为空' });
 
@@ -236,27 +417,32 @@ router.post('/rooms/:id/character', requireUser, (req, res) => {
 
   if (existing) {
     db.prepare(
-      'UPDATE trpg_characters SET char_name = ?, char_role = ?, hp = ?, san = ?, secret_note = ? WHERE id = ?'
-    ).run(char_name, char_role, hp, san, secret_note, existing.id);
+      `UPDATE trpg_characters
+       SET char_name = ?, char_role = ?, hp = ?, hp_max = ?, san = ?, san_max = ?, secret_note = ?, skills_json = ?
+       WHERE id = ?`
+    ).run(char_name, char_role, hp, hp_max, san, san_max, secret_note, skills, existing.id);
   } else {
     db.prepare(
-      `INSERT INTO trpg_characters (room_id, user_id, char_name, char_role, hp, san, secret_note)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).run(roomId, req.user.id, char_name, char_role, hp, san, secret_note);
+      `INSERT INTO trpg_characters (room_id, user_id, char_name, char_role, hp, hp_max, san, san_max, secret_note, skills_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(roomId, req.user.id, char_name, char_role, hp, hp_max, san, san_max, secret_note, skills);
 
-    db.prepare(
-      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
-       VALUES (?, ?, 'SYSTEM', 'system', ?, 0)`
-    ).run(roomId, req.user.id, `玩家 ${req.user.nickname} 化身【${char_name} · ${char_role}】加入了战局。`);
+    const logInfo = db
+      .prepare(
+        `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
+         VALUES (?, ?, 'SYSTEM', 'system', ?, 0)`
+      )
+      .run(roomId, req.user.id, `🎭 ${req.user.nickname} 化身【${char_name} · ${char_role}】入座桌面。`);
+    broadcastLog(roomId, db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(logInfo.lastInsertRowid));
   }
 
-  const character = db
-    .prepare('SELECT * FROM trpg_characters WHERE room_id = ? AND user_id = ?')
-    .get(roomId, req.user.id);
+  broadcastSyncTrigger(roomId, 'character');
+  const character = hydrateCharacter(
+    db.prepare('SELECT * FROM trpg_characters WHERE room_id = ? AND user_id = ?').get(roomId, req.user.id)
+  );
   return res.json({ character });
 });
 
-// 快捷增减 HP / SAN 状态
 router.patch('/rooms/:id/character/stats', requireUser, (req, res) => {
   const roomId = Number(req.params.id);
   const db = getDb();
@@ -265,30 +451,35 @@ router.patch('/rooms/:id/character/stats', requireUser, (req, res) => {
     .get(roomId, req.user.id);
   if (!char) return res.status(404).json({ error: '请先创建本局角色卡' });
 
+  const hpMax = Math.max(Number(char.hp_max || 100), 1);
+  const sanMax = Math.max(Number(char.san_max || 80), 1);
   const hpDelta = Number.parseInt(req.body?.hpDelta || '0', 10) || 0;
   const sanDelta = Number.parseInt(req.body?.sanDelta || '0', 10) || 0;
-  const nextHp = Math.min(Math.max(char.hp + hpDelta, 0), 999);
-  const nextSan = Math.min(Math.max(char.san + sanDelta, 0), 999);
+  const nextHp = Math.min(Math.max(char.hp + hpDelta, 0), hpMax);
+  const nextSan = Math.min(Math.max(char.san + sanDelta, 0), sanMax);
 
   db.prepare('UPDATE trpg_characters SET hp = ?, san = ? WHERE id = ?').run(nextHp, nextSan, char.id);
 
   const changes = [];
-  if (hpDelta !== 0) changes.push(`HP ${hpDelta > 0 ? '+' : ''}${hpDelta} → ${nextHp}`);
-  if (sanDelta !== 0) changes.push(`SAN ${sanDelta > 0 ? '+' : ''}${sanDelta} → ${nextSan}`);
+  if (hpDelta !== 0) changes.push(`HP ${hpDelta > 0 ? '+' : ''}${hpDelta} (${nextHp}/${hpMax})`);
+  if (sanDelta !== 0) changes.push(`SAN ${sanDelta > 0 ? '+' : ''}${sanDelta} (${nextSan}/${sanMax})`);
   const sanAlert = nextSan <= 20 && sanDelta < 0 ? ' ⚠️【理智濒临崩溃！】' : '';
 
   if (changes.length) {
-    db.prepare(
-      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
-       VALUES (?, ?, 'SYSTEM', 'system', ?, 0)`
-    ).run(roomId, req.user.id, `🩺 【${char.char_name}】状态变化：${changes.join('，')}${sanAlert}`);
+    const logInfo = db
+      .prepare(
+        `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
+         VALUES (?, ?, 'SYSTEM', 'system', ?, 0)`
+      )
+      .run(roomId, req.user.id, `🩺 【${char.char_name}】状态变动：${changes.join('，')}${sanAlert}`);
+    broadcastLog(roomId, db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(logInfo.lastInsertRowid));
   }
 
-  const updated = db.prepare('SELECT * FROM trpg_characters WHERE id = ?').get(char.id);
+  broadcastSyncTrigger(roomId, 'character');
+  const updated = hydrateCharacter(db.prepare('SELECT * FROM trpg_characters WHERE id = ?').get(char.id));
   return res.json({ character: updated });
 });
 
-// 发言（支持全员公开 IC/OOC/KP 与 私聊密语 Whisper）
 router.post('/rooms/:id/logs', requireUser, (req, res) => {
   const roomId = Number(req.params.id);
   const db = getDb();
@@ -347,18 +538,20 @@ router.post('/rooms/:id/logs', requireUser, (req, res) => {
     .run(roomId, req.user.id, speaker, msg_type, content, is_secret, target_user_id, target_name);
 
   const log = db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(info.lastInsertRowid);
+  broadcastLog(roomId, log);
   return res.status(201).json({ log });
 });
 
-// 掷骰（支持公开掷骰 + 🕵️ 真·暗骰 Secret Roll）
+// 防作弊真随机掷骰 + COC 角色技能绑定自动判定（评审 3.5 #15 & 4.3.1）
 router.post('/rooms/:id/roll', requireUser, (req, res) => {
   const roomId = Number(req.params.id);
   const db = getDb();
   const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
   if (!room) return res.status(404).json({ error: '房间不存在' });
 
-  const exprRaw = String(req.body?.expr || '1d100').trim().toLowerCase();
-  const reason = String(req.body?.reason || '').trim().slice(0, 40);
+  const skillName = String(req.body?.skill || '').trim().slice(0, 20);
+  const exprRaw = skillName ? '1d100' : String(req.body?.expr || '1d100').trim().toLowerCase();
+  const reason = skillName || String(req.body?.reason || '').trim().slice(0, 40);
   const isSecret = Boolean(req.body?.secret);
   const match = /^(\d{1,2})d(\d{1,3})([+-]\d{1,3})?$/.exec(exprRaw);
   if (!match) {
@@ -374,22 +567,44 @@ router.post('/rooms/:id/roll', requireUser, (req, res) => {
   }
   const total = rolls.reduce((a, b) => a + b, 0) + mod;
 
+  const charRow = db
+    .prepare('SELECT char_name, skills_json FROM trpg_characters WHERE room_id = ? AND user_id = ?')
+    .get(roomId, req.user.id);
+  const skills = charRow ? parseSkills(charRow.skills_json) : {};
+  const skillTarget = skillName && skills[skillName] ? Number(skills[skillName]) : null;
+
   let badge = '';
+  let isFumble = false;
   if (count === 1 && sides === 100) {
-    if (total <= 5) badge = ' ✨【大成功】';
-    else if (total >= 96) badge = ' 💀【大失败】';
+    if (skillTarget) {
+      if (total === 1 || (total <= 5 && total <= skillTarget)) badge = ' ✨【大成功】';
+      else if (total === 100 || (total >= 96 && skillTarget < 50)) {
+        badge = ' 💀【大失败】';
+        isFumble = true;
+      } else if (total <= Math.floor(skillTarget / 5)) badge = ' 💎【极难成功】';
+      else if (total <= Math.floor(skillTarget / 2)) badge = ' 🔥【困难成功】';
+      else if (total <= skillTarget) badge = ' ✅【普通成功】';
+      else badge = ' ❌【失败】';
+    } else {
+      if (total <= 5) badge = ' ✨【大成功】';
+      else if (total >= 96) {
+        badge = ' 💀【大失败】';
+        isFumble = true;
+      }
+    }
   } else if (count === 1 && sides === 20) {
     if (rolls[0] === 20) badge = ' ✨【大成功 NAT 20】';
-    else if (rolls[0] === 1) badge = ' 💀【大失败 NAT 1】';
+    else if (rolls[0] === 1) {
+      badge = ' 💀【大失败 NAT 1】';
+      isFumble = true;
+    }
   }
 
-  const char = db
-    .prepare('SELECT char_name FROM trpg_characters WHERE room_id = ? AND user_id = ?')
-    .get(roomId, req.user.id);
-  const baseSpeaker = char ? char.char_name : req.user.nickname;
+  const baseSpeaker = charRow ? charRow.char_name : req.user.nickname;
   const speaker = isSecret ? `${baseSpeaker} [🕵️ 暗骰 · 仅本人与KP可见]` : baseSpeaker;
   const modText = mod ? (mod > 0 ? `+${mod}` : `${mod}`) : '';
-  const text = `${isSecret ? '🕵️ 暗骰 ' : '🎲 '}${reason ? `[${reason}] ` : ''}${count}d${sides}${modText} → [${rolls.join(', ')}]${modText} = ${total}${badge}`;
+  const targetDesc = skillTarget ? ` [技能 ${skillName} ${skillTarget}]` : reason ? ` [${reason}]` : '';
+  const text = `${isSecret ? '🕵️ 暗骰' : '🎲 检定'}${targetDesc} ${count}d${sides}${modText} → 🎯 ${total}${badge}`;
 
   const info = db
     .prepare(
@@ -408,10 +623,14 @@ router.post('/rooms/:id/roll', requireUser, (req, res) => {
     );
 
   const log = db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(info.lastInsertRowid);
-  return res.status(201).json({ log, result: { rolls, mod, total, secret: isSecret } });
+  broadcastLog(roomId, log);
+  return res.status(201).json({
+    log,
+    result: { rolls, mod, total, secret: isSecret, skillTarget, isFumble },
+  });
 });
 
-// 线索板新增（支持分类 + 定向私密线索）
+// 线索板新增（支持按第 N 幕自动解锁 + 配图 + 定向私密）
 router.post('/rooms/:id/clues', requireUser, (req, res) => {
   const roomId = Number(req.params.id);
   const db = getDb();
@@ -425,48 +644,82 @@ router.post('/rooms/:id/clues', requireUser, (req, res) => {
   const targetUserId = /^\d+$/.test(String(req.body?.target_user_id || ''))
     ? Number(req.body.target_user_id)
     : null;
+  const unlockAct = Math.min(Math.max(Number.parseInt(req.body?.unlock_act || '1', 10) || 1, 1), 8);
 
   if (!title || !detail) {
     return res.status(400).json({ error: '线索标题与内容不能为空' });
   }
 
-  const info = db
-    .prepare(
-      'INSERT INTO trpg_clues (room_id, title, detail, category, target_user_id, author) VALUES (?, ?, ?, ?, ?, ?)'
-    )
-    .run(roomId, title, detail, category, targetUserId, req.user.nickname);
-
-  if (targetUserId) {
-    db.prepare(
-      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret, target_user_id, target_name)
-       VALUES (?, ?, 'SYSTEM // 密档分发', 'whisper', ?, 1, ?, '指定玩家')`
-    ).run(roomId, req.user.id, `🔒 你收到了一份定向私密线索：【${title}】(${category})，请在线索板查看。`, targetUserId);
-  } else {
-    db.prepare(
-      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
-       VALUES (?, ?, 'SYSTEM', 'system', ?, 0)`
-    ).run(roomId, req.user.id, `🔎 新公开线索 [${category}]：【${title}】（由 ${req.user.nickname} 提交）`);
+  let image_url = '';
+  const imageData = String(req.body?.imageData || '').trim();
+  if (imageData) {
+    try {
+      const match = /^data:image\/[a-z0-9.+-]+;base64,([A-Za-z0-9+/=]+)$/i.exec(imageData);
+      if (!match) throw new Error('无效的配图格式');
+      const rawBuf = Buffer.from(match[1], 'base64');
+      if (rawBuf.length > 4 * 1024 * 1024) throw new Error('线索配图不超过 4 MB');
+      const { ext, buffer } = validateAndSanitizeImageBuffer(rawBuf);
+      fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+      const filename = `clue-${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
+      fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+      image_url = `/uploads/${filename}`;
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
   }
 
+  const info = db
+    .prepare(
+      `INSERT INTO trpg_clues (room_id, title, detail, category, target_user_id, unlock_act, image_url, author)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(roomId, title, detail, category, targetUserId, unlockAct, image_url, req.user.nickname);
+
+  const curAct = Number(room.current_act || 1);
+  if (unlockAct <= curAct) {
+    if (targetUserId) {
+      const logInfo = db
+        .prepare(
+          `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret, target_user_id, target_name)
+           VALUES (?, ?, 'SYSTEM // 密档分发', 'whisper', ?, 1, ?, '指定玩家')`
+        )
+        .run(roomId, req.user.id, `🔒 你收到了一份定向私密线索：【${title}】(${category})`, targetUserId);
+      broadcastLog(roomId, db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(logInfo.lastInsertRowid));
+    } else {
+      const logInfo = db
+        .prepare(
+          `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
+           VALUES (?, ?, 'SYSTEM', 'system', ?, 0)`
+        )
+        .run(roomId, req.user.id, `🔎 新公开线索 [${category}]：【${title}】（由 ${req.user.nickname} 提交）`);
+      broadcastLog(roomId, db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(logInfo.lastInsertRowid));
+    }
+  }
+
+  broadcastSyncTrigger(roomId, 'clue');
   const clue = db.prepare('SELECT * FROM trpg_clues WHERE id = ?').get(info.lastInsertRowid);
   return res.status(201).json({ clue });
 });
 
+// 线索软删除（支持 5 秒撤销恢复）
 router.delete('/rooms/:id/clues/:clueId', requireUser, (req, res) => {
   const roomId = Number(req.params.id);
   const clueId = Number(req.params.clueId);
   const db = getDb();
   const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
-  const clue = db.prepare('SELECT * FROM trpg_clues WHERE id = ? AND room_id = ?').get(clueId, roomId);
+  const clue = db
+    .prepare('SELECT * FROM trpg_clues WHERE id = ? AND room_id = ? AND deleted_at IS NULL')
+    .get(clueId, roomId);
   if (!room || !clue) return res.status(404).json({ error: '线索不存在' });
   if (!isRoomHost(room, req.user) && clue.author !== req.user.nickname) {
     return res.status(403).json({ error: '仅房主或线索提交者可删除' });
   }
-  db.prepare('DELETE FROM trpg_clues WHERE id = ?').run(clueId);
-  return res.json({ ok: true });
+  db.prepare(`UPDATE trpg_clues SET deleted_at = datetime('now', '+8 hours') WHERE id = ?`).run(clueId);
+  broadcastSyncTrigger(roomId, 'clue');
+  return res.json({ ok: true, undoKind: 'clue', undoId: clueId });
 });
 
-// ==================== 投票系统（凶手指认 / 抉择投票） ====================
+// ==================== 投票系统 ====================
 router.post('/rooms/:id/polls', requireUser, (req, res) => {
   const roomId = Number(req.params.id);
   const db = getDb();
@@ -490,10 +743,15 @@ router.post('/rooms/:id/polls', requireUser, (req, res) => {
     )
     .run(roomId, question, JSON.stringify(options), req.user.id, req.user.nickname);
 
-  db.prepare(
-    `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
-     VALUES (?, ?, 'SYSTEM // 投票台', 'system', ?, 0)`
-  ).run(roomId, req.user.id, `🗳️ ${req.user.nickname} 发起了投票：【${question}】（选项：${options.join(' / ')}）`);
+  const logInfo = db
+    .prepare(
+      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
+       VALUES (?, ?, 'SYSTEM // 投票台', 'system', ?, 0)`
+    )
+    .run(roomId, req.user.id, `🗳️ ${req.user.nickname} 发起了投票：【${question}】（请在左栏「投票」Tab 参与）`);
+
+  broadcastLog(roomId, db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(logInfo.lastInsertRowid));
+  broadcastSyncTrigger(roomId, 'poll');
 
   const polls = loadRoomPolls(db, roomId, req.user.id);
   const poll = polls.find((p) => p.id === Number(info.lastInsertRowid));
@@ -506,9 +764,7 @@ router.post('/rooms/:id/polls/:pollId/vote', requireUser, (req, res) => {
   const optionIndex = Number.parseInt(req.body?.option_index, 10);
   const db = getDb();
 
-  const poll = db
-    .prepare('SELECT * FROM trpg_polls WHERE id = ? AND room_id = ?')
-    .get(pollId, roomId);
+  const poll = db.prepare('SELECT * FROM trpg_polls WHERE id = ? AND room_id = ?').get(pollId, roomId);
   if (!poll) return res.status(404).json({ error: '投票不存在' });
   if (poll.status !== 'open') return res.status(400).json({ error: '该投票已结束封盘' });
 
@@ -528,6 +784,7 @@ router.post('/rooms/:id/polls/:pollId/vote', requireUser, (req, res) => {
      ON CONFLICT(poll_id, user_id) DO UPDATE SET option_index = excluded.option_index, voter_name = excluded.voter_name`
   ).run(pollId, req.user.id, voterName, optionIndex);
 
+  broadcastSyncTrigger(roomId, 'poll');
   const polls = loadRoomPolls(db, roomId, req.user.id);
   return res.json({ poll: polls.find((p) => p.id === pollId) });
 });
@@ -549,11 +806,15 @@ router.post('/rooms/:id/polls/:pollId/close', requireUser, (req, res) => {
     .map((opt, idx) => `${opt}(${hydrated.counts[idx]}票)`)
     .join(' · ');
 
-  db.prepare(
-    `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
-     VALUES (?, ?, 'SYSTEM // 投票公示', 'kp', ?, 0)`
-  ).run(roomId, req.user.id, `🏁 投票【${hydrated.question}】已封盘！最终结果：${summaryText}`);
+  const logInfo = db
+    .prepare(
+      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
+       VALUES (?, ?, 'SYSTEM // 投票公示', 'kp', ?, 0)`
+    )
+    .run(roomId, req.user.id, `🏁 投票【${hydrated.question}】已封盘！最终结果：${summaryText}`);
 
+  broadcastLog(roomId, db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(logInfo.lastInsertRowid));
+  broadcastSyncTrigger(roomId, 'poll');
   return res.json({ poll: hydrated });
 });
 

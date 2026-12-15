@@ -1,13 +1,37 @@
-import { $, $$, api, escapeHtml, readFileAsDataUrl, setNotice, showToast } from '../api.js';
+import {
+  $,
+  $$,
+  api,
+  escapeHtml,
+  readFileAsDataUrl,
+  showToast,
+  showUndoToast,
+  timeTagHtml,
+} from '../api.js';
 
 let selectedColor = 'cyan';
 let activeTag = '';
 let activeDate = '';
+let activeColorFilter = '';
 let pinnedOnly = false;
 let pendingImageData = '';
 let editingSparkId = null;
 let cachedSparks = [];
 let initialized = false;
+
+export const SPARK_COLOR_MEANINGS = {
+  cyan: { label: '💡 点子', hex: '#00f0ff' },
+  magenta: { label: '🎲 剧本', hex: '#ff2a6d' },
+  yellow: { label: '📖 阅读', hex: '#fcee0a' },
+  purple: { label: '🌙 随想', hex: '#b26bff' },
+  green: { label: '💻 代码', hex: '#00ff9d' },
+};
+
+const TODO_STATUS_TEXT = {
+  todo: '待办',
+  doing: '进行中',
+  done: '已完成',
+};
 
 function renderSparkMarkdown(text) {
   const escaped = escapeHtml(text);
@@ -52,21 +76,40 @@ function renderSparkMarkdown(text) {
   return out.join('\n');
 }
 
+// 单色相青色 4 档明度单调递增热力图 + 月份刻度（评审 3.3 #08）
 function renderHeatmap(heatmap) {
+  const days = heatmap || [];
+  const monthsEl = $('#sparkHeatmapMonths');
+  if (monthsEl && days.length) {
+    const labels = [];
+    let lastMonth = '';
+    for (let col = 0; col < 12; col++) {
+      const d = days[col * 7]?.date || '';
+      const m = d.slice(5, 7);
+      if (m && m !== lastMonth) {
+        labels.push(`<span>${Number(m)}月</span>`);
+        lastMonth = m;
+      } else {
+        labels.push('<span></span>');
+      }
+    }
+    monthsEl.innerHTML = labels.join('');
+  }
+
   const grid = $('#sparkHeatmap');
-  grid.innerHTML = (heatmap || [])
+  grid.innerHTML = days
     .map((day) => {
       const lv = day.count === 0 ? 0 : day.count === 1 ? 1 : day.count === 2 ? 2 : 3;
       const isSelected = activeDate === day.date;
-      return `<i class="hm-cell lv-${lv} ${isSelected ? 'active-day' : ''}" data-hm-date="${day.date}" title="${day.date}：${day.count} 条灵感"></i>`;
+      return `<i class="hm-cell lv-${lv} ${isSelected ? 'active-day' : ''}" data-hm-date="${day.date}" title="${day.date.slice(5)} · ${day.count} 条灵感"></i>`;
     })
     .join('');
 }
 
-function renderTagTree(tags, total) {
+function renderTagTree(tags, total, colorCounts = {}) {
   const tree = $('#sparkTagTree');
   const items = [
-    `<button class="smart-item ${activeTag === '' ? 'active' : ''}" data-spark-tag="" type="button"><span>⚡ 全部灵感</span><span class="smart-badge">${total}</span></button>`,
+    `<button class="smart-item ${activeTag === '' && !activeColorFilter ? 'active' : ''}" data-spark-tag="" type="button"><span>全部灵感</span><span class="smart-badge">${total}</span></button>`,
     ...(tags || []).map(
       (t) => `
       <button class="smart-item ${activeTag === t.name ? 'active' : ''}" data-spark-tag="${escapeHtml(t.name)}" type="button">
@@ -77,24 +120,34 @@ function renderTagTree(tags, total) {
     ),
   ];
   tree.innerHTML = items.join('');
+
+  const colorNav = $('#sparkColorFilterNav');
+  if (colorNav) {
+    colorNav.innerHTML = Object.entries(SPARK_COLOR_MEANINGS)
+      .map(
+        ([key, meta]) => `
+        <button class="badge ${activeColorFilter === key ? 'badge-primary' : ''}" data-filter-color="${key}" type="button" style="cursor:pointer;">
+          <i style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${meta.hex};margin-right:4px;"></i>${meta.label} (${colorCounts[key] || 0})
+        </button>
+      `
+      )
+      .join('');
+  }
 }
 
 function renderActiveFilters() {
   const chips = [];
   if (activeTag) {
-    chips.push(
-      `<button class="btn btn-sm btn-primary" data-clear-filter="tag" type="button">#${escapeHtml(activeTag)} ×</button>`
-    );
+    chips.push(`<button class="badge badge-primary" data-clear-filter="tag" type="button">#${escapeHtml(activeTag)} ×</button>`);
   }
   if (activeDate) {
-    chips.push(
-      `<button class="btn btn-sm btn-yellow" data-clear-filter="date" type="button">📅 ${escapeHtml(activeDate)} ×</button>`
-    );
+    chips.push(`<button class="badge badge-primary" data-clear-filter="date" type="button">📅 ${escapeHtml(activeDate)} ×</button>`);
+  }
+  if (activeColorFilter) {
+    chips.push(`<button class="badge badge-primary" data-clear-filter="color" type="button">${SPARK_COLOR_MEANINGS[activeColorFilter]?.label || activeColorFilter} ×</button>`);
   }
   if (pinnedOnly) {
-    chips.push(
-      `<button class="btn btn-sm btn-magenta" data-clear-filter="pinned" type="button">📌 仅置顶 ×</button>`
-    );
+    chips.push(`<button class="badge badge-highlight" data-clear-filter="pinned" type="button">📌 仅置顶 ×</button>`);
   }
   $('#sparkActiveFilters').innerHTML = chips.join('');
 }
@@ -103,7 +156,7 @@ function renderSparksStream() {
   const grid = $('#sparksGrid');
   if (!cachedSparks.length) {
     grid.innerHTML =
-      '<div class="cyber-card"><p style="margin:0;color:var(--text-muted);">当前筛选下暂无灵感记录。在上方直接敲字并按 Ctrl+Enter 秒存吧！</p></div>';
+      '<div class="cyber-card"><p style="margin:0;color:var(--fg-2);">这一刻大脑在待机 💤 —— 在上方输入并按 Ctrl+Enter 记下现在的念头。</p></div>';
     return;
   }
 
@@ -115,14 +168,13 @@ function renderSparksStream() {
             <div class="gb-time">正在编辑灵感 #${s.id}</div>
             <textarea id="editSparkText-${s.id}" style="min-height:110px;">${escapeHtml(s.content)}</textarea>
             <div style="display:flex;gap:8px;justify-content:flex-end;">
-              <button class="btn btn-sm" data-cancel-edit-spark type="button">取消</button>
+              <button class="btn btn-sm btn-ghost" data-cancel-edit-spark type="button">取消</button>
               <button class="btn btn-sm btn-primary" data-save-edit-spark="${s.id}" type="button">保存修改</button>
             </div>
           </article>
         `;
       }
 
-      // 仅展示未在正文内联高亮过的额外标签，避免重复刷屏
       const inlineSet = new Set();
       const inlineRe = /(?:^|[\s\n])#([\p{L}\p{N}_/-]{1,24})/gu;
       let im;
@@ -137,51 +189,60 @@ function renderSparksStream() {
         .map((t) => `<span class="inline-hashtag" data-click-hashtag="${escapeHtml(t)}">#${escapeHtml(t)}</span>`)
         .join(' ');
 
+      const colorMeta = SPARK_COLOR_MEANINGS[s.color] || SPARK_COLOR_MEANINGS.cyan;
+      const linkedHtml = s.todo_exists_id
+        ? `<button class="badge badge-primary" data-jump-linked-todo="${s.todo_exists_id}" type="button" style="cursor:pointer;" title="点击前往日常待办查看">↗ 已转待办 · ${TODO_STATUS_TEXT[s.linked_todo_status] || '待办'}</button>`
+        : `<button class="btn btn-sm btn-ghost" data-spark-to-todo="${s.id}" type="button">→ 待办</button>`;
+
       return `
-        <article class="spark-card-rich c-${escapeHtml(s.color)}">
+        <article class="spark-card-rich c-${escapeHtml(s.color)}" data-dbl-edit="${s.id}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="gb-time">${escapeHtml(s.created_at)}</span>
-            <div style="display:flex;gap:6px;align-items:center;">
-              ${s.pinned ? '<span class="chip chip-yellow">📌 置顶</span>' : ''}
+            <div style="display:flex;gap:8px;align-items:center;">
+              ${timeTagHtml(s.created_at)}
+              <span class="badge">${colorMeta.label}</span>
+              ${s.pinned ? '<span class="badge badge-highlight">📌 置顶</span>' : ''}
+            </div>
+            <!-- 悬停 / 触屏低噪工具条（评审 3.3 #08：告别 5 个常驻实心按钮） -->
+            <div class="spark-hover-tools">
+              ${linkedHtml}
+              <button class="icon-act-btn" data-edit-spark="${s.id}" type="button" title="编辑（也可双击正文）">✎</button>
+              <button class="icon-act-btn" data-pin-spark="${s.id}" data-pinned="${s.pinned}" type="button" title="${s.pinned ? '取消置顶' : '置顶'}">📌</button>
+              <button class="icon-act-btn" data-copy-spark="${s.id}" type="button" title="复制内容">📋</button>
+              <button class="icon-act-btn danger" data-del-spark="${s.id}" type="button" title="删除">🗑</button>
             </div>
           </div>
 
-          <div class="spark-md-body">${renderSparkMarkdown(s.content)}</div>
+          <div class="spark-md-body" title="双击可直接编辑">${renderSparkMarkdown(s.content)}</div>
 
           ${s.image_url ? `<div><img class="spark-attach-img" src="${escapeHtml(s.image_url)}" alt="灵感配图" data-zoom-img="${escapeHtml(s.image_url)}" /></div>` : ''}
 
           ${extraTags ? `<div style="display:flex;gap:6px;flex-wrap:wrap;">${extraTags}</div>` : ''}
-
-          <div class="spark-foot">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button class="btn btn-sm" data-edit-spark="${s.id}" type="button">编辑</button>
-              <button class="btn btn-sm" data-pin-spark="${s.id}" data-pinned="${s.pinned}" type="button">${s.pinned ? '取消置顶' : '置顶'}</button>
-              <button class="btn btn-sm" data-copy-spark="${s.id}" type="button">复制</button>
-              <button class="btn btn-sm btn-yellow" data-spark-to-todo="${s.id}" type="button">→ 转待办</button>
-            </div>
-            <button class="btn btn-sm btn-danger" data-del-spark="${s.id}" type="button">删除</button>
-          </div>
         </article>
       `;
     })
     .join('');
 }
 
-async function loadDailyReview() {
+async function loadDailyReview(totalCount) {
+  const card = $('#sparkDailyReviewCard');
   const box = $('#sparkDailyReview');
+  if (!card || !box) return;
+  // 灵感少于 3 条时自动隐藏漫步卡，避免和旁边正文完全重复（评审 3.3 #08）
+  if (totalCount < 3) {
+    card.style.display = 'none';
+    return;
+  }
+  card.style.display = 'block';
   try {
     const { spark } = await api('/api/sparks/random');
-    if (!spark) {
-      box.textContent = '暂无历史灵感，先写下几条，再来触发随机灵感碰撞吧！';
-      return;
-    }
-    const preview = spark.content.length > 180 ? `${spark.content.slice(0, 180)}...` : spark.content;
+    if (!spark) return;
+    const preview = spark.content.length > 160 ? `${spark.content.slice(0, 160)}...` : spark.content;
     box.innerHTML = `
-      <div class="gb-time" style="margin-bottom:4px;">${escapeHtml(spark.created_at)}</div>
+      <div style="margin-bottom:4px;">${timeTagHtml(spark.created_at)}</div>
       <div class="spark-md-body">${renderSparkMarkdown(preview)}</div>
     `;
   } catch {
-    box.textContent = '灵感回顾加载失败';
+    box.textContent = '灵感漫步加载失败';
   }
 }
 
@@ -204,20 +265,22 @@ export async function loadSparks(user) {
   if (q) params.set('q', q);
   if (activeTag) params.set('tag', activeTag);
   if (activeDate) params.set('date', activeDate);
+  if (activeColorFilter) params.set('color', activeColorFilter);
   if (pinnedOnly) params.set('pinned', '1');
 
   const data = await api(`/api/sparks?${params.toString()}`);
   cachedSparks = data.sparks || [];
 
-  $('#sparkStatTotal').textContent = data.stats?.total ?? 0;
+  const total = data.stats?.total ?? 0;
+  $('#sparkStatTotal').textContent = total;
   $('#sparkStatDays').textContent = data.stats?.activeDays ?? 0;
   $('#sparkStatTags').textContent = data.stats?.tagCount ?? 0;
 
+  renderTagTree(data.tags, total, data.colorCounts);
   renderHeatmap(data.heatmap);
-  renderTagTree(data.tags, data.stats?.total ?? 0);
   renderActiveFilters();
   renderSparksStream();
-  await loadDailyReview();
+  await loadDailyReview(total);
 }
 
 function setPendingImage(dataUrl) {
@@ -236,16 +299,16 @@ export function initSparks(getUser, onTodoCreated) {
   if (initialized) return;
   initialized = true;
 
-  // 色标选择
   $('#sparkColorPicker').addEventListener('click', (e) => {
     const dot = e.target.closest('[data-color]');
     if (!dot) return;
     selectedColor = dot.dataset.color;
     $$('#sparkColorPicker .color-dot').forEach((d) => d.classList.remove('active'));
     dot.classList.add('active');
+    const lbl = $('#sparkColorMeaningLabel');
+    if (lbl) lbl.textContent = SPARK_COLOR_MEANINGS[selectedColor]?.label || '';
   });
 
-  // 快捷 Markdown 插入
   $$('[data-md-insert]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const ta = $('#sparkContent');
@@ -258,12 +321,11 @@ export function initSparks(getUser, onTodoCreated) {
     });
   });
 
-  // 选择上传配图 & 剪贴板粘贴配图
   $('#sparkImageFile').addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      setNotice('#sparkNotice', '配图不能超过 4 MB', 'err');
+    if (file.size > 5 * 1024 * 1024) {
+      showToast('配图不能超过 5 MB', 'err');
       return;
     }
     setPendingImage(await readFileAsDataUrl(file));
@@ -275,9 +337,9 @@ export function initSparks(getUser, onTodoCreated) {
     for (const item of items) {
       if (item.type?.startsWith('image/')) {
         const file = item.getAsFile();
-        if (file && file.size <= 4 * 1024 * 1024) {
+        if (file && file.size <= 5 * 1024 * 1024) {
           setPendingImage(await readFileAsDataUrl(file));
-          setNotice('#sparkNotice', '📷 已从剪贴板粘贴配图', 'ok');
+          showToast('📷 已粘贴配图（已自动剥离 EXIF 隐私元数据）', 'ok');
         }
         break;
       }
@@ -286,11 +348,9 @@ export function initSparks(getUser, onTodoCreated) {
 
   $('#sparkImgRemoveBtn').addEventListener('click', () => setPendingImage(''));
 
-  // 提交新灵感
   const submitSpark = async () => {
     const content = $('#sparkContent').value.trim();
     if (!content) return;
-    setNotice('#sparkNotice', '正在存档灵感脉冲...');
     try {
       await api('/api/sparks', {
         method: 'POST',
@@ -302,10 +362,10 @@ export function initSparks(getUser, onTodoCreated) {
       });
       $('#sparkContent').value = '';
       setPendingImage('');
-      setNotice('#sparkNotice', '⚡ 灵感已永久封存（内联 #标签 已自动归类）', 'ok');
+      showToast('⚡ 灵感已捕捉归档', 'ok');
       await loadSparks(getUser());
     } catch (err) {
-      setNotice('#sparkNotice', err.message, 'err');
+      showToast(err.message, 'err');
     }
   };
 
@@ -315,30 +375,27 @@ export function initSparks(getUser, onTodoCreated) {
   });
 
   $('#sparkContent').addEventListener('keydown', (e) => {
-    if (e.ctrlKey && e.key === 'Enter') {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
       e.preventDefault();
       submitSpark();
     }
   });
 
-  // 搜索防抖
   let searchTimer = null;
   $('#sparkSearch').addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => loadSparks(getUser()), 180);
   });
 
-  // 仅看置顶
   $('#sparkPinnedToggle').addEventListener('click', () => {
     pinnedOnly = !pinnedOnly;
-    $('#sparkPinnedToggle').classList.toggle('btn-magenta', pinnedOnly);
+    $('#sparkPinnedToggle').classList.toggle('active', pinnedOnly);
     loadSparks(getUser());
   });
 
-  // 导出 Markdown
   $('#sparkExportMdBtn').addEventListener('click', () => {
     if (!cachedSparks.length) {
-      setNotice('#sparkNotice', '当前没有可导出的灵感', 'err');
+      showToast('当前没有可导出的灵感', 'err');
       return;
     }
     const md = cachedSparks
@@ -354,10 +411,9 @@ export function initSparks(getUser, onTodoCreated) {
     a.download = `sparks-export-${new Date().toISOString().slice(0, 10)}.md`;
     a.click();
     URL.revokeObjectURL(url);
-    setNotice('#sparkNotice', `✅ 已导出 ${cachedSparks.length} 条灵感为 Markdown 文件`, 'ok');
+    showToast(`✅ 已导出 ${cachedSparks.length} 条灵感`, 'ok');
   });
 
-  // 热力图点击按日筛选
   $('#sparkHeatmap').addEventListener('click', (e) => {
     const cell = e.target.closest('[data-hm-date]');
     if (!cell) return;
@@ -366,36 +422,56 @@ export function initSparks(getUser, onTodoCreated) {
     loadSparks(getUser());
   });
 
-  // 随机漫步换一条
-  $('#sparkShuffleBtn').addEventListener('click', loadDailyReview);
+  $('#sparkShuffleBtn')?.addEventListener('click', () => loadDailyReview(cachedSparks.length));
 
-  // 标签树点击
   $('#sparkTagTree').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-spark-tag]');
     if (!btn) return;
     activeTag = btn.dataset.sparkTag || '';
+    if (!activeTag) activeColorFilter = '';
     loadSparks(getUser());
   });
 
-  // 清除筛选芯片
+  $('#sparkColorFilterNav')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-filter-color]');
+    if (!btn) return;
+    const c = btn.dataset.filterColor;
+    activeColorFilter = activeColorFilter === c ? '' : c;
+    loadSparks(getUser());
+  });
+
   $('#sparkActiveFilters').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-clear-filter]');
     if (!btn) return;
     if (btn.dataset.clearFilter === 'tag') activeTag = '';
     if (btn.dataset.clearFilter === 'date') activeDate = '';
+    if (btn.dataset.clearFilter === 'color') activeColorFilter = '';
     if (btn.dataset.clearFilter === 'pinned') {
       pinnedOnly = false;
-      $('#sparkPinnedToggle').classList.remove('btn-magenta');
+      $('#sparkPinnedToggle').classList.remove('active');
     }
     loadSparks(getUser());
   });
 
-  // 灵感流卡片操作
+  // 双击正文直接进入编辑模式（评审 3.3 #08）
+  $('#sparksGrid').addEventListener('dblclick', (e) => {
+    if (e.target.closest('button, a, textarea, .inline-hashtag')) return;
+    const card = e.target.closest('[data-dbl-edit]');
+    if (!card) return;
+    editingSparkId = Number(card.dataset.dblEdit);
+    renderSparksStream();
+  });
+
   $('#sparksGrid').addEventListener('click', async (e) => {
     const tagClick = e.target.closest('[data-click-hashtag]');
     if (tagClick) {
       activeTag = tagClick.dataset.clickHashtag;
       await loadSparks(getUser());
+      return;
+    }
+
+    if (e.target.closest('[data-jump-linked-todo]')) {
+      if (onTodoCreated) onTodoCreated();
       return;
     }
 
@@ -428,6 +504,7 @@ export function initSparks(getUser, onTodoCreated) {
         body: JSON.stringify({ content: val }),
       });
       editingSparkId = null;
+      showToast('✅ 灵感已更新', 'ok');
       await loadSparks(getUser());
       return;
     }
@@ -437,7 +514,7 @@ export function initSparks(getUser, onTodoCreated) {
       const spark = cachedSparks.find((s) => String(s.id) === copyBtn.dataset.copySpark);
       if (spark && navigator.clipboard) {
         await navigator.clipboard.writeText(spark.content);
-        showToast('📋 已复制该条灵感内容', 'ok');
+        showToast('📋 已复制灵感内容', 'ok');
       }
       return;
     }
@@ -449,7 +526,7 @@ export function initSparks(getUser, onTodoCreated) {
         method: 'PUT',
         body: JSON.stringify({ pinned: nextPin }),
       });
-      showToast(nextPin ? '📌 灵感已置顶' : '已取消置顶', 'ok');
+      showToast(nextPin ? '📌 已置顶' : '已取消置顶', 'ok');
       await loadSparks(getUser());
       return;
     }
@@ -457,7 +534,8 @@ export function initSparks(getUser, onTodoCreated) {
     const toTodoBtn = e.target.closest('[data-spark-to-todo]');
     if (toTodoBtn) {
       await api(`/api/sparks/${toTodoBtn.dataset.sparkToTodo}/to-todo`, { method: 'POST' });
-      showToast('✅ 已一键转化为「日常待办」', 'ok', {
+      await loadSparks(getUser());
+      showToast('✅ 已双向链接至「日常待办」', 'ok', {
         label: '前往待办 →',
         onClick: () => { if (onTodoCreated) onTodoCreated(); },
       });
@@ -465,9 +543,11 @@ export function initSparks(getUser, onTodoCreated) {
     }
 
     const delBtn = e.target.closest('[data-del-spark]');
-    if (delBtn && confirm('确定删除这条灵感吗？')) {
-      await api(`/api/sparks/${delBtn.dataset.delSpark}`, { method: 'DELETE' });
+    if (delBtn) {
+      const delId = Number(delBtn.dataset.delSpark);
+      await api(`/api/sparks/${delId}`, { method: 'DELETE' });
       await loadSparks(getUser());
+      showUndoToast('灵感', 'spark', delId, () => loadSparks(getUser()));
     }
   });
 }

@@ -2,35 +2,69 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>NEON // 个人赛博空间</title>
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
   <canvas id="cyberFxCanvas" class="cyber-fx-canvas" aria-hidden="true"></canvas>
+
+  <!-- ==================== 顶栏：三区极简架构（品牌 | 导航 | ⌘K + 环境HUD胶囊 + 用户菜单） ==================== -->
   <header class="cyber-header">
     <div class="container header-inner">
-      <div class="brand-wrap" data-nav="home">
-        <div class="brand-glyph">NX</div>
-        <div class="brand-text">
-          <span class="brand-title glitch-text" id="navSiteTitle" data-text="NEON // 赛博空间">NEON // 赛博空间</span>
-          <span class="brand-sub">NODE_PORT:9000 // ONLINE</span>
-        </div>
-      </div>
+      <button class="brand-wrap" data-nav="home" type="button" aria-label="返回个人主页">
+        <span class="brand-glyph">NX</span>
+        <span class="brand-text">
+          <span class="brand-title" id="navSiteTitle">NEON // 赛博空间</span>
+          <span class="brand-sub">SIGNAL // STABLE</span>
+        </span>
+      </button>
 
       <nav class="main-nav" aria-label="主导航">
+        <button class="nav-tab" id="navTabToday" data-nav="today" type="button" style="display:none;">今日驾驶舱</button>
         <button class="nav-tab active" data-nav="home" type="button">个人主页</button>
-        <button class="nav-tab" data-nav="todos" type="button">日常待办</button>
-        <button class="nav-tab" data-nav="chat" type="button">聊天助手</button>
-        <button class="nav-tab" data-nav="sparks" type="button">灵感一闪</button>
+        <button class="nav-tab" data-nav="todos" type="button">日常待办 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
+        <button class="nav-tab" data-nav="sparks" type="button">灵感一闪 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
+        <button class="nav-tab" data-nav="chat" type="button">聊天助手 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
         <button class="nav-tab" data-nav="trpg" type="button">剧本杀跑团</button>
       </nav>
 
       <div class="header-actions">
-        <button class="btn btn-sm" id="fxToggleBtn" type="button" title="开关动态赛博粒子背景">✨ 粒子开</button>
-        <button class="btn btn-sm" id="navAudioBtn" type="button" title="快捷开关赛博氛围音景">🔇 音景</button>
-        <span class="hud-clock" id="hudClock">--:--:--</span>
-        <button class="btn btn-sm btn-magenta" id="adminConsoleBtn" type="button" style="display:none;">系统配置</button>
+        <button class="cmdk-trigger-btn" id="openCmdkBtn" type="button" title="全局命令面板 (Ctrl+K / ⌘K)">
+          <span>搜索 / 指令</span>
+          <kbd>⌘K</kbd>
+        </button>
+
+        <div class="dropdown-wrap">
+          <button class="hud-capsule-btn" id="hudCapsuleBtn" type="button" title="环境控制：粒子、低霓虹专注与氛围音景">
+            <span class="hud-dot" id="hudDotFx" title="粒子状态"></span>
+            <span class="hud-dot audio" id="hudDotAudio" title="音景状态"></span>
+            <span class="hud-clock" id="hudClock">--:--</span>
+          </button>
+          <div class="cyber-dropdown hud-dropdown-panel" id="hudDropdownPanel">
+            <div class="dropdown-kicker">ENVIRONMENT // 环境与专注控制</div>
+            <div class="hud-panel-group">
+              <button class="btn btn-sm btn-ghost" id="fxToggleBtn" type="button">粒子背景：开启</button>
+              <button class="btn btn-sm btn-ghost" id="lowNeonToggleBtn" type="button">低霓虹专注：关闭</button>
+            </div>
+            <hr class="dropdown-sep" />
+            <div class="dropdown-kicker">AMBIENT SYNTH // 赛博音景</div>
+            <div class="hud-scene-grid">
+              <button class="chip-btn active" data-ambient-scene="rain" type="button">🌧 夜雨霓虹</button>
+              <button class="chip-btn" data-ambient-scene="synth" type="button">🎹 合成脉冲</button>
+              <button class="chip-btn" data-ambient-scene="lofi" type="button">☕ 低保真专注</button>
+              <button class="chip-btn" data-ambient-scene="orbit" type="button">🛰 深空轨道</button>
+            </div>
+            <div class="hud-audio-row">
+              <button class="btn btn-sm btn-primary ambient-toggle-btn" type="button">▶ 启动音景</button>
+              <label class="vol-label" for="ambientVolume">
+                <span>音量</span>
+                <input id="ambientVolume" type="range" min="0.05" max="0.8" step="0.05" value="0.35" />
+              </label>
+            </div>
+          </div>
+        </div>
+
         <div id="authHeaderSlot">
           <button class="btn btn-primary btn-sm" id="openAuthBtn" type="button">登录 / 注册</button>
         </div>
@@ -38,47 +72,146 @@
     </div>
   </header>
 
-  <!-- ==================== 1. 个人主页 ==================== -->
+  <!-- ==================== 0. 今日驾驶舱（登录默认落地页） ==================== -->
+  <section class="view-section" id="view-today">
+    <div class="container page-pad">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">DAILY COCKPIT // 个人中枢</span>
+          <div class="cockpit-title-row">
+            <h1 id="todayGreeting">欢迎回来</h1>
+            <button class="live-status-pill open-live-status-trigger" type="button" title="站长点击可更新实时状态">
+              <span class="live-status-dot live-status-dot-target"></span>
+              <span class="live-status-text-target">⚡ 正在构建赛博空间</span>
+            </button>
+          </div>
+        </div>
+        <div class="section-tools">
+          <button class="btn btn-sm btn-ghost" data-nav="home" type="button">🏠 查看公开主页</button>
+        </div>
+      </div>
+
+      <div class="cockpit-kpi-grid">
+        <div class="cyber-card kpi-card" data-nav="todos" role="button" tabindex="0">
+          <span class="kpi-label">待推进任务</span>
+          <strong class="kpi-val" id="todayKpiActive">0</strong>
+        </div>
+        <div class="cyber-card kpi-card" data-nav="todos" role="button" tabindex="0">
+          <span class="kpi-label">逾期提醒</span>
+          <strong class="kpi-val kpi-danger" id="todayKpiOverdue">0</strong>
+        </div>
+        <div class="cyber-card kpi-card" data-nav="todos" role="button" tabindex="0">
+          <span class="kpi-label">累计专注时长</span>
+          <strong class="kpi-val" id="todayKpiFocus">0m</strong>
+        </div>
+        <div class="cyber-card kpi-card" data-nav="sparks" role="button" tabindex="0">
+          <span class="kpi-label">已沉淀灵感</span>
+          <strong class="kpi-val" id="todayKpiSparks">0</strong>
+        </div>
+      </div>
+
+      <div class="cockpit-main-grid">
+        <div class="cyber-card">
+          <div class="card-head-row">
+            <h2>🎯 今日焦点与逾期队列</h2>
+            <button class="btn btn-sm btn-ghost" data-nav="todos" type="button">全部待办 →</button>
+          </div>
+          <form id="todayQuickTodoForm" class="inline-bar-form">
+            <input id="todayQuickTodoInput" type="text" maxlength="140" placeholder="输入今日任务，支持 #分类 !高 明天，回车即建…" />
+            <button class="btn btn-primary btn-sm" type="submit">+ 添加</button>
+          </form>
+          <div id="todayTodoList" class="cockpit-list"></div>
+        </div>
+
+        <div class="cockpit-side-stack">
+          <div class="cyber-card">
+            <div class="card-head-row">
+              <h2>⚡ 随手记灵感</h2>
+              <button class="btn btn-sm btn-ghost" data-nav="sparks" type="button">灵感库 →</button>
+            </div>
+            <form id="todayQuickSparkForm" class="inline-bar-form">
+              <input id="todayQuickSparkInput" type="text" maxlength="300" placeholder="闪过一个念头？支持 #标签 自动归类…" />
+              <button class="btn btn-ghost-accent btn-sm" type="submit">归档</button>
+            </form>
+            <div class="cockpit-random-spark">
+              <div class="card-head-row" style="margin-bottom:6px;">
+                <span class="section-kicker" style="margin:0;">RANDOM WALK // 旧灵感回顾</span>
+                <button class="icon-act-btn" id="todayShuffleSparkBtn" type="button" title="换一条灵感">🔀</button>
+              </div>
+              <div id="todayRandomSpark"></div>
+            </div>
+          </div>
+
+          <div class="cyber-card">
+            <div class="card-head-row">
+              <h2>🎲 活跃跑团战局</h2>
+              <button class="btn btn-sm btn-ghost" data-nav="trpg" type="button">跑团大厅 →</button>
+            </div>
+            <div id="todayActiveRooms" class="cockpit-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 1. 个人主页（公开访客名片 + 大画幅精选轮播 + 留言板） ==================== -->
   <section class="view-section active" id="view-home">
-    <!-- 首屏：大画幅精选照片轮换舞台 -->
     <div class="hero-showcase fx-fade" id="heroShowcase">
       <div class="hero-slides-track" id="heroSlidesTrack"></div>
       <div class="hero-vignette"></div>
-      <div class="hero-hud-frame"></div>
 
-      <div class="hero-overlay-content">
+      <div class="hero-overlay-content container">
         <div class="hero-top-bar">
           <div class="hud-badge">
             <span class="pulse-dot"></span>
-            <span id="heroSlideCounter">GALLERY // 01 / 03</span>
+            <span id="heroSlideCounter">01 / 03</span>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <select id="heroTransitionSelect" class="hero-fx-select" aria-label="切换轮播特效">
-              <option value="fade">🎬 淡入特效</option>
-              <option value="glitch">⚡ 赛博故障闪切</option>
-              <option value="zoom">🔭 电影推进缩放</option>
+          <div class="hero-top-controls">
+            <select id="heroTransitionSelect" class="hero-fx-select admin-only-ctrl" aria-label="轮播切换动效" style="display:none;">
+              <option value="fade">淡入切换</option>
+              <option value="glitch">故障闪切</option>
+              <option value="zoom">推进缩放</option>
             </select>
-            <button class="btn btn-sm" id="heroLightboxBtn" type="button">⛶ 全屏欣赏</button>
-            <button class="btn btn-sm" id="heroToggleAuto" type="button">暂停轮播</button>
-            <button class="btn btn-sm btn-yellow" id="manageSlidesQuickBtn" type="button" style="display:none;">+ 管理轮播图</button>
+            <button class="btn btn-sm btn-ghost admin-only-ctrl" id="manageSlidesQuickBtn" type="button" style="display:none;">⚙ 管理轮播</button>
+            <button class="btn btn-sm btn-ghost" id="heroLightboxBtn" type="button" title="全屏灯箱欣赏">⛶ 全屏</button>
+            <button class="btn btn-sm btn-ghost" id="heroToggleAuto" type="button" aria-label="轮播播放中，点击暂停" title="轮播播放中，点击暂停">⏸</button>
           </div>
         </div>
 
-        <div class="hero-caption-wrap">
+        <div class="hero-bottom-grid">
           <div class="hero-caption">
             <span class="hero-slide-tag" id="heroSlideTag">FEATURED</span>
-            <h1 id="heroSlideTitle">正在接入精选影像流...</h1>
+            <h1 id="heroSlideTitle">正在接入精选影像流…</h1>
             <p id="heroSlideSubtitle"></p>
-            <div class="gb-time" id="heroSlideMeta" style="margin-top:8px;color:var(--cyan);"></div>
+            <div class="hero-slide-meta" id="heroSlideMeta"></div>
+
+            <div class="hero-nav-strip">
+              <button class="icon-act-btn hero-arrow-btn" id="heroPrevBtn" type="button" aria-label="上一张">◀</button>
+              <div class="hero-thumbs" id="heroThumbs"></div>
+              <button class="icon-act-btn hero-arrow-btn" id="heroNextBtn" type="button" aria-label="下一张">▶</button>
+            </div>
           </div>
 
-          <div class="hero-controls">
-            <div class="hero-arrows">
-              <button class="btn btn-sm" id="heroPrevBtn" type="button">◀ 上一张</button>
-              <button class="btn btn-sm" id="heroNextBtn" type="button">下一张 ▶</button>
+          <!-- 首屏主人身份微卡（访客 1 秒看清我是谁 + 单一主 CTA） -->
+          <aside class="hero-host-card">
+            <div class="hero-host-head">
+              <div class="profile-avatar sm" id="heroMiniAvatar">N</div>
+              <div style="min-width:0;flex:1;">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <strong id="heroMiniName" style="color:var(--fg-1);font-size:1.05rem;">CYBER_HOST</strong>
+                  <button class="live-status-pill open-live-status-trigger" type="button" title="当前在线状态">
+                    <span class="live-status-dot live-status-dot-target"></span>
+                    <span class="live-status-text-target">⚡ 在线</span>
+                  </button>
+                </div>
+                <p id="heroMiniTagline" class="hero-mini-tagline"></p>
+              </div>
             </div>
-            <div class="hero-thumbs" id="heroThumbs"></div>
-          </div>
+            <div class="hero-host-actions">
+              <button class="btn btn-primary btn-sm" id="heroScrollGuestbookBtn" type="button">👋 留下信号</button>
+              <button class="btn btn-ghost btn-sm" data-nav="trpg" type="button">🎲 进入跑团大厅</button>
+            </div>
+          </aside>
         </div>
       </div>
 
@@ -88,640 +221,436 @@
     </div>
 
     <div class="container page-pad">
-      <!-- 站长名片 + 实时状态 + HUD 数据 + 赛博氛围合成器 -->
-      <div class="home-profile-grid">
+      <!-- 名片详情 + 独立音景合成台 + 生命力指标 -->
+      <div class="home-bento-grid">
         <div class="cyber-card">
           <div class="profile-identity">
             <div class="profile-avatar" id="profileAvatar">N</div>
             <div style="min-width:0;flex:1;">
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                 <h2 id="profileName" style="margin:0;">CYBER_HOST</h2>
-                <button class="live-status-pill" id="liveStatusPill" type="button" title="站长点击可切换实时状态">
-                  <span class="live-status-dot" id="liveStatusDot"></span>
-                  <span id="liveStatusText">⚡ 正在构建赛博空间</span>
+                <button class="live-status-pill open-live-status-trigger" type="button" title="站长点击可切换实时状态">
+                  <span class="live-status-dot live-status-dot-target"></span>
+                  <span class="live-status-text-target">⚡ 正在构建赛博空间</span>
                 </button>
               </div>
-              <p class="profile-tagline" id="profileTagline" style="margin-top:6px;"></p>
+              <p class="profile-tagline" id="profileTagline"></p>
               <p class="profile-bio" id="profileBio"></p>
             </div>
           </div>
-          <div id="profileMetaPills" style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;"></div>
+          <div id="profileMetaPills" class="meta-pills-row"></div>
+        </div>
 
-          <!-- 内置赛博氛围音景合成器 -->
-          <div class="ambient-deck">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-              <span class="section-kicker" style="margin:0;color:var(--cyan);">🎧 CYBER AMBIENT SYNTH // 赛博氛围音景</span>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <input id="ambientVolume" type="range" min="0.05" max="0.8" step="0.05" value="0.35" style="width:82px;accent-color:var(--cyan);" title="音量" />
-                <button class="btn btn-sm btn-primary" id="ambientPlayBtn" type="button">▶ 启动音景</button>
-              </div>
+        <div class="cyber-card ambient-card">
+          <div class="card-head-row">
+            <div>
+              <span class="section-kicker" style="margin:0;">AMBIENT SYNTH</span>
+              <h3 style="margin:2px 0 0;font-size:1rem;">🎧 赛博氛围音景</h3>
             </div>
-            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-              <canvas id="ambientVizCanvas" width="210" height="40" class="ambient-viz-canvas"></canvas>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button class="btn btn-sm btn-primary" data-ambient-scene="rain" type="button">🌧️ 霓虹雨夜</button>
-                <button class="btn btn-sm" data-ambient-scene="synth" type="button">🎹 赛博合成器</button>
-                <button class="btn btn-sm" data-ambient-scene="lofi" type="button">📻 深夜电台</button>
-                <button class="btn btn-sm" data-ambient-scene="orbit" type="button">🌌 深空脉冲</button>
-              </div>
-            </div>
+            <button class="btn btn-sm btn-primary ambient-toggle-btn" type="button">▶ 启动音景</button>
+          </div>
+          <canvas id="ambientVizCanvas" width="280" height="44" class="ambient-viz-canvas"></canvas>
+          <div class="ambient-scenes-row">
+            <button class="chip-btn active" data-ambient-scene="rain" type="button">🌧 夜雨</button>
+            <button class="chip-btn" data-ambient-scene="synth" type="button">🎹 脉冲</button>
+            <button class="chip-btn" data-ambient-scene="lofi" type="button">☕ 专注</button>
+            <button class="chip-btn" data-ambient-scene="orbit" type="button">🛰 轨道</button>
           </div>
         </div>
 
-        <div class="cyber-card">
-          <div class="section-kicker">TELEMETRY // 站点实时脉冲</div>
-          <div class="stats-matrix" style="margin-top:12px;">
-            <div class="stat-tile">
-              <div class="stat-num" id="statVisits">-</div>
-              <div class="stat-lbl">ACCESS SIGNALS / 访问量</div>
+        <div class="cyber-card telemetry-card">
+          <span class="section-kicker">VITALITY // 空间脉搏</span>
+          <div class="stats-2x2">
+            <div class="stat-cell">
+              <strong id="statFocus">0m</strong>
+              <span>专注时长</span>
             </div>
-            <div class="stat-tile">
-              <div class="stat-num" id="statUsers">-</div>
-              <div class="stat-lbl">REGISTERED / 注册用户</div>
+            <div class="stat-cell">
+              <strong id="statSparks">0</strong>
+              <span>灵感沉淀</span>
             </div>
-            <div class="stat-tile">
-              <div class="stat-num" id="statRooms">-</div>
-              <div class="stat-lbl">TRPG ROOMS / 跑团房间</div>
+            <div class="stat-cell">
+              <strong id="statRooms">0</strong>
+              <span>跑团战局</span>
             </div>
-            <div class="stat-tile">
-              <div class="stat-num" id="statMessages">-</div>
-              <div class="stat-lbl">GUESTBOOK / 访客留言</div>
+            <div class="stat-cell">
+              <strong id="statVisits">0</strong>
+              <span>访问脉冲</span>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 快捷模块传送门 -->
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">MODULES // 赛博功能矩阵</div>
-          <h2 class="section-title">一键跃迁核心板块</h2>
-        </div>
-      </div>
+      <!-- 四大功能传送门（用户收益导向文案 + 箭头动效 + 个人实时摘要） -->
       <div class="portal-grid">
-        <div class="portal-card" data-nav="todos">
-          <span class="portal-code">MODULE 01 // TASKS</span>
-          <h3>日常待办</h3>
-          <p>智能清单、三列拖拽看板、子任务拆解与嵌入式赛博番茄专注钟。</p>
-        </div>
-        <div class="portal-card" data-nav="chat">
-          <span class="portal-code" style="color:var(--magenta);">MODULE 02 // NEURAL AI</span>
-          <h3>聊天助手</h3>
-          <p>多角色人设、SSE 流式打字机、全站联动指令与 AI 一键剧本建房。</p>
-        </div>
-        <div class="portal-card" data-nav="sparks">
-          <span class="portal-code" style="color:var(--yellow);">MODULE 03 // SPARKS</span>
-          <h3>灵感一闪</h3>
-          <p>12 周霓虹热力图、每日漫步、内联 #标签、贴图捕捉与一键转待办。</p>
-        </div>
-        <div class="portal-card" data-nav="trpg">
-          <span class="portal-code" style="color:var(--purple);">MODULE 04 // ARENA</span>
-          <h3>剧本杀跑团</h3>
-          <p>多幕进度、私聊密语与暗骰、角色卡、线索板、凶手投票与战报导出。</p>
-        </div>
+        <article class="cyber-card portal-card" data-nav="trpg" role="button" tabindex="0">
+          <div class="portal-top">
+            <span class="badge badge-success">PUBLIC · 公开联机</span>
+            <span class="portal-arrow">→</span>
+          </div>
+          <h3>🎲 剧本杀 / 跑团大厅</h3>
+          <p>免安装浏览器桌面：SSE 毫秒级日志同步、角色血条与技能检定、防作弊掷骰与密语线索分发。</p>
+          <span class="portal-sub">支持一键分享邀请链接，朋友填昵称即可入座</span>
+        </article>
+
+        <article class="cyber-card portal-card" data-nav="todos" role="button" tabindex="0">
+          <div class="portal-top">
+            <span class="badge">WORKBENCH <i class="private-lock-icon">🔒</i></span>
+            <span class="portal-arrow">→</span>
+          </div>
+          <h3>📋 日常待办工作台</h3>
+          <p>一句话自然语言速记任务，支持智能清单、全宽三列看板拖拽、子步骤拆解与番茄专注钟联动。</p>
+          <span class="portal-sub" id="portalSubTodos">登录后开启个人专属任务流与番茄统计</span>
+        </article>
+
+        <article class="cyber-card portal-card" data-nav="sparks" role="button" tabindex="0">
+          <div class="portal-top">
+            <span class="badge">NOTES <i class="private-lock-icon">🔒</i></span>
+            <span class="portal-arrow">→</span>
+          </div>
+          <h3>⚡ 灵感一闪微笔记</h3>
+          <p>随时捕捉脑洞碎片、粘贴截图自动脱敏 EXIF，支持 #标签树、12 周热力图与一键双向转待办。</p>
+          <span class="portal-sub" id="portalSubSparks">登录后建立你的私密灵感知识库</span>
+        </article>
+
+        <article class="cyber-card portal-card" data-nav="chat" role="button" tabindex="0">
+          <div class="portal-top">
+            <span class="badge">AI COPILOT <i class="private-lock-icon">🔒</i></span>
+            <span class="portal-arrow">→</span>
+          </div>
+          <h3>🤖 AI 神经聊天助手</h3>
+          <p>接入站内实时待办与灵感上下文的流式 AI 搭档，支持周报复盘、代码生成与一句话速开原创剧本房。</p>
+          <span class="portal-sub">支持 /review week 周报与 /newroom 编剧指令</span>
+        </article>
       </div>
 
-      <!-- 访客留言板（完整保留并升级心情与点赞） -->
-      <div class="section-head" id="guestbookSection">
-        <div>
-          <div class="section-kicker">SIGNAL BOARD // 访客留言板</div>
-          <h2 class="section-title">留下你的赛博信号</h2>
+      <!-- 访客信号留言板 -->
+      <div class="guestbook-section" id="guestbookSection">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">PUBLIC FREQUENCY // 访客留言板</span>
+            <h2>📡 留下你的赛博信号</h2>
+          </div>
         </div>
-        <span class="chip">游客可直接留言 · 支持心情标签与霓虹点赞</span>
-      </div>
-      <div class="guestbook-grid">
-        <form class="cyber-card" id="guestbookForm">
-          <h3 style="margin-top:0;color:var(--cyan);">发射新留言</h3>
-          <div class="field" id="gbNickField">
-            <label for="gbNickname">代号 / 昵称 *</label>
-            <input id="gbNickname" type="text" maxlength="32" placeholder="你的称呼" />
-          </div>
-          <div class="form-row form-row-2">
-            <div class="field">
-              <label for="gbMood">心情信号</label>
-              <select id="gbMood">
-                <option value="🔥 超酷">🔥 超酷</option>
-                <option value="👋 路过" selected>👋 路过</option>
-                <option value="💡 建议">💡 建议</option>
-                <option value="🤝 交友">🤝 交友</option>
-                <option value="🎮 开黑">🎮 开黑</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="gbEmail">邮箱（选填）</label>
-              <input id="gbEmail" type="email" maxlength="80" placeholder="可选，不公开" />
-            </div>
-          </div>
-          <div class="field">
-            <label for="gbMessage">留言内容 *</label>
-            <textarea id="gbMessage" maxlength="500" required placeholder="写下你的足迹、吐槽或建议..."></textarea>
-          </div>
-          <button class="btn btn-primary" type="submit" style="width:100%;">发射信号</button>
-          <div class="notice" id="gbNotice"></div>
-        </form>
 
-        <div class="gb-list" id="guestbookList"></div>
+        <div class="guestbook-grid">
+          <form class="cyber-card" id="guestbookForm">
+            <div class="form-field" id="gbNickField">
+              <label for="gbNickname">你的代号 / 昵称</label>
+              <input id="gbNickname" type="text" maxlength="32" placeholder="如：夜之城旅人" />
+            </div>
+
+            <div class="form-field">
+              <label>信号情绪</label>
+              <div class="mood-chips" id="gbMoodChips">
+                <button type="button" class="chip-btn active" data-mood="👋 路过">👋 路过</button>
+                <button type="button" class="chip-btn" data-mood="🔥 超酷">🔥 超酷</button>
+                <button type="button" class="chip-btn" data-mood="💡 建议">💡 建议</button>
+                <button type="button" class="chip-btn" data-mood="🤝 交友">🤝 交友</button>
+                <button type="button" class="chip-btn" data-mood="🎮 开黑">🎮 开黑</button>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="gbEmail">联系邮箱（选填，严格保密绝不公开展示）</label>
+              <input id="gbEmail" type="email" maxlength="80" placeholder="仅站长后台可见，方便回信联系" />
+            </div>
+
+            <!-- 蜜罐防刷字段 -->
+            <input id="gbHoneypot" type="text" tabindex="-1" autocomplete="off" style="display:none;" aria-hidden="true" />
+
+            <div class="form-field">
+              <label for="gbMessage">信号正文</label>
+              <textarea id="gbMessage" rows="4" maxlength="500" required placeholder="打个招呼、聊聊技术，或者约一局周末跑团吧…"></textarea>
+            </div>
+
+            <div class="notice" id="gbNotice"></div>
+            <button class="btn btn-primary" type="submit" style="width:100%;">📡 发射留言信号</button>
+          </form>
+
+          <div class="guestbook-list" id="guestbookList"></div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- ==================== 2. 日常待办（TickTick / Linear 赛博工作台） ==================== -->
+  <!-- ==================== 2. 日常待办工作台 ==================== -->
   <section class="view-section" id="view-todos">
     <div class="container page-pad">
       <div class="section-head">
         <div>
-          <div class="section-kicker">TASK MATRIX // 智能清单 · 看板 · 子任务 · 番茄专注</div>
-          <h2 class="section-title">日常待办工作台</h2>
+          <span class="section-kicker">TASK WORKBENCH // 个人效率中枢</span>
+          <h1>📋 日常待办与番茄专注</h1>
         </div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;" id="todosHeaderTools">
-          <span class="chip chip-yellow" id="todoPomoTotalBadge">🍅 累计专注 0 次</span>
-          <button class="btn btn-sm btn-primary" data-todo-view="list" type="button">📋 清单视图</button>
-          <button class="btn btn-sm" data-todo-view="kanban" type="button">🗂️ 看板视图</button>
+        <div class="section-tools" id="todosHeaderTools" style="display:none;">
+          <span class="badge badge-primary" id="todoPomoTotalBadge">专注 0 min · 🍅×0</span>
+          <div class="segmented-ctrl">
+            <button class="seg-btn active" data-todo-view="list" type="button">☰ 清单</button>
+            <button class="seg-btn" data-todo-view="kanban" type="button">☷ 看板</button>
+          </div>
         </div>
       </div>
 
-      <div id="todosGate" class="auth-gate" style="display:none;">
-        <h3>[ 需要接入个人神经账号 ]</h3>
-        <p>登录或免费注册账号后，即可开启专属的云端日常待办工作台（智能清单、拖拽看板、子任务拆解与番茄专注钟）。</p>
+      <div class="cyber-card auth-gate-card" id="todosGate" style="display:none;">
+        <h3>🔒 日常待办是你的私密效率工作台</h3>
+        <p>登录或免费注册账号后，即可使用自然语言任务速记、全宽三列看板拖拽、子步骤拆解与联动低霓虹专注模式的番茄钟。</p>
         <button class="btn btn-primary" data-open-auth="1" type="button">立即登录 / 注册</button>
       </div>
 
-      <div id="todosApp" class="todo-workbench" style="display:none;">
-        <!-- 左栏：智能清单 & 分类 -->
+      <div class="todo-workbench" id="todosApp" style="display:none;">
+        <!-- 左栏：智能清单 + 分类（切换看板模式时自动折叠释放全宽） -->
         <aside class="cyber-card todo-sidebar">
-          <div class="sidebar-group-title">SMART LISTS // 智能清单</div>
-          <div class="smart-list-nav" id="todoSmartNav">
-            <button class="smart-item active" data-smart-list="all" type="button">
-              <span>📥 全部任务</span><span class="smart-badge" id="cntAll">0</span>
-            </button>
-            <button class="smart-item" data-smart-list="today" type="button">
-              <span>🔥 今日聚焦</span><span class="smart-badge" id="cntToday">0</span>
-            </button>
-            <button class="smart-item" data-smart-list="high" type="button">
-              <span>⚡ 紧急高优</span><span class="smart-badge" id="cntHigh">0</span>
-            </button>
-            <button class="smart-item" data-smart-list="doing" type="button">
-              <span>🔄 进行中</span><span class="smart-badge" id="cntDoing">0</span>
-            </button>
-            <button class="smart-item" data-smart-list="done" type="button">
-              <span>✅ 已完成</span><span class="smart-badge" id="cntDone">0</span>
-            </button>
+          <div class="sidebar-group-title">智能视图</div>
+          <div class="smart-nav" id="todoSmartNav">
+            <button class="smart-item active" data-smart-list="all" type="button"><span>📥 全部任务</span><span class="smart-badge" id="cntAll">0</span></button>
+            <button class="smart-item" data-smart-list="today" type="button"><span>☀️ 今日与逾期</span><span class="smart-badge" id="cntToday">0</span></button>
+            <button class="smart-item" data-smart-list="overdue" type="button"><span>⏰ 已逾期</span><span class="smart-badge" id="cntOverdue">0</span></button>
+            <button class="smart-item" data-smart-list="week" type="button"><span>📅 未来 7 天</span><span class="smart-badge" id="cntWeek">0</span></button>
+            <button class="smart-item" data-smart-list="high" type="button"><span>🔥 高优 / 紧急</span><span class="smart-badge" id="cntHigh">0</span></button>
+            <button class="smart-item" data-smart-list="doing" type="button"><span>⚡ 进行中</span><span class="smart-badge" id="cntDoing">0</span></button>
+            <button class="smart-item" data-smart-list="done" type="button"><span>✅ 已完成</span><span class="smart-badge" id="cntDone">0</span></button>
           </div>
 
-          <div class="sidebar-group-title" style="margin-top:18px;">CATEGORIES // 分类标签</div>
-          <div class="smart-list-nav" id="todoCategoryNav"></div>
+          <div class="sidebar-group-title" style="margin-top:16px;"># 分类筛选</div>
+          <div class="smart-nav" id="todoCategoryNav"></div>
         </aside>
 
-        <!-- 中栏：充能进度 + 极速新建 + 清单/看板 -->
+        <!-- 中央主工作区 -->
         <div class="todo-main">
-          <div class="cyber-card" style="padding:16px 18px;margin-bottom:14px;">
-            <div class="charge-meta">
-              <span>MISSION COMPLETION // 任务充能进度</span>
-              <span id="todoProgressText">0 / 0 (0%)</span>
-            </div>
-            <div class="charge-track" style="margin-bottom:12px;">
-              <div class="charge-fill" id="todoProgressFill"></div>
-            </div>
+          <!-- 顶部进度 + 紧凑番茄专注条 -->
+          <div class="cyber-card pomo-compact-card">
+            <div class="pomo-top-row">
+              <div class="todo-progress-wrap">
+                <div class="progress-label-row">
+                  <span id="todoProgressText">已完成 0 / 0</span>
+                </div>
+                <div class="thin-progress-track">
+                  <div class="thin-progress-fill" id="todoProgressFill" style="width:0%;"></div>
+                </div>
+              </div>
 
-            <form id="todoForm" class="quick-todo-form">
-              <div class="quick-todo-top">
-                <input id="todoTitle" type="text" maxlength="120" required placeholder="+ 输入新任务标题，按回车秒建..." />
-                <button class="btn btn-primary btn-sm" type="submit">添加</button>
+              <div class="pomo-controls-wrap">
+                <div class="pomo-clock-box">
+                  <span class="pomo-mode-tag" id="pomoModeLabel">25m 深度专注</span>
+                  <strong class="pomo-digits" id="pomoClockDisplay">25:00</strong>
+                </div>
+                <div class="segmented-ctrl">
+                  <button class="seg-btn active" data-pomo-min="25" data-pomo-name="25m 深度专注" type="button">25m</button>
+                  <button class="seg-btn" data-pomo-min="5" data-pomo-name="5m 短休" type="button">5m</button>
+                  <button class="seg-btn" data-pomo-min="15" data-pomo-name="15m 长休" type="button">15m</button>
+                </div>
+                <button class="btn btn-sm btn-ghost-accent" id="pomoStartBtn" type="button">▶ 开始专注</button>
+                <button class="btn btn-sm btn-ghost" id="pomoResetBtn" type="button" title="重置计时">↺</button>
               </div>
-              <div class="quick-todo-meta">
-                <select id="todoPriority" aria-label="优先级">
-                  <option value="critical">🔴 CRITICAL 紧急</option>
-                  <option value="high">🟣 HIGH 高优</option>
-                  <option value="medium" selected>🔵 MEDIUM 中等</option>
-                  <option value="low">🟢 LOW 低优</option>
-                </select>
-                <input id="todoCategory" type="text" maxlength="20" value="日常" placeholder="分类(如:工作)" />
-                <input id="todoDue" type="date" aria-label="截止日期" />
-                <input id="todoSearch" type="text" placeholder="🔍 搜索任务..." />
-              </div>
-              <div class="notice" id="todoNotice"></div>
-            </form>
+            </div>
+            <div class="pomo-sub-row">
+              <span class="gb-time" id="pomoBoundTask">点击任意任务可绑定番茄统计</span>
+              <div class="pomo-mini-track"><div id="pomoBarFill" class="pomo-mini-fill" style="width:100%;"></div></div>
+            </div>
           </div>
 
-          <!-- 清单视图容器 -->
-          <div id="todoList"></div>
+          <!-- 单框自然语言新建 + 独立搜索框 -->
+          <div class="todo-capture-bar">
+            <form id="todoForm" class="todo-nl-form">
+              <div class="todo-nl-input-wrap">
+                <input id="todoTitle" type="text" maxlength="160" placeholder="添加任务：如「明天 部署个人站备份 #运维 !高」，按回车创建…" required />
+                <button class="btn btn-primary btn-sm" type="submit">+ 新建任务</button>
+              </div>
+              <div id="todoParsePreview" class="todo-parse-preview"></div>
+            </form>
 
-          <!-- 看板视图容器（3 列可拖拽） -->
-          <div id="todoKanban" class="kanban-board" style="display:none;">
-            <div class="kanban-col" data-kanban-col="todo">
+            <div class="todo-search-box">
+              <input id="todoSearch" type="search" placeholder="🔍 搜索当前清单…" aria-label="搜索任务" />
+            </div>
+          </div>
+
+          <!-- 清单视图 -->
+          <div id="todoList" class="todo-list-stack"></div>
+
+          <!-- 三列看板视图（全宽展开，支持拖拽 + 按钮 + [/] 快捷键） -->
+          <div id="todoKanban" class="todo-kanban-grid" style="display:none;">
+            <div class="cyber-card kanban-col" data-kanban-col="todo">
               <div class="kanban-col-head">
-                <span>📋 待办 TODO</span>
-                <span class="smart-badge" id="kbCountTodo">0</span>
+                <span>📋 待办 (TODO)</span>
+                <span class="badge" id="kbCountTodo">0</span>
               </div>
               <div class="kanban-col-body" id="kanbanColTodo"></div>
             </div>
-            <div class="kanban-col" data-kanban-col="doing">
-              <div class="kanban-col-head" style="border-color:var(--magenta);color:var(--magenta);">
-                <span>🔄 进行中 DOING</span>
-                <span class="smart-badge" id="kbCountDoing">0</span>
+            <div class="cyber-card kanban-col" data-kanban-col="doing">
+              <div class="kanban-col-head">
+                <span>⚡ 进行中 (DOING)</span>
+                <span class="badge badge-primary" id="kbCountDoing">0</span>
               </div>
               <div class="kanban-col-body" id="kanbanColDoing"></div>
             </div>
-            <div class="kanban-col" data-kanban-col="done">
-              <div class="kanban-col-head" style="border-color:var(--green);color:var(--green);">
-                <span>✅ 已完成 DONE</span>
-                <span class="smart-badge" id="kbCountDone">0</span>
+            <div class="cyber-card kanban-col" data-kanban-col="done">
+              <div class="kanban-col-head">
+                <span>✅ 已完成 (DONE)</span>
+                <span class="badge badge-success" id="kbCountDone">0</span>
               </div>
               <div class="kanban-col-body" id="kanbanColDone"></div>
             </div>
           </div>
         </div>
-
-        <!-- 右栏：番茄专注钟 + 任务详情/子任务抽屉 -->
-        <aside class="todo-inspector-col">
-          <!-- 嵌入式赛博番茄钟 -->
-          <div class="cyber-card pomo-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-              <span class="section-kicker" style="margin:0;">🍅 POMODORO FOCUS</span>
-              <span class="gb-time" id="pomoModeLabel">专注模式</span>
-            </div>
-            <div class="pomo-modes">
-              <button class="btn btn-sm btn-primary" data-pomo-min="25" data-pomo-name="专注模式" type="button">25m 专注</button>
-              <button class="btn btn-sm" data-pomo-min="5" data-pomo-name="短休模式" type="button">5m 短休</button>
-              <button class="btn btn-sm" data-pomo-min="15" data-pomo-name="长休模式" type="button">15m 长休</button>
-            </div>
-            <div class="pomo-clock" id="pomoClockDisplay">25:00</div>
-            <div class="charge-track" style="height:6px;margin-bottom:10px;">
-              <div class="charge-fill" id="pomoBarFill" style="width:100%;background:linear-gradient(90deg,var(--magenta),var(--yellow));"></div>
-            </div>
-            <div class="gb-time" id="pomoBoundTask" style="margin-bottom:10px;text-align:center;">未绑定任务（点击左侧任务自动绑定）</div>
-            <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
-              <button class="btn btn-sm btn-primary" id="pomoStartBtn" type="button">▶ 开始</button>
-              <button class="btn btn-sm" id="pomoResetBtn" type="button">↺ 重置</button>
-              <button class="btn btn-sm btn-yellow" id="pomoFinishNowBtn" type="button" title="记录完成 1 次番茄专注">+1 打卡</button>
-            </div>
-          </div>
-
-          <!-- 任务详情与子任务拆解 -->
-          <div class="cyber-card" id="todoInspectorCard">
-            <div id="todoInspectorEmpty" style="text-align:center;padding:24px 8px;color:var(--text-muted);font-size:0.86rem;">
-              点击任意任务卡片，在此拆解子任务、编辑备注与状态，或绑定到上方番茄专注钟。
-            </div>
-            <div id="todoInspectorBody" style="display:none;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <span class="section-kicker" style="margin:0;">TASK INSPECTOR</span>
-                <span class="chip chip-yellow" id="inspPomoBadge">🍅 0</span>
-              </div>
-              <form id="todoInspectorForm">
-                <div class="field">
-                  <label for="inspTitle">任务标题</label>
-                  <input id="inspTitle" type="text" maxlength="120" required />
-                </div>
-                <div class="form-row form-row-2">
-                  <div class="field">
-                    <label for="inspStatus">阶段状态</label>
-                    <select id="inspStatus">
-                      <option value="todo">待办 TODO</option>
-                      <option value="doing">进行中 DOING</option>
-                      <option value="done">已完成 DONE</option>
-                    </select>
-                  </div>
-                  <div class="field">
-                    <label for="inspPriority">优先级</label>
-                    <select id="inspPriority">
-                      <option value="critical">CRITICAL</option>
-                      <option value="high">HIGH</option>
-                      <option value="medium">MEDIUM</option>
-                      <option value="low">LOW</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="form-row form-row-2">
-                  <div class="field">
-                    <label for="inspCategory">分类</label>
-                    <input id="inspCategory" type="text" maxlength="20" />
-                  </div>
-                  <div class="field">
-                    <label for="inspDue">截止日期</label>
-                    <input id="inspDue" type="date" />
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="inspNote">详细备注</label>
-                  <textarea id="inspNote" style="min-height:66px;" maxlength="500" placeholder="补充执行要点或链接..."></textarea>
-                </div>
-                <div style="display:flex;gap:8px;justify-content:space-between;">
-                  <button class="btn btn-sm btn-primary" type="submit">保存修改</button>
-                  <button class="btn btn-sm btn-danger" id="inspDeleteBtn" type="button">删除任务</button>
-                </div>
-                <div class="notice" id="inspNotice"></div>
-              </form>
-
-              <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
-
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <span class="section-kicker" style="margin:0;">SUBTASKS // 子任务拆解</span>
-                <span class="gb-time" id="inspSubtaskStat">0/0</span>
-              </div>
-              <div id="inspSubtasksList" class="subtasks-list"></div>
-              <form id="subtaskAddForm" style="display:flex;gap:6px;margin-top:8px;">
-                <input id="subtaskNewInput" type="text" maxlength="120" placeholder="+ 输入子步骤按回车..." />
-                <button class="btn btn-sm" type="submit">+</button>
-              </form>
-            </div>
-          </div>
-        </aside>
       </div>
     </div>
+
+    <!-- 右侧滑出式任务详情抽屉（点击任务唤出，失焦自动保存，支持 5 秒撤销删除） -->
+    <aside class="todo-inspector-drawer" id="todoInspectorDrawer" aria-label="任务详情编辑抽屉">
+      <div class="inspector-head">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <strong>任务详情</strong>
+          <span class="badge" id="inspPomoBadge">🍅 0 min</span>
+          <span class="auto-save-hint" id="inspAutoSaveState"></span>
+        </div>
+        <button class="modal-close-x" id="closeInspectorBtn" type="button" aria-label="关闭抽屉">×</button>
+      </div>
+
+      <div class="inspector-body">
+        <button class="source-spark-banner" id="inspSourceSparkBox" type="button" style="display:none;">
+          <span id="inspSourceSparkText">⚡ 来源灵感</span>
+          <span>查看 →</span>
+        </button>
+
+        <form id="todoInspectorForm" class="inspector-form">
+          <div class="form-field">
+            <label for="inspTitle">任务标题</label>
+            <input id="inspTitle" type="text" maxlength="160" required />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="inspStatus">当前状态</label>
+              <select id="inspStatus">
+                <option value="todo">📋 待办</option>
+                <option value="doing">⚡ 进行中</option>
+                <option value="done">✅ 已完成</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="inspPriority">优先级</label>
+              <select id="inspPriority">
+                <option value="critical">🚨 紧急</option>
+                <option value="high">🔥 高优</option>
+                <option value="medium">🔹 中等</option>
+                <option value="low">🌱 低优</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="inspCategory"># 分类标签</label>
+              <input id="inspCategory" type="text" maxlength="24" />
+            </div>
+            <div class="form-field">
+              <label for="inspDue">截止日期</label>
+              <input id="inspDue" type="date" />
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="inspNote">备注说明</label>
+            <textarea id="inspNote" rows="3" maxlength="1000" placeholder="补充链接、上下文或验收标准（修改后自动保存）…"></textarea>
+          </div>
+        </form>
+
+        <div class="inspector-subtasks-box">
+          <div class="card-head-row" style="margin-bottom:8px;">
+            <strong style="font-size:0.88rem;">子步骤拆解</strong>
+            <span class="badge" id="inspSubtaskStat">0/0</span>
+          </div>
+          <div id="inspSubtasksList" class="subtasks-list"></div>
+          <form id="subtaskAddForm" class="inline-bar-form" style="margin-top:8px;">
+            <input id="subtaskNewInput" type="text" maxlength="120" placeholder="输入子步骤，按回车添加…" />
+            <button class="btn btn-sm btn-ghost" type="submit">+ 添加</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="inspector-foot">
+        <button class="btn btn-sm btn-danger" id="inspDeleteBtn" type="button">🗑 删除此任务</button>
+      </div>
+    </aside>
   </section>
 
-  <!-- ==================== 3. 聊天助手（LobeChat 风格赛博 AI 工作台） ==================== -->
+  <!-- ==================== 3. 聊天助手 ==================== -->
   <section class="view-section" id="view-chat">
     <div class="container page-pad">
       <div class="section-head">
         <div>
-          <div class="section-kicker">NEURAL LINK // 多人设 · SSE 流式输出 · 全站指令 · AI 一键建房</div>
-          <h2 class="section-title">赛博聊天助手</h2>
+          <span class="section-kicker">NEURAL COPILOT // 站内数据感知助手</span>
+          <h1>🤖 AI 神经聊天助手</h1>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;" id="chatHeaderTools">
-          <span class="chip chip-yellow" id="chatEngineBadge">🟡 检测引擎中...</span>
-          <button class="btn btn-sm" id="chatClearMsgsBtn" type="button">🧹 清空对话</button>
-          <button class="btn btn-sm btn-yellow" id="chatExportMdBtn" type="button">⬇ 导出对话 .md</button>
+        <div class="section-tools" id="chatHeaderTools" style="display:none;">
+          <span class="badge" id="chatEngineBadge">● CHECKING</span>
+          <div class="dropdown-wrap">
+            <button class="btn btn-sm btn-ghost" id="chatMoreMenuBtn" type="button" title="会话导出与清理">⋯ 会话操作</button>
+            <div class="cyber-dropdown" id="chatMoreDropdown">
+              <button class="dropdown-item" id="chatExportMdBtn" type="button">⬇ 导出当前对话 (.md)</button>
+              <hr class="dropdown-sep" />
+              <button class="dropdown-item danger" id="chatClearMsgsBtn" type="button">🗑 清空当前对话记录</button>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div id="chatGate" class="auth-gate" style="display:none;">
-        <h3>[ 聊天终端需要身份验证 ]</h3>
-        <p>登录后解锁多角色人设切换、流式打字机回复、历史会话搜索，以及 `/todo`、`/spark`、`/newroom` 全站指令。</p>
+      <div class="cyber-card auth-gate-card" id="chatGate" style="display:none;">
+        <h3>🔒 登录以建立专属 AI 神经会话</h3>
+        <p>登录后可保存多话题历史会话、切换专业人设（赛博管家 / 跑团 KP / 编程搭档 / 编剧教练），并让 AI 基于你的真实待办与灵感生成周报。</p>
         <button class="btn btn-primary" data-open-auth="1" type="button">立即登录 / 注册</button>
       </div>
 
-      <div id="chatApp" class="chat-shell" style="display:none;">
-        <div class="cyber-card chat-sidebar">
-          <button class="btn btn-primary" id="newChatSessionBtn" type="button" style="width:100%;">+ 新建神经会话</button>
-          <input id="chatSessionSearch" type="text" placeholder="🔍 搜索历史会话..." style="padding:7px 10px;font-size:0.82rem;" />
-          <div class="chat-session-list" id="chatSessionList"></div>
-        </div>
+      <div class="chat-workbench" id="chatApp" style="display:none;">
+        <aside class="cyber-card chat-sidebar">
+          <div class="new-session-row">
+            <select id="newChatPersonaSelect" aria-label="选择新建会话人设">
+              <option value="cyber">🤖 赛博管家</option>
+              <option value="kp">🎭 跑团 KP</option>
+              <option value="coder">💻 编程搭档</option>
+              <option value="writer">✍️ 编剧教练</option>
+            </select>
+            <button class="btn btn-sm btn-ghost-accent" id="newChatSessionBtn" type="button">+ 新会话</button>
+          </div>
+          <input id="chatSessionSearch" type="search" placeholder="🔍 筛选历史会话…" aria-label="筛选会话" />
+          <div class="session-list" id="chatSessionList"></div>
+        </aside>
 
         <div class="cyber-card chat-main">
-          <!-- 会话顶栏：人设选择 + 提示词 + 重命名 -->
-          <div class="chat-top-toolbar">
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;" id="chatPersonaBar"></div>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button class="btn btn-sm" id="chatRenameBtn" type="button">✎ 重命名</button>
-              <button class="btn btn-sm" id="chatPromptToggleBtn" type="button">⚙ 提示词</button>
+          <div class="chat-toolbar">
+            <div class="persona-bar" id="chatPersonaBar"></div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn btn-sm btn-ghost" id="chatRenameBtn" type="button">✎ 重命名</button>
+              <button class="btn btn-sm btn-ghost" id="chatPromptToggleBtn" type="button">⚙ 提示词</button>
             </div>
           </div>
 
-          <div id="chatPromptDrawer" class="chat-prompt-drawer" style="display:none;">
-            <input id="chatSystemPromptInput" type="text" maxlength="600" placeholder="为当前会话附加专属 System Prompt（例如：请始终用赛博黑话回答）..." />
-            <button class="btn btn-sm btn-primary" id="chatSavePromptBtn" type="button">保存</button>
+          <div class="chat-prompt-drawer" id="chatPromptDrawer" style="display:none;">
+            <label for="chatSystemPromptInput" class="gb-time">自定义当前会话附加 System Prompt（留空则仅使用人设默认提示词）：</label>
+            <textarea id="chatSystemPromptInput" rows="3" maxlength="1000" placeholder="例如：请用硬核赛博朋克侦探口吻回答，并在每次建议末尾附带行动清单…"></textarea>
+            <div style="display:flex;justify-content:flex-end;">
+              <button class="btn btn-sm btn-ghost-accent" id="chatSavePromptBtn" type="button">保存提示词</button>
+            </div>
           </div>
 
           <div class="chat-messages" id="chatMessages"></div>
 
-          <div class="quick-cmds">
-            <button class="quick-cmd" data-cmd="/newroom 雨夜霓虹失踪案" type="button">🎭 /newroom 一键建剧本房</button>
-            <button class="quick-cmd" data-cmd="/todo " type="button">📋 /todo 记待办</button>
-            <button class="quick-cmd" data-cmd="/spark " type="button">⚡ /spark 记灵感</button>
-            <button class="quick-cmd" data-cmd="/roll 1d100" type="button">🎲 /roll 1d100</button>
-            <button class="quick-cmd" data-cmd="/status" type="button">📡 /status</button>
-            <button class="quick-cmd" data-cmd="/help" type="button">❓ /help</button>
-          </div>
-          <form class="chat-input-bar" id="chatForm">
-            <textarea id="chatInput" placeholder="输入问题或指令（Enter 发送，Shift+Enter 换行）..."></textarea>
-            <div style="display:flex;flex-direction:column;gap:6px;">
-              <button class="btn btn-primary" id="chatSendBtn" type="submit">发送</button>
-              <button class="btn btn-sm btn-danger" id="chatStopBtn" type="button" style="display:none;">⏹ 停止</button>
-            </div>
-          </form>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== 4. 灵感一闪（flomo / UseMemos 赛博微笔记） ==================== -->
-  <section class="view-section" id="view-sparks">
-    <div class="container page-pad">
-      <div class="section-head">
-        <div>
-          <div class="section-kicker">FLASH MEMORY // 热力图 · 内联标签 · 每日漫步 · 极速捕捉</div>
-          <h2 class="section-title">灵感一闪</h2>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;" id="sparksHeaderTools">
-          <button class="btn btn-sm" id="sparkPinnedToggle" type="button">📌 仅看置顶</button>
-          <button class="btn btn-sm btn-yellow" id="sparkExportMdBtn" type="button">⬇ 导出 Markdown</button>
-        </div>
-      </div>
-
-      <div id="sparksGate" class="auth-gate" style="display:none;">
-        <h3>[ 灵感保险库已加密 ]</h3>
-        <p>登录或注册账号后，享受 flomo / Memos 风格的零阻力捕捉、12 周霓虹热力图、每日随机回顾与一键转待办。</p>
-        <button class="btn btn-primary" data-open-auth="1" type="button">立即登录 / 注册</button>
-      </div>
-
-      <div id="sparksApp" class="sparks-workbench" style="display:none;">
-        <!-- 左栏：统计 + 12周热力图 + 每日随机漫步 + 标签树 -->
-        <aside class="sparks-sidebar">
-          <div class="cyber-card" style="padding:18px;">
-            <div class="spark-kpi-row">
-              <div class="spark-kpi">
-                <strong id="sparkStatTotal">0</strong>
-                <span>总灵感</span>
-              </div>
-              <div class="spark-kpi">
-                <strong id="sparkStatDays" style="color:var(--magenta);">0</strong>
-                <span>活跃天</span>
-              </div>
-              <div class="spark-kpi">
-                <strong id="sparkStatTags" style="color:var(--yellow);">0</strong>
-                <span>标签数</span>
-              </div>
-            </div>
-
-            <div class="sidebar-group-title" style="margin-top:14px;">ACTIVITY HEATMAP // 近 12 周热力图</div>
-            <div class="heatmap-grid" id="sparkHeatmap"></div>
-            <div class="heatmap-legend">
-              <span>少</span>
-              <i class="hm-cell lv-0"></i>
-              <i class="hm-cell lv-1"></i>
-              <i class="hm-cell lv-2"></i>
-              <i class="hm-cell lv-3"></i>
-              <span>多（点击格子按日筛选）</span>
-            </div>
+          <div class="quick-cmd-strip" id="chatQuickCmdStrip">
+            <button class="quick-cmd" data-cmd="/review week" type="button">📊 /review week 周报</button>
+            <button class="quick-cmd" data-cmd="/status" type="button">📡 /status 站内态势</button>
+            <button class="quick-cmd" data-cmd="/todo 明天 整理作品集 #建站 !高" type="button">➕ /todo 速记</button>
+            <button class="quick-cmd" data-cmd="/newroom 雨夜霓虹失联案" type="button">🎭 /newroom AI开房</button>
+            <button class="quick-cmd" data-cmd="/roll 1d100" type="button">🎲 /roll 掷骰</button>
           </div>
 
-          <!-- 每日随机漫步 Daily Review -->
-          <div class="cyber-card" style="padding:18px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <span class="section-kicker" style="margin:0;color:var(--yellow);">🎲 DAILY REVIEW // 灵感漫步</span>
-              <button class="btn btn-sm" id="sparkShuffleBtn" type="button">换一条</button>
-            </div>
-            <div id="sparkDailyReview" class="daily-review-box">暂无历史灵感，先写下几条吧。</div>
-          </div>
-
-          <!-- 内联标签树 -->
-          <div class="cyber-card" style="padding:18px;">
-            <div class="sidebar-group-title">TAGS // 全部标签</div>
-            <div class="smart-list-nav" id="sparkTagTree"></div>
-          </div>
-        </aside>
-
-        <!-- 右栏：Memos 风格极速捕捉器 + 筛选栏 + 时间流 -->
-        <div class="sparks-main">
-          <form class="cyber-card spark-composer" id="sparkForm">
-            <textarea id="sparkContent" maxlength="3000" required placeholder="记录此刻一闪而过的想法... 支持直接输入 #标签 或 #主标签/子标签、Markdown 语法、Ctrl+V 粘贴截图，Ctrl+Enter 秒存"></textarea>
-
-            <div id="sparkImgPreviewWrap" class="spark-img-preview" style="display:none;">
-              <img id="sparkImgPreview" alt="灵感配图预览" />
-              <button class="btn btn-sm btn-danger" id="sparkImgRemoveBtn" type="button">移除图片</button>
-            </div>
-
-            <div class="spark-toolbar">
-              <div class="spark-tools-left">
-                <button class="quick-cmd" data-md-insert="#灵感 " type="button">#标签</button>
-                <button class="quick-cmd" data-md-insert="**重点** " type="button">B 加粗</button>
-                <button class="quick-cmd" data-md-insert="- " type="button">• 列表</button>
-                <button class="quick-cmd" data-md-insert="`代码` " type="button">&lt;/&gt;</button>
-                <label class="quick-cmd" for="sparkImageFile" style="cursor:pointer;">📷 配图</label>
-                <input id="sparkImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none;" />
-                <div class="spark-colors" id="sparkColorPicker" style="margin-left:4px;">
-                  <button type="button" class="color-dot active" data-color="cyan" style="background:var(--cyan);" title="电光青"></button>
-                  <button type="button" class="color-dot" data-color="magenta" style="background:var(--magenta);" title="霓虹品红"></button>
-                  <button type="button" class="color-dot" data-color="yellow" style="background:var(--yellow);" title="赛博黄"></button>
-                  <button type="button" class="color-dot" data-color="purple" style="background:var(--purple);" title="紫外紫"></button>
-                  <button type="button" class="color-dot" data-color="green" style="background:var(--green);" title="矩阵绿"></button>
-                </div>
+          <div class="chat-composer-rel">
+            <div class="slash-suggest-menu" id="slashSuggestMenu" style="display:none;"></div>
+            <form class="chat-input-form" id="chatForm">
+              <textarea id="chatInput" rows="2" maxlength="4000" placeholder="输入消息或敲击 / 唤出快捷指令（Enter 发送，Shift+Enter 换行）…"></textarea>
+              <div class="chat-send-col">
+                <button class="btn btn-sm btn-danger" id="chatStopBtn" type="button" style="display:none;">⏹ 停止</button>
+                <button class="btn btn-primary" id="chatSendBtn" type="submit">发送</button>
               </div>
-              <button class="btn btn-yellow btn-sm" type="submit">⚡ 捕捉 (Ctrl+Enter)</button>
-            </div>
-            <div class="notice" id="sparkNotice"></div>
-          </form>
-
-          <!-- 搜索与当前筛选条 -->
-          <div class="sparks-filter-strip">
-            <input id="sparkSearch" type="text" placeholder="🔍 搜索灵感内容或 #标签..." style="max-width:320px;" />
-            <div id="sparkActiveFilters" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;"></div>
-          </div>
-
-          <div class="sparks-stream" id="sparksGrid"></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== 5. 剧本杀 / 跑团 ==================== -->
-  <section class="view-section" id="view-trpg">
-    <div class="container page-pad">
-      <!-- 大厅模式 -->
-      <div id="trpgLobby">
-        <div class="section-head">
-          <div>
-            <div class="section-kicker">TRPG &amp; MYSTERY ARENA // 剧本杀跑团大厅</div>
-            <h2 class="section-title">剧本杀 / 跑团战局</h2>
-          </div>
-          <button class="btn btn-magenta" id="openCreateRoomBtn" type="button">+ 开设新剧本房间</button>
-        </div>
-        <div class="rooms-grid" id="trpgRoomsGrid"></div>
-      </div>
-
-      <!-- 房间沉浸桌面（Foundry VTT / 谜圈风格） -->
-      <div id="trpgRoomView" style="display:none;">
-        <div class="cyber-card" style="margin-bottom:16px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">
-            <div>
-              <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
-                <button class="btn btn-sm" id="backToLobbyBtn" type="button">← 返回大厅</button>
-                <span class="chip chip-magenta" id="roomTypeBadge">剧本杀</span>
-                <span class="chip chip-green">3s 实时同步</span>
-              </div>
-              <h2 id="roomTitleHeading" style="margin:6px 0 4px;"></h2>
-              <p id="roomSynopsisText" style="margin:0;color:var(--text-muted);font-size:0.92rem;"></p>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <button class="btn btn-sm btn-yellow" id="exportReportBtn" type="button">📜 导出复盘战报</button>
-              <button class="btn btn-sm btn-danger" id="deleteRoomBtn" type="button" style="display:none;">删除房间</button>
-            </div>
-          </div>
-
-          <!-- 多幕剧情推进条 -->
-          <div class="act-tracker-wrap">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-              <span class="section-kicker" style="margin:0;color:var(--cyan);">🎬 ACT TRACKER // 剧本幕次进度</span>
-              <button class="btn btn-sm btn-primary" id="nextActBtn" type="button" style="display:none;">推进至下一幕 →</button>
-            </div>
-            <div class="act-steps" id="roomActSteps"></div>
-          </div>
-        </div>
-
-        <div class="room-table-grid">
-          <!-- 左列：角色卡 + 投票台 + 线索板 -->
-          <div style="display:flex;flex-direction:column;gap:16px;">
-            <div class="cyber-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                <h3 style="margin:0;color:var(--cyan);">🎭 玩家角色卡</h3>
-                <button class="btn btn-sm btn-primary" id="openCharModalBtn" type="button">加入 / 编辑角色</button>
-              </div>
-              <div id="roomCharsList"></div>
-            </div>
-
-            <div class="cyber-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-                <h3 style="margin:0;color:var(--magenta);">🗳️ 投票指认台</h3>
-                <button class="btn btn-sm btn-magenta" id="openPollModalBtn" type="button">+ 发起投票</button>
-              </div>
-              <div id="roomPollsList"></div>
-            </div>
-
-            <div class="cyber-card">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <h3 style="margin:0;color:var(--yellow);">🔎 线索证据板</h3>
-                <button class="btn btn-sm btn-yellow" id="openClueModalBtn" type="button">+ 发布线索</button>
-              </div>
-              <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px;" id="clueCatFilter">
-                <button class="btn btn-sm btn-primary" data-clue-cat="" type="button">全部</button>
-                <button class="btn btn-sm" data-clue-cat="物证" type="button">物证</button>
-                <button class="btn btn-sm" data-clue-cat="口供" type="button">口供</button>
-                <button class="btn btn-sm" data-clue-cat="监控" type="button">监控</button>
-                <button class="btn btn-sm" data-clue-cat="密档" type="button">密档</button>
-              </div>
-              <div id="roomCluesList"></div>
-            </div>
-          </div>
-
-          <!-- 右列：剧情日志 + 公开/暗骰掷骰器 + 公开/密语发言 -->
-          <div class="cyber-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
-              <h3 style="margin:0;color:var(--magenta);">📡 实时推演日志</h3>
-              <span class="chip" style="border-color:var(--purple);color:var(--purple);">🔒 紫框内容为仅相关方可见的密语/暗骰</span>
-            </div>
-            <div class="trpg-log-box" id="trpgLogBox"></div>
-
-            <div class="dice-bar">
-              <span class="chip chip-yellow">🎲 防作弊掷骰</span>
-              <button class="btn btn-sm" data-dice="1d100" type="button">1d100</button>
-              <button class="btn btn-sm" data-dice="1d20" type="button">1d20</button>
-              <button class="btn btn-sm" data-dice="2d6" type="button">2d6</button>
-              <button class="btn btn-sm" data-dice="1d6" type="button">1d6</button>
-              <input id="customDiceExpr" type="text" placeholder="如 2d10+3" style="width:110px;padding:5px 8px;" />
-              <input id="customDiceReason" type="text" placeholder="检定项(侦查)" style="width:115px;padding:5px 8px;" />
-              <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.8rem;color:var(--purple);cursor:pointer;">
-                <input id="secretRollCheck" type="checkbox" style="width:auto;accent-color:var(--purple);" />
-                🕵️ 暗骰
-              </label>
-              <button class="btn btn-sm btn-yellow" id="rollCustomBtn" type="button">掷骰</button>
-            </div>
-
-            <form id="trpgMsgForm">
-              <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-                <select id="trpgMsgType" style="width:155px;">
-                  <option value="ic">🎭 角色扮演 (IC)</option>
-                  <option value="ooc">💬 场外讨论 (OOC)</option>
-                  <option value="kp">🎙️ 主持人 (KP)</option>
-                </select>
-                <select id="trpgWhisperTarget" style="width:170px;">
-                  <option value="all">🌐 全员公开</option>
-                  <option value="kp">🔒 密语给房主/KP</option>
-                </select>
-                <input id="trpgMsgInput" type="text" maxlength="1000" placeholder="输入角色的台词、推理或秘密纸条..." style="flex:1;min-width:180px;" />
-                <button class="btn btn-primary" type="submit">发送</button>
-              </div>
-              <div class="notice" id="trpgNotice"></div>
             </form>
           </div>
         </div>
@@ -729,424 +658,834 @@
     </div>
   </section>
 
-  <footer class="container cyber-footer">
-    <span id="footerCopy">© NEON PERSONAL SPACE // CYBERPUNK TERMINAL</span>
-    <span><a href="/api/health" target="_blank" rel="noopener">NODE HEALTH</a> // SQLITE WAL // PORT 9000</span>
+  <!-- ==================== 4. 灵感一闪微笔记 ==================== -->
+  <section class="view-section" id="view-sparks">
+    <div class="container page-pad">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">SPARK STREAM // 卡片盒微笔记</span>
+          <h1>⚡ 灵感一闪</h1>
+        </div>
+        <div class="section-tools" id="sparksHeaderTools" style="display:none;">
+          <button class="btn btn-sm btn-ghost" id="sparkPinnedToggle" type="button">📌 仅看置顶</button>
+          <button class="btn btn-sm btn-ghost" id="sparkExportMdBtn" type="button">⬇ 导出 Markdown</button>
+        </div>
+      </div>
+
+      <div class="cyber-card auth-gate-card" id="sparksGate" style="display:none;">
+        <h3>🔒 登录以开启你的私密灵感流</h3>
+        <p>像发推文一样无压力记录点子、书摘与跑团脑洞，支持 #多级标签、Ctrl+V 粘贴截图自动去 EXIF，并可一键转为待办任务。</p>
+        <button class="btn btn-primary" data-open-auth="1" type="button">立即登录 / 注册</button>
+      </div>
+
+      <div class="sparks-workbench" id="sparksApp" style="display:none;">
+        <!-- 左栏：高频标签与色卡分类置顶 → 统计与单色相热力图 → 旧灵感漫步（≥3条才显示） -->
+        <aside class="sparks-sidebar">
+          <div class="cyber-card">
+            <div class="sidebar-group-title"># 标签导航与色卡分类</div>
+            <div class="smart-nav" id="sparkTagTree"></div>
+            <div id="sparkColorFilterNav" class="color-filter-chips"></div>
+          </div>
+
+          <div class="cyber-card">
+            <div class="spark-kpi-mini">
+              <div><strong id="sparkStatTotal">0</strong><span>总灵感</span></div>
+              <div><strong id="sparkStatDays">0</strong><span>活跃天</span></div>
+              <div><strong id="sparkStatTags">0</strong><span>标签数</span></div>
+            </div>
+            <div class="sidebar-group-title" style="margin-top:12px;">近 12 周活跃热力（点击日期筛选）</div>
+            <div class="hm-months-row" id="sparkHeatmapMonths"></div>
+            <div class="spark-heatmap" id="sparkHeatmap"></div>
+          </div>
+
+          <div class="cyber-card" id="sparkDailyReviewCard" style="display:none;">
+            <div class="card-head-row" style="margin-bottom:6px;">
+              <span class="sidebar-group-title" style="margin:0;">灵感漫步</span>
+              <button class="icon-act-btn" id="sparkShuffleBtn" type="button" title="随机换一条">🔀</button>
+            </div>
+            <div id="sparkDailyReview"></div>
+          </div>
+        </aside>
+
+        <!-- 右栏：捕捉编辑器 + 单行筛选搜索条 + 低噪灵感流 -->
+        <div class="sparks-main">
+          <form class="cyber-card spark-editor-card" id="sparkForm">
+            <textarea id="sparkContent" rows="3" maxlength="3000" placeholder="记录此刻一闪而过的念头… 输入 #标签 自动归类，支持 Markdown 与 Ctrl+V 直接粘贴图片（Ctrl+Enter 快速发布）"></textarea>
+
+            <div class="spark-img-preview-wrap" id="sparkImgPreviewWrap" style="display:none;">
+              <img id="sparkImgPreview" alt="待发布配图预览" />
+              <button class="btn btn-sm btn-danger" id="sparkImgRemoveBtn" type="button">移除配图</button>
+            </div>
+
+            <div class="spark-editor-toolbar">
+              <div class="spark-md-tools">
+                <button class="chip-btn" data-md-insert="#灵感 " type="button">#标签</button>
+                <button class="chip-btn" data-md-insert="**重点**" type="button">B 加粗</button>
+                <button class="chip-btn" data-md-insert="`代码`" type="button">&lt;/&gt; 代码</button>
+                <button class="chip-btn" data-md-insert="- " type="button">• 列表</button>
+                <label class="chip-btn file-chip-label" title="上传配图（自动剥离 EXIF）">
+                  <span>📷 配图</span>
+                  <input id="sparkImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                </label>
+              </div>
+
+              <div class="spark-submit-tools">
+                <div class="color-picker" id="sparkColorPicker" title="选择灵感类型色卡">
+                  <button type="button" class="color-dot c-cyan active" data-color="cyan" aria-label="点子"></button>
+                  <button type="button" class="color-dot c-magenta" data-color="magenta" aria-label="剧本"></button>
+                  <button type="button" class="color-dot c-yellow" data-color="yellow" aria-label="阅读"></button>
+                  <button type="button" class="color-dot c-purple" data-color="purple" aria-label="随想"></button>
+                  <button type="button" class="color-dot c-green" data-color="green" aria-label="代码"></button>
+                  <span class="color-meaning-label" id="sparkColorMeaningLabel">💡 点子</span>
+                </div>
+                <button class="btn btn-primary btn-sm" type="submit">捕捉灵感</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="spark-filter-bar">
+            <input id="sparkSearch" type="search" placeholder="🔍 全文检索灵感正文或标签…" aria-label="检索灵感" />
+            <div id="sparkActiveFilters" class="active-filter-chips"></div>
+          </div>
+
+          <div id="sparksGrid" class="sparks-stream"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. 剧本杀 / 跑团联机板块（大厅 + 1440×900 一屏三栏桌面） ==================== -->
+  <section class="view-section" id="view-trpg">
+    <!-- 5A. 跑团大厅 -->
+    <div class="container page-pad" id="trpgLobby">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">TRPG &amp; MURDER MYSTERY // 实时联机推演大厅</span>
+          <h1>🎲 剧本杀 / 跑团大厅</h1>
+        </div>
+        <div class="section-tools">
+          <div class="segmented-ctrl">
+            <button class="seg-btn active" data-lobby-filter="all" type="button">全部战局</button>
+            <button class="seg-btn" data-lobby-filter="recruiting" type="button">招募中</button>
+            <button class="seg-btn" data-lobby-filter="mine" type="button">我参与的</button>
+          </div>
+          <button class="btn btn-primary btn-sm" id="openCreateRoomBtn" type="button">+ 创建新战局</button>
+        </div>
+      </div>
+
+      <div class="rooms-grid" id="trpgRoomsGrid"></div>
+    </div>
+
+    <!-- 5B. 单屏三栏沉浸跑团桌面（calc(100dvh - 68px)，各栏独立滚动，输入与骰子永驻首屏内） -->
+    <div class="trpg-room-shell" id="trpgRoomView" style="display:none;">
+      <div class="trpg-stream-banner" id="trpgStreamBanner" style="display:none;">
+        ⚡ 实时推演流连接中断，正在自动重连同步…
+      </div>
+
+      <!-- 紧凑顶栏：返回 + 房间名 + 幕次控制器 + ⋯ 更多操作 -->
+      <div class="trpg-room-topbar">
+        <div class="trpg-topbar-left">
+          <button class="btn btn-sm btn-ghost" id="backToLobbyBtn" type="button">← 大厅</button>
+          <span class="badge badge-primary" id="roomTypeBadge">COC 7th</span>
+          <h2 id="roomTitleHeading" class="trpg-room-title">加载房间中…</h2>
+          <span class="badge" id="roomHostNameBadge">KP</span>
+        </div>
+
+        <div class="trpg-topbar-acts">
+          <button class="icon-act-btn" id="prevActBtn" type="button" title="回退至上一幕" style="display:none;">◀</button>
+          <div class="act-steps-bar" id="roomActSteps"></div>
+          <button class="icon-act-btn" id="nextActBtn" type="button" title="推进至下一幕" style="display:none;">▶</button>
+        </div>
+
+        <div class="trpg-topbar-right">
+          <div class="dropdown-wrap">
+            <button class="btn btn-sm btn-ghost" id="roomMoreMenuBtn" type="button">⋯ 房间菜单</button>
+            <div class="cyber-dropdown" id="roomMoreDropdown">
+              <button class="dropdown-item" id="copyRoomInviteBtn" type="button">🔗 复制免注册邀请链接</button>
+              <button class="dropdown-item" id="exportReportBtn" type="button">⬇ 导出完整复盘战报 (.md)</button>
+              <button class="dropdown-item" id="saveReportToSparkBtn" type="button">⚡ 将战局摘要存入灵感</button>
+              <hr class="dropdown-sep" />
+              <button class="dropdown-item danger" id="deleteRoomMenuBtn" type="button" style="display:none;">🗑 永久关闭并删除房间…</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 三栏桌面主体：左栏 275px (角色/投票) | 中栏自适应 (推演日志 + 驻底骰盘&发言) | 右栏 295px (线索证据) -->
+      <div class="trpg-three-col">
+        <!-- 左栏 -->
+        <aside class="trpg-col trpg-left-col">
+          <div class="trpg-col-head">
+            <div class="segmented-ctrl full-seg">
+              <button class="seg-btn active" data-trpg-left-tab="chars" type="button">
+                🎭 角色 <span class="badge" id="tabCharsBadge">0/6</span>
+              </button>
+              <button class="seg-btn" data-trpg-left-tab="polls" type="button">
+                🗳 投票 <span class="badge" id="tabPollsBadge">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="trpg-col-scroll" id="trpgLeftCharsPane">
+            <div class="pane-action-bar">
+              <span class="gb-time">在线绿点实时同步</span>
+              <button class="btn btn-sm btn-ghost" id="openCharModalBtn" type="button">✎ 角色卡</button>
+            </div>
+            <div id="roomCharsList" class="trpg-side-stack"></div>
+          </div>
+
+          <div class="trpg-col-scroll" id="trpgLeftPollsPane" style="display:none;">
+            <div class="pane-action-bar">
+              <span class="gb-time">公投指认 / 分支决策</span>
+              <button class="btn btn-sm btn-ghost" id="openPollModalBtn" type="button">+ 发起投票</button>
+            </div>
+            <div id="roomPollsList" class="trpg-side-stack"></div>
+          </div>
+        </aside>
+
+        <!-- 中栏：可折叠导言 + 独立滚动日志区 + 游客一键入座条 + 驻底掷骰与发言台 -->
+        <main class="trpg-col trpg-center-col">
+          <div class="trpg-synopsis-bar">
+            <p id="roomSynopsisText"></p>
+            <button class="quick-cmd" id="toggleSynopsisBtn" type="button">收起导言 ▲</button>
+          </div>
+
+          <div class="trpg-log-box" id="trpgLogBox"></div>
+
+          <!-- 受邀朋友未登录时显示的一步免注册入座栏 -->
+          <div class="trpg-guest-bar" id="trpgGuestQuickJoinBar" style="display:none;">
+            <span>👋 受邀来玩？无需注册密码，输入昵称立即入座：</span>
+            <form id="trpgGuestJoinForm" class="inline-bar-form">
+              <input id="trpgGuestNickInput" type="text" maxlength="24" placeholder="输入你的昵称…" required />
+              <button class="btn btn-sm btn-primary" type="submit">一键入座</button>
+            </form>
+          </div>
+
+          <div class="trpg-composer-wrap" id="trpgComposerWrap">
+            <!-- 紧凑骰子检定条 -->
+            <div class="trpg-dice-strip">
+              <select id="diceSkillSelect" aria-label="选择角色技能自动检定">
+                <option value="">自由检定项</option>
+              </select>
+              <button class="dice-chip" data-dice="1d100" type="button" title="COC 百分骰检定">d100</button>
+              <button class="dice-chip" data-dice="1d20" type="button" title="DND d20 检定">d20</button>
+              <button class="dice-chip" data-dice="2d6" type="button">2d6</button>
+              <button class="dice-chip" data-dice="1d6" type="button">d6</button>
+              <input id="customDiceExpr" type="text" value="1d100" maxlength="20" aria-label="自定义骰子表达式" class="dice-expr-input" />
+              <input id="customDiceReason" type="text" maxlength="40" placeholder="检定事由（如：聆听门外脚步）" class="dice-reason-input" />
+              <label class="secret-roll-label" title="勾选后结果仅自己与主持人 KP 可见">
+                <input id="secretRollCheck" type="checkbox" />
+                <span>🔒 暗骰</span>
+              </label>
+              <button class="btn btn-sm btn-ghost-accent" id="rollCustomBtn" type="button">🎲 掷骰</button>
+            </div>
+
+            <!-- 扮演发言栏（切换密语对象时容器自动亮起紫色隐私边框） -->
+            <form class="trpg-msg-form" id="trpgMsgForm">
+              <div class="segmented-ctrl">
+                <button class="seg-btn active" data-msg-mode="ic" type="button" title="角色内扮演发言">IC 扮演</button>
+                <button class="seg-btn" data-msg-mode="ooc" type="button" title="场外玩家交流">OOC 场外</button>
+                <button class="seg-btn" data-msg-mode="kp" type="button" title="主持人旁白描述">KP 旁白</button>
+              </div>
+              <select id="trpgWhisperTarget" aria-label="发言可见范围" class="whisper-select">
+                <option value="all">🌐 全员公开</option>
+                <option value="kp">🔒 密语给 KP</option>
+              </select>
+              <input id="trpgMsgInput" type="text" maxlength="1200" placeholder="输入台词、行动宣言或推理发言，回车发送…" />
+              <button class="btn btn-primary btn-sm" id="trpgSendBtn" type="submit">发送</button>
+            </form>
+          </div>
+        </main>
+
+        <!-- 右栏：线索证据板 -->
+        <aside class="trpg-col trpg-right-col">
+          <div class="trpg-col-head">
+            <div class="card-head-row" style="margin-bottom:8px;">
+              <strong style="font-size:0.9rem;">🔎 线索与档案板</strong>
+              <button class="btn btn-sm btn-ghost" id="openClueModalBtn" type="button">+ 发线索</button>
+            </div>
+            <div class="clue-filter-bar" id="clueCatFilter">
+              <button class="chip-btn active" data-clue-cat="" type="button">全部</button>
+              <button class="chip-btn" data-clue-cat="物证" type="button">物证</button>
+              <button class="chip-btn" data-clue-cat="口供" type="button">口供</button>
+              <button class="chip-btn" data-clue-cat="监控" type="button">监控</button>
+              <button class="chip-btn" data-clue-cat="密档" type="button">密档</button>
+            </div>
+          </div>
+          <div class="trpg-col-scroll">
+            <div id="roomCluesList" class="trpg-side-stack"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 页脚（零端口/技术栈泄露） ==================== -->
+  <footer class="cyber-footer">
+    <div class="container footer-inner">
+      <span id="footerCopy">© 2026 NEON // 个人赛博空间</span>
+      <span class="footer-status">SIGNAL // ENCRYPTED · <a href="/api/health" target="_blank" rel="noopener">STATUS</a></span>
+    </div>
   </footer>
 
-  <!-- ==================== 弹窗：登录 / 注册 ==================== -->
-  <div class="modal-backdrop" id="authModal">
-    <div class="modal-panel" style="max-width:440px;">
-      <div class="modal-head">
-        <h3 id="authModalTitle">接入赛博终端</h3>
-        <button class="btn btn-sm" data-close-modal="authModal" type="button">关闭</button>
-      </div>
-      <div class="sub-tabs">
-        <button class="btn btn-sm btn-primary" id="switchLoginTab" type="button">登录账号</button>
-        <button class="btn btn-sm" id="switchRegisterTab" type="button">注册新用户</button>
-      </div>
+  <!-- ==================== 移动端底部固定 Tab 栏 (≤768px) ==================== -->
+  <nav class="mobile-tab-bar" aria-label="移动端底部导航">
+    <button class="mobile-tab-btn" id="mobTabToday" data-nav="today" type="button" style="display:none;">
+      <span class="mob-ico">🧭</span><span>今日</span>
+    </button>
+    <button class="mobile-tab-btn active" id="mobTabHome" data-nav="home" type="button">
+      <span class="mob-ico">🏠</span><span>主页</span>
+    </button>
+    <button class="mobile-tab-btn" data-nav="todos" type="button">
+      <span class="mob-ico">📋</span><span>待办</span>
+    </button>
+    <button class="mobile-tab-btn" data-nav="sparks" type="button">
+      <span class="mob-ico">⚡</span><span>灵感</span>
+    </button>
+    <button class="mobile-tab-btn" data-nav="chat" type="button">
+      <span class="mob-ico">🤖</span><span>助手</span>
+    </button>
+    <button class="mobile-tab-btn" data-nav="trpg" type="button">
+      <span class="mob-ico">🎲</span><span>跑团</span>
+    </button>
+  </nav>
 
-      <form id="loginForm">
-        <div class="field">
-          <label for="loginUsername">用户名</label>
-          <input id="loginUsername" type="text" required autocomplete="username" />
-        </div>
-        <div class="field">
-          <label for="loginPassword">密码</label>
-          <input id="loginPassword" type="password" required autocomplete="current-password" />
-        </div>
-        <button class="btn btn-primary" type="submit" style="width:100%;">验证并登录</button>
-        <div class="notice" id="loginNotice"></div>
-      </form>
-
-      <form id="registerForm" style="display:none;">
-        <div class="field">
-          <label for="regUsername">用户名（3-24 位小写字母/数字）*</label>
-          <input id="regUsername" type="text" required pattern="[a-z0-9_\-]{3,24}" />
-        </div>
-        <div class="field">
-          <label for="regNickname">展示昵称 *</label>
-          <input id="regNickname" type="text" maxlength="24" required />
-        </div>
-        <div class="field">
-          <label for="regPassword">密码（至少 6 位）*</label>
-          <input id="regPassword" type="password" minlength="6" required />
-        </div>
-        <button class="btn btn-magenta" type="submit" style="width:100%;">注册并接入</button>
-        <div class="notice" id="registerNotice"></div>
-      </form>
+  <!-- ==================== 全局 Ctrl+K 命令面板 ==================== -->
+  <div class="modal-backdrop" id="cmdkModal" role="dialog" aria-modal="true" aria-label="全局命令面板">
+    <div class="modal-panel cmdk-panel">
+      <div class="cmdk-input-row">
+        <span class="cmdk-prefix">⌘</span>
+        <input id="cmdkInput" type="text" placeholder="跳转模块、全站检索，或输入 /todo /spark /newroom 直接执行…" autocomplete="off" />
+        <button class="modal-close-x" data-close-modal="cmdkModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="cmdk-list" id="cmdkList"></div>
     </div>
   </div>
 
-  <!-- ==================== 弹窗：个人账号设置 ==================== -->
-  <div class="modal-backdrop" id="accountModal">
-    <div class="modal-panel" style="max-width:520px;">
+  <!-- ==================== 登录 / 注册弹窗 ==================== -->
+  <div class="modal-backdrop" id="authModal" role="dialog" aria-modal="true" aria-label="登录与注册">
+    <div class="modal-panel sm">
       <div class="modal-head">
-        <h3>个人账号中心</h3>
-        <button class="btn btn-sm" data-close-modal="accountModal" type="button">关闭</button>
+        <div class="segmented-ctrl">
+          <button class="seg-btn active" id="switchLoginTab" type="button">账号登录</button>
+          <button class="seg-btn" id="switchRegisterTab" type="button">注册新节点</button>
+        </div>
+        <button class="modal-close-x" data-close-modal="authModal" type="button" aria-label="关闭">×</button>
       </div>
-      <form id="accountProfileForm">
-        <div class="field">
-          <label for="accNickname">我的昵称</label>
-          <input id="accNickname" type="text" maxlength="24" required />
-        </div>
-        <div class="field">
-          <label for="accBio">个人签名</label>
-          <input id="accBio" type="text" maxlength="200" />
-        </div>
-        <div class="field">
-          <label for="accColor">霓虹头像色</label>
-          <select id="accColor">
-            <option value="#00f0ff">电光青 (#00f0ff)</option>
-            <option value="#ff007f">霓虹品红 (#ff007f)</option>
-            <option value="#fcee0a">赛博黄 (#fcee0a)</option>
-            <option value="#a855f7">紫外紫 (#a855f7)</option>
-            <option value="#22c55e">矩阵绿 (#22c55e)</option>
-            <option value="#fb923c">熔岩橙 (#fb923c)</option>
-          </select>
-        </div>
-        <button class="btn btn-primary" type="submit">保存资料</button>
-        <div class="notice" id="accProfileNotice"></div>
-      </form>
 
-      <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;" />
+      <div class="modal-body">
+        <form id="loginForm">
+          <div class="form-field">
+            <label for="loginUsername">用户名</label>
+            <input id="loginUsername" type="text" autocomplete="username" required placeholder="输入用户名" />
+          </div>
+          <div class="form-field">
+            <label for="loginPassword">密码</label>
+            <div class="pwd-input-wrap">
+              <input id="loginPassword" type="password" autocomplete="current-password" required placeholder="输入登录密码" />
+              <button class="pwd-eye-btn" data-toggle-pwd="loginPassword" type="button" aria-label="显示或隐藏密码">👁</button>
+            </div>
+          </div>
+          <div class="notice" id="loginNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">接入赛博空间</button>
+        </form>
 
-      <form id="accountPwdForm">
-        <h4 style="margin:0 0 10px;color:var(--yellow);">修改密码</h4>
-        <div class="form-row form-row-2">
-          <div class="field">
-            <label for="accOldPwd">当前密码</label>
-            <input id="accOldPwd" type="password" required />
+        <form id="registerForm" style="display:none;">
+          <div class="form-field">
+            <label for="regUsername">用户名（3–24 位小写字母、数字、下划线或连字符）</label>
+            <input id="regUsername" type="text" pattern="[a-z0-9_\-]{3,24}" autocomplete="username" required placeholder="如：neo_runner" />
           </div>
-          <div class="field">
-            <label for="accNewPwd">新密码（至少 6 位）</label>
-            <input id="accNewPwd" type="password" minlength="6" required />
+          <div class="form-field">
+            <label for="regNickname">显示昵称</label>
+            <input id="regNickname" type="text" maxlength="24" required placeholder="如：夜城调查员" />
           </div>
-        </div>
-        <div style="display:flex;justify-content:space-between;gap:10px;">
-          <button class="btn btn-yellow" type="submit">更新密码</button>
-          <button class="btn btn-danger" id="logoutBtn" type="button">退出登录</button>
-        </div>
-        <div class="notice" id="accPwdNotice"></div>
-      </form>
+          <div class="form-field">
+            <label for="regPassword">设置密码（至少 6 位）</label>
+            <div class="pwd-input-wrap">
+              <input id="regPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="至少 6 位字符" />
+              <button class="pwd-eye-btn" data-toggle-pwd="regPassword" type="button" aria-label="显示或隐藏密码">👁</button>
+            </div>
+          </div>
+          <div class="notice" id="registerNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">创建账号并进入驾驶舱</button>
+        </form>
+      </div>
     </div>
   </div>
 
-  <!-- ==================== 弹窗：站长系统配置（轮播图 + 站点资料 + LLM API） ==================== -->
-  <div class="modal-backdrop" id="adminModal">
+  <!-- ==================== 个人账号中心弹窗 ==================== -->
+  <div class="modal-backdrop" id="accountModal" role="dialog" aria-modal="true" aria-label="个人账号中心">
     <div class="modal-panel">
       <div class="modal-head">
-        <h3>⚡ 站长控制台</h3>
-        <button class="btn btn-sm" data-close-modal="adminModal" type="button">关闭</button>
-      </div>
-      <div class="sub-tabs">
-        <button class="btn btn-sm btn-primary" data-admin-tab="slides" type="button">精选照片轮播</button>
-        <button class="btn btn-sm" data-admin-tab="site" type="button">站点个人简介</button>
-        <button class="btn btn-sm" data-admin-tab="llm" type="button">AI 聊天模型 API</button>
+        <h3>👤 个人账号中心</h3>
+        <button class="modal-close-x" data-close-modal="accountModal" type="button" aria-label="关闭">×</button>
       </div>
 
-      <div id="adminTab-slides">
-        <form id="slideUploadForm" style="margin-bottom:18px;">
-          <div class="form-row form-row-2">
-            <div class="field">
-              <label for="slideTitle">照片标题 *</label>
-              <input id="slideTitle" type="text" required placeholder="例如：东京雨夜街头" />
-            </div>
-            <div class="field">
-              <label for="slideTag">角标标签</label>
-              <input id="slideTag" type="text" value="FEATURED" placeholder="NIGHT // 04" />
+      <div class="modal-body">
+        <form id="accountProfileForm" class="modal-section-box">
+          <h4>基本资料与代表色</h4>
+          <div class="form-field">
+            <label for="accNickname">显示昵称</label>
+            <input id="accNickname" type="text" maxlength="24" required />
+          </div>
+          <div class="form-field">
+            <label>头像霓虹色卡</label>
+            <div class="swatch-row" id="accColorSwatches">
+              <button type="button" class="swatch-btn active" data-color-val="#00f0ff" style="--sw:#00f0ff;" aria-label="赛博青"></button>
+              <button type="button" class="swatch-btn" data-color-val="#ff2a6d" style="--sw:#ff2a6d;" aria-label="霓虹粉"></button>
+              <button type="button" class="swatch-btn" data-color-val="#00ff9d" style="--sw:#00ff9d;" aria-label="矩阵绿"></button>
+              <button type="button" class="swatch-btn" data-color-val="#fcee0a" style="--sw:#fcee0a;" aria-label="警示黄"></button>
+              <button type="button" class="swatch-btn" data-color-val="#b26bff" style="--sw:#b26bff;" aria-label="暗夜紫"></button>
             </div>
           </div>
-          <div class="field">
-            <label for="slideSubtitle">照片描述</label>
-            <input id="slideSubtitle" type="text" placeholder="写一句关于这张照片的故事..." />
+          <div class="form-field">
+            <label for="accBio">个人签名</label>
+            <textarea id="accBio" rows="2" maxlength="200" placeholder="一句话介绍你自己…"></textarea>
           </div>
-          <div class="form-row form-row-2">
-            <div class="field">
-              <label for="slideLocation">拍摄地点（可选）</label>
-              <input id="slideLocation" type="text" placeholder="例如：上海 · 外滩 / 赛博夜城" />
-            </div>
-            <div class="field">
-              <label for="slideShotDate">拍摄日期（可选）</label>
-              <input id="slideShotDate" type="text" placeholder="例如：2026-12" />
-            </div>
-          </div>
-          <div class="form-row form-row-2">
-            <div class="field">
-              <label for="slideFile">上传本地图片（PNG/JPG/WebP，≤5MB）</label>
-              <input id="slideFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
-            </div>
-            <div class="field">
-              <label for="slideUrl">或填写外部图片链接 URL</label>
-              <input id="slideUrl" type="url" placeholder="https://..." />
-            </div>
-          </div>
-          <button class="btn btn-primary" type="submit">添加到精选轮播</button>
-          <div class="notice" id="slideNotice"></div>
+          <div class="notice" id="accProfileNotice"></div>
+          <button class="btn btn-primary btn-sm" type="submit">保存个人资料</button>
         </form>
-        <div id="adminSlidesList"></div>
+
+        <form id="accountPwdForm" class="modal-section-box">
+          <h4>安全修改密码（修改后自动吊销旧设备会话）</h4>
+          <div class="form-field">
+            <label for="accOldPwd">当前密码</label>
+            <input id="accOldPwd" type="password" autocomplete="current-password" required />
+          </div>
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="accNewPwd">新密码（≥6 位）</label>
+              <input id="accNewPwd" type="password" minlength="6" autocomplete="new-password" required />
+            </div>
+            <div class="form-field">
+              <label for="accConfirmPwd">确认新密码</label>
+              <input id="accConfirmPwd" type="password" minlength="6" autocomplete="new-password" required />
+            </div>
+          </div>
+          <div class="notice" id="accPwdNotice"></div>
+          <button class="btn btn-ghost-accent btn-sm" type="submit">更新密码</button>
+        </form>
+
+        <div class="modal-footer-split">
+          <button class="btn btn-sm btn-ghost" id="exportMyDataBtn" type="button">⬇ 导出我的全部数据 (.json)</button>
+          <button class="btn btn-sm btn-danger" id="logoutBtn" type="button">⏻ 退出当前账号</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 站长控制台弹窗（固定高度内部滚动 + 在线备份 + LLM 测速） ==================== -->
+  <div class="modal-backdrop" id="adminModal" role="dialog" aria-modal="true" aria-label="站长控制台">
+    <div class="modal-panel lg">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <h3>⚙ 站长控制台</h3>
+          <div class="segmented-ctrl">
+            <button class="seg-btn active" data-admin-tab="slides" type="button">🖼 精选轮播</button>
+            <button class="seg-btn" data-admin-tab="site" type="button">🪪 主页名片</button>
+            <button class="seg-btn" data-admin-tab="llm" type="button">🤖 云端大模型</button>
+            <button class="seg-btn" data-admin-tab="backup" type="button">🛡 运维与备份</button>
+          </div>
+        </div>
+        <button class="modal-close-x" data-close-modal="adminModal" type="button" aria-label="关闭">×</button>
       </div>
 
-      <div id="adminTab-site" style="display:none;">
-        <form id="siteProfileForm">
-          <div class="form-row form-row-2">
-            <div class="field">
-              <label for="spTitle">网站标题</label>
-              <input id="spTitle" type="text" required />
-            </div>
-            <div class="field">
-              <label for="spName">站长代号 / 昵称</label>
-              <input id="spName" type="text" required />
+      <div class="modal-body">
+        <!-- Tab 1: 精选轮播图 -->
+        <div id="adminTab-slides">
+          <div class="admin-two-col">
+            <form id="slideUploadForm" class="modal-section-box" style="margin:0;">
+              <h4 id="slideFormHeading">新增精选轮播照片</h4>
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="slideTitle">作品标题</label>
+                  <input id="slideTitle" type="text" maxlength="60" required placeholder="如：雨夜霓虹天际线" />
+                </div>
+                <div class="form-field">
+                  <label for="slideTag">角标分类</label>
+                  <input id="slideTag" type="text" maxlength="24" value="FEATURED" />
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="slideSubtitle">画面故事 / 副标题</label>
+                <input id="slideSubtitle" type="text" maxlength="140" placeholder="一句话描述拍摄心境或画面故事…" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="slideLocation">📍 拍摄地点（选填）</label>
+                  <input id="slideLocation" type="text" maxlength="40" placeholder="如：重庆 · 洪崖洞" />
+                </div>
+                <div class="form-field">
+                  <label for="slideShotDate">🗓 拍摄日期（选填）</label>
+                  <input id="slideShotDate" type="text" maxlength="24" placeholder="如：2026.11" />
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="slideFile">上传本地高清大图（自动校验魔数并剥离 GPS/EXIF）</label>
+                <input id="slideFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+              </div>
+              <div class="form-field">
+                <label for="slideUrl">或填写图片直链 URL</label>
+                <input id="slideUrl" type="text" placeholder="/uploads/... 或 https://..." />
+              </div>
+              <div class="notice" id="slideNotice"></div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-primary btn-sm" id="slideSubmitBtn" type="submit">添加到轮播</button>
+                <button class="btn btn-ghost btn-sm" id="slideCancelEditBtn" type="button" style="display:none;">取消编辑</button>
+              </div>
+            </form>
+
+            <div>
+              <h4 style="margin:0 0 8px;">已发布轮播序列（点击条目可回填编辑）</h4>
+              <div id="adminSlidesList" class="cockpit-list"></div>
             </div>
           </div>
-          <div class="field">
-            <label for="spTagline">一句话签名</label>
-            <input id="spTagline" type="text" required />
+        </div>
+
+        <!-- Tab 2: 主页名片 -->
+        <div id="adminTab-site" style="display:none;">
+          <div class="badge badge-highlight" id="templateDefaultWarn" style="display:none;margin-bottom:12px;">
+            💡 检测到部分名片字段仍为初始模板值，修改后即可向访客展示你的真实个人品牌（留空邮箱或 GitHub 将自动隐藏对应徽章）。
           </div>
-          <div class="field">
-            <label for="spBio">个人简介</label>
-            <textarea id="spBio"></textarea>
+          <form id="siteProfileForm" class="modal-section-box" style="margin:0;">
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="spTitle">站点标题</label>
+                <input id="spTitle" type="text" maxlength="40" required />
+              </div>
+              <div class="form-field">
+                <label for="spName">站长代号 / 昵称</label>
+                <input id="spName" type="text" maxlength="32" required />
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="spTagline">一句话Slogan</label>
+              <input id="spTagline" type="text" maxlength="120" />
+            </div>
+            <div class="form-field">
+              <label for="spBio">个人简介</label>
+              <textarea id="spBio" rows="3" maxlength="400"></textarea>
+            </div>
+            <div class="form-row-3">
+              <div class="form-field">
+                <label for="spLocation">所在城市</label>
+                <input id="spLocation" type="text" maxlength="40" />
+              </div>
+              <div class="form-field">
+                <label for="spEmail">公开联系邮箱</label>
+                <input id="spEmail" type="email" maxlength="80" />
+              </div>
+              <div class="form-field">
+                <label for="spGithub">GitHub / 作品集链接</label>
+                <input id="spGithub" type="url" maxlength="120" />
+              </div>
+            </div>
+            <div class="notice" id="siteProfileNotice"></div>
+            <button class="btn btn-primary btn-sm" type="submit">保存主页名片</button>
+          </form>
+        </div>
+
+        <!-- Tab 3: 云端大模型配置 -->
+        <div id="adminTab-llm" style="display:none;">
+          <form id="llmConfigForm" class="modal-section-box" style="margin:0;">
+            <div class="card-head-row" style="margin-bottom:10px;">
+              <h4 style="margin:0;">OpenAI 兼容云端大模型接入（AES-256-GCM 静态加密存储）</h4>
+              <span class="badge badge-success" id="llmKeyStatus">检测中</span>
+            </div>
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="llmApiUrl">API Base URL（如 https://api.deepseek.com）</label>
+                <input id="llmApiUrl" type="url" placeholder="https://api.deepseek.com" />
+              </div>
+              <div class="form-field">
+                <label for="llmModel">模型名称（如 deepseek-chat / gpt-4o-mini）</label>
+                <input id="llmModel" type="text" placeholder="deepseek-chat" />
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="llmApiKey">API Key（留空保持已加密密钥不变；输入新密钥将覆盖加密存储）</label>
+              <input id="llmApiKey" type="password" autocomplete="off" placeholder="sk-••••••••••••••••••••••••" />
+            </div>
+            <div class="notice" id="llmNotice"></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" type="submit">加密保存配置</button>
+              <button class="btn btn-ghost-accent btn-sm" id="llmTestConnBtn" type="button">⚡ 测试连接与延迟</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Tab 4: 运维遥测与 SQLite 在线一致性备份 -->
+        <div id="adminTab-backup" style="display:none;">
+          <div class="modal-section-box" style="margin:0;">
+            <div class="card-head-row">
+              <div>
+                <h4 style="margin:0 0 4px;">SQLite WAL 在线热备份（VACUUM INTO）</h4>
+                <div class="gb-time" id="admTelemetryInfo">正在读取节点运行状态…</div>
+              </div>
+              <button class="btn btn-primary btn-sm" id="createBackupNowBtn" type="button">🛡 立即创建一致性快照</button>
+            </div>
+            <p class="gb-time" style="margin:10px 0;">系统已开启每 24 小时自动热备份并保留最近 7 份快照，所有备份均安全存放于服务端非公开数据目录。</p>
+            <div id="admBackupsList" class="cockpit-list"></div>
           </div>
-          <div class="form-row form-row-3">
-            <div class="field">
-              <label for="spLocation">坐标</label>
-              <input id="spLocation" type="text" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 跑团相关弹窗（建房 / 角色卡 / 线索 / 投票） ==================== -->
+  <div class="modal-backdrop" id="createRoomModal" role="dialog" aria-modal="true" aria-label="创建新跑团战局">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>🎭 创建新剧本杀 / 跑团战局</h3>
+        <button class="modal-close-x" data-close-modal="createRoomModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="createRoomForm">
+          <div class="form-field">
+            <label for="rmTitle">剧本 / 模组名称</label>
+            <input id="rmTitle" type="text" maxlength="60" required placeholder="如：《深海潜艇第七夜》" />
+          </div>
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="rmType">规则体系</label>
+              <select id="rmType">
+                <option value="COC 7th 调查">COC 7th 调查</option>
+                <option value="赛博剧本杀">赛博剧本杀</option>
+                <option value="DND 5E 奇幻">DND 5E 奇幻</option>
+                <option value="本格推理还原本">本格推理还原本</option>
+              </select>
             </div>
-            <div class="field">
-              <label for="spEmail">邮箱</label>
-              <input id="spEmail" type="email" />
-            </div>
-            <div class="field">
-              <label for="spGithub">GitHub / 链接</label>
-              <input id="spGithub" type="url" />
+            <div class="form-field">
+              <label for="rmMax">席位上限（2–16 人）</label>
+              <div class="stepper-wrap">
+                <button class="btn btn-sm btn-ghost" data-rm-max-step="-1" type="button">−</button>
+                <input id="rmMax" type="number" min="2" max="16" value="6" />
+                <button class="btn btn-sm btn-ghost" data-rm-max-step="1" type="button">+</button>
+              </div>
             </div>
           </div>
-          <button class="btn btn-primary" type="submit">保存站点信息</button>
-          <div class="notice" id="siteProfileNotice"></div>
+          <div class="form-field">
+            <label for="rmActs">幕次流程（用逗号分隔，留空使用经典四幕结构）</label>
+            <input id="rmActs" type="text" maxlength="160" placeholder="第一幕：序章入场, 第二幕：搜证调查, 第三幕：圆桌推凶, 第四幕：真相复盘" />
+          </div>
+          <div class="form-field">
+            <label for="rmSynopsis">世界观与开场导言</label>
+            <textarea id="rmSynopsis" rows="3" maxlength="800" placeholder="交代故事背景、案发现场与玩家初始任务…"></textarea>
+          </div>
+          <div class="notice" id="createRoomNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">开启桌面并入座 KP</button>
         </form>
       </div>
+    </div>
+  </div>
 
-      <div id="adminTab-llm" style="display:none;">
-        <p style="color:var(--text-muted);font-size:0.88rem;margin-top:0;">
-          配置任意 OpenAI 兼容接口（如 DeepSeek、OpenAI、中转站）后，聊天助手将自动接入真实大模型回复；留空则使用内置零密钥赛博助手。
-        </p>
-        <form id="llmConfigForm">
-          <div class="field">
-            <label for="llmApiUrl">API Base URL（不含 /chat/completions）</label>
-            <input id="llmApiUrl" type="url" placeholder="https://api.deepseek.com/v1" />
+  <div class="modal-backdrop" id="charModal" role="dialog" aria-modal="true" aria-label="编辑角色卡">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>🎭 角色卡与技能属性</h3>
+        <button class="modal-close-x" data-close-modal="charModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="charForm">
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="chName">角色姓名</label>
+              <input id="chName" type="text" maxlength="32" required />
+            </div>
+            <div class="form-field">
+              <label for="chRole">职业 / 身份</label>
+              <input id="chRole" type="text" maxlength="32" required placeholder="如：私家侦探 / 义体医生" />
+            </div>
           </div>
-          <div class="field">
-            <label for="llmModel">模型名称</label>
-            <input id="llmModel" type="text" placeholder="deepseek-chat / gpt-4o-mini" />
+          <div class="form-row-4">
+            <div class="form-field">
+              <label for="chHp">当前 HP</label>
+              <input id="chHp" type="number" min="0" max="999" value="100" required />
+            </div>
+            <div class="form-field">
+              <label for="chHpMax">HP 上限</label>
+              <input id="chHpMax" type="number" min="1" max="999" value="100" required />
+            </div>
+            <div class="form-field">
+              <label for="chSan">当前 SAN</label>
+              <input id="chSan" type="number" min="0" max="999" value="80" required />
+            </div>
+            <div class="form-field">
+              <label for="chSanMax">SAN 上限</label>
+              <input id="chSanMax" type="number" min="1" max="999" value="80" required />
+            </div>
           </div>
-          <div class="field">
-            <label for="llmApiKey">API Key（留空则保留现有密钥）</label>
-            <input id="llmApiKey" type="password" placeholder="sk-..." />
+          <div class="form-field">
+            <label for="chSkills">COC 技能成功率（格式「技能名:数值」，逗号分隔，掷 d100 自动判定成功等级）</label>
+            <input id="chSkills" type="text" maxlength="300" value="侦查:65, 聆听:55, 说服:60, 潜行:50, 黑客:60" />
           </div>
-          <div style="display:flex;gap:10px;align-items:center;">
-            <button class="btn btn-primary" type="submit">保存模型配置</button>
-            <span class="chip" id="llmKeyStatus">未配置密钥</span>
+          <div class="form-field">
+            <label for="chSecret">🔒 角色秘密底牌（仅你自己与主持人 KP 可见）</label>
+            <textarea id="chSecret" rows="2" maxlength="500" placeholder="隐藏动机、真实身份或不在场证明…"></textarea>
           </div>
-          <div class="notice" id="llmNotice"></div>
+          <div class="notice" id="charNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">保存角色卡</button>
         </form>
       </div>
     </div>
   </div>
 
-  <!-- ==================== 弹窗：创建跑团房间 / 角色卡 / 线索 ==================== -->
-  <div class="modal-backdrop" id="createRoomModal">
-    <div class="modal-panel" style="max-width:500px;">
+  <div class="modal-backdrop" id="clueModal" role="dialog" aria-modal="true" aria-label="发布调查线索">
+    <div class="modal-panel">
       <div class="modal-head">
-        <h3>开设剧本杀 / 跑团房间</h3>
-        <button class="btn btn-sm" data-close-modal="createRoomModal" type="button">关闭</button>
+        <h3>🔎 分发线索与证据</h3>
+        <button class="modal-close-x" data-close-modal="clueModal" type="button" aria-label="关闭">×</button>
       </div>
-      <form id="createRoomForm">
-        <div class="field">
-          <label for="rmTitle">剧本 / 房间名称 *</label>
-          <input id="rmTitle" type="text" maxlength="60" required placeholder="例如：《零号列车谋杀案》" />
-        </div>
-        <div class="form-row form-row-2">
-          <div class="field">
-            <label for="rmType">玩法类型</label>
-            <select id="rmType">
-              <option value="剧本杀">剧本杀</option>
-              <option value="跑团 TRPG">跑团 TRPG</option>
-              <option value="规则怪谈">规则怪谈</option>
-              <option value="自由扮演">自由扮演</option>
-            </select>
+      <div class="modal-body">
+        <form id="clueForm">
+          <div class="form-row-3">
+            <div class="form-field">
+              <label for="clCategory">线索类型</label>
+              <select id="clCategory">
+                <option value="物证">物证</option>
+                <option value="口供">口供</option>
+                <option value="监控">监控</option>
+                <option value="密档">密档</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="clTargetUser">可见对象</label>
+              <select id="clTargetUser">
+                <option value="">🌐 全员公开</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="clUnlockAct">解锁幕次（KP 预设）</label>
+              <select id="clUnlockAct">
+                <option value="1">第 1 幕即公开</option>
+                <option value="2">第 2 幕自动解锁</option>
+                <option value="3">第 3 幕自动解锁</option>
+                <option value="4">第 4 幕自动解锁</option>
+              </select>
+            </div>
           </div>
-          <div class="field">
-            <label for="rmMax">人数上限</label>
-            <input id="rmMax" type="number" min="2" max="16" value="6" />
+          <div class="form-field">
+            <label for="clTitle">线索名称</label>
+            <input id="clTitle" type="text" maxlength="60" required placeholder="如：破碎的义眼芯片" />
           </div>
-        </div>
-        <div class="field">
-          <label for="rmSynopsis">世界观 / 剧本背景</label>
-          <textarea id="rmSynopsis" maxlength="600" placeholder="写下开场故事、时代背景与调查目标..."></textarea>
-        </div>
-        <button class="btn btn-magenta" type="submit" style="width:100%;">创建并进入房间</button>
-        <div class="notice" id="createRoomNotice"></div>
-      </form>
+          <div class="form-field">
+            <label for="clDetail">线索详情描述</label>
+            <textarea id="clDetail" rows="3" maxlength="1000" required placeholder="详细描述物证细节、时间线矛盾或加密信息…"></textarea>
+          </div>
+          <div class="form-field">
+            <label for="clImageFile">现场配图（选填，自动剥离 EXIF）</label>
+            <input id="clImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          </div>
+          <div class="notice" id="clueNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">归档至线索板</button>
+        </form>
+      </div>
     </div>
   </div>
 
-  <div class="modal-backdrop" id="charModal">
-    <div class="modal-panel" style="max-width:480px;">
+  <div class="modal-backdrop" id="pollModal" role="dialog" aria-modal="true" aria-label="发起桌面投票">
+    <div class="modal-panel sm">
       <div class="modal-head">
-        <h3>创建 / 编辑本局角色卡</h3>
-        <button class="btn btn-sm" data-close-modal="charModal" type="button">关闭</button>
+        <h3>🗳 发起桌面公投 / 指认</h3>
+        <button class="modal-close-x" data-close-modal="pollModal" type="button" aria-label="关闭">×</button>
       </div>
-      <form id="charForm">
-        <div class="form-row form-row-2">
-          <div class="field">
-            <label for="chName">角色姓名 *</label>
-            <input id="chName" type="text" maxlength="32" required placeholder="如：林雾 / V-09" />
+      <div class="modal-body">
+        <form id="pollForm">
+          <div class="form-field">
+            <label for="pollQuestion">投票议题</label>
+            <input id="pollQuestion" type="text" maxlength="80" required placeholder="如：本案真凶指认 / 下一步潜入哪座设施？" />
           </div>
-          <div class="field">
-            <label for="chRole">职业 / 身份</label>
-            <input id="chRole" type="text" maxlength="32" value="调查员" placeholder="黑客 / 侦探 / 医生" />
+          <div class="form-field">
+            <label for="pollOptions">候选项（每行一个选项，2–8 项）</label>
+            <textarea id="pollOptions" rows="4" required placeholder="嫌疑人 A：义体医生&#10;嫌疑人 B：安保主管&#10;嫌疑人 C：列车长"></textarea>
           </div>
-        </div>
-        <div class="form-row form-row-2">
-          <div class="field">
-            <label for="chHp">HP 生命值</label>
-            <input id="chHp" type="number" min="0" max="999" value="100" />
-          </div>
-          <div class="field">
-            <label for="chSan">SAN 理智 / 同步率</label>
-            <input id="chSan" type="number" min="0" max="999" value="80" />
-          </div>
-        </div>
-        <div class="field">
-          <label for="chSecret">秘密底牌（仅你自己可见）</label>
-          <textarea id="chSecret" maxlength="400" placeholder="记录角色的隐藏任务、秘密或随身物品..."></textarea>
-        </div>
-        <button class="btn btn-primary" type="submit" style="width:100%;">保存角色卡</button>
-        <div class="notice" id="charNotice"></div>
-      </form>
+          <div class="notice" id="pollNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">开启实时投票</button>
+        </form>
+      </div>
     </div>
   </div>
 
-  <div class="modal-backdrop" id="clueModal">
-    <div class="modal-panel" style="max-width:500px;">
+  <!-- ==================== 全屏摄影灯箱（支持键盘左右键与触屏滑动） ==================== -->
+  <div class="modal-backdrop" id="lightboxModal" role="dialog" aria-modal="true" aria-label="精选摄影全屏灯箱">
+    <div class="modal-panel lightbox-panel">
       <div class="modal-head">
-        <h3>发布线索 / 秘密档案</h3>
-        <button class="btn btn-sm" data-close-modal="clueModal" type="button">关闭</button>
-      </div>
-      <form id="clueForm">
-        <div class="form-row form-row-2">
-          <div class="field">
-            <label for="clCategory">线索分类</label>
-            <select id="clCategory">
-              <option value="物证">🔎 物证</option>
-              <option value="口供">🗣️ 口供</option>
-              <option value="监控">📹 监控</option>
-              <option value="密档">🔒 密档</option>
-            </select>
-          </div>
-          <div class="field">
-            <label for="clTargetUser">可见范围</label>
-            <select id="clTargetUser">
-              <option value="">🌐 全员公开</option>
-            </select>
-          </div>
-        </div>
-        <div class="field">
-          <label for="clTitle">线索标题 *</label>
-          <input id="clTitle" type="text" maxlength="60" required placeholder="例如：带血的门禁卡" />
-        </div>
-        <div class="field">
-          <label for="clDetail">线索详情 *</label>
-          <textarea id="clDetail" maxlength="600" required placeholder="详细描述线索的发现地点、文字或细节..."></textarea>
-        </div>
-        <button class="btn btn-yellow" type="submit" style="width:100%;">发布线索</button>
-        <div class="notice" id="clueNotice"></div>
-      </form>
-    </div>
-  </div>
-
-  <div class="modal-backdrop" id="pollModal">
-    <div class="modal-panel" style="max-width:480px;">
-      <div class="modal-head">
-        <h3>🗳️ 发起凶手指认 / 行动投票</h3>
-        <button class="btn btn-sm" data-close-modal="pollModal" type="button">关闭</button>
-      </div>
-      <form id="pollForm">
-        <div class="field">
-          <label for="pollQuestion">投票议题 *</label>
-          <input id="pollQuestion" type="text" maxlength="120" required placeholder="例如：你认为谁是记忆失窃案的真凶？" />
-        </div>
-        <div class="field">
-          <label for="pollOptions">选项列表（每行一个，至少 2 项）*</label>
-          <textarea id="pollOptions" style="min-height:110px;" required placeholder="诊所院长&#10;夜班黑客&#10;神秘雇佣兵"></textarea>
-        </div>
-        <button class="btn btn-magenta" type="submit" style="width:100%;">发布投票</button>
-        <div class="notice" id="pollNotice"></div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ==================== 弹窗：全屏精选灯箱 & 站长实时状态 ==================== -->
-  <div class="modal-backdrop" id="lightboxModal">
-    <div class="lightbox-panel">
-      <div class="lightbox-bar">
         <div>
-          <strong id="lbTitle" style="color:var(--cyan);"></strong>
+          <strong id="lbTitle">01 / 03</strong>
           <span class="gb-time" id="lbMeta" style="margin-left:10px;"></span>
         </div>
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-sm" id="lbPrevBtn" type="button">◀ 上一张</button>
-          <button class="btn btn-sm" id="lbNextBtn" type="button">下一张 ▶</button>
-          <button class="btn btn-sm btn-danger" data-close-modal="lightboxModal" type="button">✕ 关闭</button>
-        </div>
+        <button class="modal-close-x" data-close-modal="lightboxModal" type="button" aria-label="关闭灯箱">×</button>
       </div>
-      <div class="lightbox-stage">
-        <img id="lbImage" alt="全屏精选大图" />
+      <div class="lightbox-stage" id="lbStage">
+        <button class="lb-nav-btn prev" id="lbPrevBtn" type="button" aria-label="上一张">◀</button>
+        <img id="lbImage" alt="精选摄影大图" />
+        <button class="lb-nav-btn next" id="lbNextBtn" type="button" aria-label="下一张">▶</button>
       </div>
-      <p id="lbSubtitle" style="margin:10px 0 0;color:#d6e6ff;font-size:0.94rem;text-align:center;"></p>
+      <div class="lightbox-caption" id="lbSubtitle"></div>
     </div>
   </div>
 
-  <div class="modal-backdrop" id="statusModal">
-    <div class="modal-panel" style="max-width:460px;">
+  <!-- ==================== 站长实时状态切换弹窗 ==================== -->
+  <div class="modal-backdrop" id="statusModal" role="dialog" aria-modal="true" aria-label="切换站长实时状态">
+    <div class="modal-panel sm">
       <div class="modal-head">
-        <h3>⚡ 切换站长实时状态</h3>
-        <button class="btn btn-sm" data-close-modal="statusModal" type="button">关闭</button>
+        <h3>⚡ 广播站长实时状态</h3>
+        <button class="modal-close-x" data-close-modal="statusModal" type="button" aria-label="关闭">×</button>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">
-        <button class="btn btn-sm" data-preset-status="⚡|正在写代码|#00ff9d" type="button">⚡ 正在写代码</button>
-        <button class="btn btn-sm" data-preset-status="🎲|剧本杀推演中|#ff007f" type="button">🎲 剧本杀推演中</button>
-        <button class="btn btn-sm" data-preset-status="🎧|深夜霓虹巡航|#00f0ff" type="button">🎧 深夜霓虹巡航</button>
-        <button class="btn btn-sm" data-preset-status="☕|离线充电中|#fcee0a" type="button">☕ 离线充电中</button>
+      <div class="modal-body">
+        <div class="preset-status-grid">
+          <button type="button" class="chip-btn" data-preset-status="⚡|深度编码中|#00ff9d">⚡ 深度编码中</button>
+          <button type="button" class="chip-btn" data-preset-status="🎲|跑团主持中|#00f0ff">🎲 跑团主持中</button>
+          <button type="button" class="chip-btn" data-preset-status="🎧|灵感充电中|#b26bff">🎧 灵感充电中</button>
+          <button type="button" class="chip-btn" data-preset-status="🌙|离线休眠中|#fcee0a">🌙 离线休眠中</button>
+        </div>
+
+        <form id="liveStatusForm" style="margin-top:12px;">
+          <div class="form-field">
+            <label>快捷图标点选</label>
+            <div class="emoji-pick-grid" id="stEmojiGrid">
+              <button type="button" class="chip-btn" data-pick-emoji="⚡">⚡</button>
+              <button type="button" class="chip-btn" data-pick-emoji="💻">💻</button>
+              <button type="button" class="chip-btn" data-pick-emoji="🎲">🎲</button>
+              <button type="button" class="chip-btn" data-pick-emoji="🎧">🎧</button>
+              <button type="button" class="chip-btn" data-pick-emoji="☕">☕</button>
+              <button type="button" class="chip-btn" data-pick-emoji="🚀">🚀</button>
+              <button type="button" class="chip-btn" data-pick-emoji="🌙">🌙</button>
+              <button type="button" class="chip-btn" data-pick-emoji="🔥">🔥</button>
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="stEmoji">图标</label>
+              <input id="stEmoji" type="text" maxlength="4" value="⚡" required />
+            </div>
+            <div class="form-field">
+              <label>信号灯颜色</label>
+              <div class="swatch-row" id="stColorSwatches">
+                <button type="button" class="swatch-btn active" data-color-val="#00ff9d" style="--sw:#00ff9d;" aria-label="在线绿"></button>
+                <button type="button" class="swatch-btn" data-color-val="#00f0ff" style="--sw:#00f0ff;" aria-label="赛博青"></button>
+                <button type="button" class="swatch-btn" data-color-val="#fcee0a" style="--sw:#fcee0a;" aria-label="勿扰黄"></button>
+                <button type="button" class="swatch-btn" data-color-val="#ff2a6d" style="--sw:#ff2a6d;" aria-label="忙碌粉"></button>
+                <button type="button" class="swatch-btn" data-color-val="#b26bff" style="--sw:#b26bff;" aria-label="深夜紫"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="stText">状态文案</label>
+            <input id="stText" type="text" maxlength="40" required placeholder="如：正在构思新跑团模组…" />
+          </div>
+
+          <div class="notice" id="statusNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">广播实时状态</button>
+        </form>
       </div>
-      <form id="liveStatusForm">
-        <div class="form-row form-row-3">
-          <div class="field">
-            <label for="stEmoji">图标</label>
-            <input id="stEmoji" type="text" maxlength="8" value="⚡" />
-          </div>
-          <div class="field" style="grid-column: span 2;">
-            <label for="stText">当前状态文案 *</label>
-            <input id="stText" type="text" maxlength="40" required placeholder="正在做什么..." />
-          </div>
-        </div>
-        <div class="field">
-          <label for="stColor">脉冲指示色</label>
-          <select id="stColor">
-            <option value="#00ff9d">矩阵绿 (#00ff9d)</option>
-            <option value="#00f0ff">电光青 (#00f0ff)</option>
-            <option value="#ff007f">霓虹品红 (#ff007f)</option>
-            <option value="#fcee0a">赛博黄 (#fcee0a)</option>
-            <option value="#b56bff">紫外紫 (#b56bff)</option>
-          </select>
-        </div>
-        <button class="btn btn-primary" type="submit" style="width:100%;">同步实时状态</button>
-        <div class="notice" id="statusNotice"></div>
-      </form>
     </div>
   </div>
 
-  <div id="cyberToastContainer" class="cyber-toast-container" aria-live="polite"></div>
+  <!-- 全局 Toast 容器（支持 5 秒撤销按钮） -->
+  <div class="cyber-toast-container" id="cyberToastContainer" aria-live="polite"></div>
 
   <script type="module" src="/js/app.js"></script>
 </body>

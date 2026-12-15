@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { ROOT_DIR } from '../config.js';
 import { requireUser } from '../middleware/auth.js';
+import { validateAndSanitizeImageBuffer } from '../utils/security.js';
 
 const router = Router();
 const VALID_COLORS = new Set(['cyan', 'magenta', 'yellow', 'purple', 'green']);
@@ -28,29 +29,32 @@ function extractInlineTags(content, explicitTags = '') {
 }
 
 function saveSparkImage(dataUrl) {
-  const match = /^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  const match = /^data:image\/[a-z0-9.+-]+;base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl);
   if (!match) {
-    throw new Error('仅支持 PNG / JPG / WebP / GIF 格式图片');
+    throw new Error('仅支持有效的 Base64 图片数据');
   }
-  const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
-  const buf = Buffer.from(match[2], 'base64');
-  if (buf.length > 4 * 1024 * 1024) {
+  const rawBuf = Buffer.from(match[1], 'base64');
+  if (rawBuf.length > 4 * 1024 * 1024) {
     throw new Error('附件图片不能超过 4 MB');
   }
+  const { ext, buffer } = validateAndSanitizeImageBuffer(rawBuf);
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
-  const filename = `spark-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
-  fs.writeFileSync(path.join(UPLOADS_DIR, filename), buf);
+  const filename = `spark-${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
   return `/uploads/${filename}`;
 }
 
 function buildHeatmapAndStats(rows) {
   const dayCounts = {};
   const tagCounts = {};
+  const colorCounts = {};
   for (const s of rows) {
     const day = String(s.created_at || '').slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
       dayCounts[day] = (dayCounts[day] || 0) + 1;
     }
+    const c = s.color || 'cyan';
+    colorCounts[c] = (colorCounts[c] || 0) + 1;
     String(s.tags || '')
       .split(/[,，]/)
       .map((t) => t.trim())
@@ -60,7 +64,6 @@ function buildHeatmapAndStats(rows) {
       });
   }
 
-  // 生成近 84 天（12 周）热力图序列（按东八区）
   const heatmap = [];
   const nowMs = Date.now() + 8 * 3600 * 1000;
   for (let i = 83; i >= 0; i--) {
@@ -75,6 +78,7 @@ function buildHeatmapAndStats(rows) {
   return {
     heatmap,
     tags,
+    colorCounts,
     stats: {
       total: rows.length,
       activeDays: Object.keys(dayCounts).length,
@@ -91,21 +95,29 @@ router.get('/', (req, res) => {
   const q = String(req.query.q || '').trim().toLowerCase();
   const tag = String(req.query.tag || '').trim();
   const date = String(req.query.date || '').trim();
+  const color = String(req.query.color || '').trim();
   const pinnedOnly = req.query.pinned === '1';
 
+  // 左连接待办，实时带回「已转待办 · 状态」实现双向数据回流（评审 2.1, 3.3, 4.2）
   const allRows = db
-    .prepare('SELECT * FROM sparks WHERE user_id = ? ORDER BY pinned DESC, id DESC')
+    .prepare(
+      `SELECT s.*,
+              t.id AS todo_exists_id,
+              t.title AS linked_todo_title,
+              t.status AS linked_todo_status
+       FROM sparks s
+       LEFT JOIN todos t ON t.id = s.linked_todo_id AND t.deleted_at IS NULL
+       WHERE s.user_id = ? AND s.deleted_at IS NULL
+       ORDER BY s.pinned DESC, s.id DESC`
+    )
     .all(req.user.id);
 
   const meta = buildHeatmapAndStats(allRows);
 
   let sparks = allRows;
-  if (pinnedOnly) {
-    sparks = sparks.filter((s) => s.pinned === 1);
-  }
-  if (date) {
-    sparks = sparks.filter((s) => String(s.created_at || '').startsWith(date));
-  }
+  if (pinnedOnly) sparks = sparks.filter((s) => s.pinned === 1);
+  if (date) sparks = sparks.filter((s) => String(s.created_at || '').startsWith(date));
+  if (color && VALID_COLORS.has(color)) sparks = sparks.filter((s) => s.color === color);
   if (tag) {
     sparks = sparks.filter((s) =>
       String(s.tags || '')
@@ -128,7 +140,7 @@ router.get('/', (req, res) => {
 router.get('/random', (req, res) => {
   const db = getDb();
   const spark = db
-    .prepare('SELECT * FROM sparks WHERE user_id = ? ORDER BY RANDOM() LIMIT 1')
+    .prepare('SELECT * FROM sparks WHERE user_id = ? AND deleted_at IS NULL ORDER BY RANDOM() LIMIT 1')
     .get(req.user.id);
   return res.json({ spark: spark || null });
 });
@@ -155,9 +167,7 @@ router.post('/', (req, res) => {
 
   const db = getDb();
   const info = db
-    .prepare(
-      'INSERT INTO sparks (user_id, content, tags, color, image_url) VALUES (?, ?, ?, ?, ?)'
-    )
+    .prepare('INSERT INTO sparks (user_id, content, tags, color, image_url) VALUES (?, ?, ?, ?, ?)')
     .run(req.user.id, content, tags, color, image_url);
 
   const spark = db.prepare('SELECT * FROM sparks WHERE id = ?').get(info.lastInsertRowid);
@@ -168,7 +178,7 @@ router.put('/:id', (req, res) => {
   const id = Number(req.params.id);
   const db = getDb();
   const existing = db
-    .prepare('SELECT * FROM sparks WHERE id = ? AND user_id = ?')
+    .prepare('SELECT * FROM sparks WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .get(id, req.user.id);
   if (!existing) {
     return res.status(404).json({ error: '灵感记录不存在' });
@@ -176,9 +186,10 @@ router.put('/:id', (req, res) => {
 
   const content = String(req.body?.content ?? existing.content).trim();
   const explicitTags = req.body?.tags !== undefined ? req.body.tags : existing.tags;
-  const tags = req.body?.content !== undefined || req.body?.tags !== undefined
-    ? extractInlineTags(content, explicitTags)
-    : existing.tags;
+  const tags =
+    req.body?.content !== undefined || req.body?.tags !== undefined
+      ? extractInlineTags(content, explicitTags)
+      : existing.tags;
   const colorRaw = String(req.body?.color ?? existing.color).toLowerCase();
   const color = VALID_COLORS.has(colorRaw) ? colorRaw : existing.color;
   const pinned = req.body?.pinned === undefined ? existing.pinned : req.body.pinned ? 1 : 0;
@@ -197,47 +208,62 @@ router.put('/:id', (req, res) => {
   return res.json({ spark });
 });
 
+// 双向链接转待办：写入 todos.source_spark_id 并回写 sparks.linked_todo_id
 router.post('/:id/to-todo', (req, res) => {
   const id = Number(req.params.id);
   const db = getDb();
   const spark = db
-    .prepare('SELECT * FROM sparks WHERE id = ? AND user_id = ?')
+    .prepare('SELECT * FROM sparks WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .get(id, req.user.id);
   if (!spark) {
     return res.status(404).json({ error: '灵感记录不存在' });
   }
 
-  const title = spark.content
-    .replace(/#[\p{L}\p{N}_/-]+/gu, '')
-    .trim()
-    .split(/\r?\n/)[0]
-    .slice(0, 80) || spark.content.slice(0, 80);
+  // 若已绑定一个未删除的待办，直接返回它避免重复建单
+  if (spark.linked_todo_id) {
+    const existingTodo = db
+      .prepare('SELECT * FROM todos WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
+      .get(spark.linked_todo_id, req.user.id);
+    if (existingTodo) {
+      return res.json({ todo: existingTodo, alreadyLinked: true });
+    }
+  }
+
+  const title =
+    spark.content
+      .replace(/#[\p{L}\p{N}_/-]+/gu, '')
+      .trim()
+      .split(/\r?\n/)[0]
+      .slice(0, 80) || spark.content.slice(0, 80);
 
   const info = db
     .prepare(
-      `INSERT INTO todos (user_id, title, note, priority, category, status)
-       VALUES (?, ?, ?, 'medium', '灵感转化', 'todo')`
+      `INSERT INTO todos (user_id, title, note, priority, category, status, source_spark_id)
+       VALUES (?, ?, ?, 'medium', '灵感转化', 'todo', ?)`
     )
-    .run(req.user.id, title, spark.content.slice(0, 500));
+    .run(req.user.id, title, spark.content.slice(0, 500), id);
 
-  const todo = db.prepare('SELECT * FROM todos WHERE id = ?').get(info.lastInsertRowid);
-  return res.status(201).json({ todo });
+  const todoId = Number(info.lastInsertRowid);
+  db.prepare('UPDATE sparks SET linked_todo_id = ? WHERE id = ?').run(todoId, id);
+
+  const todo = db.prepare('SELECT * FROM todos WHERE id = ?').get(todoId);
+  return res.status(201).json({ todo, alreadyLinked: false });
 });
 
+// 软删除（5 秒可撤销恢复）
 router.delete('/:id', (req, res) => {
   const id = Number(req.params.id);
   const db = getDb();
-  const existing = db
-    .prepare('SELECT * FROM sparks WHERE id = ? AND user_id = ?')
-    .get(id, req.user.id);
-  if (!existing) {
+  const info = db
+    .prepare(
+      `UPDATE sparks SET deleted_at = datetime('now', '+8 hours')
+       WHERE id = ? AND user_id = ? AND deleted_at IS NULL`
+    )
+    .run(id, req.user.id);
+  if (!info.changes) {
     return res.status(404).json({ error: '灵感记录不存在' });
   }
-  db.prepare('DELETE FROM sparks WHERE id = ? AND user_id = ?').run(id, req.user.id);
-  if (existing.image_url?.startsWith('/uploads/')) {
-    fs.rmSync(path.join(UPLOADS_DIR, path.basename(existing.image_url)), { force: true });
-  }
-  return res.json({ ok: true });
+  return res.json({ ok: true, undoKind: 'spark', undoId: id });
 });
 
 export default router;

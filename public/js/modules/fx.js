@@ -1,28 +1,77 @@
 import { $, $$ } from '../api.js';
 
-/* ==================== 1. 赛博粒子神经网格背景 ==================== */
-let fxEnabled = localStorage.getItem('cyber_fx') !== 'off';
+/* ==================== 1. 赛博粒子 + 工作页自动降噪 + 低霓虹专注模式 ==================== */
+const prefersReduced =
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const isMobileScreen = typeof window !== 'undefined' && window.innerWidth < 768;
+
+let fxUserPref = localStorage.getItem('cyber_fx');
+let fxEnabled = fxUserPref ? fxUserPref === 'on' : !prefersReduced && !isMobileScreen;
+let lowNeonMode = localStorage.getItem('cyber_low_neon') === 'on';
+let currentRouteIsWorkPage = false; // 工作型页面（待办/灵感/聊天）默认暂停粒子降噪（评审 1.2）
 let fxRaf = null;
 let nodes = [];
 const mouse = { x: -9999, y: -9999 };
+
+function syncHudDots() {
+  const fxDot = $('#hudDotFx');
+  const audioDot = $('#hudDotAudio');
+  const lowBtn = $('#lowNeonToggleBtn');
+  const fxBtn = $('#fxToggleBtn');
+
+  const effectiveParticles = fxEnabled && !lowNeonMode && !currentRouteIsWorkPage;
+  if (fxDot) fxDot.classList.toggle('on', effectiveParticles);
+  if (audioDot) audioDot.classList.toggle('on', isPlaying);
+  if (fxBtn) {
+    fxBtn.textContent = fxEnabled ? '粒子背景：开启' : '粒子背景：关闭';
+    fxBtn.classList.toggle('active', fxEnabled);
+  }
+  if (lowBtn) {
+    lowBtn.textContent = lowNeonMode ? '低霓虹专注：已开启' : '低霓虹专注：关闭';
+    lowBtn.classList.toggle('active', lowNeonMode);
+  }
+  document.documentElement.dataset.fx = lowNeonMode ? 'low' : 'normal';
+}
+
+export function setLowNeonMode(on) {
+  lowNeonMode = Boolean(on);
+  localStorage.setItem('cyber_low_neon', lowNeonMode ? 'on' : 'off');
+  syncHudDots();
+}
+
+export function notifyRouteForFx(view) {
+  // 待办 / 灵感 / 聊天 / 今日驾驶舱 属于高频工作页，自动暂停粒子避免视觉疲劳
+  currentRouteIsWorkPage = ['todos', 'sparks', 'chat', 'today'].includes(view);
+  const canvas = $('#cyberFxCanvas');
+  if (canvas) {
+    canvas.style.opacity = currentRouteIsWorkPage || lowNeonMode ? '0' : '1';
+  }
+  syncHudDots();
+}
+
+export function triggerGlitchFlash() {
+  if (prefersReduced || lowNeonMode) return;
+  document.body.classList.add('glitch-flash');
+  setTimeout(() => document.body.classList.remove('glitch-flash'), 420);
+}
 
 export function initCyberParticles() {
   const canvas = $('#cyberFxCanvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
-  const toggleBtn = $('#fxToggleBtn');
 
   const resize = () => {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
-    const count = window.innerWidth < 768 ? 18 : 36;
+    const count = window.innerWidth < 768 ? 14 : 30;
     nodes = Array.from({ length: count }, (_, i) => ({
       x: Math.random() * canvas.width,
       y: Math.random() * canvas.height,
-      vx: (Math.random() - 0.5) * 0.45,
-      vy: (Math.random() - 0.5) * 0.45,
-      color: i % 3 === 0 ? '#ff007f' : i % 5 === 0 ? '#fcee0a' : '#00f0ff',
-      r: Math.random() * 1.6 + 1.1,
+      vx: (Math.random() - 0.5) * 0.4,
+      vy: (Math.random() - 0.5) * 0.4,
+      color: i % 4 === 0 ? '#ff2a6d' : '#00f0ff',
+      r: Math.random() * 1.5 + 1,
     }));
   };
 
@@ -45,9 +94,15 @@ export function initCyberParticles() {
     }
     fxRaf = requestAnimationFrame(draw);
 
-    // 弹窗打开或标签页后台时跳过重绘，大幅降低 GPU 占用，并节流至 ~28fps
-    if (document.hidden || document.querySelector('.modal-backdrop.open')) return;
-    if (ts - lastFrameTime < 35) return;
+    if (
+      document.hidden ||
+      lowNeonMode ||
+      currentRouteIsWorkPage ||
+      document.querySelector('.modal-backdrop.open')
+    ) {
+      return;
+    }
+    if (ts - lastFrameTime < 36) return;
     lastFrameTime = ts;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -58,30 +113,29 @@ export function initCyberParticles() {
       if (a.x < 0 || a.x > canvas.width) a.vx *= -1;
       if (a.y < 0 || a.y > canvas.height) a.vy *= -1;
 
-      // 轻微鼠标引力
       const mdx = mouse.x - a.x;
       const mdy = mouse.y - a.y;
       const mdist = Math.hypot(mdx, mdy);
-      if (mdist > 20 && mdist < 150) {
-        a.x += (mdx / mdist) * 0.35;
-        a.y += (mdy / mdist) * 0.35;
+      if (mdist > 20 && mdist < 140) {
+        a.x += (mdx / mdist) * 0.3;
+        a.y += (mdy / mdist) * 0.3;
       }
 
       ctx.beginPath();
       ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
       ctx.fillStyle = a.color;
-      ctx.globalAlpha = 0.65;
+      ctx.globalAlpha = 0.55;
       ctx.fill();
 
       for (let j = i + 1; j < nodes.length; j++) {
         const b = nodes[j];
         const dist = Math.hypot(a.x - b.x, a.y - b.y);
-        if (dist < 130) {
+        if (dist < 125) {
           ctx.beginPath();
           ctx.moveTo(a.x, a.y);
           ctx.lineTo(b.x, b.y);
           ctx.strokeStyle = a.color;
-          ctx.globalAlpha = (1 - dist / 130) * 0.2;
+          ctx.globalAlpha = (1 - dist / 125) * 0.18;
           ctx.lineWidth = 1;
           ctx.stroke();
         }
@@ -90,25 +144,26 @@ export function initCyberParticles() {
     ctx.globalAlpha = 1;
   };
 
-  const syncBtn = () => {
-    if (!toggleBtn) return;
-    toggleBtn.textContent = fxEnabled ? '✨ 粒子开' : '✨ 粒子关';
-    toggleBtn.classList.toggle('btn-primary', fxEnabled);
-  };
-
   resize();
-  syncBtn();
+  syncHudDots();
   if (fxEnabled) draw();
 
-  toggleBtn?.addEventListener('click', () => {
+  $('#fxToggleBtn')?.addEventListener('click', () => {
     fxEnabled = !fxEnabled;
     localStorage.setItem('cyber_fx', fxEnabled ? 'on' : 'off');
-    syncBtn();
+    if (fxEnabled) currentRouteIsWorkPage = false;
+    const c = $('#cyberFxCanvas');
+    if (c) c.style.opacity = fxEnabled && !lowNeonMode ? '1' : '0';
+    syncHudDots();
     if (fxEnabled && !fxRaf) draw();
+  });
+
+  $('#lowNeonToggleBtn')?.addEventListener('click', () => {
+    setLowNeonMode(!lowNeonMode);
   });
 }
 
-/* ==================== 2. Web Audio 赛博氛围合成器 + 实时频谱 ==================== */
+/* ==================== 2. Web Audio 赛博氛围合成器 & 场景联动 ==================== */
 let audioCtx = null;
 let masterGain = null;
 let analyser = null;
@@ -154,13 +209,11 @@ function buildScene(scene) {
     bp.type = 'bandpass';
     bp.frequency.value = 950;
     bp.Q.value = 0.65;
-
     const lfo = audioCtx.createOscillator();
     const lfoGain = audioCtx.createGain();
     lfo.frequency.value = 0.14;
     lfoGain.gain.value = 260;
     lfo.connect(lfoGain).connect(bp.frequency);
-
     src.connect(bp).connect(masterGain);
     src.start();
     lfo.start();
@@ -171,7 +224,6 @@ function buildScene(scene) {
     lp.type = 'lowpass';
     lp.frequency.value = 520;
     lp.Q.value = 3.5;
-
     const lfo = audioCtx.createOscillator();
     const lfoGain = audioCtx.createGain();
     lfo.frequency.value = 0.22;
@@ -180,7 +232,6 @@ function buildScene(scene) {
     lfo.start();
     lp.connect(masterGain);
     activeNodes.push(lp, lfo, lfoGain);
-
     freqs.forEach((f, idx) => {
       const osc = audioCtx.createOscillator();
       const g = audioCtx.createGain();
@@ -203,7 +254,6 @@ function buildScene(scene) {
     gNoise.gain.value = 0.16;
     src.connect(hp).connect(gNoise).connect(masterGain);
     src.start();
-
     const pad = audioCtx.createOscillator();
     const lp = audioCtx.createBiquadFilter();
     lp.type = 'lowpass';
@@ -216,7 +266,6 @@ function buildScene(scene) {
     pad.start();
     activeNodes.push(src, hp, gNoise, pad, lp, gPad);
   } else {
-    // deep orbit
     const o1 = audioCtx.createOscillator();
     const o2 = audioCtx.createOscillator();
     const g = audioCtx.createGain();
@@ -234,28 +283,38 @@ function buildScene(scene) {
   }
 }
 
+function drawIdleWaveform(ctx, w, h) {
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(0, 240, 255, 0.38)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  for (let x = 0; x <= w; x += 4) {
+    const y = h / 2 + Math.sin(x * 0.09) * 4;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+  ctx.fillStyle = '#6b7f99';
+  ctx.font = '10px Consolas, monospace';
+  ctx.fillText('STANDBY // 点击启动音景', 10, 13);
+}
+
 function drawSpectrum() {
   const canvas = $('#ambientVizCanvas');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-
-  const bars = 28;
-  const barW = Math.floor((w - (bars - 1) * 3) / bars);
 
   if (!isPlaying || !analyser) {
-    // 静默待机微脉动线
-    for (let i = 0; i < bars; i++) {
-      const bh = 4 + ((i * 7) % 7);
-      ctx.fillStyle = 'rgba(0, 240, 255, 0.22)';
-      ctx.fillRect(i * (barW + 3), h - bh, barW, bh);
-    }
+    drawIdleWaveform(ctx, w, h);
     vizRaf = null;
     return;
   }
 
+  ctx.clearRect(0, 0, w, h);
+  const bars = 26;
+  const barW = Math.floor((w - (bars - 1) * 3) / bars);
   const data = new Uint8Array(analyser.frequencyBinCount);
   analyser.getByteFrequencyData(data);
   const step = Math.max(1, Math.floor(data.length / bars));
@@ -263,33 +322,36 @@ function drawSpectrum() {
   for (let i = 0; i < bars; i++) {
     const val = data[i * step] / 255;
     const bh = Math.max(5, Math.round(val * (h - 6)));
-    const grad = ctx.createLinearGradient(0, h - bh, 0, h);
-    grad.addColorStop(0, '#ff007f');
-    grad.addColorStop(0.55, '#00f0ff');
-    grad.addColorStop(1, '#00ff9d');
-    ctx.fillStyle = grad;
+    ctx.fillStyle = i % 5 === 0 ? '#ff2a6d' : '#00f0ff';
     ctx.fillRect(i * (barW + 3), h - bh, barW, bh);
   }
   vizRaf = requestAnimationFrame(drawSpectrum);
 }
 
-export function initAmbientSynth() {
-  const playBtn = $('#ambientPlayBtn');
-  const navAudioBtn = $('#navAudioBtn');
-  const volSlider = $('#ambientVolume');
-  if (!playBtn) return;
+/**
+ * 音景 × 场景联动（评审 4.3.1）：仅当用户已开启音景时平滑切换声景，不强行打扰静音用户
+ */
+export function syncSceneWithActivity(sceneKey) {
+  if (!['rain', 'synth', 'lofi', 'orbit'].includes(sceneKey)) return;
+  currentScene = sceneKey;
+  $$('[data-ambient-scene]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.ambientScene === currentScene)
+  );
+  if (isPlaying) {
+    buildScene(currentScene);
+  }
+}
 
+export function initAmbientSynth() {
   const syncUI = () => {
-    playBtn.textContent = isPlaying ? '⏸ 暂停音景' : '▶ 启动音景';
-    playBtn.classList.toggle('btn-magenta', isPlaying);
-    playBtn.classList.toggle('btn-primary', !isPlaying);
-    if (navAudioBtn) {
-      navAudioBtn.textContent = isPlaying ? '🔊 音景 ON' : '🔇 音景';
-      navAudioBtn.classList.toggle('btn-magenta', isPlaying);
-    }
+    $$('.ambient-toggle-btn').forEach((btn) => {
+      btn.textContent = isPlaying ? '⏸ 暂停音景' : '▶ 启动音景';
+      btn.classList.toggle('btn-primary', !isPlaying);
+    });
     $$('[data-ambient-scene]').forEach((b) =>
-      b.classList.toggle('btn-primary', b.dataset.ambientScene === currentScene)
+      b.classList.toggle('active', b.dataset.ambientScene === currentScene)
     );
+    syncHudDots();
   };
 
   const togglePlay = async () => {
@@ -299,7 +361,7 @@ export function initAmbientSynth() {
     if (!audioCtx) {
       audioCtx = new AudioCtx();
       masterGain = audioCtx.createGain();
-      masterGain.gain.value = Number(volSlider?.value || 0.35);
+      masterGain.gain.value = Number($('#ambientVolume')?.value || 0.35);
       analyser = audioCtx.createAnalyser();
       analyser.fftSize = 128;
       masterGain.connect(analyser);
@@ -322,8 +384,7 @@ export function initAmbientSynth() {
     if (!isPlaying) drawSpectrum();
   };
 
-  playBtn.addEventListener('click', togglePlay);
-  navAudioBtn?.addEventListener('click', togglePlay);
+  $$('.ambient-toggle-btn').forEach((b) => b.addEventListener('click', togglePlay));
 
   $$('[data-ambient-scene]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -333,9 +394,9 @@ export function initAmbientSynth() {
     });
   });
 
-  volSlider?.addEventListener('input', () => {
+  $('#ambientVolume')?.addEventListener('input', (e) => {
     if (masterGain && audioCtx) {
-      masterGain.gain.setTargetAtTime(Number(volSlider.value), audioCtx.currentTime, 0.05);
+      masterGain.gain.setTargetAtTime(Number(e.target.value), audioCtx.currentTime, 0.05);
     }
   });
 

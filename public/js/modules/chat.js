@@ -1,4 +1,4 @@
-import { $, $$, api, escapeHtml, showToast } from '../api.js';
+import { $, $$, api, escapeHtml, showToast, showUndoToast, timeTagHtml } from '../api.js';
 
 let sessions = [];
 let personas = [];
@@ -8,17 +8,34 @@ let cachedMessages = [];
 let streamAbortCtrl = null;
 let initialized = false;
 
+const SLASH_COMMANDS = [
+  { cmd: '/todo ', desc: '快速添加日常待办（支持 #分类 !高 明天）' },
+  { cmd: '/spark ', desc: '瞬间记录一条灵感一闪' },
+  { cmd: '/review week', desc: '读取站内真实数据生成近 7 天周报' },
+  { cmd: '/newroom ', desc: 'AI 生成剧本杀背景与线索并一键开房' },
+  { cmd: '/roll 1d100', desc: '防作弊真随机掷骰检定' },
+  { cmd: '/status', desc: '查看个人待办、灵感与跑团态势' },
+  { cmd: '/help', desc: '列出全部可用快捷指令' },
+];
+
+function estimateSessionTokens(msgs) {
+  const chars = (msgs || []).reduce((acc, m) => acc + String(m.content || '').length, 0);
+  return Math.round(chars * 0.75);
+}
+
 function renderEngineBadge() {
   const el = $('#chatEngineBadge');
   if (!el) return;
+  const estTokens = estimateSessionTokens(cachedMessages);
+  const tokSuffix = estTokens > 0 ? ` · ~${estTokens} tok` : '';
   if (currentEngine.mode === 'cloud') {
-    el.className = 'chip chip-green';
-    el.textContent = `🟢 CLOUD · ${currentEngine.model}`;
-    el.title = `当前已接入云端大模型：${currentEngine.model}`;
+    el.className = 'badge badge-success';
+    el.textContent = `● CLOUD · ${currentEngine.model}${tokSuffix}`;
+    el.title = `已连接云端模型 ${currentEngine.model}（已接入个人站实时数据上下文）`;
   } else {
-    el.className = 'chip chip-yellow';
-    el.textContent = '🟡 LOCAL MODE';
-    el.title = '当前为零密钥本地模式（站长可在系统配置中接入云端大模型）';
+    el.className = 'badge badge-highlight';
+    el.textContent = `● LOCAL MODE${tokSuffix}`;
+    el.title = '零密钥本地高速模式（站长可在控制台接入云端大模型）';
   }
 }
 
@@ -57,9 +74,9 @@ function renderChatMarkdown(text) {
       codeBuf.push(line);
       continue;
     }
-    if (line.startsWith('- ') || line.startsWith('* ')) {
+    if (line.startsWith('- ') || line.startsWith('* ') || /^\s+-\s/.test(line)) {
       if (!inList) { out.push('<ul>'); inList = true; }
-      out.push(`<li>${inline(line.slice(2))}</li>`);
+      out.push(`<li>${inline(line.replace(/^\s*[-*]\s+/, ''))}</li>`);
     } else if (line.startsWith('&gt; ')) {
       if (inList) { out.push('</ul>'); inList = false; }
       out.push(`<blockquote>${inline(line.slice(5))}</blockquote>`);
@@ -77,8 +94,8 @@ function renderChatMarkdown(text) {
   return out.join('\n');
 }
 
-function getPersonaIcon(id) {
-  return personas.find((p) => p.id === id)?.icon || '🤖';
+function getPersona(id) {
+  return personas.find((p) => p.id === id) || personas[0] || { id: 'cyber', icon: '🤖', name: '赛博管家 NEON', samples: [] };
 }
 
 function renderSessions() {
@@ -90,9 +107,9 @@ function renderSessions() {
       (s) => `
       <div class="session-item ${s.id === activeSessionId ? 'active' : ''}" data-session-id="${s.id}">
         <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-          ${getPersonaIcon(s.persona)} ${escapeHtml(s.title)}
+          ${getPersona(s.persona).icon} ${escapeHtml(s.title)}
         </span>
-        <button class="btn btn-sm btn-danger" data-del-session="${s.id}" type="button" style="padding:2px 7px;">×</button>
+        <button class="session-del-btn" data-del-session="${s.id}" type="button" title="删除会话">×</button>
       </div>
     `
     )
@@ -102,12 +119,20 @@ function renderSessions() {
 function renderPersonaBar() {
   const sess = sessions.find((s) => s.id === activeSessionId);
   const currentPersona = sess?.persona || 'cyber';
+  const hasCustomPrompt = Boolean(sess?.system_prompt?.trim());
   $('#chatSystemPromptInput').value = sess?.system_prompt || '';
+
+  const promptBtn = $('#chatPromptToggleBtn');
+  if (promptBtn) {
+    promptBtn.innerHTML = hasCustomPrompt
+      ? '⚙ 提示词 <i class="prompt-active-dot"></i>'
+      : '⚙ 提示词';
+  }
 
   $('#chatPersonaBar').innerHTML = personas
     .map(
       (p) => `
-      <button class="btn btn-sm ${p.id === currentPersona ? 'btn-magenta' : ''}" data-pick-persona="${p.id}" type="button" title="${escapeHtml(p.desc)}">
+      <button class="btn btn-sm btn-ghost ${p.id === currentPersona ? 'active' : ''}" data-pick-persona="${p.id}" type="button" title="${escapeHtml(p.desc)}">
         ${p.icon} ${escapeHtml(p.name)}
       </button>
     `
@@ -116,34 +141,64 @@ function renderPersonaBar() {
 }
 
 function renderMessages(messages, extraRoomId = null) {
-  cachedMessages = messages;
+  cachedMessages = messages || [];
+  renderEngineBadge();
   const box = $('#chatMessages');
-  if (!messages.length) {
-    box.innerHTML =
-      '<div class="chat-bubble assistant">⚡ 新神经会话已就绪。可在顶部切换人设，或直接输入问题 / 点击下方快捷指令！</div>';
+  const quickStrip = $('#chatQuickCmdStrip');
+  if (quickStrip) {
+    quickStrip.style.display = cachedMessages.length > 2 ? 'none' : 'flex';
+  }
+
+  // 空状态展示当前人设的 3 个可点击示例问题（评审 3.4 #10）
+  if (!cachedMessages.length) {
+    const sess = sessions.find((s) => s.id === activeSessionId);
+    const p = getPersona(sess?.persona);
+    const sampleBtns = (p.samples || [])
+      .map(
+        (q) =>
+          `<button type="button" class="sample-prompt-btn" data-sample-q="${escapeHtml(q)}"><span>${escapeHtml(q)}</span><span>→</span></button>`
+      )
+      .join('');
+    box.innerHTML = `
+      <div class="chat-empty-guide">
+        <div style="font-size:1.7rem;margin-bottom:6px;">${p.icon}</div>
+        <h3 style="margin:0 0 6px;color:var(--fg-1);">${escapeHtml(p.name)}</h3>
+        <p style="margin:0 0 16px;color:var(--fg-2);font-size:0.88rem;">${escapeHtml(p.desc || '')}（已自动接入你的待办、灵感与跑团数据）</p>
+        <div class="sample-prompts-grid">${sampleBtns}</div>
+      </div>
+    `;
     return;
   }
-  box.innerHTML = messages
+
+  box.innerHTML = cachedMessages
     .map((m, idx) => {
-      const isLastAssistant = m.role === 'assistant' && idx === messages.length - 1;
+      const isLastAssistant = m.role === 'assistant' && idx === cachedMessages.length - 1;
       const roomJump =
         isLastAssistant && extraRoomId
-          ? `<button class="btn btn-sm btn-magenta" data-jump-trpg-room="${extraRoomId}" type="button">🎭 立即进入房间 #${extraRoomId} →</button>`
+          ? `<button class="btn btn-sm btn-primary" data-jump-trpg-room="${extraRoomId}" type="button">🎭 立即进入房间 #${extraRoomId} →</button>`
           : '';
+      const isFallback = String(m.engine_label || '').startsWith('FALLBACK');
       const engineTag =
         m.role === 'assistant' && m.engine_label
-          ? `<span class="chip ${m.engine_label.startsWith('CLOUD') ? 'chip-green' : 'chip-yellow'}" style="padding:0 5px;font-size:0.65rem;margin-left:6px;">${escapeHtml(m.engine_label)}</span>`
+          ? `<span class="badge ${isFallback ? 'badge-danger' : m.engine_label.startsWith('CLOUD') ? 'badge-success' : ''}" style="margin-left:6px;">${escapeHtml(m.engine_label)}</span>`
           : '';
+
+      const actionBtns =
+        m.role === 'user'
+          ? `<button class="icon-act-btn" data-edit-resend="${idx}" type="button" title="编辑并重新发送">✎ 编辑重发</button>
+             <button class="icon-act-btn" data-copy-msg="${idx}" type="button" title="复制">📋</button>`
+          : `<button class="icon-act-btn" data-copy-msg="${idx}" type="button" title="复制回复">📋 复制</button>
+             ${isLastAssistant ? `<button class="icon-act-btn" data-regen-msg="${idx}" type="button" title="重新生成">🔄 重生</button>` : ''}
+             <button class="icon-act-btn" data-msg-to-spark="${m.id}" type="button" title="存入灵感一闪">➜ 存灵感</button>
+             ${roomJump}`;
+
       return `
         <div class="chat-bubble ${m.role === 'user' ? 'user' : 'assistant'}">
-          <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);margin-bottom:5px;display:flex;align-items:center;flex-wrap:wrap;">
-            <span>${m.role === 'user' ? 'YOU' : 'NEURAL LINK'} · ${escapeHtml(m.created_at || '')}</span>${engineTag}
+          <div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--fg-3);margin-bottom:5px;display:flex;align-items:center;flex-wrap:wrap;">
+            <span>${m.role === 'user' ? 'YOU' : 'NEURAL LINK'} · </span>${timeTagHtml(m.created_at)}${engineTag}
           </div>
           <div class="chat-md">${renderChatMarkdown(m.content)}</div>
-          <div class="chat-msg-actions">
-            <button class="quick-cmd" data-copy-msg="${idx}" type="button">📋 复制</button>
-            ${roomJump}
-          </div>
+          <div class="chat-msg-actions">${actionBtns}</div>
         </div>
       `;
     })
@@ -176,10 +231,7 @@ export async function loadChat(user) {
   const res = await api('/api/chat/sessions');
   sessions = res.sessions || [];
   if (res.personas?.length) personas = res.personas;
-  if (res.engine) {
-    currentEngine = res.engine;
-    renderEngineBadge();
-  }
+  if (res.engine) currentEngine = res.engine;
   if (!activeSessionId || !sessions.some((s) => s.id === activeSessionId)) {
     activeSessionId = sessions[0]?.id || null;
   }
@@ -187,6 +239,8 @@ export async function loadChat(user) {
   renderPersonaBar();
   if (activeSessionId) {
     await openSession(activeSessionId);
+  } else {
+    renderEngineBadge();
   }
 }
 
@@ -195,10 +249,11 @@ export function initChat(getUser, onJumpTrpg) {
   initialized = true;
 
   $('#newChatSessionBtn').addEventListener('click', async () => {
-    const cur = sessions.find((s) => s.id === activeSessionId);
+    const chosenPersona = $('#newChatPersonaSelect')?.value || 'cyber';
+    const p = getPersona(chosenPersona);
     const { session } = await api('/api/chat/sessions', {
       method: 'POST',
-      body: JSON.stringify({ title: '新神经链接', persona: cur?.persona || 'cyber' }),
+      body: JSON.stringify({ title: '新神经链接', persona: p.id }),
     });
     activeSessionId = session.id;
     await loadChat(getUser());
@@ -214,6 +269,7 @@ export function initChat(getUser, onJumpTrpg) {
       await api(`/api/chat/sessions/${id}`, { method: 'DELETE' });
       if (activeSessionId === id) activeSessionId = null;
       await loadChat(getUser());
+      showUndoToast('会话', 'chat_session', id, () => loadChat(getUser()));
       return;
     }
     const row = e.target.closest('[data-session-id]');
@@ -222,23 +278,23 @@ export function initChat(getUser, onJumpTrpg) {
     }
   });
 
-  // 人设切换
+  // 会话内切人设提示“从下一条消息起生效”（评审 3.4 #10）
   $('#chatPersonaBar').addEventListener('click', async (e) => {
     const btn = e.target.closest('[data-pick-persona]');
     if (!btn || !activeSessionId) return;
     try {
+      const p = getPersona(btn.dataset.pickPersona);
       await api(`/api/chat/sessions/${activeSessionId}`, {
         method: 'PUT',
-        body: JSON.stringify({ persona: btn.dataset.pickPersona }),
+        body: JSON.stringify({ persona: p.id }),
       });
       await loadChat(getUser());
-      showToast('已切换 AI 角色人设', 'ok');
+      showToast(`${p.icon} 已切换为「${p.name}」（从下一条消息起生效）`, 'ok');
     } catch (err) {
       showToast(err.message, 'err');
     }
   });
 
-  // 重命名会话
   $('#chatRenameBtn').addEventListener('click', async () => {
     const cur = sessions.find((s) => s.id === activeSessionId);
     if (!cur) return;
@@ -251,7 +307,6 @@ export function initChat(getUser, onJumpTrpg) {
     await loadChat(getUser());
   });
 
-  // 提示词抽屉
   $('#chatPromptToggleBtn').addEventListener('click', () => {
     const d = $('#chatPromptDrawer');
     d.style.display = d.style.display === 'none' ? 'flex' : 'none';
@@ -264,19 +319,30 @@ export function initChat(getUser, onJumpTrpg) {
       body: JSON.stringify({ system_prompt: $('#chatSystemPromptInput').value }),
     });
     $('#chatPromptDrawer').style.display = 'none';
+    showToast('✅ 会话专属提示词已生效', 'ok');
     await loadChat(getUser());
   });
 
-  // 清空对话
+  // 更多菜单（收起高危「清空对话」，评审 3.4 #10）
+  $('#chatMoreMenuBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    $('#chatMoreDropdown')?.classList.toggle('open');
+  });
+
   $('#chatClearMsgsBtn').addEventListener('click', async () => {
-    if (!activeSessionId || !confirm('确定清空当前会话的历史消息吗？')) return;
+    $('#chatMoreDropdown')?.classList.remove('open');
+    if (!activeSessionId || !confirm('确定清空当前会话的消息记录吗？')) return;
     await api(`/api/chat/sessions/${activeSessionId}/messages`, { method: 'DELETE' });
+    showToast('已清空当前会话消息', 'ok');
     await openSession(activeSessionId);
   });
 
-  // 导出 Markdown
   $('#chatExportMdBtn').addEventListener('click', () => {
-    if (!cachedMessages.length) return;
+    $('#chatMoreDropdown')?.classList.remove('open');
+    if (!cachedMessages.length) {
+      showToast('当前会话还没有可导出的消息', 'err');
+      return;
+    }
     const sess = sessions.find((s) => s.id === activeSessionId);
     const md = [
       `# ${sess?.title || 'NEURAL LINK 对话记录'}`,
@@ -294,72 +360,71 @@ export function initChat(getUser, onJumpTrpg) {
     URL.revokeObjectURL(url);
   });
 
-  // 消息内按钮：复制代码、复制消息、跳转剧本杀房间
-  $('#chatMessages').addEventListener('click', async (e) => {
-    const copyCodeBtn = e.target.closest('[data-copy-code]');
-    if (copyCodeBtn) {
-      const code = copyCodeBtn.closest('.code-block-wrap')?.querySelector('code')?.textContent || '';
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(code);
-        copyCodeBtn.textContent = '✓ 已复制';
-        setTimeout(() => { copyCodeBtn.textContent = '复制代码'; }, 1200);
-      }
+  // 斜杠 `/` 自动补全浮层（评审 3.4 #10）
+  const inputEl = $('#chatInput');
+  const slashMenu = $('#slashSuggestMenu');
+  const updateSlashMenu = () => {
+    if (!slashMenu) return;
+    const val = inputEl.value;
+    if (!val.startsWith('/') || val.includes('\n')) {
+      slashMenu.style.display = 'none';
       return;
     }
-    const copyMsgBtn = e.target.closest('[data-copy-msg]');
-    if (copyMsgBtn) {
-      const msg = cachedMessages[Number(copyMsgBtn.dataset.copyMsg)];
-      if (msg && navigator.clipboard) {
-        await navigator.clipboard.writeText(msg.content);
-        copyMsgBtn.textContent = '✓ 已复制';
-        setTimeout(() => { copyMsgBtn.textContent = '📋 复制'; }, 1200);
-      }
+    const q = val.toLowerCase();
+    const matches = SLASH_COMMANDS.filter((c) => c.cmd.toLowerCase().startsWith(q) || q === '/');
+    if (!matches.length) {
+      slashMenu.style.display = 'none';
       return;
     }
-    const jumpBtn = e.target.closest('[data-jump-trpg-room]');
-    if (jumpBtn && onJumpTrpg) {
-      onJumpTrpg(Number(jumpBtn.dataset.jumpTrpgRoom));
-    }
+    slashMenu.style.display = 'flex';
+    slashMenu.innerHTML = matches
+      .map(
+        (m) => `
+        <button type="button" class="slash-item" data-fill-slash="${escapeHtml(m.cmd)}">
+          <code>${escapeHtml(m.cmd.trim())}</code>
+          <span>${escapeHtml(m.desc)}</span>
+        </button>
+      `
+      )
+      .join('');
+  };
+  inputEl.addEventListener('input', updateSlashMenu);
+
+  slashMenu?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-fill-slash]');
+    if (!btn) return;
+    inputEl.value = btn.dataset.fillSlash;
+    slashMenu.style.display = 'none';
+    inputEl.focus();
   });
 
-  $$('.quick-cmd').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const input = $('#chatInput');
-      input.value = btn.dataset.cmd;
-      input.focus();
-    });
-  });
-
-  $('#chatStopBtn').addEventListener('click', () => {
-    streamAbortCtrl?.abort();
-  });
-
-  // SSE 流式发送消息
-  const sendMessage = async () => {
-    const input = $('#chatInput');
-    const content = input.value.trim();
+  // SSE 发送与重新生成核心逻辑
+  const sendMessage = async (overrideText = null, isRegen = false) => {
+    const content = (overrideText !== null ? overrideText : inputEl.value).trim();
     if (!content || !activeSessionId) return;
 
+    if (slashMenu) slashMenu.style.display = 'none';
     const sendBtn = $('#chatSendBtn');
     const stopBtn = $('#chatStopBtn');
     sendBtn.disabled = true;
     sendBtn.textContent = '接收中';
     stopBtn.style.display = 'inline-flex';
-    input.value = '';
+    if (overrideText === null) inputEl.value = '';
 
     const box = $('#chatMessages');
     if (cachedMessages.length === 0) box.innerHTML = '';
 
-    box.insertAdjacentHTML(
-      'beforeend',
-      `<div class="chat-bubble user"><div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);margin-bottom:5px;">YOU</div><div class="chat-md">${renderChatMarkdown(content)}</div></div>`
-    );
+    if (!isRegen) {
+      box.insertAdjacentHTML(
+        'beforeend',
+        `<div class="chat-bubble user"><div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--fg-3);margin-bottom:5px;">YOU · 刚刚</div><div class="chat-md">${renderChatMarkdown(content)}</div></div>`
+      );
+    }
 
     const streamBubble = document.createElement('div');
     streamBubble.className = 'chat-bubble assistant';
     const streamLabel = currentEngine.mode === 'cloud' ? `CLOUD · ${currentEngine.model}` : 'LOCAL';
-    streamBubble.innerHTML =
-      `<div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-muted);margin-bottom:5px;">NEURAL LINK · STREAMING [${escapeHtml(streamLabel)}]</div><div class="chat-md"><span class="streaming-cursor"></span></div>`;
+    streamBubble.innerHTML = `<div style="font-family:var(--font-mono);font-size:0.72rem;color:var(--fg-3);margin-bottom:5px;">NEURAL LINK · STREAMING [${escapeHtml(streamLabel)}]</div><div class="chat-md"><span class="streaming-cursor"></span></div>`;
     box.appendChild(streamBubble);
     const mdContainer = streamBubble.querySelector('.chat-md');
     box.scrollTop = box.scrollHeight;
@@ -373,7 +438,7 @@ export function initChat(getUser, onJumpTrpg) {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content }),
+        body: JSON.stringify({ content, regenerate: isRegen }),
         signal: streamAbortCtrl.signal,
       });
 
@@ -409,7 +474,7 @@ export function initChat(getUser, onJumpTrpg) {
       }
     } catch (err) {
       if (err.name !== 'AbortError') {
-        mdContainer.innerHTML = `<span style="color:var(--danger);">${escapeHtml(err.message)}</span>`;
+        mdContainer.innerHTML = `<span style="color:var(--c-danger);">${escapeHtml(err.message)}</span>`;
       }
     } finally {
       streamAbortCtrl = null;
@@ -418,19 +483,91 @@ export function initChat(getUser, onJumpTrpg) {
       stopBtn.style.display = 'none';
       const res = await api('/api/chat/sessions');
       sessions = res.sessions || sessions;
+      if (res.engine) currentEngine = res.engine;
       renderSessions();
       const { messages } = await api(`/api/chat/sessions/${activeSessionId}/messages`);
       renderMessages(messages, createdRoomId);
-      input.focus();
+      inputEl.focus();
     }
   };
+
+  // 消息内交互：示例提问、复制、重新生成、编辑重发、存为灵感、跳转房间
+  $('#chatMessages').addEventListener('click', async (e) => {
+    const sampleBtn = e.target.closest('[data-sample-q]');
+    if (sampleBtn) {
+      sendMessage(sampleBtn.dataset.sampleQ, false);
+      return;
+    }
+
+    const copyCodeBtn = e.target.closest('[data-copy-code]');
+    if (copyCodeBtn) {
+      const code = copyCodeBtn.closest('.code-block-wrap')?.querySelector('code')?.textContent || '';
+      if (navigator.clipboard) {
+        await navigator.clipboard.writeText(code);
+        showToast('📋 代码已复制', 'ok');
+      }
+      return;
+    }
+
+    const copyMsgBtn = e.target.closest('[data-copy-msg]');
+    if (copyMsgBtn) {
+      const msg = cachedMessages[Number(copyMsgBtn.dataset.copyMsg)];
+      if (msg && navigator.clipboard) {
+        await navigator.clipboard.writeText(msg.content);
+        showToast('📋 消息已复制', 'ok');
+      }
+      return;
+    }
+
+    const editResendBtn = e.target.closest('[data-edit-resend]');
+    if (editResendBtn) {
+      const msg = cachedMessages[Number(editResendBtn.dataset.editResend)];
+      if (msg) {
+        inputEl.value = msg.content;
+        inputEl.focus();
+      }
+      return;
+    }
+
+    const regenBtn = e.target.closest('[data-regen-msg]');
+    if (regenBtn) {
+      const lastUser = [...cachedMessages].reverse().find((m) => m.role === 'user');
+      if (lastUser) {
+        sendMessage(lastUser.content, true);
+      }
+      return;
+    }
+
+    const toSparkBtn = e.target.closest('[data-msg-to-spark]');
+    if (toSparkBtn) {
+      await api(`/api/chat/messages/${toSparkBtn.dataset.msgToSpark}/to-spark`, { method: 'POST' });
+      showToast('⚡ 已摘录存入「灵感一闪」', 'ok');
+      return;
+    }
+
+    const jumpBtn = e.target.closest('[data-jump-trpg-room]');
+    if (jumpBtn && onJumpTrpg) {
+      onJumpTrpg(Number(jumpBtn.dataset.jumpTrpgRoom));
+    }
+  });
+
+  $$('#chatQuickCmdStrip .quick-cmd').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      inputEl.value = btn.dataset.cmd;
+      inputEl.focus();
+    });
+  });
+
+  $('#chatStopBtn').addEventListener('click', () => {
+    streamAbortCtrl?.abort();
+  });
 
   $('#chatForm').addEventListener('submit', (e) => {
     e.preventDefault();
     sendMessage();
   });
 
-  $('#chatInput').addEventListener('keydown', (e) => {
+  inputEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       sendMessage();

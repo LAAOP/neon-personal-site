@@ -1,29 +1,35 @@
-import { $, $$, api, escapeHtml, setNotice, showToast } from '../api.js';
+import {
+  $,
+  $$,
+  api,
+  escapeHtml,
+  parseQuickTodoInput,
+  showToast,
+  showUndoToast,
+} from '../api.js';
+import { setLowNeonMode, syncSceneWithActivity } from './fx.js';
 
 let currentList = 'all';
 let currentCategory = '';
 let currentViewMode = 'list'; // 'list' | 'kanban'
 let cachedTodos = [];
 let selectedTodoId = null;
+let drawerOpen = false;
 let initialized = false;
+let baseDocTitle = document.title;
 
 // 番茄专注钟状态
 let pomoDurationSec = 25 * 60;
 let pomoRemainSec = 25 * 60;
 let pomoTimer = null;
 let pomoRunning = false;
+let pomoIsBreak = false;
 
 const PRIO_LABEL = {
-  critical: { text: 'CRITICAL', cls: 'chip-danger' },
-  high: { text: 'HIGH', cls: 'chip-magenta' },
-  medium: { text: 'MEDIUM', cls: '' },
-  low: { text: 'LOW', cls: 'chip-green' },
-};
-
-const STATUS_NEXT = {
-  todo: { next: 'doing', label: '开始进行 →' },
-  doing: { next: 'done', label: '标记完成 ✓' },
-  done: { next: 'todo', label: '↺ 重开' },
+  critical: { text: '紧急', cls: 'badge-danger' },
+  high: { text: '高优', cls: 'badge-accent' },
+  medium: { text: '中等', cls: '' },
+  low: { text: '低优', cls: 'badge-success' },
 };
 
 function playBeep() {
@@ -43,7 +49,7 @@ function playBeep() {
     osc.start();
     osc.stop(ctx.currentTime + 0.45);
   } catch {
-    // 忽略浏览器静音策略
+    // ignore
   }
 }
 
@@ -53,18 +59,30 @@ function updatePomoUI() {
   $('#pomoClockDisplay').textContent = `${mm}:${ss}`;
   const pct = pomoDurationSec > 0 ? Math.max(0, Math.min(100, (pomoRemainSec / pomoDurationSec) * 100)) : 0;
   $('#pomoBarFill').style.width = `${pct}%`;
-  $('#pomoStartBtn').textContent = pomoRunning ? '⏸ 暂停' : '▶ 开始';
+  $('#pomoStartBtn').textContent = pomoRunning ? '⏸ 暂停' : '▶ 开始专注';
+
+  if (pomoRunning) {
+    document.title = `⏱ ${mm}:${ss} · NEON`;
+  } else if (document.title.startsWith('⏱ ')) {
+    document.title = baseDocTitle;
+  }
 
   const bound = cachedTodos.find((t) => t.id === selectedTodoId);
   $('#pomoBoundTask').textContent = bound
-    ? `🎯 当前专注：${bound.title}`
-    : '未绑定任务（点击左侧任务自动绑定）';
+    ? `🎯 当前绑定：${bound.title}`
+    : '点击任意任务可绑定番茄统计';
 }
 
 async function recordPomodoroComplete(getUser) {
   playBeep();
+  if (pomoIsBreak) {
+    showToast('☕ 休息结束，准备好开启下一轮专注吧！', 'ok');
+    syncSceneWithActivity('lofi');
+    return;
+  }
+  syncSceneWithActivity('rain');
   if (!selectedTodoId) {
-    showToast('🍅 本轮番茄专注结束！点击任意任务可绑定累计次数', 'ok');
+    showToast('🍅 25 分钟专注完成！点击任意任务可绑定累计时长', 'ok');
     return;
   }
   try {
@@ -72,57 +90,68 @@ async function recordPomodoroComplete(getUser) {
       method: 'PUT',
       body: JSON.stringify({ incrementPomodoro: true }),
     });
-    showToast('🍅 专注完成！已为当前任务 +1 番茄', 'ok');
+    showToast('🍅 专注完成！已累计 +25 分钟', 'ok');
     await loadTodos(getUser());
   } catch (err) {
     showToast(err.message, 'err');
   }
 }
 
-function renderSubtaskMini(subtasks) {
+function renderSubtaskMini(todo) {
+  const subtasks = todo.subtasks;
   if (!Array.isArray(subtasks) || !subtasks.length) return '';
   const done = subtasks.filter((s) => s.done).length;
   const pct = Math.round((done / subtasks.length) * 100);
+  const allSubsDone = done === subtasks.length && todo.status !== 'done';
   return `
     <span class="subtask-mini-bar" title="子任务进度">
       <span>☑ ${done}/${subtasks.length}</span>
       <span class="subtask-mini-track"><span class="subtask-mini-fill" style="width:${pct}%"></span></span>
     </span>
+    ${allSubsDone ? `<button class="btn btn-sm btn-ghost-accent" data-complete-parent="${todo.id}" type="button" title="子任务已全部完成">全部子任务完成 · 标记完成 ✓</button>` : ''}
   `;
 }
 
-function renderListView() {
+function renderListView(todayDate) {
   const list = $('#todoList');
   if (!cachedTodos.length) {
     list.innerHTML =
-      '<div class="cyber-card"><p style="margin:0;color:var(--text-muted);">当前视图下暂无待办任务，在上方极速录入框写一条吧。</p></div>';
+      '<div class="cyber-card"><p style="margin:0;color:var(--fg-2);">当前清单暂无任务 ✨ 在上方输入如「明天 整理作品集 #建站 !高」按回车即可智能创建。</p></div>';
     return;
   }
 
   list.innerHTML = cachedTodos
     .map((t) => {
       const p = PRIO_LABEL[t.priority] || PRIO_LABEL.medium;
-      const stAction = STATUS_NEXT[t.status] || STATUS_NEXT.todo;
-      const isSelected = t.id === selectedTodoId;
+      const isSelected = drawerOpen && t.id === selectedTodoId;
+      const isOverdue = t.status !== 'done' && /^\d{4}-\d{2}-\d{2}$/.test(t.due_date || '') && t.due_date < todayDate;
+      const stepBtn =
+        t.status === 'todo'
+          ? `<button class="btn btn-sm btn-ghost todo-hover-act" data-move-status="${t.id}" data-next-status="doing" type="button" title="移至进行中">▶ 开始</button>`
+          : t.status === 'doing'
+            ? `<button class="btn btn-sm btn-ghost todo-hover-act" data-move-status="${t.id}" data-next-status="todo" type="button" title="退回待办">⏸ 暂停</button>`
+            : '';
+
       return `
         <div class="todo-item prio-${escapeHtml(t.priority)} ${t.status === 'done' ? 'done' : ''} ${isSelected ? 'selected' : ''}" data-select-todo="${t.id}">
           <div class="todo-left">
-            <input class="todo-check" type="checkbox" data-toggle-todo="${t.id}" ${t.status === 'done' ? 'checked' : ''} />
-            <div>
+            <input class="todo-check" type="checkbox" data-toggle-todo="${t.id}" ${t.status === 'done' ? 'checked' : ''} aria-label="完成任务" />
+            <div style="min-width:0;">
               <div class="todo-title">${escapeHtml(t.title)}</div>
-              ${t.note ? `<div style="color:var(--text-muted);font-size:0.84rem;margin-top:2px;">${escapeHtml(t.note)}</div>` : ''}
+              ${t.note ? `<div class="todo-note-preview">${escapeHtml(t.note)}</div>` : ''}
               <div class="todo-meta">
-                <span class="chip ${p.cls}">${p.text}</span>
-                <span class="chip">${escapeHtml(t.category || '日常')}</span>
-                ${t.status === 'doing' ? '<span class="chip chip-magenta">🔄 进行中</span>' : ''}
-                ${t.due_date ? `<span class="chip chip-yellow">📅 ${escapeHtml(t.due_date)}</span>` : ''}
-                ${t.pomodoros > 0 ? `<span class="chip chip-yellow">🍅 ${t.pomodoros}</span>` : ''}
-                ${renderSubtaskMini(t.subtasks)}
+                ${t.priority !== 'medium' ? `<span class="badge ${p.cls}">${p.text}</span>` : ''}
+                <span class="badge">#${escapeHtml(t.category || '日常')}</span>
+                ${t.status === 'doing' ? '<span class="badge badge-primary">进行中</span>' : ''}
+                ${t.due_date ? `<span class="badge ${isOverdue ? 'badge-danger' : ''}">📅 ${escapeHtml(t.due_date)}${isOverdue ? ' 逾期' : ''}</span>` : ''}
+                ${t.pomodoros > 0 ? `<span class="badge">🍅 ${t.pomodoros * 25}m</span>` : ''}
+                ${t.source_spark_id ? `<span class="badge badge-private" title="源自灵感一闪">⚡ 源自灵感</span>` : ''}
+                ${renderSubtaskMini(t)}
               </div>
             </div>
           </div>
-          <div style="display:flex;gap:6px;flex-shrink:0;">
-            <button class="btn btn-sm" data-move-status="${t.id}" data-next-status="${stAction.next}" type="button">${stAction.label}</button>
+          <div style="display:flex;gap:6px;flex-shrink:0;align-items:center;">
+            ${stepBtn}
           </div>
         </div>
       `;
@@ -132,34 +161,34 @@ function renderListView() {
 
 function renderKanbanCard(t) {
   const p = PRIO_LABEL[t.priority] || PRIO_LABEL.medium;
-  const isSelected = t.id === selectedTodoId;
+  const isSelected = drawerOpen && t.id === selectedTodoId;
   const prevBtn =
     t.status === 'doing'
-      ? `<button class="btn btn-sm" draggable="false" data-move-status="${t.id}" data-next-status="todo" type="button" style="padding:3px 8px;">←</button>`
+      ? `<button class="btn btn-sm btn-ghost kanban-step-btn" draggable="false" data-move-status="${t.id}" data-next-status="todo" type="button" title="退回待办 ([)">←</button>`
       : t.status === 'done'
-        ? `<button class="btn btn-sm" draggable="false" data-move-status="${t.id}" data-next-status="doing" type="button" style="padding:3px 8px;">←</button>`
+        ? `<button class="btn btn-sm btn-ghost kanban-step-btn" draggable="false" data-move-status="${t.id}" data-next-status="doing" type="button" title="退回进行中 ([)">←</button>`
         : '';
   const nextBtn =
     t.status === 'todo'
-      ? `<button class="btn btn-sm" draggable="false" data-move-status="${t.id}" data-next-status="doing" type="button" style="padding:3px 8px;">→</button>`
+      ? `<button class="btn btn-sm btn-ghost kanban-step-btn" draggable="false" data-move-status="${t.id}" data-next-status="doing" type="button" title="开始进行 (])">→</button>`
       : t.status === 'doing'
-        ? `<button class="btn btn-sm btn-primary" draggable="false" data-move-status="${t.id}" data-next-status="done" type="button" style="padding:3px 8px;">✓</button>`
+        ? `<button class="btn btn-sm btn-ghost-accent kanban-step-btn" draggable="false" data-move-status="${t.id}" data-next-status="done" type="button" title="标记完成 (])">✓</button>`
         : '';
 
   return `
-    <div class="kanban-card prio-${escapeHtml(t.priority)} ${isSelected ? 'selected' : ''}" draggable="true" data-drag-todo="${t.id}" data-select-todo="${t.id}">
-      <div style="font-weight:700;font-size:0.9rem;color:#fff;margin-bottom:6px;">${escapeHtml(t.title)}</div>
-      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px;">
-        <span class="chip ${p.cls}" style="font-size:0.68rem;">${p.text}</span>
-        <span class="chip" style="font-size:0.68rem;">${escapeHtml(t.category || '日常')}</span>
-        ${t.due_date ? `<span class="chip chip-yellow" style="font-size:0.68rem;">${escapeHtml(t.due_date)}</span>` : ''}
+    <div class="kanban-card prio-${escapeHtml(t.priority)} ${isSelected ? 'selected' : ''}" tabindex="0" draggable="true" data-drag-todo="${t.id}" data-select-todo="${t.id}">
+      <div class="kanban-card-title">${escapeHtml(t.title)}</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;">
+        ${t.priority !== 'medium' ? `<span class="badge ${p.cls}">${p.text}</span>` : ''}
+        <span class="badge">#${escapeHtml(t.category || '日常')}</span>
+        ${t.due_date ? `<span class="badge">${escapeHtml(t.due_date)}</span>` : ''}
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-        <div style="display:flex;gap:6px;align-items:center;">
-          ${t.pomodoros > 0 ? `<span class="gb-time" style="color:var(--yellow);">🍅${t.pomodoros}</span>` : ''}
-          ${renderSubtaskMini(t.subtasks)}
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:28px;">
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          ${t.pomodoros > 0 ? `<span class="gb-time">🍅 ${t.pomodoros * 25}m</span>` : ''}
+          ${renderSubtaskMini(t)}
         </div>
-        <div style="display:flex;gap:4px;">${prevBtn}${nextBtn}</div>
+        <div class="kanban-hover-btns">${prevBtn}${nextBtn}</div>
       </div>
     </div>
   `;
@@ -174,30 +203,47 @@ function renderKanbanView() {
   $('#kbCountDoing').textContent = cols.doing.length;
   $('#kbCountDone').textContent = cols.done.length;
 
-  $('#kanbanColTodo').innerHTML = cols.todo.map(renderKanbanCard).join('') || '<div class="gb-time" style="text-align:center;padding:18px 0;">拖拽任务至此列</div>';
-  $('#kanbanColDoing').innerHTML = cols.doing.map(renderKanbanCard).join('') || '<div class="gb-time" style="text-align:center;padding:18px 0;">拖拽任务至此列</div>';
-  $('#kanbanColDone').innerHTML = cols.done.map(renderKanbanCard).join('') || '<div class="gb-time" style="text-align:center;padding:18px 0;">拖拽任务至此列</div>';
+  $('#kanbanColTodo').innerHTML =
+    cols.todo.map(renderKanbanCard).join('') || '<div class="empty-hint">拖拽卡片至此列</div>';
+  $('#kanbanColDoing').innerHTML =
+    cols.doing.map(renderKanbanCard).join('') || '<div class="empty-hint">拖拽卡片至此列</div>';
+  $('#kanbanColDone').innerHTML =
+    cols.done.map(renderKanbanCard).join('') || '<div class="empty-hint">拖拽卡片至此列</div>';
 }
 
-function renderInspector() {
+function renderInspector(onJumpToSparks) {
+  const drawer = $('#todoInspectorDrawer');
   const todo = cachedTodos.find((t) => t.id === selectedTodoId);
-  if (!todo) {
-    $('#todoInspectorEmpty').style.display = 'block';
-    $('#todoInspectorBody').style.display = 'none';
+  if (!drawer) return;
+
+  if (!drawerOpen || !todo) {
+    drawer.classList.remove('open');
     updatePomoUI();
     return;
   }
 
-  $('#todoInspectorEmpty').style.display = 'none';
-  $('#todoInspectorBody').style.display = 'block';
-
+  drawer.classList.add('open');
   $('#inspTitle').value = todo.title;
   $('#inspStatus').value = todo.status;
   $('#inspPriority').value = todo.priority;
   $('#inspCategory').value = todo.category || '日常';
   $('#inspDue').value = /^\d{4}-\d{2}-\d{2}$/.test(todo.due_date || '') ? todo.due_date : '';
   $('#inspNote').value = todo.note || '';
-  $('#inspPomoBadge').textContent = `🍅 ${todo.pomodoros || 0}`;
+  $('#inspPomoBadge').textContent = `🍅 ${(todo.pomodoros || 0) * 25} min`;
+
+  // 双向链接：来源灵感展示（评审 3.3 & 4.2.3）
+  const srcBox = $('#inspSourceSparkBox');
+  if (srcBox) {
+    if (todo.source_spark_id) {
+      srcBox.style.display = 'flex';
+      $('#inspSourceSparkText').textContent = `⚡ 来源灵感：${todo.source_spark_preview || `#${todo.source_spark_id}`}`;
+      srcBox.onclick = () => {
+        if (onJumpToSparks) onJumpToSparks();
+      };
+    } else {
+      srcBox.style.display = 'none';
+    }
+  }
 
   const subtasks = Array.isArray(todo.subtasks) ? todo.subtasks : [];
   const doneCount = subtasks.filter((s) => s.done).length;
@@ -205,17 +251,17 @@ function renderInspector() {
 
   const subEl = $('#inspSubtasksList');
   if (!subtasks.length) {
-    subEl.innerHTML = '<div class="gb-time">暂无子任务，在下方输入框拆解步骤。</div>';
+    subEl.innerHTML = '<div class="gb-time">暂无子步骤，在下方输入并按回车添加。</div>';
   } else {
     subEl.innerHTML = subtasks
       .map(
         (s) => `
         <div class="subtask-row ${s.done ? 'done' : ''}">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;min-width:0;">
-            <input type="checkbox" data-toggle-sub="${escapeHtml(s.id)}" ${s.done ? 'checked' : ''} style="width:auto;accent-color:var(--green);" />
+            <input type="checkbox" data-toggle-sub="${escapeHtml(s.id)}" ${s.done ? 'checked' : ''} style="width:auto;" />
             <span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(s.title)}</span>
           </label>
-          <button class="btn btn-sm btn-danger" data-del-sub="${escapeHtml(s.id)}" type="button" style="padding:1px 6px;">×</button>
+          <button class="btn btn-sm btn-danger" data-del-sub="${escapeHtml(s.id)}" type="button" style="padding:2px 8px;min-height:26px;">×</button>
         </div>
       `
       )
@@ -223,6 +269,8 @@ function renderInspector() {
   }
   updatePomoUI();
 }
+
+let jumpToSparksCb = null;
 
 export async function loadTodos(user) {
   const gate = $('#todosGate');
@@ -238,6 +286,9 @@ export async function loadTodos(user) {
   app.style.display = 'grid';
   if (tools) tools.style.display = 'flex';
 
+  // 看板视图自动收起左侧清单栏，腾出全宽横向空间（评审 3.2 #07）
+  app.classList.toggle('kanban-mode', currentViewMode === 'kanban');
+
   const q = ($('#todoSearch')?.value || '').trim();
   const params = new URLSearchParams();
   params.set('list', currentList);
@@ -247,22 +298,25 @@ export async function loadTodos(user) {
   const { todos, summary, categories } = await api(`/api/todos?${params.toString()}`);
   cachedTodos = todos || [];
 
-  // 侧栏智能清单角标
   $('#cntAll').textContent = summary.total;
   $('#cntToday').textContent = summary.todayCount;
+  $('#cntOverdue').textContent = summary.overdueCount || 0;
+  $('#cntWeek').textContent = summary.weekCount || 0;
   $('#cntHigh').textContent = summary.highCount;
   $('#cntDoing').textContent = summary.doing;
   $('#cntDone').textContent = summary.done;
-  $('#todoPomoTotalBadge').textContent = `🍅 累计专注 ${summary.totalPomodoros} 次`;
+  $('#todoPomoTotalBadge').textContent = `专注 ${summary.focusMinutes || 0} min · 🍅×${summary.totalPomodoros}`;
 
   const pct = summary.total > 0 ? Math.round((summary.done / summary.total) * 100) : 0;
-  $('#todoProgressText').textContent = `${summary.done} / ${summary.total} (${pct}%)`;
+  $('#todoProgressText').textContent =
+    summary.done === 0 && summary.total > 0
+      ? `已完成 0 / ${summary.total} —— 先勾掉最小的一件事吧`
+      : `已完成 ${summary.done} / ${summary.total} (${pct}%)`;
   $('#todoProgressFill').style.width = `${pct}%`;
 
-  // 分类清单
   const catNav = $('#todoCategoryNav');
   catNav.innerHTML = [
-    `<button class="smart-item ${currentCategory === '' ? 'active' : ''}" data-cat-filter="" type="button"><span>📁 全部分类</span><span class="smart-badge">${summary.total}</span></button>`,
+    `<button class="smart-item ${currentCategory === '' ? 'active' : ''}" data-cat-filter="" type="button"><span>全部分类</span><span class="smart-badge">${summary.total}</span></button>`,
     ...(categories || []).map(
       (c) => `
       <button class="smart-item ${currentCategory === c.name ? 'active' : ''}" data-cat-filter="${escapeHtml(c.name)}" type="button">
@@ -273,12 +327,6 @@ export async function loadTodos(user) {
     ),
   ].join('');
 
-  if (selectedTodoId && !cachedTodos.some((t) => t.id === selectedTodoId)) {
-    selectedTodoId = cachedTodos[0]?.id || null;
-  } else if (!selectedTodoId && cachedTodos.length) {
-    selectedTodoId = cachedTodos[0].id;
-  }
-
   if (currentViewMode === 'kanban') {
     $('#todoList').style.display = 'none';
     $('#todoKanban').style.display = 'grid';
@@ -286,20 +334,41 @@ export async function loadTodos(user) {
   } else {
     $('#todoList').style.display = 'block';
     $('#todoKanban').style.display = 'none';
-    renderListView();
+    renderListView(summary.todayDate);
   }
-  renderInspector();
+  renderInspector(jumpToSparksCb);
 }
 
-export function initTodos(getUser) {
+export function initTodos(getUser, onJumpToSparks) {
+  jumpToSparksCb = onJumpToSparks;
   if (initialized) return;
   initialized = true;
+  baseDocTitle = document.title;
 
-  // 视图切换（清单 / 看板）
+  // 自然语言实时解析芯片预览（评审 3.2 #06）
+  const nlInput = $('#todoTitle');
+  const previewEl = $('#todoParsePreview');
+  const updateParsePreview = () => {
+    const raw = nlInput.value.trim();
+    if (!raw) {
+      previewEl.innerHTML = '';
+      return;
+    }
+    const p = parseQuickTodoInput(raw);
+    const chips = [
+      `<span class="badge">#${escapeHtml(p.category)}</span>`,
+      `<span class="badge ${PRIO_LABEL[p.priority]?.cls || ''}">优先级: ${PRIO_LABEL[p.priority]?.text || '中等'}</span>`,
+      p.due_date ? `<span class="badge">📅 ${escapeHtml(p.due_date)}</span>` : '',
+    ].filter(Boolean);
+    previewEl.innerHTML = chips.join('');
+  };
+  nlInput.addEventListener('input', updateParsePreview);
+
+  // 视图切换
   $$('[data-todo-view]').forEach((btn) => {
     btn.addEventListener('click', () => {
       currentViewMode = btn.dataset.todoView;
-      $$('[data-todo-view]').forEach((b) => b.classList.toggle('btn-primary', b === btn));
+      $$('[data-todo-view]').forEach((b) => b.classList.toggle('active', b === btn));
       loadTodos(getUser());
     });
   });
@@ -313,7 +382,6 @@ export function initTodos(getUser) {
     loadTodos(getUser());
   });
 
-  // 分类筛选
   $('#todoCategoryNav').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-cat-filter]');
     if (!btn) return;
@@ -321,47 +389,55 @@ export function initTodos(getUser) {
     loadTodos(getUser());
   });
 
-  // 搜索防抖
   let searchTimer = null;
   $('#todoSearch').addEventListener('input', () => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => loadTodos(getUser()), 180);
   });
 
-  // 极速新建任务
+  // 极速单框新建任务
   $('#todoForm').addEventListener('submit', async (e) => {
     e.preventDefault();
-    setNotice('#todoNotice', '正在写入队列...');
+    const raw = nlInput.value.trim();
+    if (!raw) return;
+    const parsed = parseQuickTodoInput(raw);
     try {
       const { todo } = await api('/api/todos', {
         method: 'POST',
         body: JSON.stringify({
-          title: $('#todoTitle').value,
-          priority: $('#todoPriority').value,
-          category: $('#todoCategory').value,
-          due_date: $('#todoDue').value,
+          ...parsed,
           status: currentList === 'doing' ? 'doing' : 'todo',
         }),
       });
-      $('#todoTitle').value = '';
+      nlInput.value = '';
+      previewEl.innerHTML = '';
       selectedTodoId = todo.id;
-      setNotice('#todoNotice', '');
-      showToast('✅ 任务已创建，可在详情面板拆解子任务或开启番茄钟', 'ok');
+      showToast('✅ 任务已创建（点击卡片可展开子任务与详情抽屉）', 'ok');
       await loadTodos(getUser());
     } catch (err) {
-      setNotice('#todoNotice', err.message, 'err');
+      showToast(err.message, 'err');
     }
   });
 
-  // 防止看板内按钮在 mousedown 时触发父卡片 drag 导致首点无效
   $('#todoKanban').addEventListener('mousedown', (e) => {
     if (e.target.closest('button[data-move-status]')) {
       e.stopPropagation();
     }
   });
 
-  // 清单/看板交互（选中、勾选完成、切换状态）
   const handleContainerClick = async (e) => {
+    const parentDoneBtn = e.target.closest('[data-complete-parent]');
+    if (parentDoneBtn) {
+      e.stopPropagation();
+      await api(`/api/todos/${parentDoneBtn.dataset.completeParent}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status: 'done' }),
+      });
+      showToast('🎉 任务已完成！', 'ok');
+      await loadTodos(getUser());
+      return;
+    }
+
     const moveBtn = e.target.closest('[data-move-status]');
     if (moveBtn) {
       e.stopPropagation();
@@ -382,14 +458,33 @@ export function initTodos(getUser) {
     const card = e.target.closest('[data-select-todo]');
     if (card) {
       selectedTodoId = Number(card.dataset.selectTodo);
+      drawerOpen = true;
       if (currentViewMode === 'kanban') renderKanbanView();
       else renderListView();
-      renderInspector();
+      renderInspector(jumpToSparksCb);
     }
   };
 
   $('#todoList').addEventListener('click', handleContainerClick);
   $('#todoKanban').addEventListener('click', handleContainerClick);
+
+  // 键盘 [ / ] 快速移列（评审 3.2 #07）
+  $('#todoKanban').addEventListener('keydown', async (e) => {
+    const card = e.target.closest('[data-select-todo]');
+    if (!card || (e.key !== '[' && e.key !== ']')) return;
+    const todo = cachedTodos.find((t) => t.id === Number(card.dataset.selectTodo));
+    if (!todo) return;
+    const order = ['todo', 'doing', 'done'];
+    const idx = order.indexOf(todo.status);
+    const nextIdx = e.key === ']' ? idx + 1 : idx - 1;
+    if (nextIdx < 0 || nextIdx >= order.length) return;
+    e.preventDefault();
+    await api(`/api/todos/${todo.id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: order[nextIdx] }),
+    });
+    await loadTodos(getUser());
+  });
 
   $('#todoList').addEventListener('change', async (e) => {
     const chk = e.target.closest('[data-toggle-todo]');
@@ -401,7 +496,7 @@ export function initTodos(getUser) {
     await loadTodos(getUser());
   });
 
-  // 看板 HTML5 拖拽
+  // 看板拖拽
   let draggingId = null;
   $('#todoKanban').addEventListener('dragstart', (e) => {
     const card = e.target.closest('[data-drag-todo]');
@@ -423,24 +518,29 @@ export function initTodos(getUser) {
       const id = e.dataTransfer.getData('text/plain') || draggingId;
       draggingId = null;
       if (!id) return;
-      const newStatus = col.dataset.kanbanCol;
       await api(`/api/todos/${id}`, {
         method: 'PUT',
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify({ status: col.dataset.kanbanCol }),
       });
       await loadTodos(getUser());
     });
   });
 
-  // 右侧 Inspector 保存与删除
-  $('#todoInspectorForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    if (!selectedTodoId) return;
+  // 抽屉关闭与失焦自动保存（评审 3.2 #06）
+  $('#closeInspectorBtn')?.addEventListener('click', () => {
+    drawerOpen = false;
+    renderInspector(jumpToSparksCb);
+  });
+
+  const autoSaveInspector = async () => {
+    if (!selectedTodoId || !drawerOpen) return;
+    const title = $('#inspTitle').value.trim();
+    if (!title) return;
     try {
       await api(`/api/todos/${selectedTodoId}`, {
         method: 'PUT',
         body: JSON.stringify({
-          title: $('#inspTitle').value,
+          title,
           status: $('#inspStatus').value,
           priority: $('#inspPriority').value,
           category: $('#inspCategory').value,
@@ -448,21 +548,42 @@ export function initTodos(getUser) {
           note: $('#inspNote').value,
         }),
       });
-      setNotice('#inspNotice', '✅ 修改已保存', 'ok');
+      const tag = $('#inspAutoSaveState');
+      if (tag) {
+        tag.textContent = '已自动保存 ✓';
+        setTimeout(() => { tag.textContent = ''; }, 1800);
+      }
       await loadTodos(getUser());
     } catch (err) {
-      setNotice('#inspNotice', err.message, 'err');
+      showToast(err.message, 'err');
+    }
+  };
+
+  $('#todoInspectorForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    autoSaveInspector();
+  });
+
+  ['#inspTitle', '#inspStatus', '#inspPriority', '#inspCategory', '#inspDue', '#inspNote'].forEach((sel) => {
+    $(sel)?.addEventListener('change', autoSaveInspector);
+  });
+
+  // 软删除 + 5 秒撤销 Toast
+  $('#inspDeleteBtn').addEventListener('click', async () => {
+    if (!selectedTodoId) return;
+    const delId = selectedTodoId;
+    try {
+      await api(`/api/todos/${delId}`, { method: 'DELETE' });
+      drawerOpen = false;
+      selectedTodoId = null;
+      await loadTodos(getUser());
+      showUndoToast('任务', 'todo', delId, () => loadTodos(getUser()));
+    } catch (err) {
+      showToast(err.message, 'err');
     }
   });
 
-  $('#inspDeleteBtn').addEventListener('click', async () => {
-    if (!selectedTodoId || !confirm('确定删除这条待办任务吗？')) return;
-    await api(`/api/todos/${selectedTodoId}`, { method: 'DELETE' });
-    selectedTodoId = null;
-    await loadTodos(getUser());
-  });
-
-  // 子任务新增 / 勾选 / 删除
+  // 子任务
   $('#subtaskAddForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const todo = cachedTodos.find((t) => t.id === selectedTodoId);
@@ -506,15 +627,17 @@ export function initTodos(getUser) {
     await loadTodos(getUser());
   });
 
-  // 番茄钟控制
+  // 番茄专注钟（联动低霓虹专注模式 + 音景）
   $$('[data-pomo-min]').forEach((btn) => {
     btn.addEventListener('click', () => {
       clearInterval(pomoTimer);
       pomoRunning = false;
-      pomoDurationSec = Number(btn.dataset.pomoMin) * 60;
+      const mins = Number(btn.dataset.pomoMin);
+      pomoIsBreak = mins < 20;
+      pomoDurationSec = mins * 60;
       pomoRemainSec = pomoDurationSec;
       $('#pomoModeLabel').textContent = btn.dataset.pomoName;
-      $$('[data-pomo-min]').forEach((b) => b.classList.toggle('btn-primary', b === btn));
+      $$('[data-pomo-min]').forEach((b) => b.classList.toggle('active', b === btn));
       updatePomoUI();
     });
   });
@@ -527,6 +650,13 @@ export function initTodos(getUser) {
       return;
     }
     pomoRunning = true;
+    baseDocTitle = document.title.startsWith('⏱ ') ? baseDocTitle : document.title;
+    if (!pomoIsBreak) {
+      setLowNeonMode(true);
+      syncSceneWithActivity('lofi');
+    } else {
+      syncSceneWithActivity('rain');
+    }
     updatePomoUI();
     pomoTimer = setInterval(() => {
       pomoRemainSec -= 1;
@@ -549,7 +679,7 @@ export function initTodos(getUser) {
     updatePomoUI();
   });
 
-  $('#pomoFinishNowBtn').addEventListener('click', () => {
+  $('#pomoFinishNowBtn')?.addEventListener('click', () => {
     recordPomodoroComplete(getUser);
   });
 

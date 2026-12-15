@@ -40,12 +40,23 @@ function hydrateTodo(row) {
     completed: status === 'done' ? 1 : 0,
     subtasks: parseSubtasks(row.subtasks),
     pomodoros: Number(row.pomodoros || 0),
+    source_spark_id: row.source_spark_id || null,
+    source_spark_preview: row.source_spark_preview || '',
   };
 }
 
 function getTodayStr() {
-  const now = new Date(Date.now() + 8 * 3600 * 1000);
-  return now.toISOString().slice(0, 10);
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function getWeekEndStr() {
+  return new Date(Date.now() + (8 + 7 * 24) * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function isOverdue(todo, today) {
+  if (todo.status === 'done') return false;
+  const d = String(todo.due_date || '');
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && d < today;
 }
 
 router.use(requireUser);
@@ -53,17 +64,33 @@ router.use(requireUser);
 router.get('/', (req, res) => {
   const db = getDb();
   const rows = db
-    .prepare('SELECT * FROM todos WHERE user_id = ? ORDER BY completed ASC, id DESC')
+    .prepare(
+      `SELECT t.*,
+              substr(s.content, 1, 80) AS source_spark_preview
+       FROM todos t
+       LEFT JOIN sparks s ON s.id = t.source_spark_id AND s.deleted_at IS NULL
+       WHERE t.user_id = ? AND t.deleted_at IS NULL
+       ORDER BY t.completed ASC, t.id DESC`
+    )
     .all(req.user.id)
     .map(hydrateTodo);
 
   const today = getTodayStr();
+  const weekEnd = getWeekEndStr();
   const total = rows.length;
   const done = rows.filter((t) => t.status === 'done').length;
   const doing = rows.filter((t) => t.status === 'doing').length;
   const active = total - done;
+  const overdueCount = rows.filter((t) => isOverdue(t, today)).length;
   const todayCount = rows.filter(
-    (t) => t.status !== 'done' && (t.due_date === today || t.due_date === '今天' || t.priority === 'critical')
+    (t) =>
+      t.status !== 'done' &&
+      (t.due_date === today || t.due_date === '今天' || isOverdue(t, today) || t.priority === 'critical')
+  ).length;
+  const weekCount = rows.filter(
+    (t) =>
+      t.status !== 'done' &&
+      (/^\d{4}-\d{2}-\d{2}$/.test(t.due_date || '') ? t.due_date <= weekEnd : t.due_date === '今天' || t.due_date === '本周')
   ).length;
   const highCount = rows.filter(
     (t) => t.status !== 'done' && (t.priority === 'critical' || t.priority === 'high')
@@ -78,7 +105,6 @@ router.get('/', (req, res) => {
     if (t.status !== 'done') categoryMap[cat].active += 1;
   }
 
-  // 支持按智能清单/分类/关键词过滤
   const list = String(req.query.list || req.query.status || 'all');
   const category = String(req.query.category || '').trim();
   const q = String(req.query.q || '').trim().toLowerCase();
@@ -90,9 +116,19 @@ router.get('/', (req, res) => {
     filtered = filtered.filter((t) => t.status === 'done');
   } else if (list === 'doing') {
     filtered = filtered.filter((t) => t.status === 'doing');
+  } else if (list === 'overdue') {
+    filtered = filtered.filter((t) => isOverdue(t, today));
   } else if (list === 'today') {
     filtered = filtered.filter(
-      (t) => t.status !== 'done' && (t.due_date === today || t.due_date === '今天' || t.priority === 'critical')
+      (t) =>
+        t.status !== 'done' &&
+        (t.due_date === today || t.due_date === '今天' || isOverdue(t, today) || t.priority === 'critical')
+    );
+  } else if (list === 'week') {
+    filtered = filtered.filter(
+      (t) =>
+        t.status !== 'done' &&
+        (/^\d{4}-\d{2}-\d{2}$/.test(t.due_date || '') ? t.due_date <= weekEnd : t.due_date === '今天' || t.due_date === '本周')
     );
   } else if (list === 'high') {
     filtered = filtered.filter(
@@ -119,9 +155,12 @@ router.get('/', (req, res) => {
       active,
       doing,
       done,
+      overdueCount,
       todayCount,
+      weekCount,
       highCount,
       totalPomodoros,
+      focusMinutes: totalPomodoros * 25,
       todayDate: today,
     },
     categories: Object.values(categoryMap),
@@ -164,7 +203,7 @@ router.put('/:id', (req, res) => {
 
   const db = getDb();
   const existing = db
-    .prepare('SELECT * FROM todos WHERE id = ? AND user_id = ?')
+    .prepare('SELECT * FROM todos WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
     .get(id, req.user.id);
   if (!existing) {
     return res.status(404).json({ error: '待办事项不存在' });
@@ -209,10 +248,19 @@ router.put('/:id', (req, res) => {
      WHERE id = ? AND user_id = ?`
   ).run(title, note, priority, category, due_date, completed, status, subtasks, pomodoros, id, req.user.id);
 
-  const todo = hydrateTodo(db.prepare('SELECT * FROM todos WHERE id = ?').get(id));
+  const todo = hydrateTodo(
+    db
+      .prepare(
+        `SELECT t.*, substr(s.content, 1, 80) AS source_spark_preview
+         FROM todos t LEFT JOIN sparks s ON s.id = t.source_spark_id AND s.deleted_at IS NULL
+         WHERE t.id = ?`
+      )
+      .get(id)
+  );
   return res.json({ todo });
 });
 
+// 软删除（5 秒可撤销恢复）
 router.delete('/:id', (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
@@ -221,12 +269,15 @@ router.delete('/:id', (req, res) => {
 
   const db = getDb();
   const info = db
-    .prepare('DELETE FROM todos WHERE id = ? AND user_id = ?')
+    .prepare(
+      `UPDATE todos SET deleted_at = datetime('now', '+8 hours')
+       WHERE id = ? AND user_id = ? AND deleted_at IS NULL`
+    )
     .run(id, req.user.id);
   if (info.changes === 0) {
     return res.status(404).json({ error: '待办事项不存在' });
   }
-  return res.json({ ok: true });
+  return res.json({ ok: true, undoKind: 'todo', undoId: id });
 });
 
 export default router;
