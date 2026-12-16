@@ -67,7 +67,7 @@ function readThemeColor(el, varName, fallbackVar = '--c-primary') {
   return c;
 }
 
-function createHologramMaterial(color) {
+export function createHologramMaterial(color) {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -151,7 +151,7 @@ function buildNeonFloorRings(primaryColor, kindColor) {
   return { group, ringMats, ringGeos };
 }
 
-function disposeMaterial(mat) {
+export function disposeMaterial(mat) {
   if (!mat) return;
   const mats = Array.isArray(mat) ? mat : [mat];
   for (const m of mats) {

@@ -419,6 +419,36 @@
         <span class="works-end-marker" id="worksEndMarker" style="display:none;">// END OF ARCHIVE //</span>
       </div>
     </div>
+
+    <!-- 站长「发布造物 / 编辑作品」右侧滑出宽抽屉（桌面 560px，移动端全屏） -->
+    <div class="works-drawer-backdrop" id="worksPublishDrawer" role="dialog" aria-modal="true" aria-label="发布或编辑造物">
+      <div class="works-drawer-panel">
+        <header class="works-drawer-head">
+          <div>
+            <div class="works-drawer-kicker">ADMIN FORGE // 造物录入终端</div>
+            <h3 id="worksPublishHeading">发布造物 // NEW ARCHIVE ENTRY</h3>
+          </div>
+          <button class="modal-close-x" id="worksPublishCloseBtn" type="button" aria-label="关闭抽屉">×</button>
+        </header>
+
+        <nav class="works-step-bar" id="worksPublishSteps" aria-label="发布步骤">
+          <button class="works-step-pill active" data-pub-step="1" type="button">
+            <span>01</span> 选择类型
+          </button>
+          <span class="works-step-arrow" aria-hidden="true">→</span>
+          <button class="works-step-pill" data-pub-step="2" type="button">
+            <span>02</span> 上传与解析
+          </button>
+          <span class="works-step-arrow" aria-hidden="true">→</span>
+          <button class="works-step-pill" data-pub-step="3" type="button">
+            <span>03</span> 档案信息
+          </button>
+        </nav>
+
+        <div class="works-drawer-body" id="worksPublishBody"></div>
+        <footer class="works-drawer-foot" id="worksPublishFoot"></footer>
+      </div>
+    </div>
   </section>
 
   <!-- ==================== 2. 日常待办工作台 ==================== -->
@@ -1179,6 +1209,7 @@
           <h3>⚙ 站长控制台</h3>
           <div class="segmented-ctrl">
             <button class="seg-btn active" data-admin-tab="slides" type="button">🖼 精选轮播</button>
+            <button class="seg-btn" data-admin-tab="works" type="button">🧬 成果展示</button>
             <button class="seg-btn" data-admin-tab="site" type="button">🪪 主页名片</button>
             <button class="seg-btn" data-admin-tab="llm" type="button">🤖 云端大模型</button>
             <button class="seg-btn" data-admin-tab="backup" type="button">🛡 运维与备份</button>

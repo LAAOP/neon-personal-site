@@ -26,8 +26,10 @@ function parsePeaks(rawJson, workId, count = 96) {
     try {
       const arr = JSON.parse(rawJson);
       if (Array.isArray(arr) && arr.length >= 4) {
+        const maxVal = arr.reduce((m, x) => Math.max(m, Math.abs(Number(x) || 0)), 0);
+        const divisor = maxVal > 1.05 ? 255 : 1;
         return Array.from({ length: count }, (_, i) => {
-          const v = Number(arr[Math.min(arr.length - 1, Math.floor((i / count) * arr.length))]);
+          const v = Number(arr[Math.min(arr.length - 1, Math.floor((i / count) * arr.length))]) / divisor;
           return Number.isFinite(v) ? Math.min(1, Math.max(0.08, Math.abs(v))) : 0.25;
         });
       }

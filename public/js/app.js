@@ -19,7 +19,7 @@ import { initTodos, loadTodos } from './modules/todos.js';
 import { initSparks, loadSparks } from './modules/sparks.js';
 import { initChat, loadChat, queueChatSummonPrompt } from './modules/chat.js';
 import { enterRoomById, initTrpg, loadTrpgLobby } from './modules/trpg.js';
-import { initWorks, loadWorks } from './modules/works.js';
+import { initWorks, loadWorks, openWorksPublishDrawer } from './modules/works.js';
 
 let currentUser = null;
 let currentView = 'home';
@@ -442,6 +442,12 @@ export function jumpToTrpgRoom(roomId) {
 
 /* ==================== 5. 站长控制台 & 在线备份 & 测试连接 ==================== */
 async function openAdminWithTab(tab) {
+  if (tab === 'works') {
+    closeModal('adminModal');
+    switchView('works');
+    openWorksPublishDrawer();
+    return;
+  }
   openModal('adminModal');
   $$('[data-admin-tab]').forEach((b) => b.classList.toggle('active', b.dataset.adminTab === tab));
   ['slides', 'site', 'llm', 'backup'].forEach((t) => {

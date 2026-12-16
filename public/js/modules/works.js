@@ -5,9 +5,11 @@ import {
   escapeHtml,
   formatRelativeTime,
   showToast,
+  showUndoToast,
   timeTagHtml,
 } from '../api.js';
 import { createWorksInspectBay } from './works-inspect.js';
+import { createWorksPublishDrawer } from './works-publish.js';
 import { claimActiveMedia, releaseActiveMedia } from './works-viewers/mediaBus.js';
 
 const KIND_META = {
@@ -46,6 +48,18 @@ let previewAudioEl = null;
 let previewAudioWorkId = null;
 let previewAudioHandle = null;
 let inspectBay = null;
+let publishDrawer = null;
+let openAdminMenuId = null;
+let draggingFeaturedId = null;
+
+export function openWorksPublishDrawer(options = {}) {
+  if (getUserFn()?.role !== 'admin') return;
+  if (options?.editId) {
+    publishDrawer?.openForEdit(options.editId);
+  } else {
+    publishDrawer?.openForCreate({ kind: options?.kind || '' });
+  }
+}
 
 // 供阶段 3（专属媒体详情与卡片音频播放器）与阶段 4（发布抽屉）注入的扩展钩子
 const extHooks = {
@@ -447,15 +461,52 @@ function renderWorkCardHtml(work, displayIdx, isFeaturedCard) {
         ? '<span class="works-vis-badge is-unlisted" title="凭链接可见">🔗 不公开</span>'
         : '';
 
+  const adminMenuOpen = isAdmin && openAdminMenuId === work.id;
+  const nextVisMap = { public: 'unlisted', unlisted: 'private', private: 'public' };
+  const nextVisLabel = {
+    public: '🔗 切换为仅链接可见',
+    unlisted: '🔒 切换为私密',
+    private: '🌐 切换为公开',
+  };
+  const curVis = work.visibility || 'public';
+
+  const adminControlsHtml = isAdmin
+    ? `
+      <div class="works-card-admin-wrap ${adminMenuOpen ? 'is-open' : ''}">
+        ${
+          isFeaturedCard
+            ? `<span class="works-featured-drag-pill" title="拖拽调整精选展示顺序">⋮⋮ 精选排序</span>`
+            : ''
+        }
+        <button
+          class="works-card-more-btn"
+          data-works-admin-menu="${work.id}"
+          type="button"
+          aria-label="管理作品菜单"
+          aria-expanded="${adminMenuOpen ? 'true' : 'false'}"
+          title="站长管理操作"
+        >⋯</button>
+        <div class="works-card-admin-menu" role="menu">
+          <button class="works-admin-menu-item" data-works-admin-act="edit" data-work-target="${work.id}" type="button" role="menuitem">✎ 编辑档案</button>
+          <button class="works-admin-menu-item" data-works-admin-act="feature" data-work-target="${work.id}" type="button" role="menuitem">${work.featured ? '☆ 取消精选' : '★ 设为精选'}</button>
+          <button class="works-admin-menu-item" data-works-admin-act="visibility" data-next-vis="${nextVisMap[curVis]}" data-work-target="${work.id}" type="button" role="menuitem">${nextVisLabel[curVis]}</button>
+          <button class="works-admin-menu-item danger" data-works-admin-act="delete" data-work-target="${work.id}" type="button" role="menuitem">🗑 删除作品</button>
+        </div>
+      </div>
+    `
+    : '';
+
   return `
     <article
-      class="cyber-card works-card ${isFeaturedCard ? 'works-card-featured' : ''}"
+      class="cyber-card works-card ${isFeaturedCard ? 'works-card-featured' : ''} ${isAdmin && isFeaturedCard ? 'works-card-draggable' : ''}"
       data-work-id="${work.id}"
       data-kind="${escapeHtml(work.kind)}"
+      ${isAdmin && isFeaturedCard ? 'draggable="true"' : ''}
       tabindex="0"
       role="button"
       aria-label="查看造物：${escapeHtml(work.title)}"
     >
+      ${adminControlsHtml}
       <div class="works-cover" style="aspect-ratio:${ratio};">
         ${buildCoverInnerHtml(work)}
 
@@ -505,10 +556,12 @@ function parseWaveformPeaks(rawJson, workId, bars = 44) {
     try {
       const arr = JSON.parse(rawJson);
       if (Array.isArray(arr) && arr.length >= 4) {
+        const maxVal = arr.reduce((m, x) => Math.max(m, Math.abs(Number(x) || 0)), 0);
+        const divisor = maxVal > 1.05 ? 255 : 1;
         const out = [];
         for (let i = 0; i < bars; i++) {
           const idx = Math.min(arr.length - 1, Math.floor((i / bars) * arr.length));
-          const val = Number(arr[idx]);
+          const val = Number(arr[idx]) / divisor;
           out.push(Number.isFinite(val) ? Math.min(1, Math.max(0.08, Math.abs(val))) : 0.25);
         }
         return out;
@@ -813,6 +866,12 @@ export function initWorks(getUser, deps = {}) {
   if (initialized) return;
   initialized = true;
 
+  publishDrawer = createWorksPublishDrawer({
+    onSaved: () => {
+      fetchWorksPage(true);
+    },
+  });
+
   inspectBay = createWorksInspectBay({
     getUser: () => getUserFn(),
     getOrderedIds: () => getOrderedWorks().ordered.map((w) => w.id),
@@ -898,17 +957,25 @@ export function initWorks(getUser, deps = {}) {
     fetchWorksPage(true);
   });
 
-  // 5. 站长「+ 发布造物」入口（阶段 4 注入抽屉）
+  // 5. 站长「+ 发布造物」入口
   const triggerPublish = (presetKind = '') => {
     if (typeof extHooks.onOpenPublish === 'function') {
       extHooks.onOpenPublish({ kind: presetKind });
     } else if (typeof moduleDeps.onOpenPublish === 'function') {
       moduleDeps.onOpenPublish({ kind: presetKind });
-    } else {
-      showToast('发布造物抽屉将在下一阶段启用，当前后端 API 已就绪', 'ok');
+    } else if (publishDrawer) {
+      publishDrawer.openForCreate({ kind: presetKind });
     }
   };
   $('#worksOpenPublishBtn')?.addEventListener('click', () => triggerPublish(state.kind));
+
+  // 点击页面其他位置收起卡片管理菜单
+  document.addEventListener('click', (e) => {
+    if (openAdminMenuId !== null && !e.target.closest('.works-card-admin-wrap')) {
+      openAdminMenuId = null;
+      $$('.works-card-admin-wrap.is-open').forEach((w) => w.classList.remove('is-open'));
+    }
+  });
 
   // 6. 网格事件委托：点赞 / 音频试听 / 清空筛选 / 快捷发布 / 打开详情
   const grid = $('#worksGrid');
@@ -921,6 +988,67 @@ export function initWorks(getUser, deps = {}) {
       syncControlsUI();
       syncHashWithFilters();
       fetchWorksPage(true);
+      return;
+    }
+
+    const menuTrigger = e.target.closest('[data-works-admin-menu]');
+    if (menuTrigger) {
+      e.stopPropagation();
+      const wid = Number(menuTrigger.dataset.worksAdminMenu);
+      openAdminMenuId = openAdminMenuId === wid ? null : wid;
+      $$('.works-card-admin-wrap').forEach((wrap) => {
+        const btn = wrap.querySelector('[data-works-admin-menu]');
+        const active = Number(btn?.dataset.worksAdminMenu) === openAdminMenuId;
+        wrap.classList.toggle('is-open', active);
+        btn?.setAttribute('aria-expanded', String(active));
+      });
+      return;
+    }
+
+    const adminAct = e.target.closest('[data-works-admin-act]');
+    if (adminAct) {
+      e.stopPropagation();
+      const act = adminAct.dataset.worksAdminAct;
+      const wid = Number(adminAct.dataset.workTarget);
+      openAdminMenuId = null;
+      $$('.works-card-admin-wrap.is-open').forEach((w) => w.classList.remove('is-open'));
+      const targetWork = state.items.find((w) => w.id === wid);
+
+      if (act === 'edit') {
+        publishDrawer?.openForEdit(wid);
+      } else if (act === 'feature' && targetWork) {
+        try {
+          const nextFeatured = !targetWork.featured;
+          await api(`/api/works/${wid}`, {
+            method: 'PUT',
+            body: JSON.stringify({ featured: nextFeatured }),
+          });
+          showToast(nextFeatured ? '★ 已设为精选大卡' : '已取消精选', 'ok');
+          await fetchWorksPage(true);
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      } else if (act === 'visibility') {
+        try {
+          const nextVis = adminAct.dataset.nextVis || 'public';
+          await api(`/api/works/${wid}`, {
+            method: 'PUT',
+            body: JSON.stringify({ visibility: nextVis }),
+          });
+          showToast('👁 可见性已更新', 'ok');
+          await fetchWorksPage(true);
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      } else if (act === 'delete') {
+        try {
+          const res = await api(`/api/works/${wid}`, { method: 'DELETE' });
+          await fetchWorksPage(true);
+          showUndoToast('作品', res.undoKind || 'work', res.undoId || wid, () => fetchWorksPage(true));
+        } catch (err) {
+          showToast(err.message, 'err');
+        }
+      }
       return;
     }
 
@@ -1002,6 +1130,65 @@ export function initWorks(getUser, deps = {}) {
     const card = e.target.closest('.works-card[data-kind="video"]');
     if (!card || card.contains(e.relatedTarget)) return;
     stopHoverVideo();
+  });
+
+  // 精选作品拖拽排序（仅站长，调用 PUT /api/works/reorder）
+  grid?.addEventListener('dragstart', (e) => {
+    const card = e.target.closest('.works-card-featured.works-card-draggable');
+    if (!card || getUserFn()?.role !== 'admin') return;
+    draggingFeaturedId = Number(card.dataset.workId);
+    card.classList.add('is-dragging-card');
+    e.dataTransfer?.setData('text/plain', String(draggingFeaturedId));
+  });
+
+  grid?.addEventListener('dragover', (e) => {
+    if (!draggingFeaturedId) return;
+    const card = e.target.closest('.works-card-featured.works-card-draggable');
+    if (!card || Number(card.dataset.workId) === draggingFeaturedId) return;
+    e.preventDefault();
+    card.classList.add('is-drop-card');
+  });
+
+  grid?.addEventListener('dragleave', (e) => {
+    e.target.closest('.works-card-featured')?.classList.remove('is-drop-card');
+  });
+
+  grid?.addEventListener('drop', async (e) => {
+    if (!draggingFeaturedId) return;
+    const targetCard = e.target.closest('.works-card-featured.works-card-draggable');
+    if (!targetCard) return;
+    e.preventDefault();
+    targetCard.classList.remove('is-drop-card');
+    const targetId = Number(targetCard.dataset.workId);
+    const sourceId = draggingFeaturedId;
+    draggingFeaturedId = null;
+    if (!targetId || targetId === sourceId) return;
+
+    const featuredIds = state.items.filter((w) => w.featured).map((w) => w.id);
+    const fromIdx = featuredIds.indexOf(sourceId);
+    const toIdx = featuredIds.indexOf(targetId);
+    if (fromIdx < 0 || toIdx < 0) return;
+
+    featuredIds.splice(fromIdx, 1);
+    featuredIds.splice(toIdx, 0, sourceId);
+
+    try {
+      await api('/api/works/reorder', {
+        method: 'PUT',
+        body: JSON.stringify({ ids: featuredIds }),
+      });
+      showToast('✅ 精选作品排序已保存', 'ok');
+      await fetchWorksPage(true);
+    } catch (err) {
+      showToast(`保存排序失败：${err.message}`, 'err');
+    }
+  });
+
+  grid?.addEventListener('dragend', () => {
+    draggingFeaturedId = null;
+    $$('.works-card.is-dragging-card, .works-card.is-drop-card').forEach((el) => {
+      el.classList.remove('is-dragging-card', 'is-drop-card');
+    });
   });
 
   // 7. 底部 IntersectionObserver 自动加载下一页
