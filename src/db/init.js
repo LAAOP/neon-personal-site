@@ -341,6 +341,122 @@ export function initDatabase() {
     db.exec('ALTER TABLE trpg_clues ADD COLUMN deleted_at TEXT DEFAULT NULL;');
   }
 
+  // Sprint 10: 成果展示 (WORKS ARCHIVE) 数据表、索引与增量列校验
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS works (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL CHECK(kind IN ('image','video','model','audio','script')),
+      title TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      body_md TEXT NOT NULL DEFAULT '',
+      cover_url TEXT NOT NULL DEFAULT '',
+      tags TEXT NOT NULL DEFAULT '[]',
+      ai_tool TEXT NOT NULL DEFAULT '',
+      gen_meta TEXT NOT NULL DEFAULT '{}',
+      is_ai_generated INTEGER NOT NULL DEFAULT 1,
+      width INTEGER NOT NULL DEFAULT 0,
+      height INTEGER NOT NULL DEFAULT 0,
+      duration_sec REAL NOT NULL DEFAULT 0,
+      waveform_json TEXT NOT NULL DEFAULT '',
+      stats_json TEXT NOT NULL DEFAULT '{}',
+      visibility TEXT NOT NULL CHECK(visibility IN ('public','unlisted','private')) DEFAULT 'public',
+      featured INTEGER NOT NULL DEFAULT 0,
+      allow_download INTEGER NOT NULL DEFAULT 0,
+      license TEXT NOT NULL DEFAULT 'CC BY-NC 4.0',
+      sort_order INTEGER NOT NULL DEFAULT 100,
+      views INTEGER NOT NULL DEFAULT 0,
+      likes INTEGER NOT NULL DEFAULT 0,
+      source_spark_id INTEGER DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      deleted_at TEXT DEFAULT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS work_assets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      work_id INTEGER NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('main','gallery','preview','source','thumb','poster','extra')),
+      storage_name TEXT NOT NULL,
+      original_name TEXT NOT NULL DEFAULT '',
+      mime TEXT NOT NULL DEFAULT 'application/octet-stream',
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      width INTEGER NOT NULL DEFAULT 0,
+      height INTEGER NOT NULL DEFAULT 0,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (work_id) REFERENCES works(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS work_likes (
+      work_id INTEGER NOT NULL,
+      fingerprint TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(work_id, fingerprint),
+      FOREIGN KEY (work_id) REFERENCES works(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS work_views (
+      work_id INTEGER NOT NULL,
+      fingerprint TEXT NOT NULL,
+      view_day TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(work_id, fingerprint, view_day),
+      FOREIGN KEY (work_id) REFERENCES works(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_works_kind_deleted_vis ON works(kind, deleted_at, visibility);
+    CREATE INDEX IF NOT EXISTS idx_works_featured ON works(featured);
+    CREATE INDEX IF NOT EXISTS idx_works_sort_cursor ON works(deleted_at, sort_order ASC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_work_assets_work ON work_assets(work_id, sort_order ASC, id ASC);
+    CREATE INDEX IF NOT EXISTS idx_work_assets_storage ON work_assets(storage_name);
+  `);
+
+  const workCols = db.prepare('PRAGMA table_info(works)').all().map((c) => c.name);
+  const workIncrementalCols = [
+    ['summary', "TEXT NOT NULL DEFAULT ''"],
+    ['body_md', "TEXT NOT NULL DEFAULT ''"],
+    ['cover_url', "TEXT NOT NULL DEFAULT ''"],
+    ['tags', "TEXT NOT NULL DEFAULT '[]'"],
+    ['ai_tool', "TEXT NOT NULL DEFAULT ''"],
+    ['gen_meta', "TEXT NOT NULL DEFAULT '{}'"],
+    ['is_ai_generated', 'INTEGER NOT NULL DEFAULT 1'],
+    ['width', 'INTEGER NOT NULL DEFAULT 0'],
+    ['height', 'INTEGER NOT NULL DEFAULT 0'],
+    ['duration_sec', 'REAL NOT NULL DEFAULT 0'],
+    ['waveform_json', "TEXT NOT NULL DEFAULT ''"],
+    ['stats_json', "TEXT NOT NULL DEFAULT '{}'"],
+    ['visibility', "TEXT NOT NULL DEFAULT 'public'"],
+    ['featured', 'INTEGER NOT NULL DEFAULT 0'],
+    ['allow_download', 'INTEGER NOT NULL DEFAULT 0'],
+    ['license', "TEXT NOT NULL DEFAULT 'CC BY-NC 4.0'"],
+    ['sort_order', 'INTEGER NOT NULL DEFAULT 100'],
+    ['views', 'INTEGER NOT NULL DEFAULT 0'],
+    ['likes', 'INTEGER NOT NULL DEFAULT 0'],
+    ['source_spark_id', 'INTEGER DEFAULT NULL'],
+    ['updated_at', "TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))"],
+    ['deleted_at', 'TEXT DEFAULT NULL'],
+  ];
+  for (const [col, def] of workIncrementalCols) {
+    if (!workCols.includes(col)) {
+      db.exec(`ALTER TABLE works ADD COLUMN ${col} ${def};`);
+    }
+  }
+
+  const assetCols = db.prepare('PRAGMA table_info(work_assets)').all().map((c) => c.name);
+  const assetIncrementalCols = [
+    ['original_name', "TEXT NOT NULL DEFAULT ''"],
+    ['mime', "TEXT NOT NULL DEFAULT 'application/octet-stream'"],
+    ['size_bytes', 'INTEGER NOT NULL DEFAULT 0'],
+    ['width', 'INTEGER NOT NULL DEFAULT 0'],
+    ['height', 'INTEGER NOT NULL DEFAULT 0'],
+    ['sort_order', 'INTEGER NOT NULL DEFAULT 0'],
+  ];
+  for (const [col, def] of assetIncrementalCols) {
+    if (!assetCols.includes(col)) {
+      db.exec(`ALTER TABLE work_assets ADD COLUMN ${col} ${def};`);
+    }
+  }
+
   // 初始化站点统计
   db.prepare(
     `INSERT OR IGNORE INTO site_stats (key, value) VALUES ('total_visits', 0)`

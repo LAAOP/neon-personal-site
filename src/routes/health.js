@@ -67,6 +67,12 @@ router.post('/undo', requireUser, (req, res) => {
     changes = db
       .prepare('UPDATE guestbook SET deleted_at = NULL WHERE id = ?')
       .run(id).changes;
+  } else if (kind === 'work' && req.admin) {
+    changes = db
+      .prepare(
+        "UPDATE works SET deleted_at = NULL, updated_at = datetime('now', '+8 hours') WHERE id = ?"
+      )
+      .run(id).changes;
   } else if (kind === 'clue') {
     changes = db
       .prepare('UPDATE trpg_clues SET deleted_at = NULL WHERE id = ?')
