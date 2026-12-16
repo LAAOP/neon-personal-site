@@ -399,6 +399,7 @@ router.get('/', (req, res) => {
 
   const sql = `
     SELECT w.id, w.kind, w.title, w.summary, w.cover_url, w.tags,
+           CASE WHEN w.kind = 'script' THEN SUBSTR(w.body_md, 1, 240) ELSE '' END AS body_excerpt,
            w.ai_tool, w.gen_meta, w.is_ai_generated,
            w.width, w.height, w.duration_sec, w.waveform_json, w.stats_json,
            w.visibility, w.featured, w.allow_download, w.license, w.sort_order,
@@ -437,20 +438,43 @@ router.get('/', (req, res) => {
     const parsedMeta = safeJsonParse(r.gen_meta, {});
     const promptSummary = sliceCodePoints(String(parsedMeta.prompt || '').trim(), 120);
     const workAssets = assetMap.get(r.id) || [];
+    const thumbAsset = workAssets.find((a) => a.role === 'thumb') || null;
     const coverAsset =
-      workAssets.find((a) => a.role === 'poster' || a.role === 'thumb') ||
+      workAssets.find((a) => a.role === 'poster') ||
+      thumbAsset ||
       workAssets.find((a) => String(a.mime || '').startsWith('image/'));
-    const mainAsset =
-      workAssets.find((a) => a.role === 'preview') ||
-      workAssets.find((a) => a.role === 'main') ||
+    const mainImageAsset =
+      workAssets.find((a) => a.role === 'main' && String(a.mime || '').startsWith('image/')) ||
+      workAssets.find((a) => a.role === 'preview' && String(a.mime || '').startsWith('image/')) ||
       null;
+
+    let mainAsset = null;
+    if (r.kind === 'video') {
+      mainAsset =
+        workAssets.find((a) => a.role === 'preview' && String(a.mime || '').startsWith('video/')) ||
+        workAssets.find((a) => a.role === 'main' && String(a.mime || '').startsWith('video/')) ||
+        workAssets.find((a) => String(a.mime || '').startsWith('video/')) ||
+        null;
+    } else if (r.kind === 'audio') {
+      mainAsset =
+        workAssets.find((a) => a.role === 'main' && String(a.mime || '').startsWith('audio/')) ||
+        workAssets.find((a) => String(a.mime || '').startsWith('audio/')) ||
+        null;
+    } else {
+      mainAsset =
+        workAssets.find((a) => a.role === 'preview') ||
+        workAssets.find((a) => a.role === 'main') ||
+        null;
+    }
 
     const item = {
       id: r.id,
       kind: r.kind,
       title: r.title,
       summary: r.summary,
-      cover_url: r.cover_url || (coverAsset ? buildMediaUrl(coverAsset) : ''),
+      body_excerpt: r.body_excerpt || '',
+      cover_url: r.cover_url || (mainImageAsset ? buildMediaUrl(mainImageAsset) : coverAsset ? buildMediaUrl(coverAsset) : ''),
+      thumb_url: thumbAsset ? buildMediaUrl(thumbAsset) : '',
       main_media_url: mainAsset ? buildMediaUrl(mainAsset) : '',
       main_media_mime: mainAsset ? mainAsset.mime : '',
       tags: safeJsonParse(r.tags, []),
@@ -521,6 +545,10 @@ router.get('/', (req, res) => {
     )
     .all();
 
+  const latestRow = db
+    .prepare(`SELECT MAX(w.updated_at) AS latest_updated_at FROM works w WHERE ${facetVisWhere}`)
+    .get();
+
   return res.json({
     works,
     nextCursor,
@@ -528,6 +556,7 @@ router.get('/', (req, res) => {
     facets: {
       kinds: kindsFacet,
       tags: tagFacetRows,
+      latestUpdatedAt: latestRow?.latest_updated_at || '',
     },
   });
 });

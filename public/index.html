@@ -31,6 +31,7 @@
       <nav class="main-nav" aria-label="主导航">
         <button class="nav-tab" id="navTabToday" data-nav="today" type="button" style="display:none;">今日驾驶舱</button>
         <button class="nav-tab active" data-nav="home" type="button">个人主页</button>
+        <button class="nav-tab" data-nav="works" type="button">成果展示</button>
         <button class="nav-tab" data-nav="todos" type="button">日常待办 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
         <button class="nav-tab" data-nav="sparks" type="button">灵感一闪 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
         <button class="nav-tab" data-nav="chat" type="button">聊天助手 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
@@ -328,6 +329,86 @@
 
           <div class="guestbook-list" id="guestbookList"></div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 1.5 成果展示 // WORKS ARCHIVE ==================== -->
+  <section class="view-section" id="view-works">
+    <div class="container page-pad works-shell">
+      <div class="section-head works-head">
+        <div>
+          <span class="section-kicker">WORKS ARCHIVE // 神经造物档案</span>
+          <h2>成果展示</h2>
+        </div>
+        <div class="section-tools works-head-tools">
+          <div class="works-head-stats" id="worksHeadStats">正在同步档案节点…</div>
+          <button
+            class="btn btn-primary btn-sm"
+            id="worksOpenPublishBtn"
+            type="button"
+            style="display:none;"
+          >
+            + 发布造物
+          </button>
+        </div>
+      </div>
+
+      <!-- 分类频道条（下划线 + 分类强调色细边，无实心填充） -->
+      <div class="works-channels" id="worksChannelBar" role="tablist" aria-label="造物分类频道">
+        <button class="works-channel-btn active" data-works-kind="" data-kind="all" role="tab" aria-selected="true" type="button">
+          <span>全部</span>
+          <span class="works-ch-count" id="worksCntAll">0</span>
+        </button>
+        <button class="works-channel-btn" data-works-kind="image" data-kind="image" role="tab" aria-selected="false" type="button">
+          <span>图像</span>
+          <span class="works-ch-count" id="worksCntImage">0</span>
+        </button>
+        <button class="works-channel-btn" data-works-kind="video" data-kind="video" role="tab" aria-selected="false" type="button">
+          <span>视频</span>
+          <span class="works-ch-count" id="worksCntVideo">0</span>
+        </button>
+        <button class="works-channel-btn" data-works-kind="model" data-kind="model" role="tab" aria-selected="false" type="button">
+          <span>3D 模型</span>
+          <span class="works-ch-count" id="worksCntModel">0</span>
+        </button>
+        <button class="works-channel-btn" data-works-kind="audio" data-kind="audio" role="tab" aria-selected="false" type="button">
+          <span>音频</span>
+          <span class="works-ch-count" id="worksCntAudio">0</span>
+        </button>
+        <button class="works-channel-btn" data-works-kind="script" data-kind="script" role="tab" aria-selected="false" type="button">
+          <span>剧本</span>
+          <span class="works-ch-count" id="worksCntScript">0</span>
+        </button>
+      </div>
+
+      <!-- 二级工具条：搜索框（支持 #标签） + 热门标签芯片 + 排序 -->
+      <div class="works-toolbar">
+        <div class="works-search-wrap">
+          <input
+            id="worksSearchInput"
+            type="search"
+            maxlength="80"
+            placeholder="🔍 检索造物标题、工具或输入 #标签 过滤…"
+            aria-label="检索成果作品"
+          />
+        </div>
+
+        <div class="works-tags-strip" id="worksTagBar" aria-label="热门标签筛选"></div>
+
+        <div class="segmented-ctrl works-sort-ctrl" id="worksSortCtrl" role="group" aria-label="排序方式">
+          <button class="seg-btn active" data-works-sort="latest" type="button">最新</button>
+          <button class="seg-btn" data-works-sort="featured" type="button">精选</button>
+          <button class="seg-btn" data-works-sort="popular" type="button">最多喜欢</button>
+        </div>
+      </div>
+
+      <!-- 作品网格（精选 2×2 大卡 + 密集流卡片 + 骨架屏 + 空状态） -->
+      <div class="works-grid" id="worksGrid" aria-live="polite"></div>
+
+      <!-- 无限滚动哨兵 & 归档尾标 -->
+      <div class="works-footer-sentinel" id="worksScrollSentinel">
+        <span class="works-end-marker" id="worksEndMarker" style="display:none;">// END OF ARCHIVE //</span>
       </div>
     </div>
   </section>
@@ -894,6 +975,9 @@
     <button class="mobile-tab-btn active" id="mobTabHome" data-nav="home" type="button">
       <span class="mob-ico">🏠</span><span>主页</span>
     </button>
+    <button class="mobile-tab-btn" data-nav="works" type="button">
+      <span class="mob-ico">🧬</span><span>成果</span>
+    </button>
     <button class="mobile-tab-btn" data-nav="todos" type="button">
       <span class="mob-ico">📋</span><span>待办</span>
     </button>
@@ -907,6 +991,20 @@
       <span class="mob-ico">🎲</span><span>跑团</span>
     </button>
   </nav>
+
+  <!-- ==================== 成果展示作品详情弹窗（阶段 2 基础框架，阶段 3 升级专属媒体查看器） ==================== -->
+  <div class="modal-backdrop" id="worksDetailModal" role="dialog" aria-modal="true" aria-label="作品详情">
+    <div class="modal-panel lg works-detail-panel">
+      <div class="modal-head">
+        <div class="works-detail-head-meta">
+          <span class="badge" id="worksDetailKindBadge">ARCHIVE</span>
+          <h3 id="worksDetailTitle">加载造物档案中…</h3>
+        </div>
+        <button class="modal-close-x" id="worksDetailCloseBtn" data-close-modal="worksDetailModal" type="button" aria-label="关闭详情">×</button>
+      </div>
+      <div class="modal-body" id="worksDetailBody"></div>
+    </div>
+  </div>
 
   <!-- ==================== 全局 Ctrl+K 命令面板 ==================== -->
   <div class="modal-backdrop" id="cmdkModal" role="dialog" aria-modal="true" aria-label="全局命令面板">
