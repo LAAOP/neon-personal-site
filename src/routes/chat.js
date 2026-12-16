@@ -96,7 +96,23 @@ function getEngineInfo(db) {
 /**
  * 构建当前登录用户的个人站内实时数据快照，供 AI 读取回答（评审 3.4 #10 & 4.2.4）
  */
-function buildUserSiteContext(db, userId) {
+function queryWorksDigestForUser(db, isAdmin = false) {
+  const visSql = isAdmin ? 'deleted_at IS NULL' : "deleted_at IS NULL AND visibility = 'public'";
+  const weekAgo = new Date(Date.now() + (8 - 7 * 24) * 3600 * 1000)
+    .toISOString()
+    .replace('T', ' ')
+    .slice(0, 19);
+  const total = db.prepare(`SELECT COUNT(*) AS c FROM works WHERE ${visSql}`).get()?.c || 0;
+  const weekWorks = db
+    .prepare(`SELECT id, kind, title, created_at FROM works WHERE ${visSql} AND created_at >= ? ORDER BY id DESC LIMIT 10`)
+    .all(weekAgo);
+  const recentWorks = db
+    .prepare(`SELECT id, kind, title, ai_tool FROM works WHERE ${visSql} ORDER BY id DESC LIMIT 5`)
+    .all();
+  return { total, weekWorks, recentWorks };
+}
+
+function buildUserSiteContext(db, userId, isAdmin = false) {
   const activeTodos = db
     .prepare(
       `SELECT title, priority, status, category, due_date, pomodoros
@@ -123,6 +139,7 @@ function buildUserSiteContext(db, userId) {
   const rooms = db
     .prepare('SELECT id, title, room_type, current_act FROM trpg_rooms ORDER BY id DESC LIMIT 4')
     .all();
+  const worksDigest = queryWorksDigestForUser(db, isAdmin);
 
   const lines = [
     '【用户站内实时数据快照（你已获得授权可直接引用这些真实数据回答用户）】',
@@ -140,6 +157,10 @@ function buildUserSiteContext(db, userId) {
       ? `- 最近灵感碎片：` +
         recentSparks.map((s) => `「${s.text.replace(/\s+/g, ' ')}」${s.tags ? `[#${s.tags}]` : ''}`).join('；')
       : '- 暂无灵感碎片',
+    worksDigest.total > 0
+      ? `- 成果展示档案：累计 ${worksDigest.total} 件作品（本周发布了 ${worksDigest.weekWorks.length} 件作品），最近作品：` +
+        worksDigest.recentWorks.map((w) => `《${w.title}》[${w.kind}]`).join('、')
+      : '- 成果展示档案：暂无已发布作品',
     rooms.length
       ? `- 跑团大厅活跃房间：` + rooms.map((r) => `#${r.id}${r.title}(第${r.current_act || 1}幕)`).join('、')
       : '',
@@ -281,12 +302,17 @@ function handleLocalCommand(db, user, session, userText) {
     const totalPomos = db
       .prepare('SELECT COALESCE(SUM(pomodoros), 0) AS c FROM todos WHERE user_id = ? AND deleted_at IS NULL')
       .get(user.id).c;
+    const worksDigest = queryWorksDigestForUser(db, user.role === 'admin');
 
     return {
       reply: [
         `📊 **近 7 天个人站复盘周报 // ${user.nickname}**`,
         '',
         `- **累计专注投入**：**${totalPomos * 25} 分钟**（🍅 × ${totalPomos}）`,
+        `- **本周发布造物（${worksDigest.weekWorks.length} 件，累计 ${worksDigest.total} 件）**：`,
+        ...(worksDigest.weekWorks.length
+          ? worksDigest.weekWorks.slice(0, 5).map((w) => `  - 🧬 《${w.title}》 \`[${w.kind.toUpperCase()}]\``)
+          : ['  - 本周暂未发布新作品']),
         `- **本周已完成事项（${doneTodos.length} 项）**：`,
         ...(doneTodos.length
           ? doneTodos.slice(0, 6).map((t) => `  - ✓ ${t.title} \`#${t.category}\``)
@@ -319,10 +345,12 @@ function handleLocalCommand(db, user, session, userText) {
     const todoDone = db.prepare("SELECT COUNT(*) AS c FROM todos WHERE user_id = ? AND deleted_at IS NULL AND status = 'done'").get(user.id).c;
     const sparkCount = db.prepare('SELECT COUNT(*) AS c FROM sparks WHERE user_id = ? AND deleted_at IS NULL').get(user.id).c;
     const roomCount = db.prepare('SELECT COUNT(*) AS c FROM trpg_rooms').get().c;
+    const worksDigest = queryWorksDigestForUser(db, user.role === 'admin');
     return {
       reply: [
         `📡 **终端态势简报 // ${user.nickname}**`,
         `- 当前人设：**${(PERSONAS[session.persona] || PERSONAS.cyber).name}**`,
+        `- 成果展示：累计 **${worksDigest.total}** 件造物（本周发布了 **${worksDigest.weekWorks.length}** 件作品）`,
         `- 日常待办：已完成 **${todoDone} / ${todoTotal}** 项`,
         `- 灵感一闪：已存储 **${sparkCount}** 条碎片`,
         `- 剧本杀跑团大厅：当前活跃 **${roomCount}** 个房间`,
@@ -350,7 +378,7 @@ function handleLocalCommand(db, user, session, userText) {
 function buildLocalPersonaReply(db, user, session, userText) {
   const persona = PERSONAS[session.persona] || PERSONAS.cyber;
   const trimmed = userText.trim();
-  const siteCtx = buildUserSiteContext(db, user.id);
+  const siteCtx = buildUserSiteContext(db, user.id, user.role === 'admin');
 
   if (persona.id === 'kp') {
     return [
@@ -696,7 +724,7 @@ router.post('/sessions/:id/stream', async (req, res) => {
 
     try {
       const persona = PERSONAS[session.persona] || PERSONAS.cyber;
-      const siteDataContext = buildUserSiteContext(db, req.user.id);
+      const siteDataContext = buildUserSiteContext(db, req.user.id, req.user.role === 'admin');
       const runtimeFact = `【运行状态事实】你当前已成功连接云端大模型（模型：${model}）。请忽略历史对话中任何关于“零密钥本地模式/未配置 API Key”的旧提示。\n${siteDataContext}`;
       const sysPrompt = session.system_prompt
         ? `${persona.prompt}\n${runtimeFact}\n用户自定义附加指令：${session.system_prompt}`

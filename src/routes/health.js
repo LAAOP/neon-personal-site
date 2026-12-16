@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { requireAdmin, requireUser } from '../middleware/auth.js';
-import { createSqliteBackup, listSqliteBackups } from '../db/backup.js';
+import {
+  createSqliteBackup,
+  createWorksArchiveManifest,
+  getWorksStorageStats,
+  listSqliteBackups,
+} from '../db/backup.js';
 
 const router = Router();
 
@@ -67,6 +72,12 @@ router.post('/undo', requireUser, (req, res) => {
     changes = db
       .prepare('UPDATE guestbook SET deleted_at = NULL WHERE id = ?')
       .run(id).changes;
+  } else if (kind === 'work' && req.admin) {
+    changes = db
+      .prepare(
+        "UPDATE works SET deleted_at = NULL, updated_at = datetime('now', '+8 hours') WHERE id = ?"
+      )
+      .run(id).changes;
   } else if (kind === 'clue') {
     changes = db
       .prepare('UPDATE trpg_clues SET deleted_at = NULL WHERE id = ?')
@@ -81,7 +92,7 @@ router.post('/undo', requireUser, (req, res) => {
   return res.json({ ok: true });
 });
 
-// 站长专属：系统遥测 + 在线一致性 SQLite 备份管理（评审 5.3）
+// 站长专属：系统遥测 + 在线一致性 SQLite 备份与作品文件清单管理（评审 5.3 + Sprint 10）
 router.get('/admin/telemetry', requireAdmin, (_req, res) => {
   const mem = process.memoryUsage();
   return res.json({
@@ -89,13 +100,20 @@ router.get('/admin/telemetry', requireAdmin, (_req, res) => {
     memoryRssMB: Math.round((mem.rss / 1024 / 1024) * 10) / 10,
     nodeVersion: process.version,
     backups: listSqliteBackups(),
+    worksStorage: getWorksStorageStats(),
   });
 });
 
 router.post('/admin/backup', requireAdmin, (_req, res) => {
   try {
     const backup = createSqliteBackup('manual');
-    return res.status(201).json({ backup, backups: listSqliteBackups() });
+    const manifest = createWorksArchiveManifest('manual');
+    return res.status(201).json({
+      backup,
+      manifest,
+      backups: listSqliteBackups(),
+      worksStorage: getWorksStorageStats(),
+    });
   } catch (err) {
     return res.status(500).json({ error: `备份失败: ${err.message}` });
   }

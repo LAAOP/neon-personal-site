@@ -31,6 +31,7 @@
       <nav class="main-nav" aria-label="主导航">
         <button class="nav-tab" id="navTabToday" data-nav="today" type="button" style="display:none;">今日驾驶舱</button>
         <button class="nav-tab active" data-nav="home" type="button">个人主页</button>
+        <button class="nav-tab" data-nav="works" type="button">成果展示</button>
         <button class="nav-tab" data-nav="todos" type="button">日常待办 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
         <button class="nav-tab" data-nav="sparks" type="button">灵感一闪 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
         <button class="nav-tab" data-nav="chat" type="button">聊天助手 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
@@ -38,6 +39,14 @@
       </nav>
 
       <div class="header-actions">
+        <!-- 顶栏 HUD 迷你音频播放器（从作品检视舱挂入后跨页不断音） -->
+        <div class="works-hud-mini" id="worksHudMini" style="display:none;" role="region" aria-label="作品音频迷你播放器">
+          <span class="works-hud-mini-dot" aria-hidden="true"></span>
+          <button class="works-hud-mini-title" id="worksHudMiniTitle" type="button" title="点击回到检视舱"></button>
+          <button class="works-hud-mini-btn" id="worksHudMiniToggle" type="button" aria-label="暂停或继续播放">⏸</button>
+          <button class="works-hud-mini-btn" id="worksHudMiniClose" type="button" aria-label="关闭迷你播放器" title="停止并关闭">×</button>
+        </div>
+
         <!-- 动态霓虹迷你频谱柱 + 环境音景下拉 -->
         <div class="dropdown-wrap">
           <button class="hud-spectrum-capsule" id="hudCapsuleBtn" type="button" title="音频可视化频谱 · 点击展开环境音景与背景控制">
@@ -127,6 +136,10 @@
           <span class="kpi-label">已沉淀灵感</span>
           <strong class="kpi-val" id="todayKpiSparks">0</strong>
         </div>
+        <div class="cyber-card kpi-card" data-nav="works" role="button" tabindex="0">
+          <span class="kpi-label">本周造物</span>
+          <strong class="kpi-val" id="todayKpiWorksWeek">0 件</strong>
+        </div>
       </div>
 
       <div class="cockpit-main-grid">
@@ -181,6 +194,9 @@
         <aside id="characterHudMount" class="neural-hud-col"></aside>
         <div id="bentoCommandMount" class="neural-bento-col"></div>
       </div>
+
+      <!-- 方案 A：最新造物横向胶片带（最近 6 件公开作品，无作品时整块自动隐藏） -->
+      <div id="homeWorksFilmstripMount" class="home-works-filmstrip-wrap" style="display:none;"></div>
 
       <!-- 底部核心：沉浸式黑客交互终端 -->
       <div id="cyberTerminalMount" class="neural-terminal-wrap"></div>
@@ -328,6 +344,116 @@
 
           <div class="guestbook-list" id="guestbookList"></div>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 1.5 成果展示 // WORKS ARCHIVE ==================== -->
+  <section class="view-section" id="view-works">
+    <div class="container page-pad works-shell">
+      <div class="section-head works-head">
+        <div>
+          <span class="section-kicker">WORKS ARCHIVE // 神经造物档案</span>
+          <h2>成果展示</h2>
+        </div>
+        <div class="section-tools works-head-tools">
+          <div class="works-head-stats" id="worksHeadStats">正在同步档案节点…</div>
+          <button
+            class="btn btn-primary btn-sm"
+            id="worksOpenPublishBtn"
+            type="button"
+            style="display:none;"
+          >
+            + 发布造物
+          </button>
+        </div>
+      </div>
+
+      <!-- 分类频道条（下划线 + 分类强调色细边，无实心填充） -->
+      <div class="works-channels" id="worksChannelBar" role="tablist" aria-label="造物分类频道">
+        <button class="works-channel-btn active" data-works-kind="" data-kind="all" role="tab" aria-selected="true" type="button">
+          <span>全部</span>
+          <span class="works-ch-count" id="worksCntAll">0</span>
+        </button>
+        <button class="works-channel-btn" data-works-kind="image" data-kind="image" role="tab" aria-selected="false" type="button">
+          <span>图像</span>
+          <span class="works-ch-count" id="worksCntImage">0</span>
+        </button>
+        <button class="works-channel-btn" data-works-kind="video" data-kind="video" role="tab" aria-selected="false" type="button">
+          <span>视频</span>
+          <span class="works-ch-count" id="worksCntVideo">0</span>
+        </button>
+        <button class="works-channel-btn" data-works-kind="model" data-kind="model" role="tab" aria-selected="false" type="button">
+          <span>3D 模型</span>
+          <span class="works-ch-count" id="worksCntModel">0</span>
+        </button>
+        <button class="works-channel-btn" data-works-kind="audio" data-kind="audio" role="tab" aria-selected="false" type="button">
+          <span>音频</span>
+          <span class="works-ch-count" id="worksCntAudio">0</span>
+        </button>
+        <button class="works-channel-btn" data-works-kind="script" data-kind="script" role="tab" aria-selected="false" type="button">
+          <span>剧本</span>
+          <span class="works-ch-count" id="worksCntScript">0</span>
+        </button>
+      </div>
+
+      <!-- 二级工具条：搜索框（支持 #标签） + 热门标签芯片 + 排序 -->
+      <div class="works-toolbar">
+        <div class="works-search-wrap">
+          <input
+            id="worksSearchInput"
+            type="search"
+            maxlength="80"
+            placeholder="🔍 检索造物标题、工具或输入 #标签 过滤…"
+            aria-label="检索成果作品"
+          />
+        </div>
+
+        <div class="works-tags-strip" id="worksTagBar" aria-label="热门标签筛选"></div>
+
+        <div class="segmented-ctrl works-sort-ctrl" id="worksSortCtrl" role="group" aria-label="排序方式">
+          <button class="seg-btn active" data-works-sort="latest" type="button">最新</button>
+          <button class="seg-btn" data-works-sort="featured" type="button">精选</button>
+          <button class="seg-btn" data-works-sort="popular" type="button">最多喜欢</button>
+        </div>
+      </div>
+
+      <!-- 作品网格（精选 2×2 大卡 + 密集流卡片 + 骨架屏 + 空状态） -->
+      <div class="works-grid" id="worksGrid" aria-live="polite"></div>
+
+      <!-- 无限滚动哨兵 & 归档尾标 -->
+      <div class="works-footer-sentinel" id="worksScrollSentinel">
+        <span class="works-end-marker" id="worksEndMarker" style="display:none;">// END OF ARCHIVE //</span>
+      </div>
+    </div>
+
+    <!-- 站长「发布造物 / 编辑作品」右侧滑出宽抽屉（桌面 560px，移动端全屏） -->
+    <div class="works-drawer-backdrop" id="worksPublishDrawer" role="dialog" aria-modal="true" aria-label="发布或编辑造物">
+      <div class="works-drawer-panel">
+        <header class="works-drawer-head">
+          <div>
+            <div class="works-drawer-kicker">ADMIN FORGE // 造物录入终端</div>
+            <h3 id="worksPublishHeading">发布造物 // NEW ARCHIVE ENTRY</h3>
+          </div>
+          <button class="modal-close-x" id="worksPublishCloseBtn" type="button" aria-label="关闭抽屉">×</button>
+        </header>
+
+        <nav class="works-step-bar" id="worksPublishSteps" aria-label="发布步骤">
+          <button class="works-step-pill active" data-pub-step="1" type="button">
+            <span>01</span> 选择类型
+          </button>
+          <span class="works-step-arrow" aria-hidden="true">→</span>
+          <button class="works-step-pill" data-pub-step="2" type="button">
+            <span>02</span> 上传与解析
+          </button>
+          <span class="works-step-arrow" aria-hidden="true">→</span>
+          <button class="works-step-pill" data-pub-step="3" type="button">
+            <span>03</span> 档案信息
+          </button>
+        </nav>
+
+        <div class="works-drawer-body" id="worksPublishBody"></div>
+        <footer class="works-drawer-foot" id="worksPublishFoot"></footer>
       </div>
     </div>
   </section>
@@ -761,6 +887,7 @@
             <div class="cyber-dropdown" id="roomMoreDropdown">
               <button class="dropdown-item" id="copyRoomInviteBtn" type="button">🔗 复制免注册邀请链接</button>
               <button class="dropdown-item" id="exportReportBtn" type="button">⬇ 导出完整复盘战报 (.md)</button>
+              <button class="dropdown-item" id="archiveReportToWorkBtn" type="button" style="display:none;">📜 归档为剧本作品</button>
               <button class="dropdown-item" id="saveReportToSparkBtn" type="button">⚡ 将战局摘要存入灵感</button>
               <hr class="dropdown-sep" />
               <button class="dropdown-item danger" id="deleteRoomMenuBtn" type="button" style="display:none;">🗑 永久关闭并删除房间…</button>
@@ -894,6 +1021,9 @@
     <button class="mobile-tab-btn active" id="mobTabHome" data-nav="home" type="button">
       <span class="mob-ico">🏠</span><span>主页</span>
     </button>
+    <button class="mobile-tab-btn" data-nav="works" type="button">
+      <span class="mob-ico">🧬</span><span>成果</span>
+    </button>
     <button class="mobile-tab-btn" data-nav="todos" type="button">
       <span class="mob-ico">📋</span><span>待办</span>
     </button>
@@ -907,6 +1037,53 @@
       <span class="mob-ico">🎲</span><span>跑团</span>
     </button>
   </nav>
+
+  <!-- ==================== 成果展示全屏检视舱 // INSPECTION BAY ==================== -->
+  <div class="modal-backdrop works-inspect-backdrop" id="worksInspectModal" role="dialog" aria-modal="true" aria-label="作品检视舱">
+    <div class="works-inspect-shell" id="worksInspectShell" data-kind="image">
+      <header class="works-inspect-topbar">
+        <div class="works-inspect-topbar-left">
+          <button class="btn btn-sm btn-ghost" id="worksInspectCloseBtn" type="button" aria-label="关闭检视舱 (Esc)">
+            ← 返回档案 (Esc)
+          </button>
+          <div class="works-inspect-stepper">
+            <button class="works-hud-chip" id="worksInspectPrevBtn" type="button" title="上一件作品 (←)">◀</button>
+            <span class="works-inspect-pos" id="worksInspectPosCounter">1 / 1</span>
+            <button class="works-hud-chip" id="worksInspectNextBtn" type="button" title="下一件作品 (→)">▶</button>
+          </div>
+        </div>
+
+        <div class="works-inspect-topbar-right">
+          <button class="works-hud-chip" id="worksInspectTogglePanelBtn" type="button" aria-pressed="true" title="折叠或展开右侧档案面板 (I)">
+            ◨ 折叠档案 (I)
+          </button>
+          <button class="works-hud-chip" id="worksInspectFsBtn" type="button" title="全屏检视 (F)">
+            ⛶ 全屏 (F)
+          </button>
+        </div>
+      </header>
+
+      <div class="works-inspect-main">
+        <section class="works-inspect-stage" id="worksInspectStage" aria-label="媒体检视舞台">
+          <div class="works-stage-crosshair works-stage-crosshair-tl" aria-hidden="true"></div>
+          <div class="works-stage-crosshair works-stage-crosshair-tr" aria-hidden="true"></div>
+          <div class="works-stage-crosshair works-stage-crosshair-bl" aria-hidden="true"></div>
+          <div class="works-stage-crosshair works-stage-crosshair-br" aria-hidden="true"></div>
+
+          <div class="works-inspect-stage-mount" id="worksInspectStageMount"></div>
+          <div class="works-stage-corner-code" id="worksInspectCornerCode">INSPECTING // ARCHIVE</div>
+        </section>
+
+        <aside class="works-inspect-panel" id="worksInspectPanel" aria-label="生成档案面板">
+          <button class="works-inspect-drawer-handle" id="worksInspectDrawerHandle" type="button" aria-label="展开或收起生成档案抽屉">
+            <span class="works-drawer-bar" aria-hidden="true"></span>
+            <span>GEN LOG // 生成档案</span>
+          </button>
+          <div class="works-inspect-panel-body" id="worksInspectPanelBody"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== 全局 Ctrl+K 命令面板 ==================== -->
   <div class="modal-backdrop" id="cmdkModal" role="dialog" aria-modal="true" aria-label="全局命令面板">
@@ -1040,6 +1217,7 @@
           <h3>⚙ 站长控制台</h3>
           <div class="segmented-ctrl">
             <button class="seg-btn active" data-admin-tab="slides" type="button">🖼 精选轮播</button>
+            <button class="seg-btn" data-admin-tab="works" type="button">🧬 成果展示</button>
             <button class="seg-btn" data-admin-tab="site" type="button">🪪 主页名片</button>
             <button class="seg-btn" data-admin-tab="llm" type="button">🤖 云端大模型</button>
             <button class="seg-btn" data-admin-tab="backup" type="button">🛡 运维与备份</button>
@@ -1183,6 +1361,10 @@
               <button class="btn btn-primary btn-sm" id="createBackupNowBtn" type="button">🛡 立即创建一致性快照</button>
             </div>
             <p class="gb-time" style="margin:10px 0;">系统已开启每 24 小时自动热备份并保留最近 7 份快照，所有备份均安全存放于服务端非公开数据目录。</p>
+            <div class="cockpit-todo-row" style="margin-bottom:10px;">
+              <span style="font-family:var(--font-mono);font-size:0.82rem;">🧬 作品媒体库 (data/works/)</span>
+              <span class="gb-time" id="admWorksStorageInfo">正在统计作品文件总量…</span>
+            </div>
             <div id="admBackupsList" class="cockpit-list"></div>
           </div>
         </div>

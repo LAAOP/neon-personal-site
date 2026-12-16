@@ -19,9 +19,11 @@ import { initTodos, loadTodos } from './modules/todos.js';
 import { initSparks, loadSparks } from './modules/sparks.js';
 import { initChat, loadChat, queueChatSummonPrompt } from './modules/chat.js';
 import { enterRoomById, initTrpg, loadTrpgLobby } from './modules/trpg.js';
+import { initWorks, loadWorks, openWorksPublishDrawer } from './modules/works.js';
 
 let currentUser = null;
 let currentView = 'home';
+let pendingWorkDeepLinkId = null;
 let currentProfile = null;
 let selectedMood = '👋 路过';
 let selectedAccColor = '#00f0ff';
@@ -363,12 +365,29 @@ async function performLogout() {
   showToast('已安全退出登录', 'ok');
 }
 
+function parseHashRoute(rawHash) {
+  const cleaned = String(rawHash || '').replace(/^#/, '');
+  if (!cleaned) return { view: '', workId: null, keepHash: false };
+  const worksDetailMatch = /^works\/(\d+)(?:$|[/?])/.exec(cleaned);
+  if (worksDetailMatch) {
+    return { view: 'works', workId: Number(worksDetailMatch[1]), keepHash: true };
+  }
+  if (cleaned.startsWith('works?')) {
+    return { view: 'works', workId: null, keepHash: true };
+  }
+  return { view: cleaned.split(/[/?]/)[0], workId: null, keepHash: false };
+}
+
 async function refreshCurrentView() {
   if (currentView === 'today') {
     if (!currentUser) return switchView('home');
     await loadTodayCockpit(currentUser);
   } else if (currentView === 'home') {
     await Promise.all([loadProfileAndStats(false), loadGuestbook()]);
+  } else if (currentView === 'works') {
+    const deepId = pendingWorkDeepLinkId;
+    pendingWorkDeepLinkId = null;
+    await loadWorks(currentUser, { deepLinkId: deepId });
   } else if (currentView === 'todos') {
     await loadTodos(currentUser);
   } else if (currentView === 'chat') {
@@ -380,11 +399,15 @@ async function refreshCurrentView() {
   }
 }
 
-export function switchView(view) {
-  const valid = ['today', 'home', 'todos', 'chat', 'sparks', 'trpg'];
+export function switchView(view, options = {}) {
+  const valid = ['today', 'home', 'works', 'todos', 'chat', 'sparks', 'trpg'];
   let target = valid.includes(view) ? view : currentUser ? 'today' : 'home';
   if (target === 'today' && !currentUser) target = 'home';
   currentView = target;
+
+  if (options.workId) {
+    pendingWorkDeepLinkId = Number(options.workId);
+  }
 
   notifyRouteForFx(currentView);
   $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === `view-${currentView}`));
@@ -392,14 +415,20 @@ export function switchView(view) {
     btn.classList.toggle('active', btn.dataset.nav === currentView)
   );
 
-  if (window.location.hash !== `#${currentView}`) {
-    history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${currentView}`);
+  if (!options.keepHash) {
+    const targetHash =
+      currentView === 'works' && pendingWorkDeepLinkId
+        ? `#works/${pendingWorkDeepLinkId}`
+        : `#${currentView}`;
+    if (window.location.hash !== targetHash) {
+      history.replaceState(null, '', `${window.location.pathname}${window.location.search}${targetHash}`);
+    }
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
   refreshCurrentView().catch((err) => console.error(err));
 }
 
-function jumpToTrpgRoom(roomId) {
+export function jumpToTrpgRoom(roomId) {
   currentView = 'trpg';
   notifyRouteForFx('trpg');
   $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === 'view-trpg'));
@@ -413,6 +442,12 @@ function jumpToTrpgRoom(roomId) {
 
 /* ==================== 5. 站长控制台 & 在线备份 & 测试连接 ==================== */
 async function openAdminWithTab(tab) {
+  if (tab === 'works') {
+    closeModal('adminModal');
+    switchView('works');
+    openWorksPublishDrawer();
+    return;
+  }
   openModal('adminModal');
   $$('[data-admin-tab]').forEach((b) => b.classList.toggle('active', b.dataset.adminTab === tab));
   ['slides', 'site', 'llm', 'backup'].forEach((t) => {
@@ -433,6 +468,16 @@ async function openAdminWithTab(tab) {
 async function loadAdminTelemetry() {
   const data = await api('/api/admin/telemetry');
   $('#admTelemetryInfo').textContent = `运行时间：${Math.floor(data.uptimeSec / 60)} 分钟 · 常驻内存：${data.memoryRssMB} MB · Node ${data.nodeVersion}`;
+  const worksEl = $('#admWorksStorageInfo');
+  if (worksEl) {
+    const ws = data.worksStorage || {};
+    const bytes = Number(ws.totalBytes || 0);
+    const gb = (bytes / (1024 * 1024 * 1024)).toFixed(2);
+    const mb = (bytes / (1024 * 1024)).toFixed(1);
+    const sizeLabel = bytes >= 1024 * 1024 * 1024 ? `${gb} GB` : `${mb} MB (${gb} GB)`;
+    const manifestTime = ws.latestManifest?.createdAt || '尚未生成';
+    worksEl.textContent = `作品文件总量 ${sizeLabel} / 文件数 ${ws.totalFiles || 0} · 最近清单 ${manifestTime}`;
+  }
   const listEl = $('#admBackupsList');
   if (!data.backups?.length) {
     listEl.innerHTML = '<div class="empty-hint">暂无快照记录</div>';
@@ -969,10 +1014,17 @@ function bindGlobalEvents() {
 
 /* ==================== 7. 启动入口 ==================== */
 async function bootstrap() {
+  const openWorkById = (workId) => switchView('works', { workId });
+  const openPublishWithDraft = (draftOptions) => {
+    switchView('works');
+    openWorksPublishDrawer(draftOptions);
+  };
+
   initCyberParticles();
   initNeuralHomepage({
     getUser,
     onNavigate: (view) => switchView(view),
+    onOpenWork: openWorkById,
     onSummonChat: (promptText) => {
       queueChatSummonPrompt(promptText);
       const url = new URL(window.location.href);
@@ -986,17 +1038,30 @@ async function bootstrap() {
   bindGlobalEvents();
 
   initTodayCockpit(getUser, switchView, jumpToTrpgRoom);
-  initCommandPalette(getUser, switchView, jumpToTrpgRoom, openAuthLoginModal);
+  initCommandPalette(getUser, switchView, jumpToTrpgRoom, openAuthLoginModal, openWorkById);
+  initWorks(getUser, { switchView, openAuthLoginModal, jumpToTrpgRoom });
   initTodos(getUser, () => switchView('sparks'));
-  initSparks(getUser, () => switchView('todos'));
-  initChat(getUser, (roomId) => {
-    if (roomId) jumpToTrpgRoom(roomId);
-    else switchView('trpg');
+  initSparks(getUser, () => switchView('todos'), {
+    onDevelopWork: openPublishWithDraft,
+    onOpenWork: openWorkById,
   });
-  initTrpg(getUser, openAuthLoginModal, (guestUser) => {
-    currentUser = guestUser;
-    syncAuthUI();
-  });
+  initChat(
+    getUser,
+    (roomId) => {
+      if (roomId) jumpToTrpgRoom(roomId);
+      else switchView('trpg');
+    },
+    openPublishWithDraft
+  );
+  initTrpg(
+    getUser,
+    openAuthLoginModal,
+    (guestUser) => {
+      currentUser = guestUser;
+      syncAuthUI();
+    },
+    openPublishWithDraft
+  );
 
   const me = await api('/api/auth/me');
   currentUser = me.authenticated ? me.user : null;
@@ -1012,9 +1077,19 @@ async function bootstrap() {
     return;
   }
 
-  const hashView = window.location.hash.replace('#', '');
-  if (hashView) {
-    switchView(hashView);
+  window.addEventListener('hashchange', () => {
+    const parsed = parseHashRoute(window.location.hash);
+    if (!parsed.view) return;
+    if (parsed.view === 'works' && parsed.workId) {
+      switchView('works', { workId: parsed.workId, keepHash: true });
+    } else if (parsed.view !== currentView || parsed.keepHash) {
+      switchView(parsed.view, { keepHash: parsed.keepHash });
+    }
+  });
+
+  const parsedInit = parseHashRoute(window.location.hash);
+  if (parsedInit.view) {
+    switchView(parsedInit.view, { workId: parsedInit.workId, keepHash: parsedInit.keepHash });
   } else {
     // 默认落地展示重构升级后的【个人主页 · 赛博神经中控台】
     switchView('home');

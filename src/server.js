@@ -15,9 +15,11 @@ import chatRoutes from './routes/chat.js';
 import trpgRoutes from './routes/trpg.js';
 import guestbookRoutes from './routes/guestbook.js';
 import healthRoutes from './routes/health.js';
+import worksRoutes, { scheduleWorksCleanup, worksMediaRouter, worksOgRouter } from './routes/works.js';
 
 initDatabase();
 scheduleDailyBackup();
+scheduleWorksCleanup();
 
 const app = express();
 app.disable('x-powered-by');
@@ -34,7 +36,7 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
   );
   next();
 });
@@ -61,6 +63,16 @@ app.use('/api/sparks', sparksRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/trpg', trpgRoutes);
 app.use('/api/guestbook', guestbookRoutes);
+app.use('/api/works', worksRoutes);
+
+// 作品分享 OG 元数据短链（meta refresh 跳转至 /#works/:id，零内联脚本）
+app.use('/w', worksOgRouter);
+
+// 带权限校验与 Range 支持的作品媒体输出
+app.use('/media/works', worksMediaRouter);
+app.use('/media', (_req, res) => {
+  res.status(404).end();
+});
 
 // 静态前端资源
 const publicDir = path.join(ROOT_DIR, 'public');

@@ -8,6 +8,8 @@ let cachedMessages = [];
 let streamAbortCtrl = null;
 let initialized = false;
 let externalSendHandler = null;
+let getUserRef = () => null;
+let onArchiveToWorkFn = null;
 
 const PENDING_CHAT_KEY = 'neon_pending_chat_prompt';
 
@@ -192,6 +194,12 @@ function renderMessages(messages, extraRoomId = null) {
           ? `<span class="badge ${isFallback ? 'badge-danger' : m.engine_label.startsWith('CLOUD') ? 'badge-success' : ''}" style="margin-left:6px;">${escapeHtml(m.engine_label)}</span>`
           : '';
 
+      const isAdmin = getUserRef?.()?.role === 'admin';
+      const toScriptWorkBtn =
+        m.role === 'assistant' && isAdmin
+          ? `<button class="icon-act-btn" data-msg-to-work="${idx}" type="button" title="将此回复存为剧本作品">📜 存为剧本作品</button>`
+          : '';
+
       const actionBtns =
         m.role === 'user'
           ? `<button class="icon-act-btn" data-edit-resend="${idx}" type="button" title="编辑并重新发送">✎ 编辑重发</button>
@@ -199,6 +207,7 @@ function renderMessages(messages, extraRoomId = null) {
           : `<button class="icon-act-btn" data-copy-msg="${idx}" type="button" title="复制回复">📋 复制</button>
              ${isLastAssistant ? `<button class="icon-act-btn" data-regen-msg="${idx}" type="button" title="重新生成">🔄 重生</button>` : ''}
              <button class="icon-act-btn" data-msg-to-spark="${m.id}" type="button" title="存入灵感一闪">➜ 存灵感</button>
+             ${toScriptWorkBtn}
              ${roomJump}`;
 
       return `
@@ -283,7 +292,9 @@ export async function loadChat(user) {
   }
 }
 
-export function initChat(getUser, onJumpTrpg) {
+export function initChat(getUser, onJumpTrpg, onArchiveToWork = null) {
+  getUserRef = getUser;
+  onArchiveToWorkFn = onArchiveToWork;
   if (initialized) return;
   initialized = true;
 
@@ -574,6 +585,28 @@ export function initChat(getUser, onJumpTrpg) {
       const lastUser = [...cachedMessages].reverse().find((m) => m.role === 'user');
       if (lastUser) {
         sendMessage(lastUser.content, true);
+      }
+      return;
+    }
+
+    const toWorkBtn = e.target.closest('[data-msg-to-work]');
+    if (toWorkBtn) {
+      if (getUser()?.role !== 'admin') return;
+      const msg = cachedMessages[Number(toWorkBtn.dataset.msgToWork)];
+      if (msg && onArchiveToWorkFn) {
+        const modelName =
+          currentEngine?.mode === 'cloud' && currentEngine.model
+            ? currentEngine.model
+            : String(msg.engine_label || '').replace(/^CLOUD\s*·\s*/i, '').trim() || 'NEURAL LINK';
+        const firstHeading = /^\s*#+\s+(.+)$/m.exec(msg.content || '');
+        const fallbackTitle = (firstHeading ? firstHeading[1] : String(msg.content || '').replace(/\s+/g, ' ').trim()).slice(0, 36);
+        onArchiveToWorkFn({
+          kind: 'script',
+          title: fallbackTitle || 'AI 对话剧本草稿',
+          body_md: msg.content,
+          ai_tool: modelName,
+          step: 3,
+        });
       }
       return;
     }

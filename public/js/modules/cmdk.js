@@ -4,7 +4,15 @@ let cmdItems = [];
 let activeIdx = 0;
 let initialized = false;
 
-export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptLogin) {
+const WORK_KIND_TAG = {
+  image: 'IMG',
+  video: 'VID',
+  model: '3D',
+  audio: 'AUD',
+  script: 'DOC',
+};
+
+export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptLogin, onOpenWork = null) {
   if (initialized) return;
   initialized = true;
 
@@ -16,6 +24,7 @@ export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptL
     const base = [
       ...(user ? [{ icon: '🧭', title: '前往：今日驾驶舱', sub: '一屏查看今日待办、灵感与活跃战局', run: () => onSwitchView('today') }] : []),
       { icon: '🏠', title: '前往：个人主页 / 精选画廊', sub: '公开名片、轮播大图与访客留言板', run: () => onSwitchView('home') },
+      { icon: '🧬', title: '前往：成果展示 // WORKS ARCHIVE', sub: 'AI 图像、视频、3D 模型、音频与剧本造物档案', run: () => onSwitchView('works') },
       { icon: '📋', title: '前往：日常待办工作台', sub: '智能清单、看板拖拽、子任务与番茄钟', run: () => onSwitchView('todos') },
       { icon: '⚡', title: '前往：灵感一闪微笔记', sub: '标签树、12 周热力图与 Markdown 捕捉', run: () => onSwitchView('sparks') },
       { icon: '🤖', title: '前往：AI 聊天助手', sub: '读取站内数据的云端大模型与多人设', run: () => onSwitchView('chat') },
@@ -26,7 +35,7 @@ export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptL
 
   const renderList = () => {
     if (!cmdItems.length) {
-      listEl.innerHTML = '<div class="empty-hint">未找到匹配项。可直接输入 `/todo 任务`、`/spark 想法` 或 `/newroom 剧本名` 回车执行。</div>';
+      listEl.innerHTML = '<div class="empty-hint">未找到匹配项。可直接输入 `/works 关键词`、`/todo 任务`、`/spark 想法` 或 `/newroom 剧本名` 回车执行。</div>';
       return;
     }
     activeIdx = Math.min(Math.max(activeIdx, 0), cmdItems.length - 1);
@@ -36,7 +45,7 @@ export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptL
         <button type="button" class="cmdk-item ${i === activeIdx ? 'active' : ''}" data-cmdk-idx="${i}">
           <span class="cmdk-icon">${it.icon}</span>
           <span class="cmdk-main">
-            <strong>${escapeHtml(it.title)}</strong>
+            <strong>${it.kindTag ? `<span class="works-cmdk-badge" data-kind="${escapeHtml(it.kindKey || '')}">${escapeHtml(it.kindTag)}</span> ` : ''}${escapeHtml(it.title)}</strong>
             <small>${escapeHtml(it.sub || '')}</small>
           </span>
         </button>
@@ -48,6 +57,41 @@ export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptL
   const updateCandidates = async () => {
     const q = input.value.trim();
     const user = getUser();
+
+    if (q.startsWith('/works')) {
+      const kw = q.slice(6).trim();
+      const items = [
+        {
+          icon: '🧬',
+          title: kw ? `检索成果档案：「${kw}」` : '打开成果展示 // WORKS ARCHIVE',
+          sub: kw ? '跳转到成果展示并按关键词过滤' : '查看全部 AI 造物与作品档案',
+          run: () => {
+            const hash = kw ? `#works?q=${encodeURIComponent(kw)}` : '#works';
+            history.replaceState(null, '', `${window.location.pathname}${window.location.search}${hash}`);
+            onSwitchView('works', { keepHash: true });
+          },
+        },
+      ];
+      try {
+        const res = await api(`/api/works?limit=6${kw ? `&q=${encodeURIComponent(kw)}` : ''}`);
+        for (const w of res.works || []) {
+          items.push({
+            icon: '🧬',
+            kindKey: w.kind,
+            kindTag: WORK_KIND_TAG[w.kind] || 'WORK',
+            title: w.title,
+            sub: `${w.ai_tool || w.kind}${(w.tags || []).length ? ` · ${(w.tags || []).slice(0, 3).map((t) => `#${t}`).join(' ')}` : ''}`,
+            run: () => (onOpenWork ? onOpenWork(w.id) : onSwitchView('works', { workId: w.id })),
+          });
+        }
+      } catch {
+        // ignore transient search errors
+      }
+      cmdItems = items;
+      activeIdx = 0;
+      renderList();
+      return;
+    }
 
     if (q.startsWith('/todo ')) {
       const parsed = parseQuickTodoInput(q.slice(6));
@@ -120,7 +164,20 @@ export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptL
 
     if (q.length >= 1) {
       try {
-        const { rooms } = await api('/api/trpg/rooms');
+        const [{ rooms }, worksRes] = await Promise.all([
+          api('/api/trpg/rooms'),
+          api(`/api/works?q=${encodeURIComponent(q)}&limit=6`).catch(() => ({ works: [] })),
+        ]);
+        for (const w of worksRes.works || []) {
+          pool.push({
+            icon: '🧬',
+            kindKey: w.kind,
+            kindTag: WORK_KIND_TAG[w.kind] || 'WORK',
+            title: w.title,
+            sub: `${w.ai_tool || '成果档案'}${(w.tags || []).length ? ` · ${(w.tags || []).slice(0, 3).map((t) => `#${t}`).join(' ')}` : ''}`,
+            run: () => (onOpenWork ? onOpenWork(w.id) : onSwitchView('works', { workId: w.id })),
+          });
+        }
         for (const r of (rooms || []).slice(0, 6)) {
           pool.push({
             icon: '🎭',

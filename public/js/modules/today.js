@@ -16,11 +16,12 @@ export async function loadTodayCockpit(user) {
           : '晚上好';
   $('#todayGreeting').textContent = `${period}，${user.nickname}`;
 
-  const [todoData, sparkData, randomData, trpgData] = await Promise.all([
+  const [todoData, sparkData, randomData, trpgData, worksData] = await Promise.all([
     api('/api/todos?list=today'),
     api('/api/sparks'),
     api('/api/sparks/random'),
     api('/api/trpg/rooms'),
+    api('/api/works?limit=1').catch(() => ({ facets: { weekCount: 0 } })),
   ]);
 
   const sum = todoData.summary || {};
@@ -28,6 +29,10 @@ export async function loadTodayCockpit(user) {
   $('#todayKpiOverdue').textContent = sum.overdueCount ?? 0;
   $('#todayKpiFocus').textContent = `${sum.focusMinutes ?? 0}m`;
   $('#todayKpiSparks').textContent = sparkData.stats?.total ?? 0;
+  const worksWeekEl = $('#todayKpiWorksWeek');
+  if (worksWeekEl) {
+    worksWeekEl.textContent = `${worksData?.facets?.weekCount ?? 0} 件`;
+  }
 
   // 1. 今日与逾期焦点待办
   const focusList = $('#todayTodoList');

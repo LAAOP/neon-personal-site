@@ -8,6 +8,7 @@ import {
   showUndoToast,
   timeTagHtml,
 } from '../api.js';
+import { renderSparkMarkdown } from './markdown.js';
 
 let selectedColor = 'cyan';
 let activeTag = '';
@@ -18,6 +19,9 @@ let pendingImageData = '';
 let editingSparkId = null;
 let cachedSparks = [];
 let initialized = false;
+let getUserRef = () => null;
+let onDevelopWorkFn = null;
+let onOpenWorkFn = null;
 
 export const SPARK_COLOR_MEANINGS = {
   cyan: { label: '💡 点子', hex: '#00f0ff' },
@@ -32,49 +36,6 @@ const TODO_STATUS_TEXT = {
   doing: '进行中',
   done: '已完成',
 };
-
-function renderSparkMarkdown(text) {
-  const escaped = escapeHtml(text);
-  const lines = escaped.split(/\r?\n/);
-  const out = [];
-  let inList = false;
-  let inCode = false;
-
-  const inline = (s) =>
-    s
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-      .replace(
-        /(^|[\s])#([\p{L}\p{N}_/-]{1,24})/gu,
-        '$1<span class="inline-hashtag" data-click-hashtag="$2">#$2</span>'
-      );
-
-  for (const line of lines) {
-    if (line.startsWith('```')) {
-      if (inList) { out.push('</ul>'); inList = false; }
-      if (!inCode) { out.push('<pre><code>'); inCode = true; }
-      else { out.push('</code></pre>'); inCode = false; }
-      continue;
-    }
-    if (inCode) {
-      out.push(`${line}\n`);
-      continue;
-    }
-    if (line.startsWith('- ') || line.startsWith('* ')) {
-      if (!inList) { out.push('<ul>'); inList = true; }
-      out.push(`<li>${inline(line.slice(2))}</li>`);
-    } else if (line.trim() === '') {
-      if (inList) { out.push('</ul>'); inList = false; }
-    } else {
-      if (inList) { out.push('</ul>'); inList = false; }
-      out.push(`<p>${inline(line)}</p>`);
-    }
-  }
-  if (inList) out.push('</ul>');
-  if (inCode) out.push('</code></pre>');
-  return out.join('\n');
-}
 
 // 单色相青色 4 档明度单调递增热力图 + 月份刻度（评审 3.3 #08）
 function renderHeatmap(heatmap) {
@@ -189,22 +150,34 @@ function renderSparksStream() {
         .map((t) => `<span class="inline-hashtag" data-click-hashtag="${escapeHtml(t)}">#${escapeHtml(t)}</span>`)
         .join(' ');
 
+      const isAdmin = getUserRef?.()?.role === 'admin';
       const colorMeta = SPARK_COLOR_MEANINGS[s.color] || SPARK_COLOR_MEANINGS.cyan;
       const linkedHtml = s.todo_exists_id
         ? `<button class="badge badge-primary" data-jump-linked-todo="${s.todo_exists_id}" type="button" style="cursor:pointer;" title="点击前往日常待办查看">↗ 已转待办 · ${TODO_STATUS_TEXT[s.linked_todo_status] || '待办'}</button>`
         : `<button class="btn btn-sm btn-ghost" data-spark-to-todo="${s.id}" type="button">→ 待办</button>`;
 
+      const linkedWorkBadge = s.linked_work_id
+        ? `<button class="badge badge-success" data-jump-linked-work="${s.linked_work_id}" type="button" style="cursor:pointer;" title="点击打开作品检视舱：${escapeHtml(s.linked_work_title || '')}">🧬 已孵化为作品</button>`
+        : '';
+
+      const sparkToWorkBtn =
+        isAdmin && !s.linked_work_id
+          ? `<button class="btn btn-sm btn-ghost" data-spark-to-work="${s.id}" type="button" title="以此灵感为源头创建造物">🧬 发展为作品</button>`
+          : '';
+
       return `
         <article class="spark-card-rich c-${escapeHtml(s.color)}" data-dbl-edit="${s.id}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div style="display:flex;gap:8px;align-items:center;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
               ${timeTagHtml(s.created_at)}
               <span class="badge">${colorMeta.label}</span>
               ${s.pinned ? '<span class="badge badge-highlight">📌 置顶</span>' : ''}
+              ${linkedWorkBadge}
             </div>
             <!-- 悬停 / 触屏低噪工具条（评审 3.3 #08：告别 5 个常驻实心按钮） -->
             <div class="spark-hover-tools">
               ${linkedHtml}
+              ${sparkToWorkBtn}
               <button class="icon-act-btn" data-edit-spark="${s.id}" type="button" title="编辑（也可双击正文）">✎</button>
               <button class="icon-act-btn" data-pin-spark="${s.id}" data-pinned="${s.pinned}" type="button" title="${s.pinned ? '取消置顶' : '置顶'}">📌</button>
               <button class="icon-act-btn" data-copy-spark="${s.id}" type="button" title="复制内容">📋</button>
@@ -295,7 +268,10 @@ function setPendingImage(dataUrl) {
   }
 }
 
-export function initSparks(getUser, onTodoCreated) {
+export function initSparks(getUser, onTodoCreated, deps = {}) {
+  getUserRef = getUser;
+  onDevelopWorkFn = deps?.onDevelopWork || null;
+  onOpenWorkFn = deps?.onOpenWork || null;
   if (initialized) return;
   initialized = true;
 
@@ -467,6 +443,31 @@ export function initSparks(getUser, onTodoCreated) {
     if (tagClick) {
       activeTag = tagClick.dataset.clickHashtag;
       await loadSparks(getUser());
+      return;
+    }
+
+    const jumpWorkBtn = e.target.closest('[data-jump-linked-work]');
+    if (jumpWorkBtn && onOpenWorkFn) {
+      onOpenWorkFn(Number(jumpWorkBtn.dataset.jumpLinkedWork));
+      return;
+    }
+
+    const toWorkBtn = e.target.closest('[data-spark-to-work]');
+    if (toWorkBtn) {
+      if (getUser()?.role !== 'admin') return;
+      const spark = cachedSparks.find((s) => String(s.id) === toWorkBtn.dataset.sparkToWork);
+      if (spark && onDevelopWorkFn) {
+        const sparkTags = String(spark.tags || '')
+          .split(/[,，]/)
+          .map((t) => t.trim())
+          .filter(Boolean);
+        onDevelopWorkFn({
+          source_spark_id: spark.id,
+          summary: String(spark.content || '').replace(/\s+/g, ' ').trim().slice(0, 200),
+          tags: sparkTags,
+          step: 1,
+        });
+      }
       return;
     }
 

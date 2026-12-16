@@ -7,21 +7,51 @@
 1. **完整用户系统**
    - 注册、登录、登出、个人资料与霓虹头像色自定义、密码修改
    - 区分站长 (`admin`) 与普通用户 (`user`) 权限，个人数据按账号独立持久化
-2. **个人主页（首屏大画幅精选照片轮换 + 访客留言板）**
-   - 电影级宽屏精选照片轮播（自动播放、暂停、缩略图切换、HUD 进度条）
-   - 站长可在「系统配置 / 管理轮播图」直接上传本地照片或填写图片 URL
-   - 完整保留访客留言板（游客可直接留言，登录用户带专属身份徽章）
-3. **日常待办 (`#todos`)**
+2. **个人主页（神经中控台 + 最新造物胶片带 + 精选影像画廊 + 访客留言板）**
+   - `NETRUNNER` / `OVERDRIVE` 双主题切换、3D 赛博空间背景、角色义体 HUD、四大模块 Bento 实时数据舱与黑客交互终端
+   - 最新公开造物横向胶片带、电影级精选照片轮播与访客留言板
+3. **成果展示 (`#works` / 分享短链 `/w/:id`)**
+   - 展示 AI 生成与原创的 5 类造物：**图像、视频、3D 模型（自托管 Three.js）、音频、剧本文字**
+   - 站长专属三步式发布抽屉（流式进度上传、自动提取 A1111/ComfyUI 参数、视频挑帧、离屏 3D 统计与封面、音频 1000 桶波形、剧本机密封面），详见 [docs/WORKS_GUIDE.md](docs/WORKS_GUIDE.md)
+4. **日常待办 (`#todos`)**
    - 优先级矩阵（`CRITICAL` / `HIGH` / `MEDIUM` / `LOW`）、分类、截止时间、状态筛选与霓虹完成充能条
-4. **聊天助手 (`#chat`)**
-   - 多会话持久化记录
-   - 开箱即用内置赛博指令：`/todo` 建待办、`/spark` 记灵感、`/roll 1d100` 掷骰、`/status` 态势简报
+5. **聊天助手 (`#chat`)**
+   - 多会话持久化记录，自动注入待办、灵感、跑团与成果展示实时上下文
+   - 开箱即用内置赛博指令：`/todo` 建待办、`/spark` 记灵感、`/review week` 周报、`/roll 1d100` 掷骰、`/status` 态势简报
    - 站长在「系统配置 -> AI 聊天模型 API」中填入任意 OpenAI 兼容接口与 Key 后可无缝接入大模型
-5. **灵感一闪 (`#sparks`)**
-   - 极速捕捉（`Ctrl+Enter` 秒存）、霓虹色标、标签过滤、关键词搜索、置顶与**一键转为日常待办**
-6. **剧本杀 / 跑团 (`#trpg`)**
-   - 剧本大厅与自由开房、角色卡（含仅自己可见的秘密底牌）、公开线索板
-   - 3 秒自动同步剧情日志（`IC 角色扮演` / `OOC 场外` / `KP 旁白`）与后端真随机防作弊掷骰器
+6. **灵感一闪 (`#sparks`)**
+   - 极速捕捉（`Ctrl+Enter` 秒存）、霓虹色标、标签过滤、关键词搜索、置顶、一键转待办与**发展为成果造物**
+7. **剧本杀 / 跑团 (`#trpg`)**
+   - 剧本大厅与自由开房（支持从成果剧本一键开房）、角色卡（含仅自己可见的秘密底牌）、公开/私密线索板
+   - 原生 SSE 实时推演流、后端真随机防作弊掷骰器，以及一键将复盘战报归档为剧本作品
+
+## 备份与异地同步说明
+
+- 系统每日自动在 `data/backups/` 生成 SQLite 一致性快照（`VACUUM INTO`，保留最近 7 份）与作品文件完整性清单 `works-manifest-*.json`（包含每个文件的相对路径、字节数与 `sha256`）。
+- **重要**：数据库备份**不包含** `data/works/` 与 `data/uploads/` 下的大体积媒体文件，请务必定期将 `data/works/` 与 `data/backups/` 同步至异地磁盘或对象存储。
+
+### Windows PowerShell 异地同步示例
+
+**方式一：使用系统内置 `robocopy` 镜像到异地磁盘 / SMB 共享盘**
+
+```powershell
+# 将作品媒体目录与数据库/清单备份同步到异地目录（排除上传临时目录 .tmp）
+$srcWorks = "C:\agents\work\personal-site\data\works"
+$dstWorks = "D:\Backups\personal-site\works"
+robocopy $srcWorks $dstWorks /MIR /XD ".tmp" /R:3 /W:5 /MT:4 /NP /LOG+:"D:\Backups\personal-site\works-sync.log"
+
+$srcDb = "C:\agents\work\personal-site\data\backups"
+$dstDb = "D:\Backups\personal-site\backups"
+robocopy $srcDb $dstDb /MIR /R:3 /W:5 /NP
+```
+
+**方式二：使用 `rclone` 同步至对象存储（S3 / OSS / COS / WebDAV / OneDrive）**
+
+```powershell
+# 假设已在 rclone 中配置名为 remote-backup 的远端存储
+rclone sync "C:\agents\work\personal-site\data\works" "remote-backup:personal-site/works" --exclude ".tmp/**" --transfers 4 --checkers 8 --fast-list
+rclone sync "C:\agents\work\personal-site\data\backups" "remote-backup:personal-site/backups"
+```
 
 ## 服务器部署与敏捷协作
 
