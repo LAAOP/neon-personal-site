@@ -39,6 +39,14 @@
       </nav>
 
       <div class="header-actions">
+        <!-- 顶栏 HUD 迷你音频播放器（从作品检视舱挂入后跨页不断音） -->
+        <div class="works-hud-mini" id="worksHudMini" style="display:none;" role="region" aria-label="作品音频迷你播放器">
+          <span class="works-hud-mini-dot" aria-hidden="true"></span>
+          <button class="works-hud-mini-title" id="worksHudMiniTitle" type="button" title="点击回到检视舱"></button>
+          <button class="works-hud-mini-btn" id="worksHudMiniToggle" type="button" aria-label="暂停或继续播放">⏸</button>
+          <button class="works-hud-mini-btn" id="worksHudMiniClose" type="button" aria-label="关闭迷你播放器" title="停止并关闭">×</button>
+        </div>
+
         <!-- 动态霓虹迷你频谱柱 + 环境音景下拉 -->
         <div class="dropdown-wrap">
           <button class="hud-spectrum-capsule" id="hudCapsuleBtn" type="button" title="音频可视化频谱 · 点击展开环境音景与背景控制">
@@ -992,17 +1000,50 @@
     </button>
   </nav>
 
-  <!-- ==================== 成果展示作品详情弹窗（阶段 2 基础框架，阶段 3 升级专属媒体查看器） ==================== -->
-  <div class="modal-backdrop" id="worksDetailModal" role="dialog" aria-modal="true" aria-label="作品详情">
-    <div class="modal-panel lg works-detail-panel">
-      <div class="modal-head">
-        <div class="works-detail-head-meta">
-          <span class="badge" id="worksDetailKindBadge">ARCHIVE</span>
-          <h3 id="worksDetailTitle">加载造物档案中…</h3>
+  <!-- ==================== 成果展示全屏检视舱 // INSPECTION BAY ==================== -->
+  <div class="modal-backdrop works-inspect-backdrop" id="worksInspectModal" role="dialog" aria-modal="true" aria-label="作品检视舱">
+    <div class="works-inspect-shell" id="worksInspectShell" data-kind="image">
+      <header class="works-inspect-topbar">
+        <div class="works-inspect-topbar-left">
+          <button class="btn btn-sm btn-ghost" id="worksInspectCloseBtn" type="button" aria-label="关闭检视舱 (Esc)">
+            ← 返回档案 (Esc)
+          </button>
+          <div class="works-inspect-stepper">
+            <button class="works-hud-chip" id="worksInspectPrevBtn" type="button" title="上一件作品 (←)">◀</button>
+            <span class="works-inspect-pos" id="worksInspectPosCounter">1 / 1</span>
+            <button class="works-hud-chip" id="worksInspectNextBtn" type="button" title="下一件作品 (→)">▶</button>
+          </div>
         </div>
-        <button class="modal-close-x" id="worksDetailCloseBtn" data-close-modal="worksDetailModal" type="button" aria-label="关闭详情">×</button>
+
+        <div class="works-inspect-topbar-right">
+          <button class="works-hud-chip" id="worksInspectTogglePanelBtn" type="button" aria-pressed="true" title="折叠或展开右侧档案面板 (I)">
+            ◨ 折叠档案 (I)
+          </button>
+          <button class="works-hud-chip" id="worksInspectFsBtn" type="button" title="全屏检视 (F)">
+            ⛶ 全屏 (F)
+          </button>
+        </div>
+      </header>
+
+      <div class="works-inspect-main">
+        <section class="works-inspect-stage" id="worksInspectStage" aria-label="媒体检视舞台">
+          <div class="works-stage-crosshair works-stage-crosshair-tl" aria-hidden="true"></div>
+          <div class="works-stage-crosshair works-stage-crosshair-tr" aria-hidden="true"></div>
+          <div class="works-stage-crosshair works-stage-crosshair-bl" aria-hidden="true"></div>
+          <div class="works-stage-crosshair works-stage-crosshair-br" aria-hidden="true"></div>
+
+          <div class="works-inspect-stage-mount" id="worksInspectStageMount"></div>
+          <div class="works-stage-corner-code" id="worksInspectCornerCode">INSPECTING // ARCHIVE</div>
+        </section>
+
+        <aside class="works-inspect-panel" id="worksInspectPanel" aria-label="生成档案面板">
+          <button class="works-inspect-drawer-handle" id="worksInspectDrawerHandle" type="button" aria-label="展开或收起生成档案抽屉">
+            <span class="works-drawer-bar" aria-hidden="true"></span>
+            <span>GEN LOG // 生成档案</span>
+          </button>
+          <div class="works-inspect-panel-body" id="worksInspectPanelBody"></div>
+        </aside>
       </div>
-      <div class="modal-body" id="worksDetailBody"></div>
     </div>
   </div>
 

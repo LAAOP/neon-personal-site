@@ -8,6 +8,7 @@ import {
   showUndoToast,
   timeTagHtml,
 } from '../api.js';
+import { renderSparkMarkdown } from './markdown.js';
 
 let selectedColor = 'cyan';
 let activeTag = '';
@@ -32,49 +33,6 @@ const TODO_STATUS_TEXT = {
   doing: '进行中',
   done: '已完成',
 };
-
-function renderSparkMarkdown(text) {
-  const escaped = escapeHtml(text);
-  const lines = escaped.split(/\r?\n/);
-  const out = [];
-  let inList = false;
-  let inCode = false;
-
-  const inline = (s) =>
-    s
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-      .replace(
-        /(^|[\s])#([\p{L}\p{N}_/-]{1,24})/gu,
-        '$1<span class="inline-hashtag" data-click-hashtag="$2">#$2</span>'
-      );
-
-  for (const line of lines) {
-    if (line.startsWith('```')) {
-      if (inList) { out.push('</ul>'); inList = false; }
-      if (!inCode) { out.push('<pre><code>'); inCode = true; }
-      else { out.push('</code></pre>'); inCode = false; }
-      continue;
-    }
-    if (inCode) {
-      out.push(`${line}\n`);
-      continue;
-    }
-    if (line.startsWith('- ') || line.startsWith('* ')) {
-      if (!inList) { out.push('<ul>'); inList = true; }
-      out.push(`<li>${inline(line.slice(2))}</li>`);
-    } else if (line.trim() === '') {
-      if (inList) { out.push('</ul>'); inList = false; }
-    } else {
-      if (inList) { out.push('</ul>'); inList = false; }
-      out.push(`<p>${inline(line)}</p>`);
-    }
-  }
-  if (inList) out.push('</ul>');
-  if (inCode) out.push('</code></pre>');
-  return out.join('\n');
-}
 
 // 单色相青色 4 档明度单调递增热力图 + 月份刻度（评审 3.3 #08）
 function renderHeatmap(heatmap) {

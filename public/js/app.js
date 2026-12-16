@@ -428,7 +428,7 @@ export function switchView(view, options = {}) {
   refreshCurrentView().catch((err) => console.error(err));
 }
 
-function jumpToTrpgRoom(roomId) {
+export function jumpToTrpgRoom(roomId) {
   currentView = 'trpg';
   notifyRouteForFx('trpg');
   $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === 'view-trpg'));
@@ -1016,7 +1016,7 @@ async function bootstrap() {
 
   initTodayCockpit(getUser, switchView, jumpToTrpgRoom);
   initCommandPalette(getUser, switchView, jumpToTrpgRoom, openAuthLoginModal);
-  initWorks(getUser, { switchView, openAuthLoginModal });
+  initWorks(getUser, { switchView, openAuthLoginModal, jumpToTrpgRoom });
   initTodos(getUser, () => switchView('sparks'));
   initSparks(getUser, () => switchView('todos'));
   initChat(getUser, (roomId) => {

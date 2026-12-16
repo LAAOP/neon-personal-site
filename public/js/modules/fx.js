@@ -8,6 +8,7 @@ const prefersReduced =
 
 let lowNeonMode = localStorage.getItem('cyber_low_neon') === 'on';
 let bgEngine = null;
+let modalPauseCount = 0;
 
 // Web Audio 氛围音景状态
 let audioCtx = null;
@@ -17,6 +18,91 @@ let activeNodes = [];
 let currentScene = 'rain';
 let isPlaying = false;
 let vizRaf = null;
+let duckedForMedia = false;
+let wasPlayingBeforeDuck = false;
+let duckFadeTimer = null;
+let ambientSyncUIFn = null;
+
+export function pauseParticlesForModal() {
+  modalPauseCount += 1;
+  bgEngine?.setPaused(true);
+}
+
+export function resumeParticlesAfterModal() {
+  modalPauseCount = Math.max(0, modalPauseCount - 1);
+  if (modalPauseCount === 0) {
+    bgEngine?.setPaused(false);
+  }
+}
+
+export function duckAmbientForMedia() {
+  if (duckedForMedia) return;
+  if (!isPlaying) {
+    wasPlayingBeforeDuck = false;
+    return;
+  }
+  wasPlayingBeforeDuck = true;
+  duckedForMedia = true;
+  clearTimeout(duckFadeTimer);
+
+  if (audioCtx && masterGain) {
+    const now = audioCtx.currentTime;
+    try {
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
+      masterGain.gain.setTargetAtTime(0.0001, now, 0.055);
+    } catch {
+      // ignore
+    }
+    duckFadeTimer = setTimeout(() => {
+      if (!duckedForMedia) return;
+      stopSoundNodes();
+      isPlaying = false;
+      ambientSyncUIFn?.();
+      drawSpectrum();
+    }, 220);
+  } else {
+    stopSoundNodes();
+    isPlaying = false;
+    ambientSyncUIFn?.();
+    drawSpectrum();
+  }
+}
+
+export function restoreAmbientAfterMedia() {
+  clearTimeout(duckFadeTimer);
+  duckFadeTimer = null;
+  if (!duckedForMedia) return;
+  const shouldResume = wasPlayingBeforeDuck;
+  duckedForMedia = false;
+  wasPlayingBeforeDuck = false;
+
+  if (!shouldResume || !audioCtx || !masterGain) return;
+
+  const targetVol = Number($('#ambientVolume')?.value || 0.35);
+  const doFadeIn = () => {
+    if (!isPlaying) {
+      buildScene(currentScene);
+      isPlaying = true;
+    }
+    const now = audioCtx.currentTime;
+    try {
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setValueAtTime(Math.max(0.0001, masterGain.gain.value), now);
+      masterGain.gain.setTargetAtTime(targetVol, now, 0.09);
+    } catch {
+      masterGain.gain.value = targetVol;
+    }
+    if (!vizRaf) drawSpectrum();
+    ambientSyncUIFn?.();
+  };
+
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().then(doFadeIn).catch(() => {});
+  } else {
+    doFadeIn();
+  }
+}
 
 export function isAmbientPlaying() {
   return isPlaying;
@@ -284,10 +370,16 @@ export function initAmbientSynth() {
     );
     syncHudDots();
   };
+  ambientSyncUIFn = syncUI;
 
   const togglePlay = async () => {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
+
+    clearTimeout(duckFadeTimer);
+    duckFadeTimer = null;
+    duckedForMedia = false;
+    wasPlayingBeforeDuck = false;
 
     if (!audioCtx) {
       audioCtx = new AudioCtx();
@@ -307,6 +399,13 @@ export function initAmbientSynth() {
       stopSoundNodes();
       isPlaying = false;
     } else {
+      const vol = Number($('#ambientVolume')?.value || 0.35);
+      try {
+        masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+        masterGain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      } catch {
+        masterGain.gain.value = vol;
+      }
       buildScene(currentScene);
       isPlaying = true;
       if (!vizRaf) drawSpectrum();

@@ -2,13 +2,13 @@ import {
   $,
   $$,
   api,
-  closeModal,
   escapeHtml,
   formatRelativeTime,
-  openModal,
   showToast,
   timeTagHtml,
 } from '../api.js';
+import { createWorksInspectBay } from './works-inspect.js';
+import { claimActiveMedia, releaseActiveMedia } from './works-viewers/mediaBus.js';
 
 const KIND_META = {
   image: { code: 'IMG', label: '图像', icon: '🖼' },
@@ -44,6 +44,8 @@ let hoverVideoTimer = null;
 let activeHoverVideo = null;
 let previewAudioEl = null;
 let previewAudioWorkId = null;
+let previewAudioHandle = null;
+let inspectBay = null;
 
 // 供阶段 3（专属媒体详情与卡片音频播放器）与阶段 4（发布抽屉）注入的扩展钩子
 const extHooks = {
@@ -570,6 +572,13 @@ function drawAllAudioWaveforms() {
   }
 }
 
+function getOrderedWorks() {
+  const featuredItems = state.items.filter((w) => w.featured).slice(0, 3);
+  const featuredIdSet = new Set(featuredItems.map((w) => w.id));
+  const normalItems = state.items.filter((w) => !featuredIdSet.has(w.id));
+  return { ordered: [...featuredItems, ...normalItems], featuredIdSet };
+}
+
 /* ==================== 卡片渲染编排（含最多 3 张精选 2×2 大卡） ==================== */
 function renderGrid(reset = true) {
   const grid = $('#worksGrid');
@@ -583,10 +592,7 @@ function renderGrid(reset = true) {
   }
 
   // 精选带：最多 3 张 featured=1 的作品在网格顶部以 2×2 大卡展示
-  const featuredItems = state.items.filter((w) => w.featured).slice(0, 3);
-  const featuredIdSet = new Set(featuredItems.map((w) => w.id));
-  const normalItems = state.items.filter((w) => !featuredIdSet.has(w.id));
-  const ordered = [...featuredItems, ...normalItems];
+  const { ordered, featuredIdSet } = getOrderedWorks();
 
   const html = ordered
     .map((w, idx) => renderWorkCardHtml(w, idx + 1, featuredIdSet.has(w.id)))
@@ -673,10 +679,16 @@ function stopHoverVideo() {
 }
 
 function stopCardAudioPreview() {
+  if (previewAudioHandle) {
+    const h = previewAudioHandle;
+    previewAudioHandle = null;
+    releaseActiveMedia(h);
+  }
   if (previewAudioEl) {
     try {
       previewAudioEl.pause();
       previewAudioEl.removeAttribute('src');
+      previewAudioEl.load();
     } catch {
       // ignore
     }
@@ -696,7 +708,7 @@ function handleCardAudioToggle(workId) {
   const work = state.items.find((w) => w.id === workId);
   if (!work) return;
 
-  // 优先委托给阶段 3 统一音频播放器
+  // 优先委托给自定义钩子
   if (typeof extHooks.onPlayCardAudio === 'function') {
     extHooks.onPlayCardAudio(work);
     return;
@@ -708,20 +720,30 @@ function handleCardAudioToggle(workId) {
   }
 
   stopCardAudioPreview();
-  if (!work.main_media_url) {
+  const safeAudioUrl = sanitizeMediaUrl(work.main_media_url);
+  if (!safeAudioUrl) {
     showToast('该音频作品暂未关联可试听的媒体文件', 'err');
     return;
   }
 
-  const audio = new Audio(work.main_media_url);
+  const audio = new Audio(safeAudioUrl);
+  const handle = {
+    id: `card-audio-${workId}`,
+    kind: 'audio',
+    pause: () => stopCardAudioPreview(),
+    stop: () => stopCardAudioPreview(),
+  };
+
   previewAudioEl = audio;
   previewAudioWorkId = workId;
+  previewAudioHandle = handle;
   const btn = $(`[data-works-audio-toggle="${workId}"]`);
   if (btn) {
     btn.classList.add('playing');
     btn.textContent = '⏸ 暂停';
   }
 
+  audio.addEventListener('play', () => claimActiveMedia(handle));
   audio.addEventListener('ended', stopCardAudioPreview);
   audio.addEventListener('error', () => {
     stopCardAudioPreview();
@@ -732,20 +754,8 @@ function handleCardAudioToggle(workId) {
   });
 }
 
-/* ==================== 作品详情深链弹窗（阶段 2 基础框架，阶段 3 扩展查看器） ==================== */
+/* ==================== 作品详情「检视舱 INSPECTION BAY」深链入口 ==================== */
 function restoreHashAfterDetailClose() {
-  const bodyEl = $('#worksDetailBody');
-  if (bodyEl) {
-    bodyEl.querySelectorAll('video, audio').forEach((m) => {
-      try {
-        m.pause();
-        m.removeAttribute('src');
-        m.load();
-      } catch {
-        // ignore
-      }
-    });
-  }
   if (!state.activeDetailId) return;
   state.activeDetailId = null;
   if (/^#works\/\d+/.test(window.location.hash)) {
@@ -759,6 +769,7 @@ export async function openWorkDetailById(workId) {
   if (!Number.isInteger(id) || id <= 0) return;
 
   stopHoverVideo();
+  stopCardAudioPreview();
   state.activeDetailId = id;
 
   const targetHash = `#works/${id}`;
@@ -766,73 +777,13 @@ export async function openWorkDetailById(workId) {
     history.replaceState(null, '', `${window.location.pathname}${window.location.search}${targetHash}`);
   }
 
-  // 若阶段 3 注入了专属详情查看器，则直接委托
   if (typeof extHooks.onOpenDetail === 'function') {
     await extHooks.onOpenDetail(id, { onClose: restoreHashAfterDetailClose });
     return;
   }
 
-  const badgeEl = $('#worksDetailKindBadge');
-  const titleEl = $('#worksDetailTitle');
-  const bodyEl = $('#worksDetailBody');
-  if (!bodyEl) return;
-
-  if (titleEl) titleEl.textContent = '正在读取档案详情…';
-  bodyEl.innerHTML = '<div class="empty-hint">正在接入媒体数据流…</div>';
-  openModal('worksDetailModal');
-
-  try {
-    const { work } = await api(`/api/works/${id}`);
-    const km = KIND_META[work.kind] || KIND_META.image;
-    if (badgeEl) {
-      badgeEl.textContent = `${km.code} // ${km.label}`;
-      badgeEl.className = 'badge badge-primary';
-    }
-    if (titleEl) titleEl.textContent = work.title;
-
-    const tagsHtml = (work.tags || [])
-      .map((t) => `<span class="badge">#${escapeHtml(t)}</span>`)
-      .join('');
-
-    const mainAsset =
-      (work.assets || []).find((a) => a.role === 'main') ||
-      (work.assets || []).find((a) => a.role === 'preview') ||
-      null;
-
-    const safeMainUrl = sanitizeMediaUrl(mainAsset?.url);
-    const safeCoverUrl = sanitizeMediaUrl(work.cover_url);
-    let previewHtml = '';
-    if (work.kind === 'image' && (safeCoverUrl || safeMainUrl)) {
-      previewHtml = `<img class="works-detail-preview-img" src="${escapeHtml(safeMainUrl || safeCoverUrl)}" alt="${escapeHtml(work.title)}" />`;
-    } else if (work.kind === 'video' && safeMainUrl) {
-      previewHtml = `<video class="works-detail-preview-video" src="${escapeHtml(safeMainUrl)}" controls playsinline ${safeCoverUrl ? `poster="${escapeHtml(safeCoverUrl)}"` : ''}></video>`;
-    } else if (work.kind === 'audio' && safeMainUrl) {
-      previewHtml = `<audio class="works-detail-preview-audio" src="${escapeHtml(safeMainUrl)}" controls></audio>`;
-    } else if (work.kind === 'script') {
-      previewHtml = `<pre class="works-detail-script-raw">${escapeHtml(work.body_md || work.summary || '')}</pre>`;
-    } else if (safeCoverUrl) {
-      previewHtml = `<img class="works-detail-preview-img" src="${escapeHtml(safeCoverUrl)}" alt="${escapeHtml(work.title)}" />`;
-    }
-
-    bodyEl.innerHTML = `
-      <div class="works-detail-stage" data-kind="${escapeHtml(work.kind)}">
-        ${previewHtml}
-        <div class="works-detail-info">
-          ${work.summary ? `<p class="works-detail-summary">${escapeHtml(work.summary)}</p>` : ''}
-          <div class="works-detail-meta-strip">
-            ${work.ai_tool ? `<span class="works-tool-chip">${escapeHtml(work.ai_tool)}</span>` : ''}
-            ${work.is_ai_generated ? '<span class="works-ai-badge">AI 生成</span>' : ''}
-            <span class="badge">${escapeHtml(work.license || 'CC BY-NC 4.0')}</span>
-            ${timeTagHtml(work.created_at)}
-            <span class="gb-time">👁 ${work.views || 0} · ♥ ${work.likes || 0}</span>
-          </div>
-          ${tagsHtml ? `<div class="works-detail-tags">${tagsHtml}</div>` : ''}
-        </div>
-      </div>
-    `;
-  } catch (err) {
-    if (titleEl) titleEl.textContent = '档案不存在或无权查看';
-    bodyEl.innerHTML = `<div class="empty-hint">${escapeHtml(err.message)}</div>`;
+  if (inspectBay) {
+    await inspectBay.open(id, { onClose: restoreHashAfterDetailClose });
   }
 }
 
@@ -861,6 +812,32 @@ export function initWorks(getUser, deps = {}) {
   moduleDeps = deps || {};
   if (initialized) return;
   initialized = true;
+
+  inspectBay = createWorksInspectBay({
+    getUser: () => getUserFn(),
+    getOrderedIds: () => getOrderedWorks().ordered.map((w) => w.id),
+    switchView: (v) => moduleDeps.switchView?.(v),
+    openAuthLoginModal: () => moduleDeps.openAuthLoginModal?.(),
+    jumpToTrpgRoom: (rid) => moduleDeps.jumpToTrpgRoom?.(rid),
+    onFilterByTag: (tag) => {
+      state.tag = String(tag || '').trim().slice(0, 16);
+      state.q = '';
+      syncControlsUI();
+      syncHashWithFilters();
+      fetchWorksPage(true);
+    },
+    onLikeUpdated: (workId, likes) => {
+      const item = state.items.find((w) => w.id === workId);
+      if (item) {
+        item.likes = likes;
+        item.liked_by_me = true;
+      }
+      const btn = $(`[data-works-like="${workId}"]`);
+      if (btn) btn.classList.add('liked');
+      const cnt = $(`[data-like-count="${workId}"]`);
+      if (cnt) cnt.textContent = String(likes);
+    },
+  });
 
   // 1. 分类频道切换
   $('#worksChannelBar')?.addEventListener('click', (e) => {
@@ -1027,24 +1004,7 @@ export function initWorks(getUser, deps = {}) {
     stopHoverVideo();
   });
 
-  // 7. 详情弹窗关闭时恢复 #works hash
-  const detailModal = $('#worksDetailModal');
-  $('#worksDetailCloseBtn')?.addEventListener('click', () => {
-    closeModal('worksDetailModal');
-    restoreHashAfterDetailClose();
-  });
-  detailModal?.addEventListener('click', (e) => {
-    if (e.target === detailModal) {
-      restoreHashAfterDetailClose();
-    }
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.activeDetailId) {
-      restoreHashAfterDetailClose();
-    }
-  });
-
-  // 8. 底部 IntersectionObserver 自动加载下一页
+  // 7. 底部 IntersectionObserver 自动加载下一页
   const sentinel = $('#worksScrollSentinel');
   if (sentinel && typeof IntersectionObserver !== 'undefined') {
     sentinelObserver = new IntersectionObserver(

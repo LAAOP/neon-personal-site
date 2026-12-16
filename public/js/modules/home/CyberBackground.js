@@ -11,6 +11,7 @@ export class CyberBackground {
     this.canvas = canvas;
     this.ctx = canvas?.getContext('2d') || null;
     this.enabled = localStorage.getItem('cyber_fx') !== 'off';
+    this.paused = false;
     this.overdrive = false;
     this.dimmedForWorkView = false;
     this.rafId = null;
@@ -38,7 +39,7 @@ export class CyberBackground {
       this.mouse.y = -9999;
     };
     this._onClick = (e) => {
-      if (e.button !== 0 || !this.enabled) return;
+      if (e.button !== 0 || !this.enabled || this.paused) return;
       // 仅在点击页面空白背景区域时触发脉冲波，不干扰卡片/按钮/终端输入
       const interactive = e.target.closest(
         'button, a, input, textarea, select, label, .deck-card, .cyber-card, .cyber-terminal, .modal-panel, .cyber-header, .mobile-tab-bar'
@@ -107,7 +108,19 @@ export class CyberBackground {
     if (this.canvas) {
       this.canvas.style.opacity = this.enabled ? (this.dimmedForWorkView ? '0.25' : '1') : '0';
     }
-    if (this.enabled && !this.rafId) {
+    if (this.enabled && !this.paused && !this.rafId) {
+      this.start();
+    }
+  }
+
+  setPaused(paused) {
+    this.paused = Boolean(paused);
+    if (this.paused) {
+      if (this.rafId) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+    } else if (this.enabled && !this.rafId) {
       this.start();
     }
   }
@@ -129,6 +142,10 @@ export class CyberBackground {
     if (!this.ctx || !this.canvas) return;
     if (!this.enabled) {
       this.ctx.clearRect(0, 0, this.width, this.height);
+      this.rafId = null;
+      return;
+    }
+    if (this.paused) {
       this.rafId = null;
       return;
     }
