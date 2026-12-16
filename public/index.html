@@ -136,6 +136,10 @@
           <span class="kpi-label">已沉淀灵感</span>
           <strong class="kpi-val" id="todayKpiSparks">0</strong>
         </div>
+        <div class="cyber-card kpi-card" data-nav="works" role="button" tabindex="0">
+          <span class="kpi-label">本周造物</span>
+          <strong class="kpi-val" id="todayKpiWorksWeek">0 件</strong>
+        </div>
       </div>
 
       <div class="cockpit-main-grid">
@@ -190,6 +194,9 @@
         <aside id="characterHudMount" class="neural-hud-col"></aside>
         <div id="bentoCommandMount" class="neural-bento-col"></div>
       </div>
+
+      <!-- 方案 A：最新造物横向胶片带（最近 6 件公开作品，无作品时整块自动隐藏） -->
+      <div id="homeWorksFilmstripMount" class="home-works-filmstrip-wrap" style="display:none;"></div>
 
       <!-- 底部核心：沉浸式黑客交互终端 -->
       <div id="cyberTerminalMount" class="neural-terminal-wrap"></div>
@@ -880,6 +887,7 @@
             <div class="cyber-dropdown" id="roomMoreDropdown">
               <button class="dropdown-item" id="copyRoomInviteBtn" type="button">🔗 复制免注册邀请链接</button>
               <button class="dropdown-item" id="exportReportBtn" type="button">⬇ 导出完整复盘战报 (.md)</button>
+              <button class="dropdown-item" id="archiveReportToWorkBtn" type="button" style="display:none;">📜 归档为剧本作品</button>
               <button class="dropdown-item" id="saveReportToSparkBtn" type="button">⚡ 将战局摘要存入灵感</button>
               <hr class="dropdown-sep" />
               <button class="dropdown-item danger" id="deleteRoomMenuBtn" type="button" style="display:none;">🗑 永久关闭并删除房间…</button>

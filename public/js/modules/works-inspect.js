@@ -1,5 +1,11 @@
 import { $, api, closeModal, escapeHtml, openModal, showToast, timeTagHtml } from '../api.js';
-import { pauseParticlesForModal, resumeParticlesAfterModal } from './fx.js';
+import {
+  getCurrentAmbientScene,
+  isAmbientPlaying,
+  pauseParticlesForModal,
+  resumeParticlesAfterModal,
+  syncSceneWithActivity,
+} from './fx.js';
 
 const KIND_CODE = {
   image: { code: 'IMG', label: '图像' },
@@ -105,6 +111,31 @@ export function createWorksInspectBay(deps = {}) {
   let loadSeq = 0;
   let onCloseCallback = null;
   let bound = false;
+  let savedAmbientSceneForModel = null;
+
+  function applyModelAmbientScene(kind) {
+    if (kind === 'model') {
+      if (isAmbientPlaying() && savedAmbientSceneForModel === null) {
+        const cur = getCurrentAmbientScene();
+        if (cur !== 'orbit') {
+          savedAmbientSceneForModel = cur;
+          syncSceneWithActivity('orbit');
+        }
+      }
+    } else {
+      restoreModelAmbientScene();
+    }
+  }
+
+  function restoreModelAmbientScene() {
+    if (savedAmbientSceneForModel !== null) {
+      const prev = savedAmbientSceneForModel;
+      savedAmbientSceneForModel = null;
+      if (isAmbientPlaying()) {
+        syncSceneWithActivity(prev);
+      }
+    }
+  }
 
   const modalEl = () => $('#worksInspectModal');
   const shellEl = () => $('#worksInspectShell');
@@ -372,6 +403,7 @@ export function createWorksInspectBay(deps = {}) {
 
       syncNavButtons();
       renderGenLogPanel(work);
+      applyModelAmbientScene(work.kind);
 
       // 按需动态 import 对应媒体查看器
       const mountFn = await loadViewerModule(work.kind);
@@ -492,8 +524,8 @@ export function createWorksInspectBay(deps = {}) {
             showToast(err.message, 'err');
           }
         } else if (act === 'share') {
-          const shareUrl = `${window.location.origin}${window.location.pathname}#works/${currentWork.id}`;
-          await copyText(shareUrl, '🔗 已复制作品分享深链');
+          const shareUrl = `${window.location.origin}/w/${currentWork.id}`;
+          await copyText(shareUrl, '🔗 已复制作品分享卡片链接 (/w/' + currentWork.id + ')');
         }
       }
     });
@@ -564,6 +596,7 @@ export function createWorksInspectBay(deps = {}) {
     isOpen = false;
     loadSeq += 1;
     destroyActiveViewer();
+    restoreModelAmbientScene();
     currentWork = null;
 
     if (document.fullscreenElement === modalEl()) {

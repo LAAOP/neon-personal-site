@@ -108,6 +108,10 @@ export function isAmbientPlaying() {
   return isPlaying;
 }
 
+export function getCurrentAmbientScene() {
+  return currentScene;
+}
+
 export function sampleAmbientEnergy() {
   if (!isPlaying || !analyser) return null;
   const buf = new Uint8Array(analyser.frequencyBinCount);

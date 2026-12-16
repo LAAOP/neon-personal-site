@@ -8398,3 +8398,183 @@ body.works-drawer-open {
     padding-right: 14px;
   }
 }
+
+
+/* ==== WORKS SITE-WIDE WEAVING (STAGE 5) ==== */
+/* 今日驾驶舱 5 张 KPI 卡片自适应列宽 */
+.cockpit-kpi-grid {
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+}
+
+/* 主页方案 A：LATEST UPLOADS // 最新造物横向胶片带 */
+.home-works-filmstrip-wrap {
+  margin: 18px 0 0;
+}
+
+.works-filmstrip-shell {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.works-filmstrip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.works-filmstrip-head h3 {
+  margin: 2px 0 0;
+  font-size: 1.02rem;
+  color: var(--fg-1);
+}
+
+.works-filmstrip-track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(196px, 224px);
+  gap: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.works-film-card {
+  --kind-color: var(--c-primary);
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-1) 88%, transparent);
+  color: var(--fg-1);
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.works-film-card[data-kind="image"] { --kind-color: var(--c-primary); }
+.works-film-card[data-kind="video"] { --kind-color: var(--c-accent); }
+.works-film-card[data-kind="model"] { --kind-color: var(--c-success); }
+.works-film-card[data-kind="audio"] { --kind-color: var(--c-highlight); }
+.works-film-card[data-kind="script"] { --kind-color: var(--c-private); }
+
+.works-film-card:hover {
+  border-color: var(--kind-color);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--kind-color) 18%, transparent);
+}
+
+.works-film-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: var(--bg-0);
+  overflow: hidden;
+}
+
+.works-film-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.works-film-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.8rem;
+  color: var(--kind-color);
+  background: color-mix(in srgb, var(--kind-color) 8%, var(--bg-0));
+}
+
+.works-film-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  border: 1px solid var(--kind-color);
+  background: color-mix(in srgb, var(--bg-0) 84%, transparent);
+  color: var(--kind-color);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.works-film-ai {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-0) 86%, transparent);
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.works-film-meta {
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.works-film-meta strong {
+  font-size: 0.84rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-1);
+}
+
+.works-film-meta small {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--fg-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Ctrl+K 命令面板作品 kind 角标 */
+.works-cmdk-badge {
+  --kind-color: var(--c-primary);
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--kind-color) 65%, var(--border));
+  background: color-mix(in srgb, var(--kind-color) 14%, var(--bg-2));
+  color: var(--kind-color);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.works-cmdk-badge[data-kind="image"] { --kind-color: var(--c-primary); }
+.works-cmdk-badge[data-kind="video"] { --kind-color: var(--c-accent); }
+.works-cmdk-badge[data-kind="model"] { --kind-color: var(--c-success); }
+.works-cmdk-badge[data-kind="audio"] { --kind-color: var(--c-highlight); }
+.works-cmdk-badge[data-kind="script"] { --kind-color: var(--c-private); }
+
+[data-fx="low"] .works-film-card:hover {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .works-film-card:hover {
+    transform: none;
+  }
+}

@@ -452,6 +452,10 @@ export async function enterRoomById(roomId, getUser) {
   $('#roomSynopsisText').textContent = data.room.synopsis || '房主暂未填写开场导言。';
   $('#roomHostNameBadge').textContent = `KP: ${data.room.creator_name}`;
   $('#deleteRoomMenuBtn').style.display = data.isHost ? 'block' : 'none';
+  const archiveWorkBtn = $('#archiveReportToWorkBtn');
+  if (archiveWorkBtn) {
+    archiveWorkBtn.style.display = data.isHost && user?.role === 'admin' ? 'block' : 'none';
+  }
 
   renderActs(data.room, data.isHost);
   renderRoomSide(data, user);
@@ -475,8 +479,8 @@ function copyInviteLink(roomId) {
   }
 }
 
-function exportBattleReport() {
-  if (!currentRoomData) return;
+function buildBattleReportMarkdown() {
+  if (!currentRoomData) return '';
   const { room, characters, clues, polls } = currentRoomData;
   const lines = [
     `# ${room.title} — 剧本杀 / 跑团复盘战报`,
@@ -510,17 +514,22 @@ function exportBattleReport() {
     '## 五、完整推演日志',
     ...cachedLogs.map((l) => `- \`[${l.created_at}]\` **${l.speaker}**：${l.content}`),
   ];
+  return lines.join('\n');
+}
 
-  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+function exportBattleReport() {
+  if (!currentRoomData) return;
+  const md = buildBattleReportMarkdown();
+  const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `trpg-report-room-${room.id}.md`;
+  a.download = `trpg-report-room-${currentRoomData.room.id}.md`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
-export function initTrpg(getUser, promptLogin, onGuestLoggedIn) {
+export function initTrpg(getUser, promptLogin, onGuestLoggedIn, onArchiveToWork = null) {
   if (initialized) return;
   initialized = true;
 
@@ -582,6 +591,23 @@ export function initTrpg(getUser, promptLogin, onGuestLoggedIn) {
   $('#exportReportBtn').addEventListener('click', () => {
     $('#roomMoreDropdown')?.classList.remove('open');
     exportBattleReport();
+  });
+
+  $('#archiveReportToWorkBtn')?.addEventListener('click', () => {
+    $('#roomMoreDropdown')?.classList.remove('open');
+    if (!currentRoomData || !currentRoomData.isHost || getUser()?.role !== 'admin') return;
+    const md = buildBattleReportMarkdown();
+    if (onArchiveToWork) {
+      onArchiveToWork({
+        kind: 'script',
+        title: `${currentRoomData.room.title}（复盘战报）`,
+        summary: (currentRoomData.room.synopsis || '').slice(0, 200),
+        body_md: md,
+        tags: ['跑团复盘'],
+        ai_tool: 'TRPG 联机战局',
+        step: 3,
+      });
+    }
   });
 
   $('#saveReportToSparkBtn')?.addEventListener('click', async () => {

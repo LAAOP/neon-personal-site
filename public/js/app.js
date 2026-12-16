@@ -1004,10 +1004,17 @@ function bindGlobalEvents() {
 
 /* ==================== 7. 启动入口 ==================== */
 async function bootstrap() {
+  const openWorkById = (workId) => switchView('works', { workId });
+  const openPublishWithDraft = (draftOptions) => {
+    switchView('works');
+    openWorksPublishDrawer(draftOptions);
+  };
+
   initCyberParticles();
   initNeuralHomepage({
     getUser,
     onNavigate: (view) => switchView(view),
+    onOpenWork: openWorkById,
     onSummonChat: (promptText) => {
       queueChatSummonPrompt(promptText);
       const url = new URL(window.location.href);
@@ -1021,18 +1028,30 @@ async function bootstrap() {
   bindGlobalEvents();
 
   initTodayCockpit(getUser, switchView, jumpToTrpgRoom);
-  initCommandPalette(getUser, switchView, jumpToTrpgRoom, openAuthLoginModal);
+  initCommandPalette(getUser, switchView, jumpToTrpgRoom, openAuthLoginModal, openWorkById);
   initWorks(getUser, { switchView, openAuthLoginModal, jumpToTrpgRoom });
   initTodos(getUser, () => switchView('sparks'));
-  initSparks(getUser, () => switchView('todos'));
-  initChat(getUser, (roomId) => {
-    if (roomId) jumpToTrpgRoom(roomId);
-    else switchView('trpg');
+  initSparks(getUser, () => switchView('todos'), {
+    onDevelopWork: openPublishWithDraft,
+    onOpenWork: openWorkById,
   });
-  initTrpg(getUser, openAuthLoginModal, (guestUser) => {
-    currentUser = guestUser;
-    syncAuthUI();
-  });
+  initChat(
+    getUser,
+    (roomId) => {
+      if (roomId) jumpToTrpgRoom(roomId);
+      else switchView('trpg');
+    },
+    openPublishWithDraft
+  );
+  initTrpg(
+    getUser,
+    openAuthLoginModal,
+    (guestUser) => {
+      currentUser = guestUser;
+      syncAuthUI();
+    },
+    openPublishWithDraft
+  );
 
   const me = await api('/api/auth/me');
   currentUser = me.authenticated ? me.user : null;

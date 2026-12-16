@@ -2053,15 +2053,43 @@ export function createWorksPublishDrawer(deps = {}) {
     });
   }
 
-  async function openForCreate({ kind = '' } = {}) {
+  async function openForCreate({
+    kind = '',
+    title = '',
+    summary = '',
+    body_md = '',
+    tags = [],
+    ai_tool = '',
+    source_spark_id = null,
+    step: presetStep = null,
+  } = {}) {
     bindEventsOnce();
     cleanupLocalSessions();
-    dirty = false;
+    dirty = Boolean(title || summary || body_md || source_spark_id || (tags && tags.length));
     saving = false;
     scriptTab = 'edit';
     sparkSearchQuery = '';
     form = defaultFormState(kind || 'image');
-    step = kind ? 2 : 1;
+    if (title) form.title = String(title).slice(0, 120);
+    if (summary) form.summary = String(summary).slice(0, 200);
+    if (body_md) {
+      form.body_md = String(body_md);
+      if (form.kind === 'script') {
+        const st = computeScriptStats(form.body_md);
+        form.stats = { wordCount: st.wordCount, readingMinutes: st.readingMinutes };
+        if (!form.title && st.defaultTitle) form.title = st.defaultTitle;
+      }
+    }
+    if (Array.isArray(tags) && tags.length) {
+      form.tags = tags
+        .map((t) => String(t).replace(/^#+/, '').trim().slice(0, 16))
+        .filter(Boolean)
+        .slice(0, 12);
+    }
+    if (ai_tool) form.ai_tool = String(ai_tool).slice(0, 80);
+    if (source_spark_id) form.source_spark_id = Number(source_spark_id);
+
+    step = presetStep ? Number(presetStep) : kind ? 2 : 1;
 
     if (titleEl()) titleEl().textContent = '发布造物 // NEW ARCHIVE ENTRY';
     drawerEl()?.classList.add('open');

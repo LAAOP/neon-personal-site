@@ -5,10 +5,12 @@ import { cyberAudio } from './AudioEngine.js';
 import { BentoCommandGrid } from './BentoCommandGrid.js';
 import { CharacterHUD } from './CharacterHUD.js';
 import { CyberTerminal } from './CyberTerminal.js';
+import { WorksFilmstrip } from './WorksFilmstrip.js';
 
 let characterHud = null;
 let bentoGrid = null;
 let cyberTerminal = null;
+let worksFilmstrip = null;
 let overdriveActive = localStorage.getItem('neural_overdrive') === 'on';
 let hudLoopRaf = null;
 let bannerTimer = null;
@@ -159,7 +161,7 @@ function bindHudControlsAndHoverSfx() {
   );
 }
 
-export function initNeuralHomepage({ getUser, onNavigate, onSummonChat }) {
+export function initNeuralHomepage({ getUser, onNavigate, onSummonChat, onOpenWork }) {
   bindHudControlsAndHoverSfx();
   startTopHudLoop();
 
@@ -169,6 +171,10 @@ export function initNeuralHomepage({ getUser, onNavigate, onSummonChat }) {
     onNavigate,
     onSummonChat,
     onDiceAlert: showFullScreenBanner,
+  }).mount();
+  worksFilmstrip = new WorksFilmstrip($('#homeWorksFilmstripMount'), {
+    onOpenWork,
+    onOpenArchive: () => onNavigate?.('works'),
   }).mount();
   cyberTerminal = new CyberTerminal($('#cyberTerminalMount'), {
     onNavigate,
@@ -186,6 +192,7 @@ export function initNeuralHomepage({ getUser, onNavigate, onSummonChat }) {
       if (hudLoopRaf) cancelAnimationFrame(hudLoopRaf);
       characterHud?.destroy();
       bentoGrid?.destroy();
+      worksFilmstrip?.destroy();
       cyberTerminal?.destroy();
     },
     { once: true }
@@ -193,7 +200,7 @@ export function initNeuralHomepage({ getUser, onNavigate, onSummonChat }) {
 }
 
 export async function refreshNeuralHomepage(liveStats = null) {
-  await bentoGrid?.refreshData();
+  await Promise.all([bentoGrid?.refreshData(), worksFilmstrip?.refresh()]);
   if (liveStats) {
     characterHud?.animateCounters(liveStats);
   }

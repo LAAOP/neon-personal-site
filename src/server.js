@@ -15,7 +15,7 @@ import chatRoutes from './routes/chat.js';
 import trpgRoutes from './routes/trpg.js';
 import guestbookRoutes from './routes/guestbook.js';
 import healthRoutes from './routes/health.js';
-import worksRoutes, { scheduleWorksCleanup, worksMediaRouter } from './routes/works.js';
+import worksRoutes, { scheduleWorksCleanup, worksMediaRouter, worksOgRouter } from './routes/works.js';
 
 initDatabase();
 scheduleDailyBackup();
@@ -64,6 +64,9 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/trpg', trpgRoutes);
 app.use('/api/guestbook', guestbookRoutes);
 app.use('/api/works', worksRoutes);
+
+// 作品分享 OG 元数据短链（meta refresh 跳转至 /#works/:id，零内联脚本）
+app.use('/w', worksOgRouter);
 
 // 带权限校验与 Range 支持的作品媒体输出
 app.use('/media/works', worksMediaRouter);

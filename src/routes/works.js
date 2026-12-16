@@ -56,6 +56,16 @@ const likeIpRateMap = new Map();
 
 const router = Router();
 export const worksMediaRouter = Router();
+export const worksOgRouter = Router();
+
+function escapeHtmlAttr(str) {
+  return String(str ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
 
 function sliceCodePoints(str, maxChars) {
   return Array.from(String(str || '')).slice(0, maxChars).join('');
@@ -549,6 +559,14 @@ router.get('/', (req, res) => {
     .prepare(`SELECT MAX(w.updated_at) AS latest_updated_at FROM works w WHERE ${facetVisWhere}`)
     .get();
 
+  const weekAgo = new Date(Date.now() + (8 - 7 * 24) * 3600 * 1000)
+    .toISOString()
+    .replace('T', ' ')
+    .slice(0, 19);
+  const weekRow = db
+    .prepare(`SELECT COUNT(*) AS c FROM works w WHERE ${facetVisWhere} AND w.created_at >= ?`)
+    .get(weekAgo);
+
   return res.json({
     works,
     nextCursor,
@@ -557,6 +575,7 @@ router.get('/', (req, res) => {
       kinds: kindsFacet,
       tags: tagFacetRows,
       latestUpdatedAt: latestRow?.latest_updated_at || '',
+      weekCount: Number(weekRow?.c || 0),
     },
   });
 });
@@ -1302,6 +1321,97 @@ worksMediaRouter.get('/:assetId/:slug?', (req, res) => {
     cacheControl: false,
     dotfiles: 'deny',
   });
+});
+
+/* ==================== 9. 独立分享卡片路由 GET /w/:id (OG + meta refresh，零内联脚本) ==================== */
+worksOgRouter.get('/:id', (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(404).type('html').send('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>404</title><body>作品不存在</body></html>');
+  }
+
+  const db = getDb();
+  const work = db
+    .prepare(
+      `SELECT id, kind, title, summary, body_md, cover_url, ai_tool, visibility
+       FROM works
+       WHERE id = ? AND deleted_at IS NULL AND visibility IN ('public', 'unlisted')`
+    )
+    .get(id);
+
+  if (!work) {
+    return res.status(404).type('html').send('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>404</title><body>作品不存在或未公开</body></html>');
+  }
+
+  let coverPath = work.cover_url || '';
+  if (!coverPath) {
+    const asset = db
+      .prepare(
+        `SELECT id, original_name, storage_name, role, mime
+         FROM work_assets
+         WHERE work_id = ? AND mime LIKE 'image/%'
+         ORDER BY CASE role WHEN 'poster' THEN 0 WHEN 'thumb' THEN 1 WHEN 'preview' THEN 2 ELSE 3 END, id ASC
+         LIMIT 1`
+      )
+      .get(id);
+    if (asset) coverPath = buildMediaUrl(asset);
+  }
+
+  const origin = `${req.protocol}://${req.get('host')}`;
+  const shareUrl = `${origin}/w/${work.id}`;
+  const targetHashUrl = `/#works/${work.id}`;
+  const ogImage = coverPath
+    ? /^https?:\/\//i.test(coverPath)
+      ? coverPath
+      : `${origin}${coverPath.startsWith('/') ? '' : '/'}${coverPath}`
+    : '';
+
+  const kindNames = {
+    image: '图像作品',
+    video: '视频影像',
+    model: '3D 模型',
+    audio: '音频音乐',
+    script: '剧本文字',
+  };
+  const fallbackDesc =
+    work.summary ||
+    sliceCodePoints(String(work.body_md || '').replace(/\s+/g, ' ').trim(), 140) ||
+    `${kindNames[work.kind] || 'AI 造物'}${work.ai_tool ? ` · ${work.ai_tool}` : ''} — WORKS ARCHIVE`;
+
+  const safeTitle = escapeHtmlAttr(`${work.title} // WORKS ARCHIVE`);
+  const safeDesc = escapeHtmlAttr(fallbackDesc);
+  const safeUrl = escapeHtmlAttr(shareUrl);
+  const safeImage = escapeHtmlAttr(ogImage);
+  const safeTarget = escapeHtmlAttr(targetHashUrl);
+
+  res.setHeader(
+    'Cache-Control',
+    work.visibility === 'public' ? 'public, max-age=300' : 'private, no-store'
+  );
+  return res.type('html').send(
+    `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${safeTitle}</title>
+  <meta name="description" content="${safeDesc}" />
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="${safeTitle}" />
+  <meta property="og:description" content="${safeDesc}" />
+  <meta property="og:url" content="${safeUrl}" />
+  ${safeImage ? `<meta property="og:image" content="${safeImage}" />` : ''}
+  <meta name="twitter:card" content="${safeImage ? 'summary_large_image' : 'summary'}" />
+  <meta name="twitter:title" content="${safeTitle}" />
+  <meta name="twitter:description" content="${safeDesc}" />
+  ${safeImage ? `<meta name="twitter:image" content="${safeImage}" />` : ''}
+  <meta http-equiv="refresh" content="0;url=${safeTarget}" />
+</head>
+<body>
+  <p>正在进入成果展示检视舱… <a href="${safeTarget}">如果未自动跳转，请点击此处</a></p>
+</body>
+</html>`
+  );
 });
 
 /* ==================== 9. 孤儿临时文件与 30 天软删过期物理清理 ==================== */

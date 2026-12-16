@@ -98,13 +98,15 @@ router.get('/', (req, res) => {
   const color = String(req.query.color || '').trim();
   const pinnedOnly = req.query.pinned === '1';
 
-  // 左连接待办，实时带回「已转待办 · 状态」实现双向数据回流（评审 2.1, 3.3, 4.2）
+  // 左连接待办与孵化作品，实时带回双向关联状态（灵感 ↔ 待办 & 灵感 ↔ 造物）
   const allRows = db
     .prepare(
       `SELECT s.*,
               t.id AS todo_exists_id,
               t.title AS linked_todo_title,
-              t.status AS linked_todo_status
+              t.status AS linked_todo_status,
+              (SELECT w.id FROM works w WHERE w.source_spark_id = s.id AND w.deleted_at IS NULL ORDER BY w.id DESC LIMIT 1) AS linked_work_id,
+              (SELECT w.title FROM works w WHERE w.source_spark_id = s.id AND w.deleted_at IS NULL ORDER BY w.id DESC LIMIT 1) AS linked_work_title
        FROM sparks s
        LEFT JOIN todos t ON t.id = s.linked_todo_id AND t.deleted_at IS NULL
        WHERE s.user_id = ? AND s.deleted_at IS NULL

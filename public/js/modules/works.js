@@ -57,7 +57,7 @@ export function openWorksPublishDrawer(options = {}) {
   if (options?.editId) {
     publishDrawer?.openForEdit(options.editId);
   } else {
-    publishDrawer?.openForCreate({ kind: options?.kind || '' });
+    publishDrawer?.openForCreate(options || {});
   }
 }
 
