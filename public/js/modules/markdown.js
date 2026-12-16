@@ -116,8 +116,8 @@ export function renderScriptMarkdown(rawText) {
       return `<span class="works-script-blocked-img">[受限图片已拦截：${alt || 'image'}]</span>`;
     });
 
-    // 外链：仅允许 http:// 或 https://
-    str = str.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gi, (_, label, url) => {
+    // 外链：仅允许 http:// 或 https://，且禁止出现已转义引号/尖括号实体
+    str = str.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s&"'<>]+(?:&(?!quot;|#39;|lt;|gt;)[^)\s&"'<>]*)*)\)/gi, (_, label, url) => {
       return `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
     });
 

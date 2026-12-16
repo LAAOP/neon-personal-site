@@ -8,7 +8,7 @@
 
 ---
 
-## 已完成全部里程碑（Sprint 0 – Sprint 8）
+## 已完成全部里程碑（Sprint 0 – Sprint 10）
 
 ### Sprint 0 · 基础全栈与赛博基线（`51c9628`）
 - [x] Node.js 24 + Express + 原生 SQLite (`node:sqlite` WAL) 架构、用户系统、脱敏部署脚本与 GitHub Actions CI
@@ -64,3 +64,10 @@
 - [x] **左侧角色义体 HUD (`CharacterHUD`) & 配置抽离**：个人资料、六维雷达与里程碑抽离至独立 `public/js/config/homepageConfig.js`；全息激光扫描 + 悬停 RGB 故障分离头像、交互式 SVG 六维能力雷达图（顶点悬停数值与极客吐槽）、霓虹滚动递增里程碑计数器
 - [x] **右侧四大模块 Bento 实时数据舱 (`BentoCommandGrid`)**：`MOD_01` 待办环形进度条 + 原地勾选青色激光横线划除动画；`MOD_02` 灵感无缝跑马灯（悬停暂停）+ 回车极速直存；`MOD_03` 跑团波动 SAN 血条 + 原地 `1D100` 检定；`MOD_04` AI 快捷召唤舱携问题参数直达聊天助手
 - [x] **底部黑客交互终端 (`CyberTerminal`) & 零依赖音效引擎 (`CyberAudioEngine`)**：支持 `↑/↓` 历史、`Tab` 补全、打字机逐字输出与机械按键声；内置 `help` / `whoami` / `goto` 故障跃迁 / `matrix` 全屏代码雨 / `roll` 大成功&大失败全屏横幅 / `overdrive` / `sudo rm -rf /` 防火墙拦截倒计时彩蛋 / `clear`
+
+### Sprint 10 · 成果展示 WORKS ARCHIVE（`feat/works`）
+- [x] **数据层与安全媒体流水线**：新增 `works` / `work_assets` / `work_likes` / `work_views` 表与索引；基于 `stream/promises` 实现零缓冲落盘的 `application/octet-stream` 流式上传（分类型上限 + 64B/4KB 魔数白名单 + 拒绝 SVG/HTML/JS/可执行文件 + 自动剥离 JPEG EXIF / PNG `tEXt`/`iTXt`/`zTXt`/`eXIf` / WebP `EXIF`/`XMP`）；支持 `GET /media/works/:assetId/:slug?` 权限校验、HTTP `Range 206` 与附件 `Content-Disposition`；24h 孤儿文件与 30d 软删物理清理；软删接入 `/api/undo`
+- [x] **成果展示视图与五类造物卡片网格**：顶栏公开导航「成果展示」与移动端 6-Tab 360px 适配；分类频道条（`--kind-color` 全变量映射 `NETRUNNER` / `OVERDRIVE` 双主题）、300ms 防抖 `#标签` 搜索与 URL query 刷新持久化；顶部最多 3 张精选 2×2 大卡 + 密集流网格 + `IntersectionObserver` 游标分页；5 类专属卡片（图像 `thumb` 优先、视频 400ms 桌面悬停静音预览、音频 `<canvas>` 波形与轻试听、3D 线框扫描、剧本确定性伪随机涂黑档案卡）及显式「AI 生成」标识徽章
+- [x] **全屏检视舱 (`INSPECTION BAY`) 与 5 种按需懒加载查看器**：70% 舞台 + 30% 可折叠 `GEN LOG` 档案面板（≤900px 底部抽屉）、四角 HUD 准星与键盘 `←`/`→`/`Esc`/`I`/`F`；全站媒体互斥总线 + `fx.js` 环境音景淡出/恢复；自托管 Three.js (`three@0.169.0`，改写相对路径零 `importmap`) 实现 `ModelViewer`（实体/线框/OVERDRIVE 变色全息着色器/法线、截图、完整 WebGL 销毁）；`ImageViewer`（0.5x–8x 光标缩放 + 渐进加载 + AB 对比滑块）；`VideoViewer`（赛博控制条 + 原生兜底）；`AudioViewer`（大号可点击波形 + 频谱环 + 跨页不断音 HUD 迷你播放器）；`ScriptViewer`（安全 Markdown + 剧本增强 + 左侧目录 + 终端绿屏 + 「🎲 以此剧本开房」）
+- [x] **站长三步式发布抽屉与零服务端预处理 (`works-processing.js`)**：560px 右侧滑出宽抽屉（拖放 / 点击 / `Ctrl+V`、XHR 进度条、取消与重试、多图合并/拆分）；原图直传 + Canvas 生成 WebP 缩略图/中图 + PNG A1111/ComfyUI 元数据自动预填；视频时间轴选帧；离屏 3D 统计与 1024×1024 实体/全息封面渲染；音频 1000 桶峰值提取；剧本统计与机密档案封面；卡片 `⋯` 管理菜单与精选大卡拖拽排序 (`PUT /api/works/reorder`)
+- [x] **全站织入、备份清单与工程收尾**：主页方案 A「LATEST UPLOADS」横向胶片带、Ctrl+K `/works` 与作品检索、聊天助手「📜 存为剧本作品」与 `/status`/`/review week` 上下文注入、跑团「📜 归档为剧本作品」、灵感「🧬 发展为作品」双向胶囊、今日驾驶舱「本周造物」KPI、独立 OG 分享短链 `GET /w/:id`（零内联脚本 `meta refresh`）、3D 检视舱「深空轨道」音景联动、`createWorksArchiveManifest()` 作品 SHA-256 备份清单、开发环境 1000 条压测脚本 `scripts/seed-works.js` 与站长手册 `docs/WORKS_GUIDE.md`

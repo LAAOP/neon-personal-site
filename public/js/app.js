@@ -468,6 +468,16 @@ async function openAdminWithTab(tab) {
 async function loadAdminTelemetry() {
   const data = await api('/api/admin/telemetry');
   $('#admTelemetryInfo').textContent = `运行时间：${Math.floor(data.uptimeSec / 60)} 分钟 · 常驻内存：${data.memoryRssMB} MB · Node ${data.nodeVersion}`;
+  const worksEl = $('#admWorksStorageInfo');
+  if (worksEl) {
+    const ws = data.worksStorage || {};
+    const bytes = Number(ws.totalBytes || 0);
+    const gb = (bytes / (1024 * 1024 * 1024)).toFixed(2);
+    const mb = (bytes / (1024 * 1024)).toFixed(1);
+    const sizeLabel = bytes >= 1024 * 1024 * 1024 ? `${gb} GB` : `${mb} MB (${gb} GB)`;
+    const manifestTime = ws.latestManifest?.createdAt || '尚未生成';
+    worksEl.textContent = `作品文件总量 ${sizeLabel} / 文件数 ${ws.totalFiles || 0} · 最近清单 ${manifestTime}`;
+  }
   const listEl = $('#admBackupsList');
   if (!data.backups?.length) {
     listEl.innerHTML = '<div class="empty-hint">暂无快照记录</div>';

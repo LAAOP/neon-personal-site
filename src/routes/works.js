@@ -90,7 +90,10 @@ function decodeOriginalFilename(headerVal) {
   } catch {
     decoded = raw;
   }
-  const base = path.basename(decoded).replace(/[\x00-\x1f\x7f]/g, '').trim();
+  const base = path
+    .basename(decoded)
+    .replace(/[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .trim();
   return sliceCodePoints(base, 180) || 'unnamed';
 }
 

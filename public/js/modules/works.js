@@ -83,6 +83,16 @@ function isTouchPrimary() {
   return typeof window !== 'undefined' && window.matchMedia?.('(hover: none)').matches;
 }
 
+function isLowFxOrReducedMotion() {
+  if (typeof document !== 'undefined' && document.documentElement.dataset.fx === 'low') {
+    return true;
+  }
+  return Boolean(
+    typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 function formatDuration(sec) {
   const s = Math.max(0, Math.round(Number(sec) || 0));
   if (!s) return '';
@@ -436,13 +446,10 @@ function buildCoverInnerHtml(work) {
     `;
   }
 
-  // 默认：图像（或带封面的剧本）
-  if (safeCover) {
-    const srcsetAttr =
-      safeThumb && safeThumb !== safeCover
-        ? `srcset="${safeThumb} 480w, ${safeCover} 1200w" sizes="(max-width: 768px) 50vw, 320px"`
-        : '';
-    return `<img class="works-cover-img" src="${safeCover}" ${srcsetAttr} alt="${safeTitle}" loading="lazy" decoding="async" />`;
+  // 默认：图像（或带封面的剧本）——首屏网格强制优先加载 640px thumb 缩略图，原图仅在检视舱渐进加载
+  const gridImgSrc = safeThumb || safeCover;
+  if (gridImgSrc) {
+    return `<img class="works-cover-img" src="${gridImgSrc}" alt="${safeTitle}" loading="lazy" decoding="async" />`;
   }
   return `<div class="works-cover-placeholder"><span>${KIND_META[work.kind]?.icon || '🧬'} ARCHIVE</span></div>`;
 }
@@ -1100,9 +1107,9 @@ export function initWorks(getUser, deps = {}) {
     openWorkDetailById(Number(card.dataset.workId));
   });
 
-  // 视频卡片悬停 400ms 后懒加载并静音循环播放（触屏设备禁用）
+  // 视频卡片悬停 400ms 后懒加载并静音循环播放（触屏、低霓虹与减少动画模式下关闭）
   grid?.addEventListener('pointerover', (e) => {
-    if (isTouchPrimary()) return;
+    if (isTouchPrimary() || isLowFxOrReducedMotion()) return;
     const card = e.target.closest('.works-card[data-kind="video"]');
     if (!card || card.contains(e.relatedTarget)) return;
     const video = card.querySelector('video[data-video-src]');
