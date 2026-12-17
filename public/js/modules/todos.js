@@ -24,6 +24,37 @@ let pomoRemainSec = 25 * 60;
 let pomoTimer = null;
 let pomoRunning = false;
 let pomoIsBreak = false;
+let onOpenArcadeBreakCb = null;
+
+/**
+ * 供游戏厅读取番茄钟专注状态（可单独回退的轻量状态导出）
+ */
+export function getPomodoroStatus() {
+  return {
+    running: pomoRunning,
+    isBreak: pomoIsBreak,
+    remainSec: pomoRemainSec,
+  };
+}
+
+function getRecentArcadeSlug() {
+  try {
+    const list = JSON.parse(localStorage.getItem('neon_arcade_recent') || '[]');
+    if (Array.isArray(list) && list[0]?.slug) return String(list[0].slug);
+  } catch {
+    // ignore storage errors
+  }
+  return '';
+}
+
+function showBreakArcadeToast() {
+  if (!onOpenArcadeBreakCb) return;
+  const recentSlug = getRecentArcadeSlug();
+  showToast('☕ 休息 5 分钟 · 来一局？', 'ok', {
+    label: recentSlug ? '🕹 继续上次机台 →' : '🕹 前往游戏厅 →',
+    onClick: () => onOpenArcadeBreakCb?.(recentSlug),
+  });
+}
 
 const PRIO_LABEL = {
   critical: { text: '紧急', cls: 'badge-danger' },
@@ -83,6 +114,7 @@ async function recordPomodoroComplete(getUser) {
   syncSceneWithActivity('rain');
   if (!selectedTodoId) {
     showToast('🍅 25 分钟专注完成！点击任意任务可绑定累计时长', 'ok');
+    showBreakArcadeToast();
     return;
   }
   try {
@@ -91,6 +123,7 @@ async function recordPomodoroComplete(getUser) {
       body: JSON.stringify({ incrementPomodoro: true }),
     });
     showToast('🍅 专注完成！已累计 +25 分钟', 'ok');
+    showBreakArcadeToast();
     await loadTodos(getUser());
   } catch (err) {
     showToast(err.message, 'err');
@@ -339,8 +372,9 @@ export async function loadTodos(user) {
   renderInspector(jumpToSparksCb);
 }
 
-export function initTodos(getUser, onJumpToSparks) {
+export function initTodos(getUser, onJumpToSparks, onOpenArcadeBreak = null) {
   jumpToSparksCb = onJumpToSparks;
+  onOpenArcadeBreakCb = typeof onOpenArcadeBreak === 'function' ? onOpenArcadeBreak : null;
   if (initialized) return;
   initialized = true;
   baseDocTitle = document.title;
@@ -656,6 +690,7 @@ export function initTodos(getUser, onJumpToSparks) {
       syncSceneWithActivity('lofi');
     } else {
       syncSceneWithActivity('rain');
+      showBreakArcadeToast();
     }
     updatePomoUI();
     pomoTimer = setInterval(() => {

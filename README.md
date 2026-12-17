@@ -24,22 +24,31 @@
 7. **剧本杀 / 跑团 (`#trpg`)**
    - 剧本大厅与自由开房（支持从成果剧本一键开房）、角色卡（含仅自己可见的秘密底牌）、公开/私密线索板
    - 原生 SSE 实时推演流、后端真随机防作弊掷骰器，以及一键将复盘战报归档为剧本作品
+8. **霓虹游戏厅 (`#arcade` / 深链 `#arcade/<slug>`)**
+   - 零依赖隔离沙箱宿主框架（`<iframe sandbox="allow-scripts allow-pointer-lock">` + 专属 `/play/:slug/:version/*` CSP 响应头，严禁 `allow-same-origin`）
+   - 内置 `neon-game-sdk.js` 通信桥、街机机台大厅、全屏游戏舱、娱乐排行榜、多点触控虚拟手柄，以及站长「游戏仓库」抽屉（粘贴单文件 HTML → 静态体检 → 沙箱试玩 → 截封面 → 发布/Diff/回滚 + 一键生成 Gemini 提示词），详见 [docs/ARCADE_GUIDE.md](docs/ARCADE_GUIDE.md)
 
 ## 备份与异地同步说明
 
 - 系统每日自动在 `data/backups/` 生成 SQLite 一致性快照（`VACUUM INTO`，保留最近 7 份）与作品文件完整性清单 `works-manifest-*.json`（包含每个文件的相对路径、字节数与 `sha256`）。
-- **重要**：数据库备份**不包含** `data/works/` 与 `data/uploads/` 下的大体积媒体文件，请务必定期将 `data/works/` 与 `data/backups/` 同步至异地磁盘或对象存储。
+- **重要**：数据库备份**不包含** `data/works/`、`data/games/`（站长粘贴发布的各版本单文件游戏源码）与 `data/uploads/` 下的静态文件，请务必定期将这些目录与 `data/backups/` 同步至异地磁盘或对象存储。在站长控制台「🛡 运维与备份」Tab 中可实时查看 `data/works/` 与 `data/games/` 的总大小和文件数。
 
 ### Windows PowerShell 异地同步示例
 
 **方式一：使用系统内置 `robocopy` 镜像到异地磁盘 / SMB 共享盘**
 
 ```powershell
-# 将作品媒体目录与数据库/清单备份同步到异地目录（排除上传临时目录 .tmp）
+# 1. 同步作品媒体目录（排除上传临时目录 .tmp）
 $srcWorks = "C:\agents\work\personal-site\data\works"
 $dstWorks = "D:\Backups\personal-site\works"
 robocopy $srcWorks $dstWorks /MIR /XD ".tmp" /R:3 /W:5 /MT:4 /NP /LOG+:"D:\Backups\personal-site\works-sync.log"
 
+# 2. 同步站长上传的游戏源码版本库（data/games/）
+$srcGames = "C:\agents\work\personal-site\data\games"
+$dstGames = "D:\Backups\personal-site\games"
+robocopy $srcGames $dstGames /MIR /XD ".tmp" /R:3 /W:5 /MT:4 /NP /LOG+:"D:\Backups\personal-site\games-sync.log"
+
+# 3. 同步数据库与完整性清单备份
 $srcDb = "C:\agents\work\personal-site\data\backups"
 $dstDb = "D:\Backups\personal-site\backups"
 robocopy $srcDb $dstDb /MIR /R:3 /W:5 /NP
@@ -50,6 +59,7 @@ robocopy $srcDb $dstDb /MIR /R:3 /W:5 /NP
 ```powershell
 # 假设已在 rclone 中配置名为 remote-backup 的远端存储
 rclone sync "C:\agents\work\personal-site\data\works" "remote-backup:personal-site/works" --exclude ".tmp/**" --transfers 4 --checkers 8 --fast-list
+rclone sync "C:\agents\work\personal-site\data\games" "remote-backup:personal-site/games" --exclude ".tmp/**" --transfers 4 --checkers 8 --fast-list
 rclone sync "C:\agents\work\personal-site\data\backups" "remote-backup:personal-site/backups"
 ```
 

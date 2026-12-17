@@ -395,6 +395,63 @@ router.get('/games', (req, res) => {
   return res.json({ games, leaderboardNotice: LEADERBOARD_NOTICE });
 });
 
+// 本周最热门游戏前 3 名（供主页「HIGH SCORE // 本周霓虹榜」调用，仅公开已发布游戏；无本周成绩时返回 null）
+router.get('/weekly-highlight', (_req, res) => {
+  const db = getDb();
+  const weekAgo = new Date(Date.now() + (8 - 7 * 24) * 3600 * 1000)
+    .toISOString()
+    .replace('T', ' ')
+    .slice(0, 19);
+
+  const hottest = db
+    .prepare(
+      `SELECT g.id, g.slug, g.title, g.genre, g.cover_url, g.score_label, g.score_order,
+              COUNT(s.id) AS weekly_entries
+       FROM games g
+       INNER JOIN game_scores s ON s.game_id = g.id AND s.created_at >= ?
+       WHERE g.deleted_at IS NULL AND g.status = 'published'
+       GROUP BY g.id
+       ORDER BY weekly_entries DESC, g.play_count DESC, g.id ASC
+       LIMIT 1`
+    )
+    .get(weekAgo);
+
+  if (!hottest) {
+    return res.json({ highlight: null, leaderboardNotice: LEADERBOARD_NOTICE });
+  }
+
+  const orderDir = hottest.score_order === 'asc' ? 'ASC' : 'DESC';
+  const top3 = db
+    .prepare(
+      `SELECT id, nickname, score, mode, duration_ms, created_at
+       FROM game_scores
+       WHERE game_id = ? AND created_at >= ?
+       ORDER BY score ${orderDir}, created_at ASC
+       LIMIT 3`
+    )
+    .all(hottest.id, weekAgo);
+
+  if (!top3.length) {
+    return res.json({ highlight: null, leaderboardNotice: LEADERBOARD_NOTICE });
+  }
+
+  return res.json({
+    highlight: {
+      game: {
+        slug: hottest.slug,
+        title: hottest.title,
+        genre: hottest.genre,
+        cover_url: hottest.cover_url || '',
+        score_label: hottest.score_label || '分数',
+        score_order: hottest.score_order || 'desc',
+        weeklyEntries: Number(hottest.weekly_entries || 0),
+      },
+      top3,
+    },
+    leaderboardNotice: LEADERBOARD_NOTICE,
+  });
+});
+
 // 游戏详情（controls、playUrl、前 10 排行、我的最佳；站长额外拿版本历史）
 router.get('/games/:slug', (req, res) => {
   const db = getDb();

@@ -505,6 +505,16 @@ async function loadAdminTelemetry() {
     const manifestTime = ws.latestManifest?.createdAt || '尚未生成';
     worksEl.textContent = `作品文件总量 ${sizeLabel} / 文件数 ${ws.totalFiles || 0} · 最近清单 ${manifestTime}`;
   }
+  const gamesEl = $('#admGamesStorageInfo');
+  if (gamesEl) {
+    const gs = data.gamesStorage || {};
+    const gBytes = Number(gs.totalBytes || 0);
+    const gLabel =
+      gBytes >= 1024 * 1024
+        ? `${(gBytes / (1024 * 1024)).toFixed(2)} MB`
+        : `${(gBytes / 1024).toFixed(1)} KB`;
+    gamesEl.textContent = `游戏文件总量 ${gLabel} / 文件数 ${gs.totalFiles || 0}（需单独同步）`;
+  }
   const listEl = $('#admBackupsList');
   if (!data.backups?.length) {
     listEl.innerHTML = '<div class="empty-hint">暂无快照记录</div>';
@@ -1046,6 +1056,8 @@ function bindGlobalEvents() {
 /* ==================== 7. 启动入口 ==================== */
 async function bootstrap() {
   const openWorkById = (workId) => switchView('works', { workId });
+  const launchArcadeGame = (slug) =>
+    slug ? switchView('arcade', { arcadeSlug: slug }) : switchView('arcade');
   const openPublishWithDraft = (draftOptions) => {
     switchView('works');
     openWorksPublishDrawer(draftOptions);
@@ -1056,6 +1068,7 @@ async function bootstrap() {
     getUser,
     onNavigate: (view) => switchView(view),
     onOpenWork: openWorkById,
+    onLaunchGame: launchArcadeGame,
     onSummonChat: (promptText) => {
       queueChatSummonPrompt(promptText);
       const url = new URL(window.location.href);
@@ -1069,14 +1082,26 @@ async function bootstrap() {
   bindGlobalEvents();
 
   initTodayCockpit(getUser, switchView, jumpToTrpgRoom);
-  initCommandPalette(getUser, switchView, jumpToTrpgRoom, openAuthLoginModal, openWorkById);
-  initWorks(getUser, { switchView, openAuthLoginModal, jumpToTrpgRoom });
+  initCommandPalette(
+    getUser,
+    switchView,
+    jumpToTrpgRoom,
+    openAuthLoginModal,
+    openWorkById,
+    launchArcadeGame
+  );
+  initWorks(getUser, {
+    switchView,
+    openAuthLoginModal,
+    jumpToTrpgRoom,
+    onLaunchGame: launchArcadeGame,
+  });
   initArcade(getUser, { switchView, openAuthLoginModal });
   initArcadeStudio(getUser, {
     onReloadArcade: () => loadArcade(getUser()),
   });
   registerArcadeAdminHandler((opts) => openArcadeStudio(opts));
-  initTodos(getUser, () => switchView('sparks'));
+  initTodos(getUser, () => switchView('sparks'), launchArcadeGame);
   initSparks(getUser, () => switchView('todos'), {
     onDevelopWork: openPublishWithDraft,
     onOpenWork: openWorkById,

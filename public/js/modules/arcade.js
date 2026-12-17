@@ -13,6 +13,8 @@ import {
   restoreAmbientAfterMedia,
   resumeParticlesAfterModal,
 } from './fx.js';
+import { pauseHomeHudLoop, resumeHomeHudLoop } from './home/index.js';
+import { getPomodoroStatus } from './todos.js';
 import { createGameBridge } from './arcade-bridge.js';
 
 const RECENT_STORAGE_KEY = 'neon_arcade_recent';
@@ -292,7 +294,22 @@ function renderGamesGrid() {
     .join('');
 }
 
+let focusWarnDismissed = false;
+
+function syncFocusWarnBanner() {
+  const banner = $('#arcadeFocusWarnBanner');
+  if (!banner) return;
+  const st = getPomodoroStatus();
+  if (st.running && !st.isBreak && !focusWarnDismissed) {
+    banner.style.display = 'flex';
+  } else {
+    banner.style.display = 'none';
+    if (!st.running || st.isBreak) focusWarnDismissed = false;
+  }
+}
+
 export async function loadArcade(_user, options = {}) {
+  syncFocusWarnBanner();
   const qs = new URLSearchParams();
   if (activeSort) qs.set('sort', activeSort);
 
@@ -653,6 +670,7 @@ function teardownPlayer() {
   if (playerOpen) {
     playerOpen = false;
     resumeParticlesAfterModal();
+    resumeHomeHudLoop();
     restoreAmbientAfterMedia();
   }
 
@@ -783,6 +801,7 @@ export async function openArcadeGame(slug, options = {}) {
   } else {
     playerOpen = true;
     pauseParticlesForModal();
+    pauseHomeHudLoop();
     duckAmbientForMedia();
     document.body.classList.add('arcade-player-open');
   }
@@ -879,6 +898,13 @@ export function initArcade(getUser, deps = {}) {
   initialized = true;
   getUserFn = getUser;
   depsRef = deps;
+
+  // 番茄钟专注期摸鱼提醒关闭按钮（仅提醒不阻止）
+  $('#arcadeFocusWarnCloseBtn')?.addEventListener('click', () => {
+    focusWarnDismissed = true;
+    const banner = $('#arcadeFocusWarnBanner');
+    if (banner) banner.style.display = 'none';
+  });
 
   // 分类筛选
   $('#arcadeGenreBar')?.addEventListener('click', (e) => {

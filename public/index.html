@@ -199,6 +199,9 @@
       <!-- 方案 A：最新造物横向胶片带（最近 6 件公开作品，无作品时整块自动隐藏） -->
       <div id="homeWorksFilmstripMount" class="home-works-filmstrip-wrap" style="display:none;"></div>
 
+      <!-- 方案 A：本周霓虹榜横向数据条（本周最热游戏 Top 3，无本周成绩时整块自动隐藏） -->
+      <div id="homeArcadeHighScoreMount" class="home-arcade-hs-wrap" style="display:none;"></div>
+
       <!-- 底部核心：沉浸式黑客交互终端 -->
       <div id="cyberTerminalMount" class="neural-terminal-wrap"></div>
 
@@ -425,6 +428,18 @@
       <!-- 无限滚动哨兵 & 归档尾标 -->
       <div class="works-footer-sentinel" id="worksScrollSentinel">
         <span class="works-end-marker" id="worksEndMarker" style="display:none;">// END OF ARCHIVE //</span>
+      </div>
+
+      <!-- 轻量联动：互动游戏快捷入口（直达 #arcade/<slug>，不改 works 表，无游戏时自动隐藏） -->
+      <div class="works-arcade-strip" id="worksArcadeStrip" style="display:none;">
+        <div class="works-arcade-strip-head">
+          <div>
+            <span class="section-kicker" style="margin:0;">INTERACTIVE ARCADE // 互动游戏造物</span>
+            <h3>🕹 可直接游玩的 AI 互动机台</h3>
+          </div>
+          <button class="btn btn-sm btn-ghost" type="button" data-works-arcade-all="1">进入游戏厅 →</button>
+        </div>
+        <div class="works-arcade-grid" id="worksArcadeGrid"></div>
       </div>
     </div>
 
@@ -1076,6 +1091,12 @@
         </div>
       </div>
 
+      <!-- 番茄钟专注期摸鱼提醒条（仅提醒、可关闭、不阻止游玩） -->
+      <div class="arcade-focus-warn-banner" id="arcadeFocusWarnBanner" style="display:none;" role="status">
+        <span>🍅 专注进行中，确定要摸鱼吗？</span>
+        <button class="arcade-err-close" id="arcadeFocusWarnCloseBtn" type="button" aria-label="关闭提醒">×</button>
+      </div>
+
       <!-- 继续游玩横条（最近玩过的 4 款，无记录自动隐藏） -->
       <div class="arcade-continue-wrap" id="arcadeContinueWrap" style="display:none;">
         <div class="arcade-sub-kicker">CONTINUE // 继续游玩</div>
@@ -1606,7 +1627,7 @@
     <div class="modal-panel cmdk-panel">
       <div class="cmdk-input-row">
         <span class="cmdk-prefix">&gt;_</span>
-        <input id="cmdkInput" type="text" placeholder="跳转模块、全站检索，或输入 /todo /spark /newroom 直接执行…" autocomplete="off" />
+        <input id="cmdkInput" type="text" placeholder="跳转模块、全站检索，或输入 /play /works /todo /spark /newroom 直接执行…" autocomplete="off" />
         <button class="modal-close-x" data-close-modal="cmdkModal" type="button" aria-label="关闭">×</button>
       </div>
       <div class="cmdk-list" id="cmdkList"></div>
@@ -1904,6 +1925,10 @@
             <div class="cockpit-todo-row" style="margin-bottom:10px;">
               <span style="font-family:var(--font-mono);font-size:0.82rem;">🧬 作品媒体库 (data/works/)</span>
               <span class="gb-time" id="admWorksStorageInfo">正在统计作品文件总量…</span>
+            </div>
+            <div class="cockpit-todo-row" style="margin-bottom:10px;">
+              <span style="font-family:var(--font-mono);font-size:0.82rem;">🕹 游戏源码库 (data/games/)</span>
+              <span class="gb-time" id="admGamesStorageInfo">正在统计游戏文件总量…</span>
             </div>
             <div id="admBackupsList" class="cockpit-list"></div>
           </div>

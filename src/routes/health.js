@@ -4,6 +4,7 @@ import { requireAdmin, requireUser } from '../middleware/auth.js';
 import {
   createSqliteBackup,
   createWorksArchiveManifest,
+  getGamesStorageStats,
   getWorksStorageStats,
   listSqliteBackups,
 } from '../db/backup.js';
@@ -107,6 +108,7 @@ router.get('/admin/telemetry', requireAdmin, (_req, res) => {
     nodeVersion: process.version,
     backups: listSqliteBackups(),
     worksStorage: getWorksStorageStats(),
+    gamesStorage: getGamesStorageStats(),
   });
 });
 
@@ -119,6 +121,7 @@ router.post('/admin/backup', requireAdmin, (_req, res) => {
       manifest,
       backups: listSqliteBackups(),
       worksStorage: getWorksStorageStats(),
+      gamesStorage: getGamesStorageStats(),
     });
   } catch (err) {
     return res.status(500).json({ error: `备份失败: ${err.message}` });
