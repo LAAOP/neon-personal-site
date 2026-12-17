@@ -1119,9 +1119,10 @@
       <!-- 街机机台卡片网格 -->
       <div class="arcade-grid" id="arcadeGamesGrid" aria-live="polite"></div>
     </div>
+  </section>
 
-    <!-- 全屏游戏舱 Player（覆盖全视口，不是小弹窗） -->
-    <div class="arcade-player" id="arcadePlayer" role="dialog" aria-modal="true" aria-label="霓虹游戏舱" style="display:none;">
+  <!-- 全屏游戏舱 Player（置于 body 顶层，避免被 .view-section z-index 层叠上下文限制） -->
+  <div class="arcade-player" id="arcadePlayer" role="dialog" aria-modal="true" aria-label="霓虹游戏舱" style="display:none;">
       <header class="arcade-player-bar">
         <div class="arcade-player-left">
           <button class="btn btn-sm btn-ghost" id="arcadeBackBtn" type="button">← 返回大厅</button>
@@ -1537,7 +1538,6 @@
         </footer>
       </div>
     </div>
-  </section>
 
   <!-- ==================== 页脚（零端口/技术栈泄露） ==================== -->
   <footer class="cyber-footer">

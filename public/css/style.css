@@ -9352,8 +9352,18 @@ body.works-drawer-open {
 
 /* ==== NEON ARCADE ==== */
 
-/* 8 项主导航（含游戏厅）在 1280px/1024px 桌面不裁切 + 360px 移动端底部 Tab 平滑横滑 */
+/* 8 项主导航（含游戏厅）在 1440px/1280px/1024px 桌面零重叠零裁切 + 360px 移动端底部 Tab 平滑横滑 */
+.cyber-header .container {
+  width: min(1520px, calc(100% - 24px));
+}
+
+.hud-left-cluster {
+  flex-shrink: 0;
+}
+
 .main-nav {
+  flex: 1 1 auto;
+  justify-content: center;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -9363,24 +9373,46 @@ body.works-drawer-open {
   display: none;
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1520px) {
   .header-inner {
     gap: 10px;
-  }
-  .nav-tab {
-    padding: 0 7px;
-    font-size: 0.8rem;
   }
   .hud-telemetry-pill {
     display: none;
   }
+  .nav-tab {
+    padding: 0 8px;
+    font-size: 0.82rem;
+  }
+  .header-actions {
+    gap: 6px;
+  }
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1280px) {
+  .header-inner {
+    gap: 8px;
+  }
   .brand-sub {
     display: none;
   }
+  .brand-title {
+    font-size: 0.8rem;
+  }
   .mech-label {
+    display: none;
+  }
+  .nav-tab {
+    padding: 0 6px;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 1080px) {
+  .brand-text {
+    display: none;
+  }
+  .cmdk-trigger-btn {
     display: none;
   }
 }
@@ -9784,10 +9816,16 @@ body.arcade-player-open .mobile-tab-bar {
   display: none !important;
 }
 
+body.arcade-player-open .cyber-header,
+body.arcade-player-open .cyber-footer {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .arcade-player {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 1200;
   display: flex;
   flex-direction: column;
   background: var(--bg-0);
