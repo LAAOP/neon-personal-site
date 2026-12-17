@@ -39,4 +39,4 @@ jobs:
 
       - name: Run Arcade Stage 1 backend & isolation tests
         run: |
-          node --test scripts/test-arcade-stage1.mjs
+          node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs
