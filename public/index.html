@@ -36,6 +36,7 @@
         <button class="nav-tab" data-nav="sparks" type="button">灵感一闪 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
         <button class="nav-tab" data-nav="chat" type="button">聊天助手 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
         <button class="nav-tab" data-nav="trpg" type="button">剧本杀跑团</button>
+        <button class="nav-tab" data-nav="arcade" type="button">游戏厅</button>
       </nav>
 
       <div class="header-actions">
@@ -1061,6 +1062,180 @@
     </div>
   </section>
 
+  <!-- ==================== 6. 游戏厅 // NEON ARCADE ==================== -->
+  <section class="view-section" id="view-arcade">
+    <div class="container page-pad">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">NEON ARCADE // 霓虹游戏厅</span>
+          <h2>🕹 游戏厅</h2>
+        </div>
+        <div class="section-tools">
+          <span class="arcade-stats-mono" id="arcadeStatsText">正在扫描机台信号…</span>
+          <button class="btn btn-primary btn-sm" id="arcadeAddGameBtn" type="button" style="display:none;">+ 接入新游戏</button>
+        </div>
+      </div>
+
+      <!-- 继续游玩横条（最近玩过的 4 款，无记录自动隐藏） -->
+      <div class="arcade-continue-wrap" id="arcadeContinueWrap" style="display:none;">
+        <div class="arcade-sub-kicker">CONTINUE // 继续游玩</div>
+        <div class="arcade-continue-strip" id="arcadeContinueStrip"></div>
+      </div>
+
+      <!-- 分类频道条 + 搜索与排序 -->
+      <div class="arcade-toolbar">
+        <div class="arcade-genre-bar" id="arcadeGenreBar" role="tablist" aria-label="游戏分类"></div>
+        <div class="arcade-toolbar-right">
+          <input id="arcadeSearchInput" type="search" maxlength="60" placeholder="🔍 搜索机台名称、标签…" aria-label="搜索游戏" />
+          <select id="arcadeSortSelect" aria-label="排序方式">
+            <option value="featured">精选优先</option>
+            <option value="popular">最多游玩</option>
+            <option value="latest">最新上线</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- 街机机台卡片网格 -->
+      <div class="arcade-grid" id="arcadeGamesGrid" aria-live="polite"></div>
+    </div>
+
+    <!-- 全屏游戏舱 Player（覆盖全视口，不是小弹窗） -->
+    <div class="arcade-player" id="arcadePlayer" role="dialog" aria-modal="true" aria-label="霓虹游戏舱" style="display:none;">
+      <header class="arcade-player-bar">
+        <div class="arcade-player-left">
+          <button class="btn btn-sm btn-ghost" id="arcadeBackBtn" type="button">← 返回大厅</button>
+          <span class="badge badge-primary" id="arcadePlayerBadge">CAB</span>
+          <strong class="arcade-player-title" id="arcadePlayerTitle">加载中…</strong>
+        </div>
+        <div class="arcade-player-controls">
+          <button class="btn btn-sm btn-ghost" id="arcadePauseBtn" type="button" title="暂停 / 继续 (Esc)">⏸ 暂停</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeRestartBtn" type="button" title="重新开始">↻ 重开</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeMuteBtn" type="button" title="静音 / 开启游戏声音">🔊 声音</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeGamepadToggleBtn" type="button" style="display:none;" title="显示或隐藏虚拟手柄">🎮 手柄</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeFsBtn" type="button" title="全屏切换">⛶ 全屏</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeInfoToggleBtn" type="button" aria-pressed="true" title="折叠或展开右侧信息栏">ℹ 信息</button>
+        </div>
+      </header>
+
+      <div class="arcade-player-body" id="arcadePlayerBody">
+        <!-- 中间机台舞台 -->
+        <div class="arcade-stage-shell" id="arcadeStageShell">
+          <!-- 开发/运行错误红条 -->
+          <div class="arcade-error-bar" id="arcadeErrorBar" style="display:none;" role="alert">
+            <span id="arcadeErrorText"></span>
+            <button class="arcade-err-close" id="arcadeErrorCloseBtn" type="button" aria-label="关闭错误提示">×</button>
+          </div>
+
+          <!-- 竖屏打开 16:9 游戏时的温和横屏建议 -->
+          <div class="arcade-rotate-hint" id="arcadeRotateHint" style="display:none;">
+            <span>📱 检测到竖屏访问 16:9 机台，横屏体验更佳</span>
+            <button class="arcade-err-close" id="arcadeRotateDismissBtn" type="button" aria-label="关闭提示">×</button>
+          </div>
+
+          <!-- CRT 机台外框 + 四角准星 + iframe 挂载点 -->
+          <div class="arcade-cabinet-frame" id="arcadeCabinetFrame">
+            <span class="arcade-hud-corner tl" aria-hidden="true"></span>
+            <span class="arcade-hud-corner tr" aria-hidden="true"></span>
+            <span class="arcade-hud-corner bl" aria-hidden="true"></span>
+            <span class="arcade-hud-corner br" aria-hidden="true"></span>
+
+            <div class="arcade-iframe-mount" id="arcadeIframeMount"></div>
+
+            <!-- 赛博开机加载遮罩（含 10s 超时降级操作） -->
+            <div class="arcade-boot-overlay" id="arcadeBootOverlay">
+              <div class="arcade-boot-box">
+                <div class="arcade-boot-kicker">NEON ARCADE // CARTRIDGE LOADER</div>
+                <div class="arcade-boot-text" id="arcadeBootText">BOOTING CARTRIDGE… 0%</div>
+                <div class="arcade-boot-track"><div class="arcade-boot-fill" id="arcadeBootFill"></div></div>
+                <div class="arcade-boot-timeout-actions" id="arcadeBootTimeoutActions" style="display:none;">
+                  <button class="btn btn-sm btn-ghost-accent" id="arcadeBootReloadBtn" type="button">↻ 重载机台</button>
+                  <button class="btn btn-sm btn-ghost" id="arcadeBootBackBtn" type="button">← 返回大厅</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 结算叠加面板（收到 gameOver 弹出） -->
+            <div class="arcade-gameover-overlay" id="arcadeGameOverOverlay" style="display:none;">
+              <div class="arcade-gameover-card">
+                <div class="arcade-go-kicker">SESSION COMPLETE // 战局结算</div>
+                <div class="arcade-go-record" id="arcadeGoNewRecord" style="display:none;">✨ NEW RECORD // 刷新个人纪录！</div>
+                <div class="arcade-go-score-row">
+                  <span class="arcade-go-label" id="arcadeGoScoreLabel">分数</span>
+                  <strong class="arcade-go-score" id="arcadeGoScoreVal">0</strong>
+                </div>
+                <p class="arcade-go-summary" id="arcadeGoSummary"></p>
+                <div class="arcade-go-rank-line" id="arcadeGoRankLine"></div>
+
+                <!-- 访客昵称提交区（未登录访客可修改昵称后上榜） -->
+                <form class="arcade-go-guest-form" id="arcadeGoGuestForm" style="display:none;">
+                  <input id="arcadeGoGuestNick" type="text" maxlength="16" placeholder="输入昵称提交到娱乐榜单（≤16字）" required />
+                  <button class="btn btn-sm btn-ghost-accent" id="arcadeGoSubmitScoreBtn" type="submit">🏆 提交上榜</button>
+                </form>
+
+                <!-- 前 5 名速览 -->
+                <div class="arcade-go-top5" id="arcadeGoTop5"></div>
+                <div class="arcade-lb-disclaimer">※ 前端计算的娱乐榜单，不做强防作弊</div>
+
+                <div class="arcade-go-actions">
+                  <button class="btn btn-primary btn-sm" id="arcadeGoRetryBtn" type="button">▶ 再来一局</button>
+                  <button class="btn btn-ghost-accent btn-sm" id="arcadeGoCopyBtn" type="button">📋 复制战绩</button>
+                  <button class="btn btn-ghost btn-sm" id="arcadeGoBackBtn" type="button">← 返回大厅</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 虚拟手柄覆盖层（仅触屏且 supports_touch=1 显示，支持多点触控，可手动隐藏） -->
+          <div class="arcade-vpad" id="arcadeVirtualGamepad" style="display:none;" aria-label="虚拟游戏手柄">
+            <button class="arcade-vpad-pause" type="button" data-vkey="Escape" aria-label="暂停">⏸</button>
+            <div class="arcade-vpad-dpad">
+              <button class="arcade-vbtn up" type="button" data-vkey="ArrowUp" aria-label="上">▲</button>
+              <button class="arcade-vbtn left" type="button" data-vkey="ArrowLeft" aria-label="左">◀</button>
+              <button class="arcade-vbtn right" type="button" data-vkey="ArrowRight" aria-label="右">▶</button>
+              <button class="arcade-vbtn down" type="button" data-vkey="ArrowDown" aria-label="下">▼</button>
+            </div>
+            <div class="arcade-vpad-ab">
+              <button class="arcade-vbtn ab-b" type="button" data-vkey="KeyX" aria-label="B键">B</button>
+              <button class="arcade-vbtn ab-a" type="button" data-vkey="Space" aria-label="A键">A</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧可折叠信息栏（宽 300px） -->
+        <aside class="arcade-sidebar" id="arcadeSidebar" aria-label="机台详情与排行榜">
+          <div class="arcade-side-section">
+            <div class="arcade-side-head">
+              <strong>⌨ 操作说明</strong>
+              <span class="badge" id="arcadeSideVersion">v1</span>
+            </div>
+            <div class="arcade-controls-list" id="arcadeControlsList"></div>
+          </div>
+
+          <div class="arcade-side-section">
+            <div class="arcade-side-head">
+              <strong>🏆 排行榜</strong>
+              <div class="segmented-ctrl" id="arcadeLbRangeSeg">
+                <button class="seg-btn active" type="button" data-lb-range="all">全部</button>
+                <button class="seg-btn" type="button" data-lb-range="week">本周</button>
+              </div>
+            </div>
+            <div class="arcade-my-best-box" id="arcadeMyBestBox"></div>
+            <div class="arcade-lb-list" id="arcadeLbList"></div>
+            <div class="arcade-lb-disclaimer">※ 前端计算的娱乐榜单，不做强防作弊</div>
+          </div>
+
+          <div class="arcade-side-section">
+            <div class="arcade-side-head">
+              <strong>📟 机台档案</strong>
+              <span id="arcadeSideUpdated"></span>
+            </div>
+            <p class="arcade-side-desc" id="arcadeSideDesc"></p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
   <!-- ==================== 页脚（零端口/技术栈泄露） ==================== -->
   <footer class="cyber-footer">
     <div class="container footer-inner">
@@ -1091,6 +1266,9 @@
     </button>
     <button class="mobile-tab-btn" data-nav="trpg" type="button">
       <span class="mob-ico">🎲</span><span>跑团</span>
+    </button>
+    <button class="mobile-tab-btn" data-nav="arcade" type="button">
+      <span class="mob-ico">🕹</span><span>游戏</span>
     </button>
   </nav>
 

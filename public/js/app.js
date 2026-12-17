@@ -20,10 +20,12 @@ import { initSparks, loadSparks } from './modules/sparks.js';
 import { initChat, loadChat, queueChatSummonPrompt } from './modules/chat.js';
 import { enterRoomById, initTrpg, loadTrpgLobby } from './modules/trpg.js';
 import { initWorks, loadWorks, openWorksPublishDrawer } from './modules/works.js';
+import { initArcade, loadArcade } from './modules/arcade.js';
 
 let currentUser = null;
 let currentView = 'home';
 let pendingWorkDeepLinkId = null;
+let pendingArcadeDeepLinkSlug = null;
 let currentProfile = null;
 let selectedMood = '👋 路过';
 let selectedAccColor = '#00f0ff';
@@ -367,15 +369,19 @@ async function performLogout() {
 
 function parseHashRoute(rawHash) {
   const cleaned = String(rawHash || '').replace(/^#/, '');
-  if (!cleaned) return { view: '', workId: null, keepHash: false };
+  if (!cleaned) return { view: '', workId: null, arcadeSlug: null, keepHash: false };
   const worksDetailMatch = /^works\/(\d+)(?:$|[/?])/.exec(cleaned);
   if (worksDetailMatch) {
-    return { view: 'works', workId: Number(worksDetailMatch[1]), keepHash: true };
+    return { view: 'works', workId: Number(worksDetailMatch[1]), arcadeSlug: null, keepHash: true };
   }
   if (cleaned.startsWith('works?')) {
-    return { view: 'works', workId: null, keepHash: true };
+    return { view: 'works', workId: null, arcadeSlug: null, keepHash: true };
   }
-  return { view: cleaned.split(/[/?]/)[0], workId: null, keepHash: false };
+  const arcadeMatch = /^arcade\/([a-z0-9-]{2,40})(?:$|[/?])/i.exec(cleaned);
+  if (arcadeMatch) {
+    return { view: 'arcade', workId: null, arcadeSlug: arcadeMatch[1].toLowerCase(), keepHash: true };
+  }
+  return { view: cleaned.split(/[/?]/)[0], workId: null, arcadeSlug: null, keepHash: false };
 }
 
 async function refreshCurrentView() {
@@ -388,6 +394,10 @@ async function refreshCurrentView() {
     const deepId = pendingWorkDeepLinkId;
     pendingWorkDeepLinkId = null;
     await loadWorks(currentUser, { deepLinkId: deepId });
+  } else if (currentView === 'arcade') {
+    const deepSlug = pendingArcadeDeepLinkSlug;
+    pendingArcadeDeepLinkSlug = null;
+    await loadArcade(currentUser, { deepLinkSlug: deepSlug });
   } else if (currentView === 'todos') {
     await loadTodos(currentUser);
   } else if (currentView === 'chat') {
@@ -400,13 +410,16 @@ async function refreshCurrentView() {
 }
 
 export function switchView(view, options = {}) {
-  const valid = ['today', 'home', 'works', 'todos', 'chat', 'sparks', 'trpg'];
+  const valid = ['today', 'home', 'works', 'todos', 'chat', 'sparks', 'trpg', 'arcade'];
   let target = valid.includes(view) ? view : currentUser ? 'today' : 'home';
   if (target === 'today' && !currentUser) target = 'home';
   currentView = target;
 
   if (options.workId) {
     pendingWorkDeepLinkId = Number(options.workId);
+  }
+  if (options.arcadeSlug) {
+    pendingArcadeDeepLinkSlug = String(options.arcadeSlug).toLowerCase();
   }
 
   notifyRouteForFx(currentView);
@@ -419,7 +432,9 @@ export function switchView(view, options = {}) {
     const targetHash =
       currentView === 'works' && pendingWorkDeepLinkId
         ? `#works/${pendingWorkDeepLinkId}`
-        : `#${currentView}`;
+        : currentView === 'arcade' && pendingArcadeDeepLinkSlug
+          ? `#arcade/${pendingArcadeDeepLinkSlug}`
+          : `#${currentView}`;
     if (window.location.hash !== targetHash) {
       history.replaceState(null, '', `${window.location.pathname}${window.location.search}${targetHash}`);
     }
@@ -1049,6 +1064,7 @@ async function bootstrap() {
   initTodayCockpit(getUser, switchView, jumpToTrpgRoom);
   initCommandPalette(getUser, switchView, jumpToTrpgRoom, openAuthLoginModal, openWorkById);
   initWorks(getUser, { switchView, openAuthLoginModal, jumpToTrpgRoom });
+  initArcade(getUser, { switchView, openAuthLoginModal });
   initTodos(getUser, () => switchView('sparks'));
   initSparks(getUser, () => switchView('todos'), {
     onDevelopWork: openPublishWithDraft,
@@ -1091,6 +1107,8 @@ async function bootstrap() {
     if (!parsed.view) return;
     if (parsed.view === 'works' && parsed.workId) {
       switchView('works', { workId: parsed.workId, keepHash: true });
+    } else if (parsed.view === 'arcade' && parsed.arcadeSlug) {
+      switchView('arcade', { arcadeSlug: parsed.arcadeSlug, keepHash: true });
     } else if (parsed.view !== currentView || parsed.keepHash) {
       switchView(parsed.view, { keepHash: parsed.keepHash });
     }
@@ -1098,7 +1116,11 @@ async function bootstrap() {
 
   const parsedInit = parseHashRoute(window.location.hash);
   if (parsedInit.view) {
-    switchView(parsedInit.view, { workId: parsedInit.workId, keepHash: parsedInit.keepHash });
+    switchView(parsedInit.view, {
+      workId: parsedInit.workId,
+      arcadeSlug: parsedInit.arcadeSlug,
+      keepHash: parsedInit.keepHash,
+    });
   } else {
     // 默认落地展示重构升级后的【个人主页 · 赛博神经中控台】
     switchView('home');
