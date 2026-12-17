@@ -706,6 +706,68 @@ router.put('/games/:slug/saves/:slot', requireUser, (req, res) => {
 
 /* ==================== 站长管理接口（requireAdmin） ==================== */
 
+router.get('/check-slug', requireAdmin, (req, res) => {
+  const slug = String(req.query.slug || '').trim().toLowerCase();
+  if (!SLUG_REGEX.test(slug)) {
+    return res.json({
+      slug,
+      valid: false,
+      available: false,
+      reason: '仅允许 2–40 位小写字母、数字和连字符',
+    });
+  }
+  const db = getDb();
+  const exists = db.prepare('SELECT id, deleted_at FROM games WHERE slug = ?').get(slug);
+  if (exists) {
+    return res.json({
+      slug,
+      valid: true,
+      available: false,
+      reason: exists.deleted_at ? '该 slug 已被软删记录占用' : '该 slug 已被占用',
+    });
+  }
+  return res.json({ slug, valid: true, available: true, reason: '可用' });
+});
+
+router.get('/games/:slug/versions/:version/source', requireAdmin, (req, res) => {
+  const db = getDb();
+  const existing = findGameBySlug(db, req.params.slug, true);
+  if (!existing) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+  const version = Number.parseInt(req.params.version, 10);
+  if (!Number.isInteger(version) || version <= 0) {
+    return res.status(400).json({ error: '无效的版本号' });
+  }
+  const verRow = db
+    .prepare('SELECT * FROM game_versions WHERE game_id = ? AND version = ?')
+    .get(existing.id, version);
+  if (!verRow) {
+    return res.status(404).json({ error: `版本 v${version} 不存在` });
+  }
+
+  const filePath =
+    existing.source === 'builtin'
+      ? path.resolve(BUILTIN_GAMES_DIR, existing.slug, sanitizeEntryFile(existing.entry_file))
+      : path.resolve(UPLOADED_GAMES_DIR, existing.slug, `v${version}`, 'index.html');
+
+  if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+    return res.status(404).json({ error: '该版本源码文件不存在' });
+  }
+
+  const html = fs.readFileSync(filePath, 'utf8');
+  return res.json({
+    version,
+    html,
+    size_bytes: verRow.size_bytes,
+    sha256: verRow.sha256,
+    changelog: verRow.changelog,
+    gen_prompt: verRow.gen_prompt,
+    lint: safeJsonParse(verRow.lint_report, null),
+    created_at: verRow.created_at,
+  });
+});
+
 router.post('/games', requireAdmin, (req, res) => {
   const slug = String(req.body?.slug || '').trim().toLowerCase();
   if (!SLUG_REGEX.test(slug)) {

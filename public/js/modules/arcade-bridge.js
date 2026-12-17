@@ -53,6 +53,7 @@ export function createGameBridge(iframe, options = {}) {
     onTimeout = null,
     onAchievement = null,
     onLog = null,
+    onTraffic = null,
     loadTimeoutMs = 10000,
   } = options;
 
@@ -106,6 +107,7 @@ export function createGameBridge(iframe, options = {}) {
     if (destroyed || !iframe?.contentWindow) return;
     const msg = { __neon: 1, type, payload };
     if (id) msg.id = id;
+    onTraffic?.({ dir: 'out', type, id: id || null, payload, ts: Date.now() });
     try {
       iframe.contentWindow.postMessage(msg, '*');
     } catch {
@@ -242,6 +244,14 @@ export function createGameBridge(iframe, options = {}) {
     // 体积校验：普通消息 ≤ 64KB（封面截图回传放宽至 2MB）
     const limit = msg.type === 'captureCover:reply' ? MAX_COVER_REPLY_BYTES : MAX_MSG_BYTES;
     if (estimateBytes(msg) > limit) return;
+
+    onTraffic?.({
+      dir: 'in',
+      type: msg.type,
+      id: msg.id || null,
+      payload: msg.type === 'captureCover:reply' ? { ok: msg.payload?.ok, hasDataUrl: Boolean(msg.payload?.data?.dataUrl) } : msg.payload,
+      ts: Date.now(),
+    });
 
     // 宿主发起请求的回复
     if (msg.id && pending.has(msg.id) && msg.type.endsWith(':reply')) {

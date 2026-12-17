@@ -20,7 +20,8 @@ import { initSparks, loadSparks } from './modules/sparks.js';
 import { initChat, loadChat, queueChatSummonPrompt } from './modules/chat.js';
 import { enterRoomById, initTrpg, loadTrpgLobby } from './modules/trpg.js';
 import { initWorks, loadWorks, openWorksPublishDrawer } from './modules/works.js';
-import { initArcade, loadArcade } from './modules/arcade.js';
+import { initArcade, loadArcade, registerArcadeAdminHandler } from './modules/arcade.js';
+import { initArcadeStudio, openArcadeStudio } from './modules/arcade-studio.js';
 
 let currentUser = null;
 let currentView = 'home';
@@ -461,6 +462,12 @@ async function openAdminWithTab(tab) {
     closeModal('adminModal');
     switchView('works');
     openWorksPublishDrawer();
+    return;
+  }
+  if (tab === 'arcade') {
+    closeModal('adminModal');
+    switchView('arcade');
+    openArcadeStudio({ mode: 'create' });
     return;
   }
   openModal('adminModal');
@@ -1065,6 +1072,10 @@ async function bootstrap() {
   initCommandPalette(getUser, switchView, jumpToTrpgRoom, openAuthLoginModal, openWorkById);
   initWorks(getUser, { switchView, openAuthLoginModal, jumpToTrpgRoom });
   initArcade(getUser, { switchView, openAuthLoginModal });
+  initArcadeStudio(getUser, {
+    onReloadArcade: () => loadArcade(getUser()),
+  });
+  registerArcadeAdminHandler((opts) => openArcadeStudio(opts));
   initTodos(getUser, () => switchView('sparks'));
   initSparks(getUser, () => switchView('todos'), {
     onDevelopWork: openPublishWithDraft,
