@@ -122,7 +122,7 @@ function broadcastAiStatus(roomId, status) {
 function sanitizeNpcForViewer(npc, uid, isHost) {
   if (!npc) return null;
   const canSeeSecret = isHost || (uid > 0 && Number(npc.creator_id) === Number(uid));
-  return {
+  const out = {
     id: npc.id,
     room_id: npc.room_id,
     name: npc.name,
@@ -131,7 +131,6 @@ function sanitizeNpcForViewer(npc, uid, isHost) {
     avatar_url: npc.avatar_url || '',
     personality: npc.personality,
     public_bio: npc.public_bio,
-    secret_info: canSeeSecret ? npc.secret_info : '',
     can_edit: canSeeSecret,
     trigger_mode: npc.trigger_mode,
     keywords: npc.keywords,
@@ -141,6 +140,10 @@ function sanitizeNpcForViewer(npc, uid, isHost) {
     enabled: Number(npc.enabled) !== 0,
     created_at: npc.created_at,
   };
+  if (canSeeSecret) {
+    out.secret_info = npc.secret_info || '';
+  }
+  return out;
 }
 
 function loadRoomNpcs(db, roomId, uid, isHost) {

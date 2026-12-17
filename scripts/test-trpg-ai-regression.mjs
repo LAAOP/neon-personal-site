@@ -560,17 +560,17 @@ test('防共振场景 E：开启「⏸ 暂停 AI 接话」后自动 NPC 沉默�
 test('隐私回归 1 & 2：非房主拿不到大纲与他人 NPC 秘密；玩家 A 私密召唤 KP 绝不泄露给玩家 B 的 SSE/日志/后续 KP 上下文', async () => {
   const { roomId } = await createTestRoomWithThreeAutoNpcs('隐私隔离专项');
 
-  // 1. 非房主检查 ai_kp_outline 与他人 NPC secret_info
+  // 1. 非房主检查 ai_kp_outline 与他人 NPC secret_info（响应 JSON 绝不能含这些字段或值）
   const playerRoom = await playerBClient.get(`/api/trpg/rooms/${roomId}`);
   assert.equal(playerRoom.status, 200);
-  assert.equal(playerRoom.data.room.ai_kp_outline, '', '非房主拿到的 ai_kp_outline 必须为空');
+  assert.equal('ai_kp_outline' in playerRoom.data.room, false, '非房主响应 JSON 绝不能含 ai_kp_outline 字段');
   assert.ok(!JSON.stringify(playerRoom.data).includes('TOP_SECRET_OUTLINE_DO_NOT_LEAK_42'));
   assert.ok(!JSON.stringify(playerRoom.data).includes('SECRET_OF_NPC_A_888'));
 
   const playerNpcs = await playerBClient.get(`/api/trpg/rooms/${roomId}/npcs`);
   assert.equal(playerNpcs.status, 200);
   for (const n of playerNpcs.data.npcs) {
-    assert.equal(n.secret_info, '', '非房主/非创建者拿到的 NPC secret_info 必须为空');
+    assert.equal('secret_info' in n, false, '非房主/非创建者响应 JSON 绝不能含他人 NPC 的 secret_info 字段');
   }
 
   // 房主自身可以看到大纲与秘密
