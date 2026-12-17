@@ -215,20 +215,7 @@ function resolvePlayTarget(db, slugParam, versionParam) {
   return null;
 }
 
-arcadePlayRouter.get('/:slug/:version', (req, res) => {
-  if (hasRawTraversal(req.originalUrl)) {
-    return res.status(404).end();
-  }
-  const db = getDb();
-  const target = resolvePlayTarget(db, req.params.slug, req.params.version);
-  if (!target) {
-    return res.status(404).end();
-  }
-  applyPlayHeaders(res, target.isDraft, null);
-  return res.redirect(302, `/play/${target.game.slug}/${req.params.version}/`);
-});
-
-arcadePlayRouter.get('/:slug/:version/*', (req, res) => {
+function servePlayFile(req, res, rawSubPath) {
   if (hasRawTraversal(req.originalUrl)) {
     return res.status(404).end();
   }
@@ -239,7 +226,7 @@ arcadePlayRouter.get('/:slug/:version/*', (req, res) => {
     return res.status(404).end();
   }
 
-  let subPath = String(req.params[0] || '').trim();
+  let subPath = String(rawSubPath || '').trim();
   try {
     subPath = decodeURIComponent(subPath);
   } catch {
@@ -277,6 +264,27 @@ arcadePlayRouter.get('/:slug/:version/*', (req, res) => {
 
   applyPlayHeaders(res, target.isDraft, mime);
   return res.sendFile(resolvedFile, { dotfiles: 'deny', cacheControl: false });
+}
+
+arcadePlayRouter.get('/:slug/:version', (req, res) => {
+  if (hasRawTraversal(req.originalUrl)) {
+    return res.status(404).end();
+  }
+  const pathOnly = String(req.originalUrl || '').split('?')[0];
+  if (pathOnly.endsWith('/')) {
+    return servePlayFile(req, res, '');
+  }
+  const db = getDb();
+  const target = resolvePlayTarget(db, req.params.slug, req.params.version);
+  if (!target) {
+    return res.status(404).end();
+  }
+  applyPlayHeaders(res, target.isDraft, null);
+  return res.redirect(302, `/play/${target.game.slug}/${req.params.version}/`);
+});
+
+arcadePlayRouter.get('/:slug/:version/*', (req, res) => {
+  return servePlayFile(req, res, req.params[0]);
 });
 
 /* ==========================================================================
