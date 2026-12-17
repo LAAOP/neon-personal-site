@@ -358,6 +358,8 @@ router.post('/rooms', requireUser, (req, res) => {
     Array.isArray(req.body?.acts) && req.body.acts.length >= 2
       ? req.body.acts.slice(0, 8).map((s) => String(s).trim().slice(0, 28)).filter(Boolean)
       : DEFAULT_ACTS;
+  const ai_kp_enabled = req.body?.ai_kp_enabled === false || Number(req.body?.ai_kp_enabled) === 0 ? 0 : 1;
+  const ai_kp_outline = String(req.body?.ai_kp_outline || '').trim().slice(0, 4000);
 
   if (!title || title.length > 60) {
     return res.status(400).json({ error: '剧本/房间名称必填且不超过 60 字' });
@@ -366,10 +368,23 @@ router.post('/rooms', requireUser, (req, res) => {
   const db = getDb();
   const info = db
     .prepare(
-      `INSERT INTO trpg_rooms (title, room_type, synopsis, status, max_players, creator_id, creator_name, current_act, acts_json)
-       VALUES (?, ?, ?, 'recruiting', ?, ?, ?, 1, ?)`
+      `INSERT INTO trpg_rooms (
+         title, room_type, synopsis, status, max_players, creator_id, creator_name, current_act, acts_json,
+         ai_kp_enabled, ai_kp_outline
+       )
+       VALUES (?, ?, ?, 'recruiting', ?, ?, ?, 1, ?, ?, ?)`
     )
-    .run(title, room_type, synopsis, max_players, req.user.id, req.user.nickname, JSON.stringify(acts));
+    .run(
+      title,
+      room_type,
+      synopsis,
+      max_players,
+      req.user.id,
+      req.user.nickname,
+      JSON.stringify(acts),
+      ai_kp_enabled,
+      ai_kp_outline
+    );
 
   const roomId = Number(info.lastInsertRowid);
   seedDefaultRoomSceneAssets(db, roomId, req.user.id);
