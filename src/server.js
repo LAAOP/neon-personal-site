@@ -16,8 +16,11 @@ import trpgRoutes from './routes/trpg.js';
 import guestbookRoutes from './routes/guestbook.js';
 import healthRoutes from './routes/health.js';
 import worksRoutes, { scheduleWorksCleanup, worksMediaRouter, worksOgRouter } from './routes/works.js';
+import arcadeRoutes, { arcadePlayRouter } from './routes/arcade.js';
+import { syncBuiltinGames } from './utils/arcade.js';
 
-initDatabase();
+const db = initDatabase();
+syncBuiltinGames(db);
 scheduleDailyBackup();
 scheduleWorksCleanup();
 
@@ -36,7 +39,7 @@ app.use((_req, res, next) => {
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
   );
   next();
 });
@@ -64,6 +67,10 @@ app.use('/api/chat', chatRoutes);
 app.use('/api/trpg', trpgRoutes);
 app.use('/api/guestbook', guestbookRoutes);
 app.use('/api/works', worksRoutes);
+app.use('/api/arcade', arcadeRoutes);
+
+// 隔离托管游戏厅静态资源（位于 express.static(publicDir) 之前，使用专属安全响应头）
+app.use('/play', arcadePlayRouter);
 
 // 作品分享 OG 元数据短链（meta refresh 跳转至 /#works/:id，零内联脚本）
 app.use('/w', worksOgRouter);

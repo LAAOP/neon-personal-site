@@ -1,11 +1,12 @@
-import { escapeHtml } from '../../api.js';
+import { api, escapeHtml } from '../../api.js';
 import { HOMEPAGE_CONFIG } from '../../config/homepageConfig.js';
 import { cyberAudio } from './AudioEngine.js';
 
 const COMMAND_SPECS = [
   { cmd: 'help', usage: 'help', desc: '列出神经终端全部可用指令与参数说明' },
   { cmd: 'whoami', usage: 'whoami', desc: '打印 ASCII 艺术字徽标与赛博个体档案' },
-  { cmd: 'goto', usage: 'goto <todo|chat|idea|trpg>', desc: '触发故障转场并跃迁至对应功能模块' },
+  { cmd: 'goto', usage: 'goto <todo|chat|idea|trpg|works|arcade>', desc: '触发故障转场并跃迁至对应功能模块' },
+  { cmd: 'insert coin', usage: 'insert coin', desc: '投币彩蛋：随机启动游戏厅中的一款已发布机台' },
   { cmd: 'matrix', usage: 'matrix', desc: '开启/关闭全屏《黑客帝国》数字代码雨覆盖层 (ESC 退出)' },
   { cmd: 'roll', usage: 'roll <NdM>', desc: '执行跑团检定掷骰（如 roll 1d100 / roll 3d6，含大成功/大失败特效）' },
   { cmd: 'overdrive', usage: 'overdrive', desc: '切换 OVERDRIVE 黑墙超频警报主题模式' },
@@ -21,6 +22,10 @@ const GOTO_MAP = {
   sparks: 'sparks',
   spark: 'sparks',
   trpg: 'trpg',
+  works: 'works',
+  arcade: 'arcade',
+  game: 'arcade',
+  games: 'arcade',
   today: 'today',
   home: 'home',
 };
@@ -30,12 +35,13 @@ const GOTO_MAP = {
  * 支持：↑/↓ 历史命令翻阅、Tab 智能补全、打字机逐字输出、机械按键声、Matrix 代码雨及大成功/大失败全屏横幅
  */
 export class CyberTerminal {
-  constructor(mountEl, { onNavigate, onToggleOverdrive, getOverdrive, onFullBanner }) {
+  constructor(mountEl, { onNavigate, onToggleOverdrive, getOverdrive, onFullBanner, onLaunchGame }) {
     this.mountEl = mountEl;
     this.onNavigate = onNavigate;
     this.onToggleOverdrive = onToggleOverdrive;
     this.getOverdrive = getOverdrive;
     this.onFullBanner = onFullBanner;
+    this.onLaunchGame = onLaunchGame;
 
     this.cfg = HOMEPAGE_CONFIG.terminal;
     this.history = [];
@@ -89,7 +95,7 @@ export class CyberTerminal {
             maxlength="120"
             autocomplete="off"
             spellcheck="false"
-            placeholder="输入指令（如 help / whoami / goto trpg / roll 1d100 / matrix）…"
+            placeholder="输入指令（如 help / goto arcade / insert coin / roll 1d100 / matrix）…"
           />
           <span class="terminal-hint-kbd">TAB 补全 · ↑↓ 历史</span>
         </form>
@@ -264,7 +270,7 @@ export class CyberTerminal {
 
     if (trimmed.startsWith('goto ')) {
       const sub = trimmed.slice(5).trim();
-      const targets = ['todo', 'chat', 'idea', 'trpg'];
+      const targets = ['todo', 'chat', 'idea', 'trpg', 'works', 'arcade'];
       const match = targets.find((t) => t.startsWith(sub));
       if (match) input.value = `goto ${match}`;
       return;
@@ -282,6 +288,7 @@ export class CyberTerminal {
       'help',
       'whoami',
       'goto ',
+      'insert coin',
       'matrix',
       'roll ',
       'overdrive',
@@ -381,13 +388,13 @@ export class CyberTerminal {
       return;
     }
 
-    // 4. goto <todo|chat|idea|trpg>
+    // 4. goto <todo|chat|idea|trpg|works|arcade>
     if (lower.startsWith('goto')) {
       const arg = lower.slice(4).trim();
       const targetView = GOTO_MAP[arg];
       if (!targetView) {
         this._appendLine(
-          '用法错误：请输入 `goto <todo|chat|idea|trpg>`（例如：`goto trpg` 或 `goto idea`）',
+          '用法错误：请输入 `goto <todo|chat|idea|trpg|works|arcade>`（例如：`goto arcade` 或 `goto trpg`）',
           'term-warn'
         );
         return;
@@ -399,6 +406,12 @@ export class CyberTerminal {
         document.body.classList.remove('route-glitch-jump');
         this.onNavigate?.(targetView);
       }, 280);
+      return;
+    }
+
+    // 4.5 insert coin 彩蛋指令：随机启动一款已发布游戏
+    if (lower === 'insert coin' || lower === 'insertcoin') {
+      this._handleInsertCoinEasterEgg();
       return;
     }
 
@@ -499,6 +512,31 @@ export class CyberTerminal {
     }, 2000);
 
     this.selfDestructTimers.push(t1, t2);
+  }
+
+  async _handleInsertCoinEasterEgg() {
+    cyberAudio.playCriticalSuccess();
+    this._appendLine('🪙 [NEON ARCADE] COIN INSERTED // 正在随机扫描可用街机卡带…', 'term-crit', false);
+    try {
+      const data = await api('/api/arcade/games');
+      const published = (data.games || []).filter((g) => !g.status || g.status === 'published');
+      if (!published.length) {
+        this._appendLine('⚠ 机台大厅当前暂无已发布游戏，已跳转至游戏厅大厅。', 'term-warn');
+        this.onNavigate?.('arcade');
+        return;
+      }
+      const picked = published[Math.floor(Math.random() * published.length)];
+      this._appendLine(`▶ READY PLAYER ONE // 正在接入机台：《${picked.title}》 (${picked.slug})`, 'term-ok', false);
+      document.body.classList.add('route-glitch-jump');
+      setTimeout(() => {
+        document.body.classList.remove('route-glitch-jump');
+        if (this.onLaunchGame) this.onLaunchGame(picked.slug);
+        else this.onNavigate?.('arcade');
+      }, 320);
+    } catch {
+      this._appendLine('⚠ 扫描机台信号失败，正在跃迁至游戏厅大厅…', 'term-warn');
+      this.onNavigate?.('arcade');
+    }
   }
 
   _clearSelfDestructTimers() {

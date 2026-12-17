@@ -1,0 +1,25 @@
+{
+  "slug": "neon-snake",
+  "title": "霓虹贪吃蛇",
+  "summary": "经典赛博霓虹贪吃蛇参考实现：640×360 高清像素适配、固定时间步长、WebAudio 合成音效、双主题实时换色、触屏滑动与虚拟手柄全支持。",
+  "description_md": "## 霓虹贪吃蛇 // NEON SNAKE\n\n在数据网格中吞噬能量核心，不断加速并刷新你的最高纪录。\n\n- 支持键盘方向键 / WASD、触屏滑动与虚拟手柄；\n- 切换站点 OVERDRIVE 主题时实时切换荒坂红黑配色；\n- 开启减少动态（`prefers-reduced-motion`）时自动关闭拖尾粒子与撞墙震屏。",
+  "genre": "arcade",
+  "tags": ["街机", "经典", "赛博", "样板"],
+  "controls": [
+    { "keys": "← ↑ ↓ → / WASD", "desc": "控制蛇身转向" },
+    { "keys": "Space / Enter", "desc": "开始游戏 / 再来一局" },
+    { "keys": "Esc / P", "desc": "暂停或恢复" }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1",
+  "score_label": "分数",
+  "score_order": "desc",
+  "score_max": 50000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 10,
+  "ai_credit": "NEON ARCADE"
+}

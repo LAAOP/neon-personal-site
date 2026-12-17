@@ -1,0 +1,406 @@
+import { api, showToast } from '../api.js';
+
+const MAX_MSG_BYTES = 64 * 1024; // 64 KB
+const MAX_COVER_REPLY_BYTES = 2 * 1024 * 1024; // 封面截图回复放宽至 2MB
+const MAX_MSGS_PER_SEC = 60;
+const SLOT_REGEX = /^[a-zA-Z0-9_-]{1,32}$/;
+
+function readHostTheme() {
+  const cs = getComputedStyle(document.documentElement);
+  const pick = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+  return {
+    primary: pick('--c-primary', '#00F3FF'),
+    accent: pick('--c-accent', '#FF00FF'),
+    highlight: pick('--c-highlight', '#FCEE0A'),
+    danger: pick('--c-danger', '#FF003C'),
+    success: pick('--c-success', '#00FF9D'),
+    private: pick('--c-private', '#B26BFF'),
+    bg0: pick('--bg-0', '#05050A'),
+    bg1: pick('--bg-1', '#0b101e'),
+    fg1: pick('--fg-1', '#E2F1F8'),
+    fg2: pick('--fg-2', '#9fb8cc'),
+    fontDisplay: pick('--font-display', '"Orbitron", monospace'),
+    fontMono: pick('--font-mono', '"JetBrains Mono", monospace'),
+  };
+}
+
+function estimateBytes(obj) {
+  try {
+    return new TextEncoder().encode(JSON.stringify(obj)).length;
+  } catch {
+    return Infinity;
+  }
+}
+
+function guestSaveKey(slug, slot) {
+  return `neon-arcade:${slug}:${slot}`;
+}
+
+/**
+ * 宿主侧游戏通信桥：严格校验 event.source === iframe.contentWindow，
+ * 绝不向沙箱内发送任何敏感信息（token/userId/email 等）。
+ */
+export function createGameBridge(iframe, options = {}) {
+  const {
+    slug = '',
+    getUser = () => null,
+    getMuted = () => false,
+    getVolume = () => 0.7,
+    getGuestNickname = () => localStorage.getItem('neon_arcade_guest_nick') || '赛博访客',
+    onReady = null,
+    onGameOver = null,
+    onError = null,
+    onTimeout = null,
+    onAchievement = null,
+    onLog = null,
+    onTraffic = null,
+    loadTimeoutMs = 10000,
+  } = options;
+
+  let destroyed = false;
+  let isReady = false;
+  let reqSeq = 0;
+  let rateTimestamps = [];
+  const pending = new Map();
+
+  function buildSettings(overrides = {}) {
+    const user = getUser?.() || null;
+    const reducedMotion = Boolean(
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    );
+    const touch = Boolean(
+      window.matchMedia?.('(pointer: coarse)').matches || (navigator.maxTouchPoints || 0) > 0
+    );
+    const lowFx = document.documentElement.getAttribute('data-fx') === 'low';
+    const muted = typeof overrides.muted === 'boolean' ? overrides.muted : Boolean(getMuted?.());
+    const volume =
+      typeof overrides.volume === 'number'
+        ? Math.min(1, Math.max(0, overrides.volume))
+        : Math.min(1, Math.max(0, Number(getVolume?.() ?? 0.7)));
+
+    // 仅传递最小非敏感玩家展示信息（绝不传 userId / email / token）
+    const player = user
+      ? {
+          nickname: String(user.nickname || user.username || '玩家').slice(0, 16),
+          isGuest: Boolean(user.is_guest),
+          loggedIn: true,
+        }
+      : {
+          nickname: String(getGuestNickname?.() || '赛博访客').slice(0, 16),
+          isGuest: true,
+          loggedIn: false,
+        };
+
+    return {
+      muted,
+      volume,
+      reducedMotion,
+      lowFx,
+      theme: readHostTheme(),
+      locale: 'zh-CN',
+      touch,
+      player,
+    };
+  }
+
+  function postToGame(type, payload, id) {
+    if (destroyed || !iframe?.contentWindow) return;
+    const msg = { __neon: 1, type, payload };
+    if (id) msg.id = id;
+    onTraffic?.({ dir: 'out', type, id: id || null, payload, ts: Date.now() });
+    try {
+      iframe.contentWindow.postMessage(msg, '*');
+    } catch {
+      // ignore detached iframe
+    }
+  }
+
+  function requestFromGame(type, payload, timeoutMs = 4000) {
+    if (destroyed || !iframe?.contentWindow) {
+      return Promise.reject(new Error('游戏实例已关闭'));
+    }
+    const id = `host_${++reqSeq}_${Date.now().toString(36)}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`游戏响应超时: ${type}`));
+      }, timeoutMs);
+      pending.set(id, { resolve, reject, timer });
+      postToGame(type, payload, id);
+    });
+  }
+
+  function replyToGame(type, id, ok, data, error) {
+    if (!id) return;
+    postToGame(`${type}:reply`, ok ? { ok: true, data } : { ok: false, error: String(error || '操作失败') }, id);
+  }
+
+  function sendSettings(overrides = {}) {
+    postToGame('settings', buildSettings(overrides));
+  }
+
+  // 10 秒加载超时检测
+  const loadTimer = setTimeout(() => {
+    if (destroyed || isReady) return;
+    if (typeof onTimeout === 'function') {
+      onTimeout();
+    } else {
+      onError?.({ message: '游戏未响应（10 秒内未收到 ready 信号），请尝试重载或返回' });
+    }
+  }, loadTimeoutMs);
+
+  async function handleSubmitScore(id, payload) {
+    try {
+      const user = getUser?.() || null;
+      const body = {
+        score: Number(payload?.score),
+        mode: String(payload?.mode || 'default').slice(0, 24),
+        duration_ms: Number(payload?.durationMs ?? payload?.duration_ms ?? 0),
+      };
+      if (!user) {
+        body.nickname = String(getGuestNickname?.() || '赛博访客').trim().slice(0, 16) || '赛博访客';
+      }
+      const res = await api(`/api/arcade/games/${encodeURIComponent(slug)}/scores`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+      });
+      replyToGame('submitScore', id, true, {
+        rank: res.rank,
+        best: res.personalBest,
+        isNewBest: Boolean(res.isNewBest),
+      });
+    } catch (err) {
+      replyToGame('submitScore', id, false, null, err.message);
+    }
+  }
+
+  async function handleSave(id, payload) {
+    const slot = String(payload?.slot || 'default').trim();
+    if (!SLOT_REGEX.test(slot)) {
+      return replyToGame('save', id, false, null, '非法存档槽位名称');
+    }
+    const data = payload?.data ?? null;
+    let serialized;
+    try {
+      serialized = JSON.stringify(data);
+    } catch {
+      return replyToGame('save', id, false, null, '存档不可序列化');
+    }
+    if (new TextEncoder().encode(serialized).length > MAX_MSG_BYTES) {
+      return replyToGame('save', id, false, null, '存档超出 64KB 上限');
+    }
+
+    const user = getUser?.() || null;
+    try {
+      if (user) {
+        await api(`/api/arcade/games/${encodeURIComponent(slug)}/saves/${encodeURIComponent(slot)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ data }),
+        });
+      } else {
+        localStorage.setItem(guestSaveKey(slug, slot), serialized);
+      }
+      replyToGame('save', id, true, { ok: true });
+    } catch (err) {
+      replyToGame('save', id, false, null, err.message);
+    }
+  }
+
+  async function handleLoad(id, payload) {
+    const slot = String(payload?.slot || 'default').trim();
+    if (!SLOT_REGEX.test(slot)) {
+      return replyToGame('load', id, false, null, '非法存档槽位名称');
+    }
+    const user = getUser?.() || null;
+    try {
+      if (user) {
+        const res = await api(
+          `/api/arcade/games/${encodeURIComponent(slug)}/saves/${encodeURIComponent(slot)}`
+        );
+        replyToGame('load', id, true, res.data ?? null);
+      } else {
+        const raw = localStorage.getItem(guestSaveKey(slug, slot));
+        replyToGame('load', id, true, raw ? JSON.parse(raw) : null);
+      }
+    } catch (err) {
+      replyToGame('load', id, false, null, err.message);
+    }
+  }
+
+  function onMessage(ev) {
+    if (destroyed) return;
+    // 核心安全校验：仅接受当前 iframe.contentWindow 发来的消息，不校验 opaque origin
+    if (!iframe?.contentWindow || ev.source !== iframe.contentWindow) return;
+
+    const msg = ev.data;
+    if (!msg || typeof msg !== 'object' || msg.__neon !== 1 || typeof msg.type !== 'string') return;
+
+    // 频率限流：每秒最多 60 条，超出直接丢弃
+    const now = Date.now();
+    rateTimestamps = rateTimestamps.filter((t) => now - t < 1000);
+    if (rateTimestamps.length >= MAX_MSGS_PER_SEC) return;
+    rateTimestamps.push(now);
+
+    // 体积校验：普通消息 ≤ 64KB（封面截图回传放宽至 2MB）
+    const limit = msg.type === 'captureCover:reply' ? MAX_COVER_REPLY_BYTES : MAX_MSG_BYTES;
+    if (estimateBytes(msg) > limit) return;
+
+    onTraffic?.({
+      dir: 'in',
+      type: msg.type,
+      id: msg.id || null,
+      payload: msg.type === 'captureCover:reply' ? { ok: msg.payload?.ok, hasDataUrl: Boolean(msg.payload?.data?.dataUrl) } : msg.payload,
+      ts: Date.now(),
+    });
+
+    // 宿主发起请求的回复
+    if (msg.id && pending.has(msg.id) && msg.type.endsWith(':reply')) {
+      const entry = pending.get(msg.id);
+      pending.delete(msg.id);
+      clearTimeout(entry.timer);
+      const p = msg.payload || {};
+      if (p.ok) entry.resolve(p.data);
+      else entry.reject(new Error(p.error || '游戏请求失败'));
+      return;
+    }
+
+    const payload = msg.payload || {};
+    switch (msg.type) {
+      case 'ready':
+        if (!isReady) {
+          isReady = true;
+          clearTimeout(loadTimer);
+        }
+        sendSettings();
+        onReady?.(payload);
+        break;
+      case 'submitScore':
+        handleSubmitScore(msg.id, payload);
+        break;
+      case 'gameOver':
+        onGameOver?.(payload);
+        break;
+      case 'save':
+        handleSave(msg.id, payload);
+        break;
+      case 'load':
+        handleLoad(msg.id, payload);
+        break;
+      case 'achievement': {
+        const title = String(payload.title || payload.id || '新成就').slice(0, 48);
+        const desc = String(payload.desc || '').slice(0, 100);
+        if (typeof onAchievement === 'function') {
+          onAchievement({ id: String(payload.id || ''), title, desc });
+        } else {
+          showToast(`🏆 成就解锁：${title}${desc ? ` — ${desc}` : ''}`, 'ok');
+        }
+        break;
+      }
+      case 'haptic': {
+        const ms = Math.min(Math.max(Number(payload.ms) || 30, 5), 500);
+        try {
+          navigator.vibrate?.(ms);
+        } catch {
+          // ignore
+        }
+        break;
+      }
+      case 'log': {
+        const args = Array.isArray(payload.args) ? payload.args : [payload];
+        onLog?.(args);
+        console.log(`[Arcade:${slug}]`, ...args);
+        break;
+      }
+      case 'error':
+        onError?.({
+          message: String(payload.message || '游戏运行异常').slice(0, 300),
+          filename: String(payload.filename || '').slice(0, 120),
+          lineno: Number(payload.lineno || 0),
+          colno: Number(payload.colno || 0),
+          stack: String(payload.stack || '').slice(0, 800),
+        });
+        break;
+      default:
+        break;
+    }
+  }
+
+  function onVisibilityChange() {
+    if (destroyed) return;
+    if (document.hidden) postToGame('pause');
+  }
+
+  function onExternalSettingsChange() {
+    if (!destroyed) sendSettings();
+  }
+
+  // 监听站点主题 (OVERDRIVE) 与低霓虹模式 (data-fx) 实时变化并立即推送给游戏
+  const themeObserver = new MutationObserver(() => {
+    if (!destroyed) sendSettings();
+  });
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-theme', 'data-fx'],
+  });
+
+  const reducedMql = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  reducedMql?.addEventListener?.('change', onExternalSettingsChange);
+  window.addEventListener('message', onMessage);
+  window.addEventListener('neon:arcade-settings-changed', onExternalSettingsChange);
+  document.addEventListener('visibilitychange', onVisibilityChange);
+
+  return {
+    pause() {
+      postToGame('pause');
+    },
+    resume() {
+      postToGame('resume');
+    },
+    async restart() {
+      if (destroyed || !iframe) return;
+      try {
+        const res = await requestFromGame('restart', {}, 600);
+        if (res && res.handled) return;
+      } catch {
+        // 未注册 restart 监听或超时 -> 兜底重载 iframe
+      }
+      if (!destroyed && iframe) {
+        const currentSrc = iframe.getAttribute('src') || iframe.src;
+        if (currentSrc && currentSrc !== 'about:blank') {
+          iframe.src = currentSrc;
+        }
+      }
+    },
+    sendSettings,
+    async captureCover() {
+      const res = await requestFromGame('captureCover', {}, 4000);
+      if (!res?.dataUrl) throw new Error('未能获取到游戏画布封面');
+      return res.dataUrl;
+    },
+    pressVirtualKey(key, down) {
+      postToGame('vkey', { key: String(key || ''), down: Boolean(down) });
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      clearTimeout(loadTimer);
+      themeObserver.disconnect();
+      reducedMql?.removeEventListener?.('change', onExternalSettingsChange);
+      window.removeEventListener('message', onMessage);
+      window.removeEventListener('neon:arcade-settings-changed', onExternalSettingsChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      for (const [, entry] of pending) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error('游戏桥已销毁'));
+      }
+      pending.clear();
+      if (iframe) {
+        try {
+          iframe.src = 'about:blank';
+        } catch {
+          // ignore
+        }
+      }
+    },
+  };
+}

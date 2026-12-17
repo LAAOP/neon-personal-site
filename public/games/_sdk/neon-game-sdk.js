@@ -1,0 +1,74 @@
+/**
+ * NeonGame SDK v1 (classic script, zero deps)
+ * <script src="/games/_sdk/neon-game-sdk.js"></script>
+ * NeonGame.on('settings'|'pause'|'resume'|'restart', fn);
+ * NeonGame.ready({title,version}); NeonGame.save('best',{score:100}); NeonGame.gameOver({score:100,durationMs:5000});
+ */
+(function (w) {
+  'use strict';
+  var T = { primary: '#00F3FF', accent: '#FF00FF', highlight: '#FCEE0A', danger: '#FF003C', success: '#00FF9D', private: '#B26BFF', bg0: '#05050A', bg1: '#0b101e', fg1: '#E2F1F8', fg2: '#9fb8cc', fontDisplay: '"Orbitron",monospace', fontMono: '"JetBrains Mono",monospace' };
+  var K = { ArrowUp: 'ArrowUp', ArrowDown: 'ArrowDown', ArrowLeft: 'ArrowLeft', ArrowRight: 'ArrowRight', Space: ' ', ' ': ' ', A: ' ', KeyX: 'x', x: 'x', B: 'x', Escape: 'Escape', Enter: 'Enter' };
+  var KC = { ' ': 'Space', x: 'KeyX' };
+  var solo = w.parent === w, mem = {}, pend = {}, seq = 0, evs = { settings: [], pause: [], resume: [], restart: [] };
+  var mq = function (q) { return !!(w.matchMedia && w.matchMedia(q).matches); };
+  var S = { muted: false, volume: 0.7, reducedMotion: mq('(prefers-reduced-motion: reduce)'), lowFx: false, theme: Object.assign({}, T), locale: 'zh-CN', touch: mq('(pointer: coarse)') || navigator.maxTouchPoints > 0, player: { nickname: '本地玩家', isGuest: true, loggedIn: false } };
+  function css(t) { var r = document.documentElement; if (r && t) for (var k in T) if (t[k]) r.style.setProperty('--ng-' + k.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }), '' + t[k]); }
+  function emit(n, a) { (evs[n] || []).forEach(function (f) { try { f(a); } catch (e) { err(e); } }); }
+  function post(t, p, id) { if (!solo) try { w.parent.postMessage(id ? { __neon: 1, id: id, type: t, payload: p } : { __neon: 1, type: t, payload: p }, '*'); } catch (_) {} }
+  function req(t, p, ms) {
+    var id = 'n' + (++seq) + Date.now().toString(36);
+    return new Promise(function (res, rej) { pend[id] = { res: res, rej: rej, tm: setTimeout(function () { delete pend[id]; rej(new Error('timeout:' + t)); }, ms || 8000) }; post(t, p, id); });
+  }
+  function err(e) { var p = { message: e && e.message ? '' + e.message : '' + (e || 'Error'), stack: e && e.stack ? ('' + e.stack).slice(0, 500) : '' }; solo ? console.error('[NeonGame]', p.message) : post('error', p); }
+  /** @returns {string|null} */
+  function captureCover() {
+    var cs = document.querySelectorAll('canvas'), b = null, mx = 0;
+    for (var i = 0; i < cs.length; i++) { var c = cs[i], rc = c.getBoundingClientRect(), a = Math.max(c.width * c.height, rc.width * rc.height); if (a > mx && c.width > 0 && c.height > 0) { mx = a; b = c; } }
+    try { return b ? b.toDataURL('image/webp', 0.85) : null; } catch (_) { return null; }
+  }
+  function sync(d) {
+    if (!d || typeof d !== 'object') return;
+    ['muted', 'reducedMotion', 'lowFx', 'touch'].forEach(function (k) { if (typeof d[k] === 'boolean') S[k] = d[k]; });
+    if (typeof d.volume === 'number') S.volume = d.volume;
+    if (typeof d.locale === 'string') S.locale = d.locale;
+    if (d.theme) { Object.assign(S.theme, d.theme); css(S.theme); }
+    if (d.player) S.player = { nickname: '' + (d.player.nickname || '访客'), isGuest: !!d.player.isGuest, loggedIn: !!d.player.loggedIn };
+    emit('settings', S);
+  }
+  w.addEventListener('message', function (ev) {
+    if (ev.source !== w.parent) return;
+    var m = ev.data; if (!m || m.__neon !== 1 || typeof m.type !== 'string') return;
+    if (m.id && pend[m.id] && m.type.slice(-6) === ':reply') { var p = pend[m.id]; delete pend[m.id]; clearTimeout(p.tm); var b = m.payload || {}; b.ok ? p.res(b.data) : p.rej(new Error(b.error || 'failed')); return; }
+    if (m.type === 'settings') sync(m.payload);
+    else if (m.type === 'pause' || m.type === 'resume') emit(m.type);
+    else if (m.type === 'restart') { var h = evs.restart.length > 0; if (h) emit('restart'); if (m.id) post('restart:reply', { ok: true, data: { handled: h } }, m.id); }
+    else if (m.type === 'vkey' && m.payload && K[m.payload.key]) { var ky = K[m.payload.key]; try { w.dispatchEvent(new KeyboardEvent(m.payload.down ? 'keydown' : 'keyup', { key: ky, code: KC[ky] || ky, bubbles: true, cancelable: true })); } catch (_) {} }
+    else if (m.type === 'captureCover' && m.id) { var u = captureCover(); post('captureCover:reply', u ? { ok: true, data: { dataUrl: u } } : { ok: false, error: 'no canvas' }, m.id); }
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) emit('pause'); });
+  w.addEventListener('error', function (e) { post('error', { message: '' + (e.message || 'Error'), filename: '' + (e.filename || ''), lineno: +e.lineno || 0, colno: +e.colno || 0 }); });
+  w.addEventListener('unhandledrejection', function (e) { err(e && e.reason); });
+  css(S.theme);
+  /** @namespace NeonGame */
+  w.NeonGame = {
+    settings: S, isStandalone: solo, captureCover: captureCover,
+    /** @param {{title?:string,version?:string}} [m] */
+    ready: function (m) { css(S.theme); solo ? console.info('[NeonGame] ready', m || {}) : post('ready', m || {}); },
+    /** @param {'settings'|'pause'|'resume'|'restart'} e @param {Function} cb */
+    on: function (e, cb) { if (!evs[e] || typeof cb !== 'function') return function () {}; evs[e].push(cb); return function () { var i = evs[e].indexOf(cb); if (i >= 0) evs[e].splice(i, 1); }; },
+    /** @param {number} sc @param {{mode?:string,durationMs?:number}} [o] */
+    submitScore: function (sc, o) { var p = { score: +sc, mode: (o && o.mode) || 'default', durationMs: +(o && o.durationMs) || 0 }; return solo ? (console.info('[NeonGame] score', p), Promise.resolve({ rank: 1, best: p.score, isNewBest: true })) : req('submitScore', p, 10000); },
+    /** @param {{score:number,mode?:string,durationMs?:number,summary?:string}} i */
+    gameOver: function (i) { solo ? console.info('[NeonGame] gameOver', i || {}) : post('gameOver', i || {}); },
+    /** @param {string} sl @param {*} d */
+    save: function (sl, d) { var k = ('' + (sl || 'default')).trim(), s; try { s = JSON.stringify(d === undefined ? null : d); } catch (_) { return Promise.reject(new Error('not JSON')); } if (s.length > 65536) return Promise.reject(new Error('>64KB')); return solo ? (mem[k] = s, Promise.resolve()) : req('save', { slot: k, data: JSON.parse(s) }, 8000).then(function () {}); },
+    /** @param {string} sl */
+    load: function (sl) { var k = ('' + (sl || 'default')).trim(); return solo ? Promise.resolve(k in mem ? JSON.parse(mem[k]) : null) : req('load', { slot: k }, 8000); },
+    /** @param {string} id @param {{title:string,desc?:string}} m */
+    achievement: function (id, m) { m = m || {}; var p = { id: '' + (id || ''), title: '' + (m.title || id || '成就'), desc: '' + (m.desc || '') }; solo ? console.info('[NeonGame] achievement', p) : post('achievement', p); },
+    /** @param {number} [ms=30] */
+    haptic: function (ms) { var d = Math.min(Math.max(+ms || 30, 5), 500); solo ? (navigator.vibrate && navigator.vibrate(d)) : post('haptic', { ms: d }); },
+    /** Forward logs */
+    log: function () { var a = [].slice.call(arguments).map(function (x) { try { return typeof x === 'object' && x ? JSON.stringify(x).slice(0, 400) : x; } catch (_) { return '' + x; } }); solo ? console.log.apply(console, ['[NeonGame]'].concat(a)) : post('log', { args: a }); }
+  };
+})(window);

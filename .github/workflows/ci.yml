@@ -36,3 +36,7 @@ jobs:
       - name: Run TRPG AI anti-resonance & security regression tests
         run: |
           node --test scripts/test-trpg-ai-anti-resonance.mjs scripts/test-trpg-ai-regression.mjs
+
+      - name: Run Arcade Stage 1-5 backend, SDK, Studio & security regression tests
+        run: |
+          node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs

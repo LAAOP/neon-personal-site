@@ -4,6 +4,7 @@ import { requireAdmin, requireUser } from '../middleware/auth.js';
 import {
   createSqliteBackup,
   createWorksArchiveManifest,
+  getGamesStorageStats,
   getWorksStorageStats,
   listSqliteBackups,
 } from '../db/backup.js';
@@ -78,6 +79,12 @@ router.post('/undo', requireUser, (req, res) => {
         "UPDATE works SET deleted_at = NULL, updated_at = datetime('now', '+8 hours') WHERE id = ?"
       )
       .run(id).changes;
+  } else if (kind === 'game' && req.admin) {
+    changes = db
+      .prepare(
+        "UPDATE games SET deleted_at = NULL, updated_at = datetime('now', '+8 hours') WHERE id = ?"
+      )
+      .run(id).changes;
   } else if (kind === 'clue') {
     changes = db
       .prepare('UPDATE trpg_clues SET deleted_at = NULL WHERE id = ?')
@@ -101,6 +108,7 @@ router.get('/admin/telemetry', requireAdmin, (_req, res) => {
     nodeVersion: process.version,
     backups: listSqliteBackups(),
     worksStorage: getWorksStorageStats(),
+    gamesStorage: getGamesStorageStats(),
   });
 });
 
@@ -113,6 +121,7 @@ router.post('/admin/backup', requireAdmin, (_req, res) => {
       manifest,
       backups: listSqliteBackups(),
       worksStorage: getWorksStorageStats(),
+      gamesStorage: getGamesStorageStats(),
     });
   } catch (err) {
     return res.status(500).json({ error: `备份失败: ${err.message}` });

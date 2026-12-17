@@ -12,7 +12,14 @@ const WORK_KIND_TAG = {
   script: 'DOC',
 };
 
-export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptLogin, onOpenWork = null) {
+export function initCommandPalette(
+  getUser,
+  onSwitchView,
+  onEnterRoom,
+  onPromptLogin,
+  onOpenWork = null,
+  onLaunchGame = null
+) {
   if (initialized) return;
   initialized = true;
 
@@ -29,13 +36,14 @@ export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptL
       { icon: '⚡', title: '前往：灵感一闪微笔记', sub: '标签树、12 周热力图与 Markdown 捕捉', run: () => onSwitchView('sparks') },
       { icon: '🤖', title: '前往：AI 聊天助手', sub: '读取站内数据的云端大模型与多人设', run: () => onSwitchView('chat') },
       { icon: '🎲', title: '前往：剧本杀 / 跑团大厅', sub: 'SSE 实时联机推演桌面与防作弊掷骰', run: () => onSwitchView('trpg') },
+      { icon: '🕹', title: '前往：游戏厅 // NEON ARCADE', sub: '街机大厅、娱乐排行榜与隔离沙箱游戏舱', run: () => onSwitchView('arcade') },
     ];
     return base;
   };
 
   const renderList = () => {
     if (!cmdItems.length) {
-      listEl.innerHTML = '<div class="empty-hint">未找到匹配项。可直接输入 `/works 关键词`、`/todo 任务`、`/spark 想法` 或 `/newroom 剧本名` 回车执行。</div>';
+      listEl.innerHTML = '<div class="empty-hint">未找到匹配项。可直接输入 `/play 机台名`、`/works 关键词`、`/todo 任务`、`/spark 想法` 或 `/newroom 剧本名` 回车执行。</div>';
       return;
     }
     activeIdx = Math.min(Math.max(activeIdx, 0), cmdItems.length - 1);
@@ -57,6 +65,49 @@ export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptL
   const updateCandidates = async () => {
     const q = input.value.trim();
     const user = getUser();
+
+    if (q.startsWith('/play')) {
+      const kw = q.slice(5).trim();
+      const items = [];
+      try {
+        const res = await api(`/api/arcade/games${kw ? `?q=${encodeURIComponent(kw)}` : ''}`);
+        const list = (res.games || []).filter((g) => !g.status || g.status === 'published');
+        const lowerKw = kw.toLowerCase();
+        // 优先将精确 slug 匹配排在第一位，方便回车直接启动
+        list.sort((a, b) => {
+          const aExact = a.slug.toLowerCase() === lowerKw ? 0 : 1;
+          const bExact = b.slug.toLowerCase() === lowerKw ? 0 : 1;
+          return aExact - bExact;
+        });
+        for (const g of list.slice(0, 8)) {
+          items.push({
+            icon: '🕹',
+            kindKey: 'arcade',
+            kindTag: 'PLAY',
+            title: g.title,
+            sub: `${g.slug} · ${g.summary || '点击直接启动沙箱游戏舱'}`,
+            run: () =>
+              onLaunchGame
+                ? onLaunchGame(g.slug)
+                : onSwitchView('arcade', { arcadeSlug: g.slug }),
+          });
+        }
+      } catch {
+        // ignore transient search errors
+      }
+      if (!items.length) {
+        items.push({
+          icon: '🕹',
+          title: kw ? `未找到「${kw}」，前往游戏厅浏览全部机台` : '打开游戏厅 // NEON ARCADE',
+          sub: '进入霓虹街机大厅挑选游戏',
+          run: () => onSwitchView('arcade'),
+        });
+      }
+      cmdItems = items;
+      activeIdx = 0;
+      renderList();
+      return;
+    }
 
     if (q.startsWith('/works')) {
       const kw = q.slice(6).trim();
@@ -164,10 +215,24 @@ export function initCommandPalette(getUser, onSwitchView, onEnterRoom, onPromptL
 
     if (q.length >= 1) {
       try {
-        const [{ rooms }, worksRes] = await Promise.all([
+        const [{ rooms }, worksRes, arcadeRes] = await Promise.all([
           api('/api/trpg/rooms'),
           api(`/api/works?q=${encodeURIComponent(q)}&limit=6`).catch(() => ({ works: [] })),
+          api(`/api/arcade/games?q=${encodeURIComponent(q)}`).catch(() => ({ games: [] })),
         ]);
+        for (const g of (arcadeRes.games || []).slice(0, 6)) {
+          pool.push({
+            icon: '🕹',
+            kindKey: 'arcade',
+            kindTag: 'PLAY',
+            title: `游戏机台：${g.title}`,
+            sub: `${g.slug} · ${g.summary || 'NEON ARCADE'}`,
+            run: () =>
+              onLaunchGame
+                ? onLaunchGame(g.slug)
+                : onSwitchView('arcade', { arcadeSlug: g.slug }),
+          });
+        }
         for (const w of worksRes.works || []) {
           pool.push({
             icon: '🧬',

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SDK 自检台 // NEON ARCADE</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      background: var(--ng-bg0, #05050A);
+      color: var(--ng-fg1, #E2F1F8);
+      font-family: var(--ng-font-mono, monospace);
+      font-size: 13px; overflow: auto;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .head {
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+      padding: 10px 12px; background: var(--ng-bg1, #0b101e);
+      border: 1px solid var(--ng-primary, #00F3FF); border-radius: 6px;
+    }
+    .head h1 { margin: 0; font-size: 15px; color: var(--ng-primary, #00F3FF); letter-spacing: 0.06em; }
+    .pill {
+      display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 700;
+      border: 1px solid var(--ng-primary, #00F3FF); color: var(--ng-primary, #00F3FF);
+    }
+    .pill.ok { border-color: var(--ng-success, #00FF9D); color: var(--ng-success, #00FF9D); }
+    .pill.err { border-color: var(--ng-danger, #FF003C); color: var(--ng-danger, #FF003C); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+    .card {
+      padding: 10px; border-radius: 6px; background: var(--ng-bg1, #0b101e);
+      border: 1px solid rgba(159,184,204,0.22); display: flex; flex-direction: column; gap: 7px;
+    }
+    .card h2 { margin: 0; font-size: 12px; color: var(--ng-fg2, #9fb8cc); display: flex; justify-content: space-between; align-items: center; }
+    button {
+      padding: 6px 10px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 700;
+      background: transparent; color: var(--ng-primary, #00F3FF); border: 1px solid var(--ng-primary, #00F3FF);
+    }
+    button:hover { background: var(--ng-primary, #00F3FF); color: var(--ng-bg0, #05050A); }
+    .out {
+      min-height: 22px; padding: 5px 7px; border-radius: 4px; background: var(--ng-bg0, #05050A);
+      color: var(--ng-fg2, #9fb8cc); font-size: 11px; word-break: break-all;
+    }
+    .out.ok { color: var(--ng-success, #00FF9D); }
+    .out.err { color: var(--ng-danger, #FF003C); }
+    .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+    .sw { width: 22px; height: 22px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.25); }
+    .vkeys { display: flex; gap: 5px; flex-wrap: wrap; }
+    .vk {
+      padding: 3px 7px; border-radius: 4px; border: 1px solid rgba(159,184,204,0.3);
+      font-size: 11px; color: var(--ng-fg2, #9fb8cc);
+    }
+    .vk.active { border-color: var(--ng-highlight, #FCEE0A); background: var(--ng-highlight, #FCEE0A); color: #05050A; font-weight: 700; }
+    .canvas-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    canvas { border: 1px solid var(--ng-accent, #FF00FF); border-radius: 4px; max-width: 100%; }
+    img.preview { max-width: 140px; border: 1px solid var(--ng-success, #00FF9D); border-radius: 4px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="head">
+      <h1>NEON SDK // 自检诊断台</h1>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+        <span class="pill ok" id="modeBadge">检测中</span>
+        <span class="pill" id="playerBadge">玩家: -</span>
+        <button id="runAllBtn" type="button">▶ 一键全部自检</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2><span>1. 主题变量 &amp; 设置同步</span><span class="pill ok" id="stSettings">READY</span></h2>
+        <div class="swatches">
+          <span class="sw" style="background:var(--ng-primary)" title="--ng-primary"></span>
+          <span class="sw" style="background:var(--ng-accent)" title="--ng-accent"></span>
+          <span class="sw" style="background:var(--ng-highlight)" title="--ng-highlight"></span>
+          <span class="sw" style="background:var(--ng-danger)" title="--ng-danger"></span>
+          <span class="sw" style="background:var(--ng-success)" title="--ng-success"></span>
+          <span class="sw" style="background:var(--ng-private)" title="--ng-private"></span>
+        </div>
+        <div class="out ok" id="outSettings">等待宿主推送 settings…</div>
+      </div>
+
+      <div class="card">
+        <h2><span>2. 存取档 (save / load)</span><span class="pill" id="stSave">待测</span></h2>
+        <button id="btnSave" type="button">读写测试存档</button>
+        <div class="out" id="outSave">-</div>
+      </div>
+
+      <div class="card">
+        <h2><span>3. 提交分数 (submitScore)</span><span class="pill" id="stScore">待测</span></h2>
+        <button id="btnScore" type="button">提交测试分 (1234)</button>
+        <div class="out" id="outScore">-</div>
+      </div>
+
+      <div class="card">
+        <h2><span>4. 成就 / 震动 / 日志</span><span class="pill" id="stMisc">待测</span></h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="btnAch" type="button">🏆 成就</button>
+          <button id="btnHaptic" type="button">📳 震动</button>
+          <button id="btnLog" type="button">📝 日志</button>
+        </div>
+        <div class="out" id="outMisc">-</div>
+      </div>
+
+      <div class="card">
+        <h2><span>5. 结算面板 (gameOver)</span><span class="pill" id="stOver">待测</span></h2>
+        <button id="btnOver" type="button">触发 gameOver 结算</button>
+        <div class="out" id="outOver">-</div>
+      </div>
+
+      <div class="card">
+        <h2><span>6. 生命周期事件计数</span><span class="pill ok" id="stLife">监听中</span></h2>
+        <div class="out ok" id="outLife">pause: 0 · resume: 0 · restart: 0</div>
+      </div>
+
+      <div class="card">
+        <h2><span>7. 沙箱安全隔离自检</span><span class="pill" id="stSec">待测</span></h2>
+        <button id="btnSec" type="button">检测 CSP 阻断与 Cookie 隔离</button>
+        <div class="out" id="outSec">-</div>
+      </div>
+
+      <div class="card">
+        <h2><span>8. 虚拟手柄 &amp; 键盘回显</span><span class="pill ok">LIVE</span></h2>
+        <div class="vkeys" id="vkBox">
+          <span class="vk" data-vk="ArrowUp">↑</span>
+          <span class="vk" data-vk="ArrowDown">↓</span>
+          <span class="vk" data-vk="ArrowLeft">←</span>
+          <span class="vk" data-vk="ArrowRight">→</span>
+          <span class="vk" data-vk="Space">A/Space</span>
+          <span class="vk" data-vk="KeyX">B/X</span>
+          <span class="vk" data-vk="Enter">Enter</span>
+          <span class="vk" data-vk="Escape">Esc</span>
+        </div>
+        <div class="out" id="outKey">按下键盘或宿主虚拟按键查看回显</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2><span>9. 画布封面截取 (captureCover)</span><span class="pill" id="stCover">待测</span></h2>
+      <div class="canvas-row">
+        <canvas id="demoCanvas" width="320" height="180"></canvas>
+        <div style="display:flex;flex-direction:column;gap:8px;flex:1;min-width:180px;">
+          <button id="btnCover" type="button">📷 截取当前画布封面</button>
+          <div class="out" id="outCover">点击截取验证 WebP 输出</div>
+        </div>
+        <img id="coverPreview" class="preview" alt="封面预览" />
+      </div>
+    </div>
+  </div>
+
+  <script src="/games/_sdk/neon-game-sdk.js"></script>
+  <script>
+    (function () {
+      var life = { pause: 0, resume: 0, restart: 0 };
+      var canvas = document.getElementById('demoCanvas');
+      var ctx = canvas.getContext('2d');
+
+      function setState(stId, outId, ok, msg) {
+        var st = document.getElementById(stId);
+        var out = document.getElementById(outId);
+        if (st) { st.textContent = ok ? 'PASS' : 'FAIL'; st.className = 'pill ' + (ok ? 'ok' : 'err'); }
+        if (out) { out.textContent = msg; out.className = 'out ' + (ok ? 'ok' : 'err'); }
+      }
+
+      function drawCanvas() {
+        var t = NeonGame.settings.theme;
+        ctx.fillStyle = t.bg0 || '#05050A';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = t.primary || '#00F3FF';
+        ctx.lineWidth = 2;
+        for (var x = 0; x <= canvas.width; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+        ctx.strokeStyle = t.accent || '#FF00FF';
+        ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+        ctx.fillStyle = t.highlight || '#FCEE0A';
+        ctx.font = 'bold 18px monospace';
+        ctx.fillText('NEON SDK // COVER OK', 42, 96);
+      }
+
+      function renderSettings(s) {
+        document.getElementById('modeBadge').textContent = NeonGame.isStandalone ? '独立模式' : '宿主沙箱已连接';
+        document.getElementById('playerBadge').textContent = '玩家: ' + s.player.nickname + (s.player.loggedIn ? ' (已登录)' : ' (访客)');
+        setState('stSettings', 'outSettings', true,
+          'primary=' + s.theme.primary + ' · muted=' + s.muted + ' · lowFx=' + s.lowFx + ' · reduced=' + s.reducedMotion);
+        drawCanvas();
+      }
+
+      NeonGame.on('settings', renderSettings);
+      NeonGame.on('pause', function () { life.pause++; updateLife(); });
+      NeonGame.on('resume', function () { life.resume++; updateLife(); });
+      NeonGame.on('restart', function () { life.restart++; updateLife(); });
+
+      function updateLife() {
+        document.getElementById('outLife').textContent =
+          'pause: ' + life.pause + ' · resume: ' + life.resume + ' · restart: ' + life.restart;
+      }
+
+      async function testSave() {
+        try {
+          var payload = { rand: Math.floor(Math.random() * 9000 + 1000), ts: Date.now() };
+          await NeonGame.save('sdk_diag', payload);
+          var loaded = await NeonGame.load('sdk_diag');
+          var ok = loaded && loaded.rand === payload.rand;
+          setState('stSave', 'outSave', ok, ok ? 'PASS: 写入并读回 rand=' + loaded.rand : '读回数据不一致');
+        } catch (err) {
+          setState('stSave', 'outSave', false, 'ERR: ' + err.message);
+        }
+      }
+
+      async function testScore() {
+        try {
+          var r = await NeonGame.submitScore(1234, { mode: 'default', durationMs: 4200 });
+          setState('stScore', 'outScore', true, 'PASS: rank=#' + r.rank + ', best=' + r.best + ', newBest=' + r.isNewBest);
+        } catch (err) {
+          setState('stScore', 'outScore', false, 'ERR: ' + err.message);
+        }
+      }
+
+      function testCover() {
+        drawCanvas();
+        var url = NeonGame.captureCover();
+        var ok = typeof url === 'string' && url.indexOf('data:image/') === 0;
+        setState('stCover', 'outCover', ok, ok ? 'PASS: 捕获成功 (' + url.length + ' chars)' : '捕获失败');
+        if (ok) {
+          var img = document.getElementById('coverPreview');
+          img.src = url;
+          img.style.display = 'block';
+        }
+      }
+
+      async function testIsolation() {
+        var fetchBlocked = false;
+        try {
+          await fetch('/api/auth/me');
+        } catch (_) {
+          fetchBlocked = true;
+        }
+        var cookieEmpty = false;
+        try {
+          cookieEmpty = !document.cookie;
+        } catch (_) {
+          cookieEmpty = true;
+        }
+        var ok = fetchBlocked && cookieEmpty;
+        setState('stSec', 'outSec', ok,
+          'fetch阻断=' + fetchBlocked + ' · cookie为空/拦截=' + cookieEmpty);
+      }
+
+      document.getElementById('btnSave').onclick = testSave;
+      document.getElementById('btnScore').onclick = testScore;
+      document.getElementById('btnCover').onclick = testCover;
+      document.getElementById('btnSec').onclick = testIsolation;
+      document.getElementById('btnAch').onclick = function () {
+        NeonGame.achievement('sdk-ok', { title: '神经通路正常', desc: 'SDK 自检台成就触发成功' });
+        setState('stMisc', 'outMisc', true, 'PASS: 已派发成就 Toast');
+      };
+      document.getElementById('btnHaptic').onclick = function () {
+        NeonGame.haptic(40);
+        setState('stMisc', 'outMisc', true, 'PASS: 已发送 40ms 震动请求');
+      };
+      document.getElementById('btnLog').onclick = function () {
+        NeonGame.log('SDK 自检台测试日志', { ts: Date.now() });
+        setState('stMisc', 'outMisc', true, 'PASS: 已转发日志到宿主控制台');
+      };
+      document.getElementById('btnOver').onclick = function () {
+        NeonGame.gameOver({ score: 1234, mode: 'default', durationMs: 4200, summary: 'SDK 自检结算测试' });
+        setState('stOver', 'outOver', true, 'PASS: 已通知宿主弹出结算面板');
+      };
+      document.getElementById('runAllBtn').onclick = async function () {
+        await testSave();
+        await testScore();
+        NeonGame.achievement('sdk-all', { title: '全项自检触发', desc: '全部接口已调用' });
+        NeonGame.haptic(30);
+        NeonGame.log('runAll completed');
+        setState('stMisc', 'outMisc', true, 'PASS: 成就/震动/日志均已触发');
+        testCover();
+        await testIsolation();
+      };
+
+      function markKey(code, active) {
+        var el = document.querySelector('[data-vk="' + code + '"]');
+        if (el) el.classList.toggle('active', active);
+        if (active) document.getElementById('outKey').textContent = '收到按键: ' + code;
+      }
+      window.addEventListener('keydown', function (e) { markKey(e.code || e.key, true); });
+      window.addEventListener('keyup', function (e) { markKey(e.code || e.key, false); });
+
+      renderSettings(NeonGame.settings);
+      NeonGame.ready({ title: 'SDK 自检台', version: '1.0' });
+    })();
+  </script>
+</body>
+</html>

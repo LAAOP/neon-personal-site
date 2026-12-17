@@ -88,6 +88,79 @@ function queryWorksDigestForUser(db, isAdmin = false) {
   return { total, weekWorks, recentWorks };
 }
 
+function queryArcadeDigestForUser(db, userId) {
+  const weekAgo = new Date(Date.now() + (8 - 7 * 24) * 3600 * 1000)
+    .toISOString()
+    .replace('T', ' ')
+    .slice(0, 19);
+  const weekDayAgo = weekAgo.slice(0, 10);
+
+  const publishedGames =
+    db.prepare("SELECT COUNT(*) AS c FROM games WHERE deleted_at IS NULL AND status = 'published'").get()?.c || 0;
+  const weekScoreRounds =
+    db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM game_scores s
+         INNER JOIN games g ON g.id = s.game_id
+         WHERE g.deleted_at IS NULL AND g.status = 'published' AND s.created_at >= ?`
+      )
+      .get(weekAgo)?.c || 0;
+  const weekPlayDays =
+    db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM game_plays p
+         INNER JOIN games g ON g.id = p.game_id
+         WHERE g.deleted_at IS NULL AND g.status = 'published' AND p.day >= ?`
+      )
+      .get(weekDayAgo)?.c || 0;
+  const weeklyRounds = Math.max(Number(weekScoreRounds), Number(weekPlayDays));
+
+  const myWeeklyRounds = userId
+    ? db
+        .prepare(
+          `SELECT COUNT(*) AS c FROM game_scores s
+           INNER JOIN games g ON g.id = s.game_id
+           WHERE g.deleted_at IS NULL AND g.status = 'published' AND s.user_id = ? AND s.created_at >= ?`
+        )
+        .get(userId, weekAgo)?.c || 0
+    : 0;
+
+  // 找出用户本周刷新或达成的各游戏最佳纪录（按游戏聚合）
+  const myRecords = [];
+  if (userId) {
+    const userGames = db
+      .prepare(
+        `SELECT DISTINCT g.id, g.slug, g.title, g.score_label, g.score_order
+         FROM game_scores s
+         INNER JOIN games g ON g.id = s.game_id
+         WHERE g.deleted_at IS NULL AND g.status = 'published' AND s.user_id = ? AND s.created_at >= ?
+         LIMIT 5`
+      )
+      .all(userId, weekAgo);
+
+    for (const g of userGames) {
+      const fn = g.score_order === 'asc' ? 'MIN' : 'MAX';
+      const weekBest = db
+        .prepare(`SELECT ${fn}(score) AS v FROM game_scores WHERE game_id = ? AND user_id = ? AND created_at >= ?`)
+        .get(g.id, userId, weekAgo)?.v;
+      const allBest = db
+        .prepare(`SELECT ${fn}(score) AS v FROM game_scores WHERE game_id = ? AND user_id = ?`)
+        .get(g.id, userId)?.v;
+      if (weekBest !== null && weekBest !== undefined) {
+        myRecords.push({
+          slug: g.slug,
+          title: g.title,
+          score: Number(weekBest),
+          label: g.score_label || '分数',
+          isAllTimeBest: Number(weekBest) === Number(allBest),
+        });
+      }
+    }
+  }
+
+  return { publishedGames, weeklyRounds, myWeeklyRounds, myRecords };
+}
+
 function buildUserSiteContext(db, userId, isAdmin = false) {
   const activeTodos = db
     .prepare(
@@ -116,6 +189,19 @@ function buildUserSiteContext(db, userId, isAdmin = false) {
     .prepare('SELECT id, title, room_type, current_act FROM trpg_rooms ORDER BY id DESC LIMIT 4')
     .all();
   const worksDigest = queryWorksDigestForUser(db, isAdmin);
+  const arcadeDigest = queryArcadeDigestForUser(db, userId);
+
+  const arcadeLine =
+    arcadeDigest.publishedGames > 0
+      ? `- 霓虹游戏厅：已上架 ${arcadeDigest.publishedGames} 台机台，本周全站游玩 ${arcadeDigest.weeklyRounds} 局，我本周战绩 ${arcadeDigest.myWeeklyRounds} 局${
+          arcadeDigest.myRecords.length
+            ? `；我的本周纪录：` +
+              arcadeDigest.myRecords
+                .map((r) => `《${r.title}》${r.score}${r.label}${r.isAllTimeBest ? '(新纪录)' : ''}`)
+                .join('、')
+            : ''
+        }`
+      : '';
 
   const lines = [
     '【用户站内实时数据快照（你已获得授权可直接引用这些真实数据回答用户）】',
@@ -137,6 +223,7 @@ function buildUserSiteContext(db, userId, isAdmin = false) {
       ? `- 成果展示档案：累计 ${worksDigest.total} 件作品（本周发布了 ${worksDigest.weekWorks.length} 件作品），最近作品：` +
         worksDigest.recentWorks.map((w) => `《${w.title}》[${w.kind}]`).join('、')
       : '- 成果展示档案：暂无已发布作品',
+    arcadeLine,
     rooms.length
       ? `- 跑团大厅活跃房间：` + rooms.map((r) => `#${r.id}${r.title}(第${r.current_act || 1}幕)`).join('、')
       : '',
@@ -322,11 +409,18 @@ function handleLocalCommand(db, user, session, userText) {
     const sparkCount = db.prepare('SELECT COUNT(*) AS c FROM sparks WHERE user_id = ? AND deleted_at IS NULL').get(user.id).c;
     const roomCount = db.prepare('SELECT COUNT(*) AS c FROM trpg_rooms').get().c;
     const worksDigest = queryWorksDigestForUser(db, user.role === 'admin');
+    const arcadeDigest = queryArcadeDigestForUser(db, user.id);
+    const arcadeRecordLine = arcadeDigest.myRecords.length
+      ? arcadeDigest.myRecords
+          .map((r) => `《${r.title}》**${r.score} ${r.label}**${r.isAllTimeBest ? ' ✨新纪录' : ''}`)
+          .join('、')
+      : '暂无个人上榜记录';
     return {
       reply: [
         `📡 **终端态势简报 // ${user.nickname}**`,
         `- 当前人设：**${(PERSONAS[session.persona] || PERSONAS.cyber).name}**`,
         `- 成果展示：累计 **${worksDigest.total}** 件造物（本周发布了 **${worksDigest.weekWorks.length}** 件作品）`,
+        `- 霓虹游戏厅：本周游戏 **${arcadeDigest.weeklyRounds}** 局（个人 **${arcadeDigest.myWeeklyRounds}** 局）· 我的纪录：${arcadeRecordLine}`,
         `- 日常待办：已完成 **${todoDone} / ${todoTotal}** 项`,
         `- 灵感一闪：已存储 **${sparkCount}** 条碎片`,
         `- 剧本杀跑团大厅：当前活跃 **${roomCount}** 个房间`,

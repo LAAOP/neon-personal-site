@@ -527,6 +527,104 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_trpg_assets_room ON trpg_assets(room_id, kind, id DESC);
   `);
 
+  // Sprint 12: 游戏厅 (NEON ARCADE) 数据表、索引与增量列校验
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS games (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      title TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      description_md TEXT NOT NULL DEFAULT '',
+      genre TEXT NOT NULL DEFAULT 'arcade' CHECK(genre IN ('action','puzzle','casual','arcade','strategy','text','party','experimental')),
+      tags TEXT NOT NULL DEFAULT '[]',
+      controls_json TEXT NOT NULL DEFAULT '[]',
+      aspect TEXT NOT NULL DEFAULT '16:9' CHECK(aspect IN ('16:9','4:3','1:1','9:16')),
+      supports_touch INTEGER NOT NULL DEFAULT 1,
+      players TEXT NOT NULL DEFAULT '1',
+      score_label TEXT NOT NULL DEFAULT '分数',
+      score_order TEXT NOT NULL DEFAULT 'desc' CHECK(score_order IN ('desc','asc')),
+      score_max INTEGER NOT NULL DEFAULT 0,
+      cover_url TEXT NOT NULL DEFAULT '',
+      entry_file TEXT NOT NULL DEFAULT 'index.html',
+      source TEXT NOT NULL DEFAULT 'uploaded' CHECK(source IN ('builtin','uploaded')),
+      current_version INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','hidden')),
+      featured INTEGER NOT NULL DEFAULT 0,
+      sort_order INTEGER NOT NULL DEFAULT 100,
+      play_count INTEGER NOT NULL DEFAULT 0,
+      ai_credit TEXT NOT NULL DEFAULT 'Gemini',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      deleted_at TEXT DEFAULT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS game_versions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id INTEGER NOT NULL,
+      version INTEGER NOT NULL,
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      sha256 TEXT NOT NULL DEFAULT '',
+      changelog TEXT NOT NULL DEFAULT '',
+      gen_prompt TEXT NOT NULL DEFAULT '',
+      preview_token TEXT NOT NULL DEFAULT '',
+      lint_report TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(game_id, version),
+      FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS game_scores (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id INTEGER NOT NULL,
+      user_id INTEGER DEFAULT NULL,
+      nickname TEXT NOT NULL,
+      score INTEGER NOT NULL,
+      mode TEXT NOT NULL DEFAULT 'default',
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS game_saves (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      game_id INTEGER NOT NULL,
+      slot TEXT NOT NULL DEFAULT 'default',
+      data_json TEXT NOT NULL DEFAULT '{}',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(user_id, game_id, slot),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+      FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS game_plays (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id INTEGER NOT NULL,
+      fingerprint TEXT NOT NULL,
+      day TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(game_id, fingerprint, day),
+      FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_games_status_deleted ON games(status, deleted_at, sort_order);
+    CREATE INDEX IF NOT EXISTS idx_games_genre ON games(genre, deleted_at);
+    CREATE INDEX IF NOT EXISTS idx_game_scores_rank ON game_scores(game_id, mode, score);
+    CREATE INDEX IF NOT EXISTS idx_game_versions_token ON game_versions(preview_token);
+  `);
+
+  // 增量迁移兜底检查（遵循 PRAGMA table_info 模式）
+  const gameCols = db.prepare('PRAGMA table_info(games)').all().map((c) => c.name);
+  if (!gameCols.includes('entry_file')) {
+    db.exec("ALTER TABLE games ADD COLUMN entry_file TEXT NOT NULL DEFAULT 'index.html';");
+  }
+  if (!gameCols.includes('ai_credit')) {
+    db.exec("ALTER TABLE games ADD COLUMN ai_credit TEXT NOT NULL DEFAULT 'Gemini';");
+  }
+  if (!gameCols.includes('deleted_at')) {
+    db.exec('ALTER TABLE games ADD COLUMN deleted_at TEXT DEFAULT NULL;');
+  }
+
   // 初始化站点统计
   db.prepare(
     `INSERT OR IGNORE INTO site_stats (key, value) VALUES ('total_visits', 0)`

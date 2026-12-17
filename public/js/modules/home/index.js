@@ -6,13 +6,16 @@ import { BentoCommandGrid } from './BentoCommandGrid.js';
 import { CharacterHUD } from './CharacterHUD.js';
 import { CyberTerminal } from './CyberTerminal.js';
 import { WorksFilmstrip } from './WorksFilmstrip.js';
+import { ArcadeHighScoreStrip } from './ArcadeHighScoreStrip.js';
 
 let characterHud = null;
 let bentoGrid = null;
 let cyberTerminal = null;
 let worksFilmstrip = null;
+let arcadeHighScoreStrip = null;
 let overdriveActive = localStorage.getItem('neural_overdrive') === 'on';
 let hudLoopRaf = null;
+let hudLoopPaused = false;
 let bannerTimer = null;
 
 /**
@@ -91,6 +94,10 @@ function startTopHudLoop() {
 
   let lastUiUpdate = 0;
   const loop = (ts) => {
+    if (hudLoopPaused) {
+      hudLoopRaf = null;
+      return;
+    }
     hudLoopRaf = requestAnimationFrame(loop);
     if (document.hidden || ts - lastUiUpdate < 42) return;
     lastUiUpdate = ts;
@@ -119,7 +126,24 @@ function startTopHudLoop() {
   };
 
   if (hudLoopRaf) cancelAnimationFrame(hudLoopRaf);
-  hudLoopRaf = requestAnimationFrame(loop);
+  if (!hudLoopPaused) {
+    hudLoopRaf = requestAnimationFrame(loop);
+  }
+}
+
+export function pauseHomeHudLoop() {
+  hudLoopPaused = true;
+  if (hudLoopRaf) {
+    cancelAnimationFrame(hudLoopRaf);
+    hudLoopRaf = null;
+  }
+  cyberTerminal?.toggleMatrix(false);
+}
+
+export function resumeHomeHudLoop() {
+  if (!hudLoopPaused) return;
+  hudLoopPaused = false;
+  startTopHudLoop();
 }
 
 function bindHudControlsAndHoverSfx() {
@@ -161,7 +185,7 @@ function bindHudControlsAndHoverSfx() {
   );
 }
 
-export function initNeuralHomepage({ getUser, onNavigate, onSummonChat, onOpenWork }) {
+export function initNeuralHomepage({ getUser, onNavigate, onSummonChat, onOpenWork, onLaunchGame }) {
   bindHudControlsAndHoverSfx();
   startTopHudLoop();
 
@@ -176,11 +200,16 @@ export function initNeuralHomepage({ getUser, onNavigate, onSummonChat, onOpenWo
     onOpenWork,
     onOpenArchive: () => onNavigate?.('works'),
   }).mount();
+  arcadeHighScoreStrip = new ArcadeHighScoreStrip($('#homeArcadeHighScoreMount'), {
+    onLaunchGame,
+    onOpenArcade: () => onNavigate?.('arcade'),
+  }).mount();
   cyberTerminal = new CyberTerminal($('#cyberTerminalMount'), {
     onNavigate,
     onToggleOverdrive: toggleOverdriveMode,
     getOverdrive: () => overdriveActive,
     onFullBanner: showFullScreenBanner,
+    onLaunchGame,
   }).mount();
 
   // 应用初始主题状态（首次加载不触发震屏）
@@ -193,6 +222,7 @@ export function initNeuralHomepage({ getUser, onNavigate, onSummonChat, onOpenWo
       characterHud?.destroy();
       bentoGrid?.destroy();
       worksFilmstrip?.destroy();
+      arcadeHighScoreStrip?.destroy();
       cyberTerminal?.destroy();
     },
     { once: true }
@@ -200,7 +230,11 @@ export function initNeuralHomepage({ getUser, onNavigate, onSummonChat, onOpenWo
 }
 
 export async function refreshNeuralHomepage(liveStats = null) {
-  await Promise.all([bentoGrid?.refreshData(), worksFilmstrip?.refresh()]);
+  await Promise.all([
+    bentoGrid?.refreshData(),
+    worksFilmstrip?.refresh(),
+    arcadeHighScoreStrip?.refresh(),
+  ]);
   if (liveStats) {
     characterHud?.animateCounters(liveStats);
   }

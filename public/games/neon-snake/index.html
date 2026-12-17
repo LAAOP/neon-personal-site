@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>霓虹贪吃蛇 // NEON SNAKE</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--ng-bg0, #05050A);
+      color: var(--ng-fg1, #E2F1F8);
+      font-family: var(--ng-font-mono, monospace);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .stage {
+      position: relative; width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      touch-action: none;
+    }
+    canvas {
+      display: block; max-width: 100%; max-height: 100%;
+      aspect-ratio: 16 / 9;
+      background: var(--ng-bg0, #05050A);
+      box-shadow: 0 0 0 1px var(--ng-primary, #00F3FF);
+    }
+  </style>
+</head>
+<body>
+  <div class="stage" id="stage">
+    <canvas id="game" width="640" height="360"></canvas>
+  </div>
+
+  <script src="/games/_sdk/neon-game-sdk.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var LOGIC_W = 640, LOGIC_H = 360, CELL = 20;
+      var COLS = LOGIC_W / CELL, ROWS = LOGIC_H / CELL;
+      var canvas = document.getElementById('game');
+      var stage = document.getElementById('stage');
+      var ctx = canvas.getContext('2d');
+
+      // 状态机：title -> playing -> paused -> gameover
+      var state = 'title';
+      var snake = [];
+      var dir = { x: 1, y: 0 };
+      var dirQueue = [];
+      var food = { x: 20, y: 9, bonus: false };
+      var particles = [];
+      var score = 0;
+      var bestScore = 0;
+      var runStartMs = 0;
+      var elapsedPlayMs = 0;
+      var achUnlocked = false;
+      var shakeTimer = 0;
+
+      // 固定时间步长累加器
+      var lastTs = 0;
+      var acc = 0;
+
+      // WebAudio 零依赖合成音效
+      var audioCtx = null;
+      function ensureAudio() {
+        if (NeonGame.settings.muted) return null;
+        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, dur, type, endFreq) {
+        if (NeonGame.settings.muted) return;
+        var ac = ensureAudio();
+        if (!ac) return;
+        var vol = Math.min(1, Math.max(0.05, Number(NeonGame.settings.volume || 0.7))) * 0.16;
+        var now = ac.currentTime;
+        var osc = ac.createOscillator();
+        var gain = ac.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      function sfxEat(bonus) {
+        playTone(bonus ? 660 : 520, 0.12, 'triangle', bonus ? 1180 : 880);
+      }
+      function sfxTurn() {
+        playTone(260, 0.035, 'square', 300);
+      }
+      function sfxCrash() {
+        playTone(210, 0.28, 'sawtooth', 55);
+      }
+
+      function resizeCanvas() {
+        var rect = stage.getBoundingClientRect();
+        var scale = Math.min(rect.width / LOGIC_W, rect.height / LOGIC_H);
+        var cssW = Math.max(160, Math.floor(LOGIC_W * scale));
+        var cssH = Math.max(90, Math.floor(LOGIC_H * scale));
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = cssW + 'px';
+        canvas.style.height = cssH + 'px';
+        canvas.width = Math.round(LOGIC_W * dpr);
+        canvas.height = Math.round(LOGIC_H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function spawnFood() {
+        var free = [];
+        for (var y = 0; y < ROWS; y++) {
+          for (var x = 0; x < COLS; x++) {
+            var occupied = false;
+            for (var i = 0; i < snake.length; i++) {
+              if (snake[i].x === x && snake[i].y === y) { occupied = true; break; }
+            }
+            if (!occupied) free.push({ x: x, y: y });
+          }
+        }
+        if (!free.length) return;
+        var pick = free[Math.floor(Math.random() * free.length)];
+        food = { x: pick.x, y: pick.y, bonus: score > 0 && score % 50 === 0 };
+      }
+
+      function spawnBurst(gx, gy, color) {
+        if (NeonGame.settings.reducedMotion || NeonGame.settings.lowFx) return;
+        var cx = gx * CELL + CELL / 2, cy = gy * CELL + CELL / 2;
+        for (var i = 0; i < 10; i++) {
+          var ang = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
+          var spd = 45 + Math.random() * 90;
+          particles.push({ x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 0.42, color: color });
+        }
+      }
+
+      function startRun() {
+        snake = [{ x: 10, y: 9 }, { x: 9, y: 9 }, { x: 8, y: 9 }, { x: 7, y: 9 }];
+        dir = { x: 1, y: 0 };
+        dirQueue = [];
+        particles = [];
+        score = 0;
+        achUnlocked = false;
+        shakeTimer = 0;
+        acc = 0;
+        elapsedPlayMs = 0;
+        runStartMs = performance.now();
+        spawnFood();
+        state = 'playing';
+        playTone(440, 0.1, 'triangle', 660);
+      }
+
+      function stepIntervalSec() {
+        // 随分数平滑提速：从 0.135s 渐进至 0.068s
+        return Math.max(0.068, 0.135 - Math.floor(score / 40) * 0.006);
+      }
+
+      function queueDir(nx, ny) {
+        if (state === 'title' || state === 'gameover') {
+          startRun();
+          return;
+        }
+        if (state !== 'playing') return;
+        var base = dirQueue.length ? dirQueue[dirQueue.length - 1] : dir;
+        if ((nx === -base.x && ny === -base.y) || (nx === base.x && ny === base.y)) return;
+        if (dirQueue.length < 2) {
+          dirQueue.push({ x: nx, y: ny });
+          sfxTurn();
+        }
+      }
+
+      function togglePause() {
+        if (state === 'playing') {
+          elapsedPlayMs += performance.now() - runStartMs;
+          state = 'paused';
+        } else if (state === 'paused') {
+          runStartMs = performance.now();
+          state = 'playing';
+        }
+      }
+
+      function triggerGameOver() {
+        elapsedPlayMs += performance.now() - runStartMs;
+        state = 'gameover';
+        sfxCrash();
+        NeonGame.haptic(60);
+        if (!NeonGame.settings.reducedMotion) shakeTimer = 0.28;
+
+        var isBest = score > bestScore;
+        if (isBest) {
+          bestScore = score;
+          NeonGame.save('best', { bestScore: bestScore }).catch(function () {});
+        }
+        NeonGame.gameOver({
+          score: score,
+          mode: 'default',
+          durationMs: Math.round(elapsedPlayMs),
+          summary: '蛇身长度 ' + snake.length + (isBest ? ' · 刷新本地最高纪录！' : '')
+        });
+      }
+
+      function stepLogic() {
+        if (dirQueue.length) dir = dirQueue.shift();
+        var head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+        // 撞墙检测
+        if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+          triggerGameOver();
+          return;
+        }
+        // 撞自身检测（不含即将移动走的尾部，除非吃到食物）
+        var willEat = head.x === food.x && head.y === food.y;
+        var checkLen = willEat ? snake.length : snake.length - 1;
+        for (var i = 0; i < checkLen; i++) {
+          if (snake[i].x === head.x && snake[i].y === head.y) {
+            triggerGameOver();
+            return;
+          }
+        }
+
+        snake.unshift(head);
+        if (willEat) {
+          score += food.bonus ? 30 : 10;
+          sfxEat(food.bonus);
+          NeonGame.haptic(20);
+          spawnBurst(head.x, head.y, food.bonus ? NeonGame.settings.theme.highlight : NeonGame.settings.theme.accent);
+          if (!achUnlocked && score >= 100) {
+            achUnlocked = true;
+            NeonGame.achievement('snake-100', { title: '霓虹猎手', desc: '单局突破 100 分' });
+          }
+          spawnFood();
+        } else {
+          snake.pop();
+        }
+      }
+
+      function update(dt) {
+        if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+        for (var i = particles.length - 1; i >= 0; i--) {
+          var p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        if (state !== 'playing') return;
+        acc += dt;
+        var step = stepIntervalSec();
+        while (acc >= step && state === 'playing') {
+          acc -= step;
+          stepLogic();
+        }
+      }
+
+      function render() {
+        var t = NeonGame.settings.theme;
+        var reduced = NeonGame.settings.reducedMotion || NeonGame.settings.lowFx;
+        ctx.save();
+        if (shakeTimer > 0 && !reduced) {
+          ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+        }
+
+        // 背景与赛博网格
+        ctx.fillStyle = t.bg0 || '#05050A';
+        ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+        ctx.strokeStyle = 'rgba(159,184,204,0.08)';
+        ctx.lineWidth = 1;
+        for (var x = 0; x <= LOGIC_W; x += CELL) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, LOGIC_H); ctx.stroke(); }
+        for (var y = 0; y <= LOGIC_H; y += CELL) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(LOGIC_W, y); ctx.stroke(); }
+
+        // 食物核心
+        var fx = food.x * CELL + CELL / 2, fy = food.y * CELL + CELL / 2;
+        var foodColor = food.bonus ? (t.highlight || '#FCEE0A') : (t.accent || '#FF00FF');
+        ctx.save();
+        if (!reduced) { ctx.shadowBlur = 14; ctx.shadowColor = foodColor; }
+        ctx.fillStyle = foodColor;
+        ctx.beginPath();
+        ctx.arc(fx, fy, food.bonus ? 7.5 : 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 粒子拖尾
+        for (var pi = 0; pi < particles.length; pi++) {
+          var p = particles[pi];
+          ctx.globalAlpha = Math.max(0, p.life / 0.42);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+        }
+        ctx.globalAlpha = 1;
+
+        // 蛇身绘制
+        for (var si = snake.length - 1; si >= 0; si--) {
+          var seg = snake[si];
+          var isHead = si === 0;
+          ctx.save();
+          ctx.fillStyle = isHead ? (t.highlight || '#FCEE0A') : (t.primary || '#00F3FF');
+          ctx.globalAlpha = isHead ? 1 : Math.max(0.35, 1 - si / (snake.length + 6));
+          if (isHead && !reduced) { ctx.shadowBlur = 12; ctx.shadowColor = t.primary || '#00F3FF'; }
+          ctx.fillRect(seg.x * CELL + 2, seg.y * CELL + 2, CELL - 4, CELL - 4);
+          ctx.restore();
+        }
+
+        // HUD 顶部信息栏
+        ctx.fillStyle = t.fg1 || '#E2F1F8';
+        ctx.font = 'bold 13px ' + (t.fontMono || 'monospace');
+        ctx.textAlign = 'left';
+        ctx.fillText('SCORE ' + score, 12, 20);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = t.fg2 || '#9fb8cc';
+        ctx.fillText('BEST ' + Math.max(bestScore, score), LOGIC_W - 12, 20);
+
+        // 状态遮罩（标题 / 暂停 / 结算）
+        if (state !== 'playing') {
+          ctx.fillStyle = 'rgba(5, 5, 10, 0.72)';
+          ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = state === 'gameover' ? (t.danger || '#FF003C') : (t.primary || '#00F3FF');
+          ctx.font = 'bold 28px ' + (t.fontDisplay || 'monospace');
+          var titleText = state === 'title' ? 'NEON SNAKE' : state === 'paused' ? 'SYSTEM PAUSED' : 'SIGNAL LOST';
+          ctx.fillText(titleText, LOGIC_W / 2, LOGIC_H / 2 - 22);
+
+          ctx.fillStyle = t.fg1 || '#E2F1F8';
+          ctx.font = '14px ' + (t.fontMono || 'monospace');
+          var sub = state === 'title'
+            ? '按 Space / Enter 或滑动屏幕开始 · 最高分 ' + bestScore
+            : state === 'paused'
+              ? '按 Esc / Space 继续游戏'
+              : '最终得分 ' + score + ' · 按 Space / Enter 再来一局';
+          ctx.fillText(sub, LOGIC_W / 2, LOGIC_H / 2 + 16);
+        }
+
+        ctx.restore();
+      }
+
+      function loop(ts) {
+        var dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0;
+        lastTs = ts;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // 1. 键盘 & 虚拟手柄输入
+      window.addEventListener('keydown', function (e) {
+        var k = e.code || e.key;
+        if (k === 'ArrowUp' || k === 'KeyW' || e.key === 'w' || e.key === 'W') { e.preventDefault(); queueDir(0, -1); }
+        else if (k === 'ArrowDown' || k === 'KeyS' || e.key === 's' || e.key === 'S') { e.preventDefault(); queueDir(0, 1); }
+        else if (k === 'ArrowLeft' || k === 'KeyA' || e.key === 'a' || e.key === 'A') { e.preventDefault(); queueDir(-1, 0); }
+        else if (k === 'ArrowRight' || k === 'KeyD' || e.key === 'd' || e.key === 'D') { e.preventDefault(); queueDir(1, 0); }
+        else if (k === 'Space' || e.key === ' ' || k === 'Enter') {
+          e.preventDefault();
+          if (state === 'paused') togglePause();
+          else if (state !== 'playing') startRun();
+        } else if (k === 'Escape' || k === 'KeyP' || e.key === 'p' || e.key === 'P') {
+          e.preventDefault();
+          if (state === 'playing' || state === 'paused') togglePause();
+        }
+      });
+
+      // 2. 触屏滑动手势输入
+      var touchStart = null;
+      stage.addEventListener('touchstart', function (e) {
+        if (!e.touches || !e.touches.length) return;
+        touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }, { passive: true });
+      stage.addEventListener('touchend', function (e) {
+        if (!touchStart || !e.changedTouches || !e.changedTouches.length) return;
+        var dx = e.changedTouches[0].clientX - touchStart.x;
+        var dy = e.changedTouches[0].clientY - touchStart.y;
+        touchStart = null;
+        if (Math.abs(dx) < 18 && Math.abs(dy) < 18) {
+          if (state !== 'playing') startRun();
+          return;
+        }
+        if (Math.abs(dx) > Math.abs(dy)) queueDir(dx > 0 ? 1 : -1, 0);
+        else queueDir(0, dy > 0 ? 1 : -1);
+      }, { passive: true });
+
+      // 3. SDK 生命周期与存档接入
+      NeonGame.on('pause', function () { if (state === 'playing') togglePause(); });
+      NeonGame.on('resume', function () { if (state === 'paused') togglePause(); });
+      NeonGame.on('restart', function () { startRun(); });
+      NeonGame.on('settings', function () { render(); });
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // 初始化蛇身用于标题背景渲染
+      snake = [{ x: 16, y: 9 }, { x: 15, y: 9 }, { x: 14, y: 9 }, { x: 13, y: 9 }];
+      spawnFood();
+
+      NeonGame.load('best').then(function (saved) {
+        if (saved && typeof saved.bestScore === 'number') bestScore = saved.bestScore;
+      }).catch(function () {});
+
+      NeonGame.ready({ title: '霓虹贪吃蛇', version: '1.0' });
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

@@ -847,6 +847,46 @@ export async function openWorkDetailById(workId) {
   }
 }
 
+async function loadWorksArcadeBridge() {
+  const wrap = $('#worksArcadeStrip');
+  const grid = $('#worksArcadeGrid');
+  if (!wrap || !grid) return;
+  try {
+    const data = await api('/api/arcade/games?sort=featured');
+    const games = (data.games || []).filter((g) => !g.status || g.status === 'published').slice(0, 3);
+    if (!games.length) {
+      wrap.style.display = 'none';
+      grid.innerHTML = '';
+      return;
+    }
+    wrap.style.display = 'block';
+    grid.innerHTML = games
+      .map(
+        (g) => `
+        <button class="works-arcade-card" type="button" data-works-arcade-slug="${escapeHtml(g.slug)}">
+          <div class="works-arcade-thumb">
+            ${
+              g.cover_url
+                ? `<img src="${escapeHtml(g.cover_url)}" alt="${escapeHtml(g.title)}" loading="lazy" decoding="async" />`
+                : '<span>🕹</span>'
+            }
+          </div>
+          <div class="works-arcade-info">
+            <div class="works-arcade-kicker">INTERACTIVE // 互动游戏</div>
+            <strong>${escapeHtml(g.title)}</strong>
+            <small>${escapeHtml(g.summary || '点击直达游戏舱开玩')}</small>
+          </div>
+          <span class="works-arcade-go">PLAY ↗</span>
+        </button>
+      `
+      )
+      .join('');
+  } catch {
+    wrap.style.display = 'none';
+    grid.innerHTML = '';
+  }
+}
+
 /* ==================== 初始化与对外生命周期导出 ==================== */
 export async function loadWorks(user, options = {}) {
   const isAdmin = user?.role === 'admin';
@@ -860,7 +900,7 @@ export async function loadWorks(user, options = {}) {
     syncHashWithFilters();
   }
 
-  await fetchWorksPage(true);
+  await Promise.all([fetchWorksPage(true), loadWorksArcadeBridge()]);
 
   if (options?.deepLinkId) {
     await openWorkDetailById(options.deepLinkId);
@@ -903,6 +943,20 @@ export function initWorks(getUser, deps = {}) {
       const cnt = $(`[data-like-count="${workId}"]`);
       if (cnt) cnt.textContent = String(likes);
     },
+  });
+
+  // 0. 成果展示 → 游戏厅轻量互动游戏快捷跳转
+  $('#worksArcadeStrip')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-works-arcade-all]')) {
+      moduleDeps.switchView?.('arcade');
+      return;
+    }
+    const card = e.target.closest('[data-works-arcade-slug]');
+    if (card) {
+      const slug = card.dataset.worksArcadeSlug;
+      if (moduleDeps.onLaunchGame) moduleDeps.onLaunchGame(slug);
+      else moduleDeps.switchView?.('arcade', { arcadeSlug: slug });
+    }
   });
 
   // 1. 分类频道切换

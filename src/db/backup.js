@@ -6,6 +6,7 @@ import { ROOT_DIR } from '../config.js';
 
 const BACKUP_DIR = path.join(ROOT_DIR, 'data', 'backups');
 const WORKS_DIR = path.join(ROOT_DIR, 'data', 'works');
+const GAMES_DIR = path.join(ROOT_DIR, 'data', 'games');
 const MAX_BACKUPS = 7;
 
 function sha256FileSync(absPath) {
@@ -131,6 +132,15 @@ export function getWorksStorageStats() {
     totalFiles: files.length,
     totalBytes,
     latestManifest,
+  };
+}
+
+export function getGamesStorageStats() {
+  const files = walkWorksFiles(GAMES_DIR);
+  const totalBytes = files.reduce((acc, f) => acc + f.sizeBytes, 0);
+  return {
+    totalFiles: files.length,
+    totalBytes,
   };
 }
 
