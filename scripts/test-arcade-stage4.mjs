@@ -133,9 +133,9 @@ test('1. 提示词生成器：新游戏提示词与迭代修改提示词包含�
   assert.match(newPrompt, /\/games\/_sdk\/neon-game-sdk\.js/);
   assert.match(newPrompt, /NeonGame\.ready/);
   assert.match(newPrompt, /--ng-primary/);
-  assert.match(newPrompt, /←→：移动挡板/);
-  assert.ok(LINT_FIX_SUGGESTIONS.LOCAL_STORAGE);
-  assert.ok(LINT_FIX_SUGGESTIONS.BLOCKING_DIALOG);
+  assert.match(newPrompt, /←→（移动挡板）/);
+  assert.ok(LINT_FIX_SUGGESTIONS.OPAQUE_STORAGE);
+  assert.ok(LINT_FIX_SUGGESTIONS.BLOCKED_DIALOG);
 
   const iterPrompt = buildIterationPrompt({
     game: {
@@ -155,8 +155,8 @@ test('1. 提示词生成器：新游戏提示词与迭代修改提示词包含�
       lint: {
         errors: [],
         warnings: [
-          { code: 'LOCAL_STORAGE', message: '检测到 localStorage' },
-          { code: 'BLOCKING_DIALOG', message: '检测到 alert' },
+          { code: 'OPAQUE_STORAGE', message: '检测到 localStorage' },
+          { code: 'BLOCKED_DIALOG', message: '检测到 alert' },
         ],
       },
     },
@@ -164,8 +164,8 @@ test('1. 提示词生成器：新游戏提示词与迭代修改提示词包含�
   });
 
   assert.match(iterPrompt, /我希望修改的内容/);
-  assert.match(iterPrompt, /LOCAL_STORAGE/);
-  assert.match(iterPrompt, /BLOCKING_DIALOG/);
+  assert.match(iterPrompt, /OPAQUE_STORAGE/);
+  assert.match(iterPrompt, /BLOCKED_DIALOG/);
   assert.match(iterPrompt, /```html[\s\S]*<!DOCTYPE html><html><body>v1<\/body><\/html>[\s\S]*```/);
   assert.match(iterPrompt, /changelog/);
 });
@@ -240,7 +240,7 @@ test('2. 站长游戏仓库全生命周期：查重 → 粘贴含2条warn代码 
   assert.equal(v1Res.data.lint.errors.length, 0);
   assert.equal(v1Res.data.lint.warnings.length, 2);
   const warnCodes = v1Res.data.lint.warnings.map((w) => w.code).sort();
-  assert.deepEqual(warnCodes, ['BLOCKING_DIALOG', 'LOCAL_STORAGE']);
+  assert.deepEqual(warnCodes, ['BLOCKED_DIALOG', 'OPAQUE_STORAGE']);
 
   // 2.5 通过 draft-<token> 沙箱试玩
   const previewRes = await guestClient.get(v1Res.data.previewUrl);
