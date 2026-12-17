@@ -1,0 +1,1073 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { Router } from 'express';
+import { getDb } from '../db/index.js';
+import { ROOT_DIR } from '../config.js';
+import { requireAdmin, requireUser } from '../middleware/auth.js';
+import {
+  checkIpRateLimit,
+  clientFingerprint,
+  validateAndSanitizeImageBuffer,
+} from '../utils/security.js';
+import {
+  ALLOWED_PLAY_EXTENSIONS,
+  BUILTIN_GAMES_DIR,
+  PLAY_SECURITY_CSP,
+  SLUG_REGEX,
+  UPLOADED_GAMES_DIR,
+  VALID_ASPECTS,
+  VALID_GENRES,
+  VALID_SCORE_ORDERS,
+  VALID_STATUSES,
+  escapeHtmlServer,
+  lintGameHtml,
+  normalizeControls,
+  normalizeTags,
+  sanitizeEntryFile,
+} from '../utils/arcade.js';
+
+const UPLOADS_DIR = path.join(ROOT_DIR, 'data', 'uploads');
+const MAX_HTML_BYTES = 3 * 1024 * 1024; // 3 MB
+const MAX_SAVE_BYTES = 64 * 1024; // 64 KB
+const MIN_SCORE_DURATION_MS = 3000;
+const SLOT_REGEX = /^[a-zA-Z0-9_-]{1,32}$/;
+const LEADERBOARD_NOTICE = '娱乐榜单（前端计分，不做强防作弊）';
+
+const scoreRateMap = new Map();
+
+function beijingToday() {
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function safeJsonParse(raw, fallback) {
+  try {
+    const parsed = JSON.parse(String(raw || ''));
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function hydrateGame(row) {
+  if (!row) return null;
+  const tags = safeJsonParse(row.tags, []);
+  const controls = safeJsonParse(row.controls_json, []);
+  const currentVer = Number(row.current_version || 0);
+  const playUrl =
+    currentVer > 0 && row.status === 'published' ? `/play/${row.slug}/v${currentVer}/` : '';
+
+  return {
+    id: row.id,
+    slug: row.slug,
+    title: row.title,
+    summary: row.summary || '',
+    description_md: row.description_md || '',
+    genre: row.genre,
+    tags: Array.isArray(tags) ? tags : [],
+    controls: Array.isArray(controls) ? controls : [],
+    aspect: row.aspect || '16:9',
+    supports_touch: Number(row.supports_touch) !== 0,
+    players: row.players || '1',
+    score_label: row.score_label || '分数',
+    score_order: row.score_order === 'asc' ? 'asc' : 'desc',
+    score_max: Number(row.score_max || 0),
+    cover_url: row.cover_url || '',
+    entry_file: row.entry_file || 'index.html',
+    source: row.source,
+    current_version: currentVer,
+    status: row.status,
+    featured: Number(row.featured) === 1,
+    sort_order: Number(row.sort_order ?? 100),
+    play_count: Number(row.play_count || 0),
+    ai_credit: row.ai_credit || 'Gemini',
+    playUrl,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+function findGameBySlug(db, slug, allowNonPublished = false) {
+  const clean = String(slug || '').trim().toLowerCase();
+  if (!SLUG_REGEX.test(clean)) return null;
+  const row = db
+    .prepare('SELECT * FROM games WHERE slug = ? AND deleted_at IS NULL')
+    .get(clean);
+  if (!row) return null;
+  if (!allowNonPublished && row.status !== 'published') return null;
+  return row;
+}
+
+function saveCoverDataUrl(slug, dataUrl) {
+  const match = /^data:image\/[a-z0-9.+-]+;base64,([A-Za-z0-9+/=]+)$/i.exec(String(dataUrl || '').trim());
+  if (!match) {
+    throw new Error('仅支持有效的 Base64 图片 dataURL');
+  }
+  const rawBuf = Buffer.from(match[1], 'base64');
+  if (rawBuf.length > 5 * 1024 * 1024) {
+    throw new Error('封面图片不能超过 5 MB');
+  }
+  const { ext, buffer } = validateAndSanitizeImageBuffer(rawBuf);
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  const filename = `game-cover-${slug}-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+  return `/uploads/${filename}`;
+}
+
+function isAllowedCoverUrl(url) {
+  const s = String(url || '').trim();
+  if (!s) return true;
+  return /^\/(uploads|images|media\/works|games)\/[^\s"'<>]+$/.test(s);
+}
+
+/* ==========================================================================
+   1. 隔离游戏文件托管路由：/play/:slug/:version/*
+   必须在 server.js 中挂载在 express.static(public) 之前，并覆盖全局安全头
+   ========================================================================== */
+export const arcadePlayRouter = Router();
+
+function hasRawTraversal(originalUrl) {
+  const pathPart = String(originalUrl || '').split('?')[0];
+  if (
+    pathPart.includes('\0') ||
+    pathPart.includes('\\') ||
+    /%5c/i.test(pathPart) ||
+    /%2e%2e/i.test(pathPart) ||
+    /(?:^|\/)\.\.(?:\/|$)/.test(pathPart)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function applyPlayHeaders(res, isDraft, mime) {
+  res.setHeader('Content-Security-Policy', PLAY_SECURITY_CSP);
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+  res.setHeader('Cache-Control', isDraft ? 'no-store' : 'public, max-age=31536000, immutable');
+  if (mime) {
+    res.setHeader('Content-Type', mime);
+  }
+}
+
+function resolvePlayTarget(db, slugParam, versionParam) {
+  const slug = String(slugParam || '').trim().toLowerCase();
+  const verStr = String(versionParam || '').trim();
+  if (!SLUG_REGEX.test(slug)) return null;
+
+  const game = db
+    .prepare('SELECT * FROM games WHERE slug = ? AND deleted_at IS NULL')
+    .get(slug);
+  if (!game) return null;
+
+  const draftMatch = /^draft-([a-f0-9]{48})$/.exec(verStr);
+  const pubMatch = /^v(\d+)$/.exec(verStr);
+
+  if (draftMatch) {
+    const token = draftMatch[1];
+    const verRow = db
+      .prepare('SELECT * FROM game_versions WHERE game_id = ? AND preview_token = ?')
+      .get(game.id, token);
+    if (!verRow) return null;
+
+    const baseDir =
+      game.source === 'builtin'
+        ? path.resolve(BUILTIN_GAMES_DIR, game.slug)
+        : path.resolve(UPLOADED_GAMES_DIR, game.slug, `v${verRow.version}`);
+    const entryFile = game.source === 'builtin' ? sanitizeEntryFile(game.entry_file) : 'index.html';
+    return { game, isDraft: true, baseDir, entryFile };
+  }
+
+  if (pubMatch) {
+    if (game.status !== 'published') return null;
+    const verNum = Number(pubMatch[1]);
+    if (!Number.isInteger(verNum) || verNum <= 0) return null;
+
+    if (game.source === 'builtin') {
+      const hasVer =
+        verNum === Number(game.current_version) ||
+        Boolean(
+          db.prepare('SELECT 1 FROM game_versions WHERE game_id = ? AND version = ?').get(game.id, verNum)
+        );
+      if (!hasVer) return null;
+      return {
+        game,
+        isDraft: false,
+        baseDir: path.resolve(BUILTIN_GAMES_DIR, game.slug),
+        entryFile: sanitizeEntryFile(game.entry_file),
+      };
+    }
+
+    const verRow = db
+      .prepare('SELECT version FROM game_versions WHERE game_id = ? AND version = ?')
+      .get(game.id, verNum);
+    if (!verRow) return null;
+
+    return {
+      game,
+      isDraft: false,
+      baseDir: path.resolve(UPLOADED_GAMES_DIR, game.slug, `v${verNum}`),
+      entryFile: 'index.html',
+    };
+  }
+
+  return null;
+}
+
+arcadePlayRouter.get('/:slug/:version', (req, res) => {
+  if (hasRawTraversal(req.originalUrl)) {
+    return res.status(404).end();
+  }
+  const db = getDb();
+  const target = resolvePlayTarget(db, req.params.slug, req.params.version);
+  if (!target) {
+    return res.status(404).end();
+  }
+  applyPlayHeaders(res, target.isDraft, null);
+  return res.redirect(302, `/play/${target.game.slug}/${req.params.version}/`);
+});
+
+arcadePlayRouter.get('/:slug/:version/*', (req, res) => {
+  if (hasRawTraversal(req.originalUrl)) {
+    return res.status(404).end();
+  }
+
+  const db = getDb();
+  const target = resolvePlayTarget(db, req.params.slug, req.params.version);
+  if (!target) {
+    return res.status(404).end();
+  }
+
+  let subPath = String(req.params[0] || '').trim();
+  try {
+    subPath = decodeURIComponent(subPath);
+  } catch {
+    return res.status(404).end();
+  }
+
+  if (subPath.includes('\0') || subPath.includes('\\')) {
+    return res.status(404).end();
+  }
+
+  const relFile = subPath === '' || subPath === '/' ? target.entryFile : subPath.replace(/^\/+/, '');
+  const resolvedBase = path.resolve(target.baseDir);
+  const resolvedFile = path.resolve(resolvedBase, relFile);
+  const relCheck = path.relative(resolvedBase, resolvedFile);
+
+  if (!relCheck || relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
+    return res.status(404).end();
+  }
+
+  const ext = path.extname(resolvedFile).toLowerCase();
+  const mime = ALLOWED_PLAY_EXTENSIONS.get(ext);
+  if (!mime) {
+    return res.status(404).end();
+  }
+
+  let stat;
+  try {
+    stat = fs.statSync(resolvedFile);
+  } catch {
+    return res.status(404).end();
+  }
+  if (!stat.isFile()) {
+    return res.status(404).end();
+  }
+
+  applyPlayHeaders(res, target.isDraft, mime);
+  return res.sendFile(resolvedFile, { dotfiles: 'deny', cacheControl: false });
+});
+
+/* ==========================================================================
+   2. 游戏厅 REST API：/api/arcade
+   ========================================================================== */
+const router = Router();
+
+// 游戏列表（访客仅见 published，站长见全部未软删；附个人最佳与全站最高分）
+router.get('/games', (req, res) => {
+  const db = getDb();
+  const isAdmin = Boolean(req.admin);
+  const genre = String(req.query.genre || '').trim().toLowerCase();
+  const q = String(req.query.q || '').trim().slice(0, 60);
+  const sort = String(req.query.sort || 'featured').trim().toLowerCase();
+
+  const where = ['deleted_at IS NULL'];
+  const params = [];
+
+  if (!isAdmin) {
+    where.push("status = 'published'");
+  }
+  if (genre && VALID_GENRES.has(genre)) {
+    where.push('genre = ?');
+    params.push(genre);
+  }
+  if (q) {
+    const like = `%${q}%`;
+    where.push('(title LIKE ? OR summary LIKE ? OR tags LIKE ? OR slug LIKE ?)');
+    params.push(like, like, like, like);
+  }
+
+  let orderSql = 'featured DESC, sort_order ASC, play_count DESC, id DESC';
+  if (sort === 'popular') {
+    orderSql = 'play_count DESC, featured DESC, id DESC';
+  } else if (sort === 'latest') {
+    orderSql = 'updated_at DESC, id DESC';
+  }
+
+  const rows = db
+    .prepare(`SELECT * FROM games WHERE ${where.join(' AND ')} ORDER BY ${orderSql}`)
+    .all(...params);
+
+  const uid = req.user?.id || null;
+  const topDescStmt = db.prepare(
+    `SELECT score, nickname, created_at FROM game_scores
+     WHERE game_id = ? AND mode = 'default'
+     ORDER BY score DESC, created_at ASC LIMIT 1`
+  );
+  const topAscStmt = db.prepare(
+    `SELECT score, nickname, created_at FROM game_scores
+     WHERE game_id = ? AND mode = 'default'
+     ORDER BY score ASC, created_at ASC LIMIT 1`
+  );
+  const myDescStmt = db.prepare(
+    `SELECT MAX(score) AS best FROM game_scores WHERE game_id = ? AND user_id = ? AND mode = 'default'`
+  );
+  const myAscStmt = db.prepare(
+    `SELECT MIN(score) AS best FROM game_scores WHERE game_id = ? AND user_id = ? AND mode = 'default'`
+  );
+  const latestVerStmt = db.prepare(
+    `SELECT version, preview_token FROM game_versions WHERE game_id = ? ORDER BY version DESC LIMIT 1`
+  );
+
+  const games = rows.map((row) => {
+    const g = hydrateGame(row);
+    const isAsc = g.score_order === 'asc';
+    const topRow = isAsc ? topAscStmt.get(row.id) : topDescStmt.get(row.id);
+    const myRow = uid ? (isAsc ? myAscStmt.get(row.id, uid) : myDescStmt.get(row.id, uid)) : null;
+
+    const item = {
+      id: g.id,
+      slug: g.slug,
+      title: g.title,
+      summary: g.summary,
+      genre: g.genre,
+      tags: g.tags,
+      aspect: g.aspect,
+      supports_touch: g.supports_touch,
+      players: g.players,
+      score_label: g.score_label,
+      score_order: g.score_order,
+      score_max: g.score_max,
+      cover_url: g.cover_url,
+      source: g.source,
+      current_version: g.current_version,
+      featured: g.featured,
+      sort_order: g.sort_order,
+      play_count: g.play_count,
+      ai_credit: g.ai_credit,
+      playUrl: g.playUrl,
+      topScore: topRow ? { score: topRow.score, nickname: topRow.nickname, created_at: topRow.created_at } : null,
+      myBest: myRow && myRow.best !== null && myRow.best !== undefined ? Number(myRow.best) : null,
+      created_at: g.created_at,
+      updated_at: g.updated_at,
+    };
+
+    if (isAdmin) {
+      item.status = g.status;
+      const latestVer = latestVerStmt.get(row.id);
+      item.latestVersion = latestVer?.version || 0;
+      item.latestPreviewUrl = latestVer?.preview_token
+        ? `/play/${g.slug}/draft-${latestVer.preview_token}/`
+        : '';
+    }
+    return item;
+  });
+
+  return res.json({ games, leaderboardNotice: LEADERBOARD_NOTICE });
+});
+
+// 游戏详情（controls、playUrl、前 10 排行、我的最佳；站长额外拿版本历史）
+router.get('/games/:slug', (req, res) => {
+  const db = getDb();
+  const isAdmin = Boolean(req.admin);
+  const row = findGameBySlug(db, req.params.slug, isAdmin);
+  if (!row) {
+    return res.status(404).json({ error: '游戏不存在或尚未发布' });
+  }
+
+  const game = hydrateGame(row);
+  const orderDir = game.score_order === 'asc' ? 'ASC' : 'DESC';
+
+  const leaderboard = db
+    .prepare(
+      `SELECT id, user_id, nickname, score, mode, duration_ms, created_at
+       FROM game_scores
+       WHERE game_id = ? AND mode = 'default'
+       ORDER BY score ${orderDir}, created_at ASC
+       LIMIT 10`
+    )
+    .all(row.id);
+
+  let myBest = null;
+  if (req.user) {
+    const myRow = db
+      .prepare(
+        `SELECT id, score, duration_ms, created_at
+         FROM game_scores
+         WHERE game_id = ? AND user_id = ? AND mode = 'default'
+         ORDER BY score ${orderDir}, created_at ASC
+         LIMIT 1`
+      )
+      .get(row.id, req.user.id);
+    if (myRow) {
+      const cmp = game.score_order === 'asc' ? '<' : '>';
+      const better = db
+        .prepare(
+          `SELECT COUNT(*) AS c FROM game_scores
+           WHERE game_id = ? AND mode = 'default' AND (score ${cmp} ? OR (score = ? AND id < ?))`
+        )
+        .get(row.id, myRow.score, myRow.score, myRow.id).c;
+      myBest = {
+        score: myRow.score,
+        rank: better + 1,
+        created_at: myRow.created_at,
+      };
+    }
+  }
+
+  const payload = {
+    game,
+    controls: game.controls,
+    playUrl: game.playUrl,
+    leaderboard,
+    myBest,
+    leaderboardNotice: LEADERBOARD_NOTICE,
+  };
+
+  if (isAdmin) {
+    const vers = db
+      .prepare('SELECT * FROM game_versions WHERE game_id = ? ORDER BY version DESC')
+      .all(row.id);
+    payload.versions = vers.map((v) => ({
+      id: v.id,
+      version: v.version,
+      size_bytes: v.size_bytes,
+      sha256: v.sha256,
+      changelog: v.changelog,
+      gen_prompt: v.gen_prompt,
+      previewUrl: v.preview_token ? `/play/${game.slug}/draft-${v.preview_token}/` : '',
+      lint: safeJsonParse(v.lint_report, null),
+      created_at: v.created_at,
+    }));
+  }
+
+  return res.json(payload);
+});
+
+// 游玩计数（按指纹 + 天去重）
+router.post('/games/:slug/play', (req, res) => {
+  const db = getDb();
+  const row = findGameBySlug(db, req.params.slug, Boolean(req.admin));
+  if (!row) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  const fp = clientFingerprint(req);
+  const day = beijingToday();
+  const info = db
+    .prepare('INSERT OR IGNORE INTO game_plays (game_id, fingerprint, day) VALUES (?, ?, ?)')
+    .run(row.id, fp, day);
+
+  if (info.changes > 0) {
+    db.prepare('UPDATE games SET play_count = play_count + 1 WHERE id = ?').run(row.id);
+  }
+
+  const updated = db.prepare('SELECT play_count FROM games WHERE id = ?').get(row.id);
+  return res.json({ ok: true, counted: info.changes > 0, playCount: updated?.play_count || 0 });
+});
+
+// 提交成绩（前端计算的娱乐榜单，不做强防作弊；支持游客昵称与登录用户，含基本合理性校验与 6 次/分限流）
+router.post('/games/:slug/scores', (req, res) => {
+  const db = getDb();
+  const row = findGameBySlug(db, req.params.slug, Boolean(req.admin));
+  if (!row) {
+    return res.status(404).json({ error: '游戏不存在或尚未发布' });
+  }
+
+  const fp = clientFingerprint(req);
+  const limitCheck = checkIpRateLimit(scoreRateMap, `${fp}:${row.id}`, 6, 60 * 1000);
+  if (!limitCheck.allowed) {
+    return res
+      .status(429)
+      .json({ error: `提交过于频繁，请 ${limitCheck.waitSec} 秒后再试`, retryAfterSec: limitCheck.waitSec });
+  }
+
+  // 校验昵称（登录用户直接用账号昵称；未登录游客必须带 ≤16 字昵称，均进行 escapeHtml 处理）
+  let userId = null;
+  let nickname = '';
+  if (req.user) {
+    userId = req.user.id;
+    nickname = escapeHtmlServer(String(req.user.nickname || req.user.username || '玩家').trim().slice(0, 16));
+  } else {
+    const rawNick = String(req.body?.nickname || '').trim();
+    if (!rawNick) {
+      return res.status(400).json({ error: '游客提交成绩必须填写昵称（不超过 16 字）' });
+    }
+    if (rawNick.length > 16) {
+      return res.status(400).json({ error: '昵称不能超过 16 个字符' });
+    }
+    nickname = escapeHtmlServer(rawNick);
+  }
+
+  // 校验分数
+  const rawScore = req.body?.score;
+  if (rawScore === undefined || rawScore === null || rawScore === '' || typeof rawScore === 'boolean') {
+    return res.status(400).json({ error: '分数必须是大于等于 0 的整数' });
+  }
+  const score = Number(rawScore);
+  if (!Number.isSafeInteger(score) || score < 0) {
+    return res.status(400).json({ error: '分数必须是大于等于 0 的整数' });
+  }
+  const scoreMax = Number(row.score_max || 0);
+  if (scoreMax > 0 && score > scoreMax) {
+    return res.status(400).json({ error: `分数超出本游戏合理上限（最大 ${scoreMax}）` });
+  }
+
+  // 校验对局时长
+  const durationMs = Number(req.body?.duration_ms);
+  if (!Number.isFinite(durationMs) || durationMs < MIN_SCORE_DURATION_MS) {
+    return res.status(400).json({ error: `对局时长过短（至少 ${MIN_SCORE_DURATION_MS}ms），成绩未计入` });
+  }
+  const safeDuration = Math.min(Math.round(durationMs), 24 * 3600 * 1000);
+
+  const modeRaw = String(req.body?.mode || 'default').trim().slice(0, 24);
+  const mode = /^[a-zA-Z0-9_-]{1,24}$/.test(modeRaw) ? modeRaw : 'default';
+
+  const isAsc = row.score_order === 'asc';
+  const priorRow = userId
+    ? db
+        .prepare(
+          `SELECT ${isAsc ? 'MIN' : 'MAX'}(score) AS best FROM game_scores
+           WHERE game_id = ? AND user_id = ? AND mode = ?`
+        )
+        .get(row.id, userId, mode)
+    : db
+        .prepare(
+          `SELECT ${isAsc ? 'MIN' : 'MAX'}(score) AS best FROM game_scores
+           WHERE game_id = ? AND user_id IS NULL AND nickname = ? AND mode = ?`
+        )
+        .get(row.id, nickname, mode);
+  const priorBest =
+    priorRow && priorRow.best !== null && priorRow.best !== undefined ? Number(priorRow.best) : null;
+
+  const info = db
+    .prepare(
+      `INSERT INTO game_scores (game_id, user_id, nickname, score, mode, duration_ms)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .run(row.id, userId, nickname, score, mode, safeDuration);
+
+  const insertedId = Number(info.lastInsertRowid);
+  const inserted = db.prepare('SELECT * FROM game_scores WHERE id = ?').get(insertedId);
+
+  const cmp = isAsc ? '<' : '>';
+  const betterCount = db
+    .prepare(
+      `SELECT COUNT(*) AS c FROM game_scores
+       WHERE game_id = ? AND mode = ? AND (score ${cmp} ? OR (score = ? AND id < ?))`
+    )
+    .get(row.id, mode, score, score, insertedId).c;
+
+  const rank = betterCount + 1;
+  const isNewBest =
+    priorBest === null || (isAsc ? score < priorBest : score > priorBest);
+  const personalBest = isNewBest ? score : priorBest;
+
+  return res.status(201).json({
+    score: inserted,
+    rank,
+    isNewBest,
+    personalBest,
+    leaderboardNotice: LEADERBOARD_NOTICE,
+  });
+});
+
+// 排行榜查询（支持 mode 与 range=all|week）
+router.get('/games/:slug/scores', (req, res) => {
+  const db = getDb();
+  const row = findGameBySlug(db, req.params.slug, Boolean(req.admin));
+  if (!row) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  const modeRaw = String(req.query.mode || 'default').trim().slice(0, 24);
+  const mode = /^[a-zA-Z0-9_-]{1,24}$/.test(modeRaw) ? modeRaw : 'default';
+  const range = String(req.query.range || 'all').trim().toLowerCase() === 'week' ? 'week' : 'all';
+  const orderDir = row.score_order === 'asc' ? 'ASC' : 'DESC';
+
+  const where = ['game_id = ?', 'mode = ?'];
+  const params = [row.id, mode];
+  if (range === 'week') {
+    where.push("created_at >= datetime('now', '+8 hours', '-7 days')");
+  }
+
+  const scores = db
+    .prepare(
+      `SELECT id, user_id, nickname, score, mode, duration_ms, created_at
+       FROM game_scores
+       WHERE ${where.join(' AND ')}
+       ORDER BY score ${orderDir}, created_at ASC
+       LIMIT 50`
+    )
+    .all(...params);
+
+  return res.json({
+    scores,
+    mode,
+    range,
+    scoreLabel: row.score_label || '分数',
+    scoreOrder: row.score_order === 'asc' ? 'asc' : 'desc',
+    leaderboardNotice: LEADERBOARD_NOTICE,
+  });
+});
+
+// 云存档读写（要求登录，游客账号 is_guest=1 同样支持；单槽位 ≤64KB）
+router.get('/games/:slug/saves/:slot', requireUser, (req, res) => {
+  const db = getDb();
+  const row = findGameBySlug(db, req.params.slug, Boolean(req.admin));
+  if (!row) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+  const slot = String(req.params.slot || '').trim();
+  if (!SLOT_REGEX.test(slot)) {
+    return res.status(400).json({ error: '无效的存档槽位名称（仅允许 1–32 位字母/数字/_/-）' });
+  }
+
+  const saveRow = db
+    .prepare('SELECT data_json, updated_at FROM game_saves WHERE user_id = ? AND game_id = ? AND slot = ?')
+    .get(req.user.id, row.id, slot);
+
+  if (!saveRow) {
+    return res.json({ slot, data: null, updatedAt: null });
+  }
+  return res.json({
+    slot,
+    data: safeJsonParse(saveRow.data_json, {}),
+    updatedAt: saveRow.updated_at,
+  });
+});
+
+router.put('/games/:slug/saves/:slot', requireUser, (req, res) => {
+  const db = getDb();
+  const row = findGameBySlug(db, req.params.slug, Boolean(req.admin));
+  if (!row) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+  const slot = String(req.params.slot || '').trim();
+  if (!SLOT_REGEX.test(slot)) {
+    return res.status(400).json({ error: '无效的存档槽位名称（仅允许 1–32 位字母/数字/_/-）' });
+  }
+
+  const payload = req.body && Object.prototype.hasOwnProperty.call(req.body, 'data') ? req.body.data : req.body;
+  let serialized;
+  try {
+    serialized = JSON.stringify(payload ?? {});
+  } catch {
+    return res.status(400).json({ error: '存档数据无法序列化为 JSON' });
+  }
+  const sizeBytes = Buffer.byteLength(serialized, 'utf8');
+  if (sizeBytes > MAX_SAVE_BYTES) {
+    return res.status(413).json({ error: '存档数据超出 64 KB 限制' });
+  }
+
+  db.prepare(
+    `INSERT INTO game_saves (user_id, game_id, slot, data_json, updated_at)
+     VALUES (?, ?, ?, ?, datetime('now', '+8 hours'))
+     ON CONFLICT(user_id, game_id, slot) DO UPDATE SET
+       data_json = excluded.data_json,
+       updated_at = datetime('now', '+8 hours')`
+  ).run(req.user.id, row.id, slot, serialized);
+
+  const saved = db
+    .prepare('SELECT updated_at FROM game_saves WHERE user_id = ? AND game_id = ? AND slot = ?')
+    .get(req.user.id, row.id, slot);
+
+  return res.json({ ok: true, slot, sizeBytes, updatedAt: saved?.updated_at || null });
+});
+
+/* ==================== 站长管理接口（requireAdmin） ==================== */
+
+router.post('/games', requireAdmin, (req, res) => {
+  const slug = String(req.body?.slug || '').trim().toLowerCase();
+  if (!SLUG_REGEX.test(slug)) {
+    return res.status(400).json({ error: 'slug 格式不合法（仅允许 2–40 位小写字母、数字和连字符）' });
+  }
+
+  const title = String(req.body?.title || '').trim().slice(0, 60);
+  if (!title) {
+    return res.status(400).json({ error: '游戏标题不能为空' });
+  }
+
+  const db = getDb();
+  const exists = db.prepare('SELECT id, deleted_at FROM games WHERE slug = ?').get(slug);
+  if (exists) {
+    return res.status(409).json({ error: '该 slug 已被占用（含已软删记录，请更换 slug 或先恢复）' });
+  }
+
+  const summary = String(req.body?.summary || '').trim().slice(0, 200);
+  const description_md = String(req.body?.description_md || '').trim().slice(0, 8000);
+  const genreRaw = String(req.body?.genre || 'arcade').trim().toLowerCase();
+  const genre = VALID_GENRES.has(genreRaw) ? genreRaw : 'arcade';
+  const tags = JSON.stringify(normalizeTags(req.body?.tags));
+  const controls_json = JSON.stringify(normalizeControls(req.body?.controls ?? req.body?.controls_json));
+  const aspectRaw = String(req.body?.aspect || '16:9').trim();
+  const aspect = VALID_ASPECTS.has(aspectRaw) ? aspectRaw : '16:9';
+  const supports_touch =
+    req.body?.supports_touch === false || Number(req.body?.supports_touch) === 0 ? 0 : 1;
+  const players = String(req.body?.players || '1').trim().slice(0, 16) || '1';
+  const score_label = String(req.body?.score_label || '分数').trim().slice(0, 24) || '分数';
+  const orderRaw = String(req.body?.score_order || 'desc').trim().toLowerCase();
+  const score_order = VALID_SCORE_ORDERS.has(orderRaw) ? orderRaw : 'desc';
+  const score_max = Math.max(0, Number.parseInt(req.body?.score_max ?? 0, 10) || 0);
+  const featured = req.body?.featured ? 1 : 0;
+  const sort_order = Number.parseInt(req.body?.sort_order ?? 100, 10) || 100;
+  const ai_credit = String(req.body?.ai_credit || 'Gemini').trim().slice(0, 40) || 'Gemini';
+  const cover_url = String(req.body?.cover_url || '').trim().slice(0, 260);
+  if (!isAllowedCoverUrl(cover_url)) {
+    return res.status(400).json({ error: '封面路径必须为站内受管图片路径' });
+  }
+
+  const info = db
+    .prepare(
+      `INSERT INTO games (
+         slug, title, summary, description_md, genre, tags, controls_json, aspect,
+         supports_touch, players, score_label, score_order, score_max, cover_url,
+         source, current_version, status, featured, sort_order, ai_credit
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'uploaded', 0, 'draft', ?, ?, ?)`
+    )
+    .run(
+      slug,
+      title,
+      summary,
+      description_md,
+      genre,
+      tags,
+      controls_json,
+      aspect,
+      supports_touch,
+      players,
+      score_label,
+      score_order,
+      score_max,
+      cover_url,
+      featured,
+      sort_order,
+      ai_credit
+    );
+
+  const created = db.prepare('SELECT * FROM games WHERE id = ?').get(info.lastInsertRowid);
+  return res.status(201).json({ game: hydrateGame(created) });
+});
+
+router.put('/games/:slug', requireAdmin, (req, res) => {
+  const db = getDb();
+  const existing = findGameBySlug(db, req.params.slug, true);
+  if (!existing) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  const title = String(req.body?.title ?? existing.title).trim().slice(0, 60);
+  if (!title) {
+    return res.status(400).json({ error: '游戏标题不能为空' });
+  }
+
+  const summary = String(req.body?.summary ?? existing.summary).trim().slice(0, 200);
+  const description_md = String(req.body?.description_md ?? existing.description_md).trim().slice(0, 8000);
+  const genreRaw = String(req.body?.genre ?? existing.genre).trim().toLowerCase();
+  const genre = VALID_GENRES.has(genreRaw) ? genreRaw : existing.genre;
+  const tags =
+    req.body?.tags !== undefined ? JSON.stringify(normalizeTags(req.body.tags)) : existing.tags;
+  const controls_json =
+    req.body?.controls !== undefined || req.body?.controls_json !== undefined
+      ? JSON.stringify(normalizeControls(req.body.controls ?? req.body.controls_json))
+      : existing.controls_json;
+  const aspectRaw = String(req.body?.aspect ?? existing.aspect).trim();
+  const aspect = VALID_ASPECTS.has(aspectRaw) ? aspectRaw : existing.aspect;
+  const supports_touch =
+    req.body?.supports_touch !== undefined
+      ? req.body.supports_touch === false || Number(req.body.supports_touch) === 0
+        ? 0
+        : 1
+      : existing.supports_touch;
+  const players = String(req.body?.players ?? existing.players).trim().slice(0, 16) || '1';
+  const score_label = String(req.body?.score_label ?? existing.score_label).trim().slice(0, 24) || '分数';
+  const orderRaw = String(req.body?.score_order ?? existing.score_order).trim().toLowerCase();
+  const score_order = VALID_SCORE_ORDERS.has(orderRaw) ? orderRaw : existing.score_order;
+  const score_max =
+    req.body?.score_max !== undefined
+      ? Math.max(0, Number.parseInt(req.body.score_max, 10) || 0)
+      : existing.score_max;
+  const statusRaw = String(req.body?.status ?? existing.status).trim().toLowerCase();
+  const status = VALID_STATUSES.has(statusRaw) ? statusRaw : existing.status;
+  if (status === 'published' && Number(existing.current_version || 0) <= 0) {
+    return res.status(400).json({ error: '请先上传代码版本并通过 /publish 接口发布' });
+  }
+  const featured =
+    req.body?.featured !== undefined ? (req.body.featured ? 1 : 0) : existing.featured;
+  const sort_order =
+    req.body?.sort_order !== undefined
+      ? Number.parseInt(req.body.sort_order, 10) || 100
+      : existing.sort_order;
+  const ai_credit = String(req.body?.ai_credit ?? existing.ai_credit).trim().slice(0, 40) || 'Gemini';
+  const cover_url = String(req.body?.cover_url ?? existing.cover_url).trim().slice(0, 260);
+  if (!isAllowedCoverUrl(cover_url)) {
+    return res.status(400).json({ error: '封面路径必须为站内受管图片路径' });
+  }
+
+  db.prepare(
+    `UPDATE games
+     SET title = ?, summary = ?, description_md = ?, genre = ?, tags = ?, controls_json = ?,
+         aspect = ?, supports_touch = ?, players = ?, score_label = ?, score_order = ?,
+         score_max = ?, cover_url = ?, status = ?, featured = ?, sort_order = ?, ai_credit = ?,
+         updated_at = datetime('now', '+8 hours')
+     WHERE id = ?`
+  ).run(
+    title,
+    summary,
+    description_md,
+    genre,
+    tags,
+    controls_json,
+    aspect,
+    supports_touch,
+    players,
+    score_label,
+    score_order,
+    score_max,
+    cover_url,
+    status,
+    featured,
+    sort_order,
+    ai_credit,
+    existing.id
+  );
+
+  const updated = db.prepare('SELECT * FROM games WHERE id = ?').get(existing.id);
+  return res.json({ game: hydrateGame(updated) });
+});
+
+router.post('/games/:slug/versions', requireAdmin, (req, res) => {
+  const db = getDb();
+  const existing = findGameBySlug(db, req.params.slug, true);
+  if (!existing) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  const rawHtml = req.body?.html;
+  if (typeof rawHtml !== 'string' || !rawHtml.trim()) {
+    return res.status(400).json({ error: '请提供游戏 HTML 代码' });
+  }
+
+  const htmlBuf = Buffer.from(rawHtml, 'utf8');
+  if (htmlBuf.length > MAX_HTML_BYTES) {
+    return res.status(413).json({ error: '单文件 HTML 体积不能超过 3 MB' });
+  }
+
+  let html;
+  try {
+    html = new TextDecoder('utf-8', { fatal: true }).decode(htmlBuf);
+  } catch {
+    return res.status(400).json({ error: 'HTML 内容不是合法的 UTF-8 编码' });
+  }
+
+  if (!/<(?:html|canvas|body)\b/i.test(html)) {
+    return res.status(400).json({ error: '代码内容缺少基本 HTML/Canvas 结构（需包含 <html、<canvas 或 <body）' });
+  }
+
+  const changelog = String(req.body?.changelog || '').trim().slice(0, 500);
+  const gen_prompt = String(req.body?.gen_prompt || '').trim().slice(0, 12000);
+
+  const maxRow = db
+    .prepare('SELECT COALESCE(MAX(version), 0) AS maxVer FROM game_versions WHERE game_id = ?')
+    .get(existing.id);
+  const nextVersion = Number(maxRow?.maxVer || 0) + 1;
+
+  const verDir = path.resolve(UPLOADED_GAMES_DIR, existing.slug, `v${nextVersion}`);
+  fs.mkdirSync(verDir, { recursive: true });
+  fs.writeFileSync(path.join(verDir, 'index.html'), htmlBuf);
+
+  const sha256 = crypto.createHash('sha256').update(htmlBuf).digest('hex');
+  const previewToken = crypto.randomBytes(24).toString('hex');
+  const lint = lintGameHtml(html);
+
+  db.prepare(
+    `INSERT INTO game_versions (
+       game_id, version, size_bytes, sha256, changelog, gen_prompt, preview_token, lint_report
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    existing.id,
+    nextVersion,
+    htmlBuf.length,
+    sha256,
+    changelog,
+    gen_prompt,
+    previewToken,
+    JSON.stringify(lint)
+  );
+
+  // 若此前为 builtin 但站长上传了新版本，切为 uploaded 托管最新粘贴版
+  if (existing.source === 'builtin') {
+    db.prepare(
+      "UPDATE games SET source = 'uploaded', updated_at = datetime('now', '+8 hours') WHERE id = ?"
+    ).run(existing.id);
+  } else {
+    db.prepare("UPDATE games SET updated_at = datetime('now', '+8 hours') WHERE id = ?").run(existing.id);
+  }
+
+  return res.status(201).json({
+    version: nextVersion,
+    sizeBytes: htmlBuf.length,
+    sha256,
+    previewUrl: `/play/${existing.slug}/draft-${previewToken}/`,
+    lint,
+  });
+});
+
+router.post('/games/:slug/publish', requireAdmin, (req, res) => {
+  const db = getDb();
+  const existing = findGameBySlug(db, req.params.slug, true);
+  if (!existing) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  const version = Number.parseInt(req.body?.version, 10);
+  if (!Number.isInteger(version) || version <= 0) {
+    return res.status(400).json({ error: '请指定要发布的合法版本号' });
+  }
+
+  const verRow = db
+    .prepare('SELECT * FROM game_versions WHERE game_id = ? AND version = ?')
+    .get(existing.id, version);
+  if (!verRow) {
+    return res.status(404).json({ error: `版本 v${version} 不存在` });
+  }
+
+  const lint = safeJsonParse(verRow.lint_report, null);
+  if (lint && Array.isArray(lint.errors) && lint.errors.length > 0) {
+    return res.status(400).json({
+      error: '静态体检存在阻断项（error），请修复外链或禁用标签后再发布',
+      lint,
+    });
+  }
+
+  db.prepare(
+    `UPDATE games
+     SET current_version = ?, status = 'published', updated_at = datetime('now', '+8 hours')
+     WHERE id = ?`
+  ).run(version, existing.id);
+
+  const updated = db.prepare('SELECT * FROM games WHERE id = ?').get(existing.id);
+  const game = hydrateGame(updated);
+  return res.json({ ok: true, game, playUrl: game.playUrl });
+});
+
+router.post('/games/:slug/rollback', requireAdmin, (req, res) => {
+  const db = getDb();
+  const existing = findGameBySlug(db, req.params.slug, true);
+  if (!existing) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  const version = Number.parseInt(req.body?.version, 10);
+  if (!Number.isInteger(version) || version <= 0) {
+    return res.status(400).json({ error: '请指定要回滚的目标版本号' });
+  }
+
+  const verRow = db
+    .prepare('SELECT * FROM game_versions WHERE game_id = ? AND version = ?')
+    .get(existing.id, version);
+  if (!verRow) {
+    return res.status(404).json({ error: `版本 v${version} 不存在` });
+  }
+
+  const lint = safeJsonParse(verRow.lint_report, null);
+  if (lint && Array.isArray(lint.errors) && lint.errors.length > 0) {
+    return res.status(400).json({
+      error: '目标版本存在静态体检阻断项（error），无法回滚上线',
+      lint,
+    });
+  }
+
+  db.prepare(
+    `UPDATE games SET current_version = ?, updated_at = datetime('now', '+8 hours') WHERE id = ?`
+  ).run(version, existing.id);
+
+  const updated = db.prepare('SELECT * FROM games WHERE id = ?').get(existing.id);
+  const game = hydrateGame(updated);
+  return res.json({ ok: true, game, playUrl: game.playUrl });
+});
+
+router.post('/games/:slug/cover', requireAdmin, (req, res) => {
+  const db = getDb();
+  const existing = findGameBySlug(db, req.params.slug, true);
+  if (!existing) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  const imageData = String(req.body?.imageData || req.body?.dataUrl || '').trim();
+  if (!imageData) {
+    return res.status(400).json({ error: '请提供封面图片的 dataURL' });
+  }
+
+  let coverUrl;
+  try {
+    coverUrl = saveCoverDataUrl(existing.slug, imageData);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
+  db.prepare(
+    `UPDATE games SET cover_url = ?, updated_at = datetime('now', '+8 hours') WHERE id = ?`
+  ).run(coverUrl, existing.id);
+
+  const updated = db.prepare('SELECT * FROM games WHERE id = ?').get(existing.id);
+  return res.json({ ok: true, cover_url: coverUrl, game: hydrateGame(updated) });
+});
+
+router.delete('/games/:slug', requireAdmin, (req, res) => {
+  const db = getDb();
+  const existing = findGameBySlug(db, req.params.slug, true);
+  if (!existing) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  db.prepare(
+    `UPDATE games SET deleted_at = datetime('now', '+8 hours'), updated_at = datetime('now', '+8 hours') WHERE id = ?`
+  ).run(existing.id);
+
+  return res.json({ ok: true, undoKind: 'game', undoId: existing.id });
+});
+
+router.delete('/games/:slug/scores/:id', requireAdmin, (req, res) => {
+  const db = getDb();
+  const existing = findGameBySlug(db, req.params.slug, true);
+  if (!existing) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  const scoreId = Number(req.params.id);
+  if (!Number.isInteger(scoreId) || scoreId <= 0) {
+    return res.status(400).json({ error: '无效的成绩 ID' });
+  }
+
+  const info = db
+    .prepare('DELETE FROM game_scores WHERE id = ? AND game_id = ?')
+    .run(scoreId, existing.id);
+  if (!info.changes) {
+    return res.status(404).json({ error: '成绩记录不存在' });
+  }
+  return res.json({ ok: true });
+});
+
+export default router;
