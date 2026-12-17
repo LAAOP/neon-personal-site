@@ -690,17 +690,17 @@ export function clearLoginFailures(key) {
   loginAttempts.delete(key);
 }
 
-// 普通用户每日云端 LLM 配额限制（保护站长 API 额度）
+// 普通用户每日云端 LLM 配额限制（保护站长 API 额度；支持按 scope 区分 chat / trpg）
 const llmDailyQuota = new Map();
-export function checkAndConsumeLlmQuota(user, dailyLimit = 30) {
-  if (user?.role === 'admin') return { allowed: true, remaining: Infinity };
+export function checkAndConsumeLlmQuota(user, dailyLimit = 30, scope = 'chat') {
+  if (user?.role === 'admin') return { allowed: true, remaining: Infinity, limit: dailyLimit };
   const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
-  const key = `${day}:${user?.id || 'anon'}`;
+  const key = `${day}:${scope}:${user?.id || 'anon'}`;
   const used = llmDailyQuota.get(key) || 0;
   if (used >= dailyLimit) {
     return { allowed: false, remaining: 0, limit: dailyLimit };
   }
   llmDailyQuota.set(key, used + 1);
-  if (llmDailyQuota.size > 2000) llmDailyQuota.clear();
+  if (llmDailyQuota.size > 4000) llmDailyQuota.clear();
   return { allowed: true, remaining: dailyLimit - used - 1, limit: dailyLimit };
 }

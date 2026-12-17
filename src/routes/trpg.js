@@ -12,6 +12,45 @@ const DEFAULT_ACTS = ['第一幕：案发封锁', '第二幕：搜证调查', '�
 const DEFAULT_SKILLS = { 侦查: 65, 聆听: 55, 说服: 60, 潜行: 50, 黑客: 60 };
 const VALID_CLUE_CATS = new Set(['物证', '口供', '监控', '密档']);
 const UPLOADS_DIR = path.join(ROOT_DIR, 'data', 'uploads');
+const PUBLIC_IMAGES_DIR = path.join(ROOT_DIR, 'public', 'images');
+const DEFAULT_SCENE_PRESETS = [
+  {
+    file: 'hero-1.jpg',
+    title: '霓虹雨夜街区',
+    description: '高耸赛博楼宇与全息霓虹广告牌倒映在积水路面，适合案发现场、街头追踪与潜入开场。',
+  },
+  {
+    file: 'hero-2.jpg',
+    title: '暗影科技穹顶',
+    description: '冷色调电子设施与隐秘数据通道，适合实验室调查、公司机密搜证与黑客对峙。',
+  },
+  {
+    file: 'hero-3.jpg',
+    title: '深空轨域视界',
+    description: '孤立封闭的高维空间与警报微光，适合密室封锁、超自然异象或终局真相揭露。',
+  },
+];
+
+export function seedDefaultRoomSceneAssets(db, roomId, uploaderId = null) {
+  const existing = db
+    .prepare('SELECT COUNT(*) AS c FROM trpg_assets WHERE room_id = ?')
+    .get(roomId)?.c;
+  if (existing > 0) return 0;
+
+  const ins = db.prepare(
+    `INSERT INTO trpg_assets (room_id, kind, title, description, image_url, uploader_id)
+     VALUES (?, 'scene', ?, ?, ?, ?)`
+  );
+  let inserted = 0;
+  for (const preset of DEFAULT_SCENE_PRESETS) {
+    const absPath = path.join(PUBLIC_IMAGES_DIR, preset.file);
+    if (fs.existsSync(absPath)) {
+      ins.run(roomId, preset.title, preset.description, `/images/${preset.file}`, uploaderId);
+      inserted += 1;
+    }
+  }
+  return inserted;
+}
 
 // ==================== SSE 房间实时广播总线（评审 5.2：替代 3s 轮询） ====================
 // Map<roomId, Set<{ res, userId, isHost }>>
@@ -91,16 +130,21 @@ function parseSkills(raw) {
   }
 }
 
-function hydrateRoom(row) {
+function hydrateRoom(row, isHost = false) {
   if (!row) return null;
   const acts = parseActs(row.acts_json);
   const current_act = Math.min(Math.max(Number(row.current_act || 1), 1), acts.length);
-  return {
+  const hydrated = {
     ...row,
     acts,
     current_act,
     online_count: getOnlineUserIds(row.id).length,
   };
+  // 安全红线：隐藏真相大纲仅房主与 AI KP 可见，普通玩家接口绝不返回
+  if (!isHost) {
+    delete hydrated.ai_kp_outline;
+  }
+  return hydrated;
 }
 
 function hydrateCharacter(row) {
@@ -208,17 +252,20 @@ router.post('/rooms', requireUser, (req, res) => {
     )
     .run(title, room_type, synopsis, max_players, req.user.id, req.user.nickname, JSON.stringify(acts));
 
+  const roomId = Number(info.lastInsertRowid);
+  seedDefaultRoomSceneAssets(db, roomId, req.user.id);
+
   db.prepare(
-    `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
-     VALUES (?, ?, ?, 'kp', ?, 0)`
+    `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret, actor_kind)
+     VALUES (?, ?, ?, 'kp', ?, 0, 'system')`
   ).run(
-    info.lastInsertRowid,
+    roomId,
     req.user.id,
     `${req.user.nickname} (房主/KP)`,
     `房间「${title}」已创建，当前处于【${acts[0]}】！欢迎各位玩家创建角色卡并加入推演。`
   );
 
-  const room = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(info.lastInsertRowid));
+  const room = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId), true);
   return res.status(201).json({ room });
 });
 
@@ -283,9 +330,9 @@ router.get('/rooms/:id', (req, res) => {
   if (!rawRoom) {
     return res.status(404).json({ error: '房间不存在' });
   }
-  const room = hydrateRoom(rawRoom);
   const uid = req.user?.id || -1;
-  const hostMode = isRoomHost(room, req.user);
+  const hostMode = isRoomHost(rawRoom, req.user);
+  const room = hydrateRoom(rawRoom, hostMode);
 
   const characters = db
     .prepare(
@@ -389,7 +436,7 @@ router.put('/rooms/:id/act', requireUser, (req, res) => {
   broadcastLog(id, log);
   broadcastSyncTrigger(id, 'act', { currentAct: actNum });
 
-  const room = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(id));
+  const room = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(id), true);
   return res.json({ room });
 });
 
