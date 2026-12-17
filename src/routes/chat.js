@@ -4,9 +4,13 @@ import { getDb } from '../db/index.js';
 import { requireAdmin, requireUser } from '../middleware/auth.js';
 import {
   checkAndConsumeLlmQuota,
-  decryptSecret,
   encryptSecret,
 } from '../utils/security.js';
+import {
+  getLlmConfig,
+  getLlmEngineInfo,
+  setSiteSetting,
+} from '../utils/llm.js';
 
 const router = Router();
 
@@ -61,36 +65,8 @@ export const PERSONAS = {
   },
 };
 
-function getSetting(db, key) {
-  return db.prepare('SELECT value FROM site_settings WHERE key = ?').get(key)?.value || '';
-}
-
-function setSetting(db, key, value) {
-  db.prepare(
-    'INSERT INTO site_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-  ).run(key, String(value || ''));
-}
-
-function getDecryptedApiKey(db) {
-  const raw = getSetting(db, 'llm_api_key');
-  if (!raw) return '';
-  // 若发现历史遗留明文，自动加密落库（评审 5.3 P0 静态加密存储）
-  if (!raw.startsWith('enc:')) {
-    const enc = encryptSecret(raw);
-    setSetting(db, 'llm_api_key', enc);
-    return raw;
-  }
-  return decryptSecret(raw);
-}
-
 function getEngineInfo(db) {
-  const apiUrl = getSetting(db, 'llm_api_url');
-  const apiKey = getDecryptedApiKey(db);
-  const model = getSetting(db, 'llm_model') || 'gpt-4o-mini';
-  if (apiUrl && apiKey) {
-    return { mode: 'cloud', model, label: `CLOUD · ${model}` };
-  }
-  return { mode: 'local', model: 'local-engine', label: 'LOCAL MODE' };
+  return getLlmEngineInfo(db);
 }
 
 /**
@@ -408,11 +384,16 @@ router.get('/personas', (_req, res) => {
 
 router.get('/llm-config', requireAdmin, (_req, res) => {
   const db = getDb();
-  const apiUrl = getSetting(db, 'llm_api_url');
-  const apiKey = getDecryptedApiKey(db);
-  const model = getSetting(db, 'llm_model');
+  const cfg = getLlmConfig(db);
   return res.json({
-    config: { apiUrl, model, hasApiKey: Boolean(apiKey) },
+    config: {
+      apiUrl: cfg.apiUrl,
+      model: cfg.model,
+      hasApiKey: cfg.hasApiKey,
+      imgApiUrl: cfg.imgApiUrl,
+      imgModel: cfg.imgModel,
+      hasImgApiKey: cfg.hasImgApiKey,
+    },
   });
 });
 
@@ -422,22 +403,37 @@ router.put('/llm-config', requireAdmin, (req, res) => {
   const model = String(req.body?.model || '').trim();
   const apiKey = req.body?.apiKey;
 
-  setSetting(db, 'llm_api_url', apiUrl);
-  setSetting(db, 'llm_model', model);
+  setSiteSetting(db, 'llm_api_url', apiUrl);
+  setSiteSetting(db, 'llm_model', model);
   if (typeof apiKey === 'string' && apiKey.trim() !== '') {
-    setSetting(db, 'llm_api_key', encryptSecret(apiKey.trim()));
+    setSiteSetting(db, 'llm_api_key', encryptSecret(apiKey.trim()));
   } else if (req.body?.clearKey === true) {
-    setSetting(db, 'llm_api_key', '');
+    setSiteSetting(db, 'llm_api_key', '');
   }
+
+  // 可选生图接口配置（仅当请求体显式携带相关字段时更新，避免旧版控制台提交覆盖清空）
+  if (req.body?.imgApiUrl !== undefined) {
+    setSiteSetting(db, 'llm_img_api_url', String(req.body.imgApiUrl || '').trim());
+  }
+  if (req.body?.imgModel !== undefined) {
+    setSiteSetting(db, 'llm_img_model', String(req.body.imgModel || '').trim());
+  }
+  if (typeof req.body?.imgApiKey === 'string' && req.body.imgApiKey.trim() !== '') {
+    setSiteSetting(db, 'llm_img_api_key', encryptSecret(req.body.imgApiKey.trim()));
+  } else if (req.body?.clearImgKey === true) {
+    setSiteSetting(db, 'llm_img_api_key', '');
+  }
+
   return res.json({ ok: true });
 });
 
 // 站长一键「⚡ 测试连接」探测（评审 3.6 #22）
 router.post('/llm-test', requireAdmin, async (req, res) => {
   const db = getDb();
-  const apiUrl = String(req.body?.apiUrl || getSetting(db, 'llm_api_url')).trim();
-  const model = String(req.body?.model || getSetting(db, 'llm_model') || 'deepseek-chat').trim();
-  const apiKey = String(req.body?.apiKey || '').trim() || getDecryptedApiKey(db);
+  const cfg = getLlmConfig(db);
+  const apiUrl = String(req.body?.apiUrl || cfg.apiUrl).trim();
+  const model = String(req.body?.model || cfg.model || 'deepseek-chat').trim();
+  const apiKey = String(req.body?.apiKey || '').trim() || cfg.apiKey;
 
   if (!apiUrl || !apiKey) {
     return res.status(400).json({ error: '请先填写 API Base URL 与 API Key' });
@@ -707,9 +703,10 @@ router.post('/sessions/:id/stream', async (req, res) => {
   }
 
   // 2. 外部 OpenAI 兼容大模型（带每日用户配额防滥用 + 注入个人站内实时数据）
-  const apiUrl = getSetting(db, 'llm_api_url');
-  const apiKey = getDecryptedApiKey(db);
-  const model = getSetting(db, 'llm_model') || 'gpt-4o-mini';
+  const llmCfg = getLlmConfig(db);
+  const apiUrl = llmCfg.apiUrl;
+  const apiKey = llmCfg.apiKey;
+  const model = llmCfg.model;
 
   if (apiUrl && apiKey) {
     const quota = checkAndConsumeLlmQuota(req.user, 30);

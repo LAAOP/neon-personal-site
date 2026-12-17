@@ -6,12 +6,65 @@ import { getDb } from '../db/index.js';
 import { ROOT_DIR } from '../config.js';
 import { requireUser } from '../middleware/auth.js';
 import { validateAndSanitizeImageBuffer } from '../utils/security.js';
+import {
+  abortRoomAi,
+  generateNpcReply,
+  generateRoomNpcsDraft,
+  isAllowedStationImageUrl,
+  onHumanLogCreated,
+  summonAiKp,
+  summonKp,
+  trpgAiScheduler,
+} from '../utils/trpgAi.js';
 
 const router = Router();
 const DEFAULT_ACTS = ['第一幕：案发封锁', '第二幕：搜证调查', '第三幕：圆桌质证', '最终幕：投票指认与复盘'];
 const DEFAULT_SKILLS = { 侦查: 65, 聆听: 55, 说服: 60, 潜行: 50, 黑客: 60 };
 const VALID_CLUE_CATS = new Set(['物证', '口供', '监控', '密档']);
+const VALID_NPC_MODES = new Set(['mention', 'auto', 'off']);
+const VALID_ASSET_KINDS = new Set(['scene', 'clue', 'portrait']);
+const VALID_KP_MODES = new Set(['manual', 'hybrid']);
+const MAX_ROOM_NPCS = 8;
 const UPLOADS_DIR = path.join(ROOT_DIR, 'data', 'uploads');
+const PUBLIC_IMAGES_DIR = path.join(ROOT_DIR, 'public', 'images');
+const DEFAULT_SCENE_PRESETS = [
+  {
+    file: 'hero-1.jpg',
+    title: '霓虹雨夜街区',
+    description: '高耸赛博楼宇与全息霓虹广告牌倒映在积水路面，适合案发现场、街头追踪与潜入开场。',
+  },
+  {
+    file: 'hero-2.jpg',
+    title: '暗影科技穹顶',
+    description: '冷色调电子设施与隐秘数据通道，适合实验室调查、公司机密搜证与黑客对峙。',
+  },
+  {
+    file: 'hero-3.jpg',
+    title: '深空轨域视界',
+    description: '孤立封闭的高维空间与警报微光，适合密室封锁、超自然异象或终局真相揭露。',
+  },
+];
+
+export function seedDefaultRoomSceneAssets(db, roomId, uploaderId = null) {
+  const existing = db
+    .prepare('SELECT COUNT(*) AS c FROM trpg_assets WHERE room_id = ?')
+    .get(roomId)?.c;
+  if (existing > 0) return 0;
+
+  const ins = db.prepare(
+    `INSERT INTO trpg_assets (room_id, kind, title, description, image_url, uploader_id)
+     VALUES (?, 'scene', ?, ?, ?, ?)`
+  );
+  let inserted = 0;
+  for (const preset of DEFAULT_SCENE_PRESETS) {
+    const absPath = path.join(PUBLIC_IMAGES_DIR, preset.file);
+    if (fs.existsSync(absPath)) {
+      ins.run(roomId, preset.title, preset.description, `/images/${preset.file}`, uploaderId);
+      inserted += 1;
+    }
+  }
+  return inserted;
+}
 
 // ==================== SSE 房间实时广播总线（评审 5.2：替代 3s 轮询） ====================
 // Map<roomId, Set<{ res, userId, isHost }>>
@@ -62,6 +115,114 @@ function broadcastSyncTrigger(roomId, reason = 'state', extra = {}) {
   });
 }
 
+function broadcastAiStatus(roomId, status) {
+  broadcastRoomEvent(roomId, 'ai_status', status);
+}
+
+function sanitizeNpcForViewer(npc, uid, isHost) {
+  if (!npc) return null;
+  const canSeeSecret = isHost || (uid > 0 && Number(npc.creator_id) === Number(uid));
+  const out = {
+    id: npc.id,
+    room_id: npc.room_id,
+    name: npc.name,
+    role: npc.role,
+    avatar_color: npc.avatar_color,
+    avatar_url: npc.avatar_url || '',
+    personality: npc.personality,
+    public_bio: npc.public_bio,
+    can_edit: canSeeSecret,
+    trigger_mode: npc.trigger_mode,
+    keywords: npc.keywords,
+    cooldown_sec: npc.cooldown_sec,
+    last_spoke_at: npc.last_spoke_at,
+    creator_id: npc.creator_id,
+    enabled: Number(npc.enabled) !== 0,
+    created_at: npc.created_at,
+  };
+  if (canSeeSecret) {
+    out.secret_info = npc.secret_info || '';
+  }
+  return out;
+}
+
+function loadRoomNpcs(db, roomId, uid, isHost) {
+  const rows = db
+    .prepare('SELECT * FROM trpg_npcs WHERE room_id = ? ORDER BY id ASC')
+    .all(roomId);
+  return rows.map((r) => sanitizeNpcForViewer(r, uid, isHost));
+}
+
+function loadRoomAssets(db, roomId) {
+  return db
+    .prepare('SELECT * FROM trpg_assets WHERE room_id = ? ORDER BY kind ASC, id DESC')
+    .all(roomId);
+}
+
+function saveBase64Upload(imageData, prefix = 'trpg-asset') {
+  const match = /^data:image\/[a-z0-9.+-]+;base64,([A-Za-z0-9+/=]+)$/i.exec(imageData);
+  if (!match) throw new Error('无效的 Base64 图片格式');
+  const rawBuf = Buffer.from(match[1], 'base64');
+  if (rawBuf.length === 0 || rawBuf.length > 4 * 1024 * 1024) {
+    throw new Error('图片不能为空且不超过 4 MB');
+  }
+  const { ext, buffer } = validateAndSanitizeImageBuffer(rawBuf);
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+  const filename = `${prefix}-${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${ext}`;
+  fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+  return `/uploads/${filename}`;
+}
+
+function buildRoomAiHandlers(db, roomId) {
+  const rid = Number(roomId);
+  const callbacks = {
+    onBroadcastLog: (log) => broadcastLog(rid, log),
+    onSync: (reason, extra = {}) => broadcastSyncTrigger(rid, reason, extra),
+  };
+  return {
+    onStatus: (status) => broadcastAiStatus(rid, status),
+    onRateLimited: (rate) => {
+      broadcastAiStatus(rid, {
+        busy: false,
+        actorName: '',
+        actorKind: '',
+        npcId: null,
+        notice: rate.error || 'AI 冷却中，请稍候',
+      });
+    },
+    onError: (err) => {
+      console.error(`[TRPG-AI room=${rid}]`, err?.message || err);
+    },
+    runKp: ({ instruction, isPrivate, focusIntent, turnId, user, signal, fallbackOnly }) =>
+      summonAiKp({
+        db,
+        roomId: rid,
+        user,
+        promptText: instruction,
+        isPrivate: Boolean(isPrivate),
+        focusIntent: focusIntent || '',
+        turnId,
+        signal,
+        fallbackOnly,
+        callbacks,
+      }),
+    runNpc: ({ npc, triggerLog, mergedText, cuePrompt, turnId, chainDepth, signal, fallbackOnly }) =>
+      generateNpcReply({
+        db,
+        roomId: rid,
+        npc,
+        triggerLog,
+        mergedText,
+        cuePrompt,
+        turnId,
+        chainDepth,
+        signal,
+        fallbackOnly,
+        callbacks,
+      }),
+  };
+}
+
 function parseActs(raw) {
   try {
     const arr = JSON.parse(String(raw || '[]'));
@@ -91,16 +252,21 @@ function parseSkills(raw) {
   }
 }
 
-function hydrateRoom(row) {
+function hydrateRoom(row, isHost = false) {
   if (!row) return null;
   const acts = parseActs(row.acts_json);
   const current_act = Math.min(Math.max(Number(row.current_act || 1), 1), acts.length);
-  return {
+  const hydrated = {
     ...row,
     acts,
     current_act,
     online_count: getOnlineUserIds(row.id).length,
   };
+  // 安全红线：隐藏真相大纲仅房主与 AI KP 可见，普通玩家接口绝不返回
+  if (!isHost) {
+    delete hydrated.ai_kp_outline;
+  }
+  return hydrated;
 }
 
 function hydrateCharacter(row) {
@@ -195,6 +361,8 @@ router.post('/rooms', requireUser, (req, res) => {
     Array.isArray(req.body?.acts) && req.body.acts.length >= 2
       ? req.body.acts.slice(0, 8).map((s) => String(s).trim().slice(0, 28)).filter(Boolean)
       : DEFAULT_ACTS;
+  const ai_kp_enabled = req.body?.ai_kp_enabled === false || Number(req.body?.ai_kp_enabled) === 0 ? 0 : 1;
+  const ai_kp_outline = String(req.body?.ai_kp_outline || '').trim().slice(0, 4000);
 
   if (!title || title.length > 60) {
     return res.status(400).json({ error: '剧本/房间名称必填且不超过 60 字' });
@@ -203,22 +371,38 @@ router.post('/rooms', requireUser, (req, res) => {
   const db = getDb();
   const info = db
     .prepare(
-      `INSERT INTO trpg_rooms (title, room_type, synopsis, status, max_players, creator_id, creator_name, current_act, acts_json)
-       VALUES (?, ?, ?, 'recruiting', ?, ?, ?, 1, ?)`
+      `INSERT INTO trpg_rooms (
+         title, room_type, synopsis, status, max_players, creator_id, creator_name, current_act, acts_json,
+         ai_kp_enabled, ai_kp_outline
+       )
+       VALUES (?, ?, ?, 'recruiting', ?, ?, ?, 1, ?, ?, ?)`
     )
-    .run(title, room_type, synopsis, max_players, req.user.id, req.user.nickname, JSON.stringify(acts));
+    .run(
+      title,
+      room_type,
+      synopsis,
+      max_players,
+      req.user.id,
+      req.user.nickname,
+      JSON.stringify(acts),
+      ai_kp_enabled,
+      ai_kp_outline
+    );
+
+  const roomId = Number(info.lastInsertRowid);
+  seedDefaultRoomSceneAssets(db, roomId, req.user.id);
 
   db.prepare(
-    `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret)
-     VALUES (?, ?, ?, 'kp', ?, 0)`
+    `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret, actor_kind)
+     VALUES (?, ?, ?, 'kp', ?, 0, 'system')`
   ).run(
-    info.lastInsertRowid,
+    roomId,
     req.user.id,
     `${req.user.nickname} (房主/KP)`,
     `房间「${title}」已创建，当前处于【${acts[0]}】！欢迎各位玩家创建角色卡并加入推演。`
   );
 
-  const room = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(info.lastInsertRowid));
+  const room = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId), true);
   return res.status(201).json({ room });
 });
 
@@ -283,9 +467,9 @@ router.get('/rooms/:id', (req, res) => {
   if (!rawRoom) {
     return res.status(404).json({ error: '房间不存在' });
   }
-  const room = hydrateRoom(rawRoom);
   const uid = req.user?.id || -1;
-  const hostMode = isRoomHost(room, req.user);
+  const hostMode = isRoomHost(rawRoom, req.user);
+  const room = hydrateRoom(rawRoom, hostMode);
 
   const characters = db
     .prepare(
@@ -342,6 +526,9 @@ router.get('/rooms/:id', (req, res) => {
         .all(id, room.current_act, uid);
 
   const polls = loadRoomPolls(db, id, req.user?.id || null);
+  const npcs = loadRoomNpcs(db, id, uid, hostMode);
+  const assets = loadRoomAssets(db, id);
+  const aiState = trpgAiScheduler.getRoomStateSnapshot(id);
 
   return res.json({
     room,
@@ -349,6 +536,9 @@ router.get('/rooms/:id', (req, res) => {
     logs,
     clues,
     polls,
+    npcs,
+    assets,
+    aiState,
     isHost: hostMode,
     onlineUserIds: getOnlineUserIds(id),
   });
@@ -389,7 +579,7 @@ router.put('/rooms/:id/act', requireUser, (req, res) => {
   broadcastLog(id, log);
   broadcastSyncTrigger(id, 'act', { currentAct: actNum });
 
-  const room = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(id));
+  const room = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(id), true);
   return res.json({ room });
 });
 
@@ -532,13 +722,30 @@ router.post('/rooms/:id/logs', requireUser, (req, res) => {
 
   const info = db
     .prepare(
-      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret, target_user_id, target_name)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret, target_user_id, target_name, actor_kind)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'human')`
     )
     .run(roomId, req.user.id, speaker, msg_type, content, is_secret, target_user_id, target_name);
 
   const log = db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(info.lastInsertRowid);
   broadcastLog(roomId, log);
+
+  // 异步触发多 AI 防共振调度（绝不阻塞玩家发言 HTTP 响应；OOC 与密语会在入口被硬隔离拦截）
+  const triggerUser = req.user;
+  setImmediate(() => {
+    try {
+      onHumanLogCreated({
+        db: getDb(),
+        roomId,
+        log,
+        user: triggerUser,
+        handlers: buildRoomAiHandlers(getDb(), roomId),
+      });
+    } catch (err) {
+      console.error('[TRPG-AI log trigger error]', err?.message || err);
+    }
+  });
+
   return res.status(201).json({ log });
 });
 
@@ -608,8 +815,8 @@ router.post('/rooms/:id/roll', requireUser, (req, res) => {
 
   const info = db
     .prepare(
-      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret, target_user_id, target_name)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret, target_user_id, target_name, actor_kind)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'human')`
     )
     .run(
       roomId,
@@ -624,6 +831,23 @@ router.post('/rooms/:id/roll', requireUser, (req, res) => {
 
   const log = db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(info.lastInsertRowid);
   broadcastLog(roomId, log);
+
+  // 公开掷骰异步通知防共振引擎（暗骰 is_secret=1 会被入口硬隔离自动拦截）
+  const triggerUser = req.user;
+  setImmediate(() => {
+    try {
+      onHumanLogCreated({
+        db: getDb(),
+        roomId,
+        log,
+        user: triggerUser,
+        handlers: buildRoomAiHandlers(getDb(), roomId),
+      });
+    } catch (err) {
+      console.error('[TRPG-AI roll trigger error]', err?.message || err);
+    }
+  });
+
   return res.status(201).json({
     log,
     result: { rolls, mod, total, secret: isSecret, skillTarget, isFumble },
@@ -827,6 +1051,426 @@ router.delete('/rooms/:id', requireUser, (req, res) => {
     return res.status(403).json({ error: '仅房主或管理员可删除房间' });
   }
   db.prepare('DELETE FROM trpg_rooms WHERE id = ?').run(roomId);
+  return res.json({ ok: true });
+});
+
+// ==================== AI KP 召唤、控制、设置与暂停 ====================
+router.post('/rooms/:id/ai/summon-kp', requireUser, async (req, res) => {
+  const roomId = Number(req.params.id);
+  const db = getDb();
+  const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: '房间不存在' });
+  if (Number(room.ai_kp_enabled) === 0) {
+    return res.status(400).json({ error: '房主已关闭本房间的 AI KP 功能' });
+  }
+
+  const prompt = String(req.body?.prompt || '').trim().slice(0, 800);
+  const isPrivate = Boolean(req.body?.isPrivate);
+  const intent = String(req.body?.intent || '').trim().slice(0, 32);
+
+  try {
+    const result = await summonKp({
+      db,
+      roomId,
+      user: req.user,
+      instruction: prompt,
+      isPrivate,
+      focusIntent: intent,
+      handlers: buildRoomAiHandlers(db, roomId),
+      awaitResult: true,
+    });
+    return res.status(201).json({
+      log: result?.log || null,
+      actions: result?.actions || null,
+    });
+  } catch (err) {
+    const status = Number(err?.statusCode) || (err?.name === 'AbortError' ? 499 : 500);
+    return res.status(status).json({ error: err?.message || '召唤 AI KP 失败' });
+  }
+});
+
+router.post('/rooms/:id/ai/cancel', requireUser, (req, res) => {
+  const roomId = Number(req.params.id);
+  const db = getDb();
+  const room = db.prepare('SELECT id FROM trpg_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: '房间不存在' });
+
+  const aborted = abortRoomAi(roomId);
+  broadcastAiStatus(roomId, { busy: false, actorName: '', actorKind: '', npcId: null });
+  return res.json({ ok: true, aborted });
+});
+
+router.put('/rooms/:id/ai/settings', requireUser, (req, res) => {
+  const roomId = Number(req.params.id);
+  const db = getDb();
+  const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: '房间不存在' });
+  if (!isRoomHost(room, req.user)) {
+    return res.status(403).json({ error: '仅房主或管理员可修改 AI KP 配置' });
+  }
+
+  const ai_kp_enabled =
+    req.body?.ai_kp_enabled !== undefined
+      ? req.body.ai_kp_enabled
+        ? 1
+        : 0
+      : Number(room.ai_kp_enabled ?? 1);
+  const modeRaw = String(req.body?.ai_kp_mode ?? room.ai_kp_mode ?? 'manual').trim();
+  const ai_kp_mode = VALID_KP_MODES.has(modeRaw) ? modeRaw : 'manual';
+  const ai_kp_persona = String(req.body?.ai_kp_persona ?? room.ai_kp_persona ?? '')
+    .trim()
+    .slice(0, 400);
+  const ai_kp_outline = String(req.body?.ai_kp_outline ?? room.ai_kp_outline ?? '')
+    .trim()
+    .slice(0, 4000);
+  const ai_kp_allow_act =
+    req.body?.ai_kp_allow_act !== undefined
+      ? req.body.ai_kp_allow_act
+        ? 1
+        : 0
+      : Number(room.ai_kp_allow_act ?? 0);
+  const ai_auto_paused =
+    req.body?.ai_auto_paused !== undefined
+      ? req.body.ai_auto_paused
+        ? 1
+        : 0
+      : Number(room.ai_auto_paused ?? 0);
+
+  db.prepare(
+    `UPDATE trpg_rooms
+     SET ai_kp_enabled = ?, ai_kp_mode = ?, ai_kp_persona = ?, ai_kp_outline = ?,
+         ai_kp_allow_act = ?, ai_auto_paused = ?
+     WHERE id = ?`
+  ).run(
+    ai_kp_enabled,
+    ai_kp_mode,
+    ai_kp_persona,
+    ai_kp_outline,
+    ai_kp_allow_act,
+    ai_auto_paused,
+    roomId
+  );
+
+  broadcastSyncTrigger(roomId, 'ai_config');
+  const updated = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId), true);
+  return res.json({ room: updated });
+});
+
+router.put('/rooms/:id/ai/pause', requireUser, (req, res) => {
+  const roomId = Number(req.params.id);
+  const db = getDb();
+  const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: '房间不存在' });
+
+  const hostMode = isRoomHost(room, req.user);
+  const hasChar = Boolean(
+    db.prepare('SELECT 1 FROM trpg_characters WHERE room_id = ? AND user_id = ?').get(roomId, req.user.id)
+  );
+  if (!hostMode && !hasChar) {
+    return res.status(403).json({ error: '仅房主或已入座玩家可切换 AI 自动接话暂停状态' });
+  }
+
+  const nextPaused =
+    req.body?.paused !== undefined
+      ? req.body.paused
+        ? 1
+        : 0
+      : Number(room.ai_auto_paused) === 1
+        ? 0
+        : 1;
+
+  db.prepare('UPDATE trpg_rooms SET ai_auto_paused = ? WHERE id = ?').run(nextPaused, roomId);
+  if (nextPaused === 1) {
+    abortRoomAi(roomId);
+  }
+  broadcastSyncTrigger(roomId, 'ai_config', { ai_auto_paused: nextPaused });
+  return res.json({ ok: true, ai_auto_paused: nextPaused });
+});
+
+// ==================== AI NPC 管理 CRUD & 一键生成 ====================
+router.get('/rooms/:id/npcs', (req, res) => {
+  const roomId = Number(req.params.id);
+  const db = getDb();
+  const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: '房间不存在' });
+
+  const uid = req.user?.id || -1;
+  const hostMode = isRoomHost(room, req.user);
+  return res.json({ npcs: loadRoomNpcs(db, roomId, uid, hostMode) });
+});
+
+router.post('/rooms/:id/npcs', requireUser, (req, res) => {
+  const roomId = Number(req.params.id);
+  const db = getDb();
+  const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: '房间不存在' });
+
+  const currentCount = db.prepare('SELECT COUNT(*) AS c FROM trpg_npcs WHERE room_id = ?').get(roomId).c;
+  if (currentCount >= MAX_ROOM_NPCS) {
+    return res.status(400).json({ error: `单个房间最多创建 ${MAX_ROOM_NPCS} 名 AI NPC` });
+  }
+
+  const name = String(req.body?.name || '').trim().slice(0, 24);
+  if (!name) return res.status(400).json({ error: 'NPC 名称不能为空' });
+
+  const role = String(req.body?.role || 'NPC').trim().slice(0, 32) || 'NPC';
+  const colorRaw = String(req.body?.avatar_color || '#b26bff').trim();
+  const avatar_color = /^#[0-9a-f]{3,6}$/i.test(colorRaw) ? colorRaw : '#b26bff';
+  const avatarUrlRaw = String(req.body?.avatar_url || '').trim().slice(0, 260);
+  if (avatarUrlRaw && !isAllowedStationImageUrl(avatarUrlRaw)) {
+    return res.status(400).json({ error: 'NPC 头像路径必须为站内受管图片路径' });
+  }
+  const personality = String(req.body?.personality || '').trim().slice(0, 400);
+  const public_bio = String(req.body?.public_bio || '').trim().slice(0, 300);
+  const secret_info = String(req.body?.secret_info || '').trim().slice(0, 600);
+  const modeRaw = String(req.body?.trigger_mode || 'mention').trim();
+  const trigger_mode = VALID_NPC_MODES.has(modeRaw) ? modeRaw : 'mention';
+  const keywords = String(req.body?.keywords || '').trim().slice(0, 160);
+  const cooldown_sec = Math.min(Math.max(Number.parseInt(req.body?.cooldown_sec ?? '15', 10) || 15, 5), 300);
+  const enabled = req.body?.enabled === false || Number(req.body?.enabled) === 0 ? 0 : 1;
+
+  const info = db
+    .prepare(
+      `INSERT INTO trpg_npcs (
+         room_id, name, role, avatar_color, avatar_url, personality, public_bio, secret_info,
+         trigger_mode, keywords, cooldown_sec, creator_id, enabled
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      roomId,
+      name,
+      role,
+      avatar_color,
+      avatarUrlRaw,
+      personality,
+      public_bio,
+      secret_info,
+      trigger_mode,
+      keywords,
+      cooldown_sec,
+      req.user.id,
+      enabled
+    );
+
+  const created = db.prepare('SELECT * FROM trpg_npcs WHERE id = ?').get(info.lastInsertRowid);
+  broadcastSyncTrigger(roomId, 'npc');
+  return res.status(201).json({ npc: sanitizeNpcForViewer(created, req.user.id, isRoomHost(room, req.user)) });
+});
+
+router.post('/rooms/:id/npcs/generate', requireUser, async (req, res) => {
+  const roomId = Number(req.params.id);
+  const db = getDb();
+  const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: '房间不存在' });
+
+  const existingRows = db.prepare('SELECT id, name FROM trpg_npcs WHERE room_id = ?').all(roomId);
+  const hostMode = isRoomHost(room, req.user);
+  if (!hostMode && existingRows.length > 0) {
+    return res.status(403).json({ error: '房间已有 NPC，仅房主可继续一键生成' });
+  }
+
+  const remainingSlots = MAX_ROOM_NPCS - existingRows.length;
+  if (remainingSlots <= 0) {
+    return res.status(400).json({ error: `单房间 NPC 数量已达上限 (${MAX_ROOM_NPCS})` });
+  }
+
+  try {
+    const drafts = await generateRoomNpcsDraft({
+      db,
+      room,
+      existingNames: existingRows.map((r) => r.name),
+    });
+
+    const ins = db.prepare(
+      `INSERT INTO trpg_npcs (
+         room_id, name, role, avatar_color, personality, public_bio, secret_info,
+         trigger_mode, keywords, cooldown_sec, creator_id, enabled
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 15, ?, 1)`
+    );
+
+    const createdNpcs = [];
+    for (const d of drafts.slice(0, Math.min(3, remainingSlots))) {
+      const info = ins.run(
+        roomId,
+        d.name,
+        d.role,
+        d.avatar_color || '#b26bff',
+        d.personality,
+        d.public_bio,
+        d.secret_info,
+        d.trigger_mode,
+        d.keywords,
+        req.user.id
+      );
+      const row = db.prepare('SELECT * FROM trpg_npcs WHERE id = ?').get(info.lastInsertRowid);
+      createdNpcs.push(sanitizeNpcForViewer(row, req.user.id, hostMode));
+    }
+
+    const logInfo = db
+      .prepare(
+        `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret, actor_kind)
+         VALUES (?, ?, 'SYSTEM // NPC 入场', 'system', ?, 0, 'system')`
+      )
+      .run(
+        roomId,
+        req.user.id,
+        `🎭 已生成 ${createdNpcs.length} 位关键 NPC：${createdNpcs.map((n) => `【${n.name} · ${n.role}】`).join('、')}，输入 @名字 即可直接对话！`
+      );
+    broadcastLog(roomId, db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(logInfo.lastInsertRowid));
+    broadcastSyncTrigger(roomId, 'npc');
+    return res.status(201).json({ npcs: createdNpcs });
+  } catch (err) {
+    return res.status(500).json({ error: `一键生成 NPC 失败: ${err.message}` });
+  }
+});
+
+router.put('/rooms/:id/npcs/:npcId', requireUser, (req, res) => {
+  const roomId = Number(req.params.id);
+  const npcId = Number(req.params.npcId);
+  const db = getDb();
+  const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
+  const npc = db.prepare('SELECT * FROM trpg_npcs WHERE id = ? AND room_id = ?').get(npcId, roomId);
+  if (!room || !npc) return res.status(404).json({ error: 'NPC 不存在' });
+
+  const hostMode = isRoomHost(room, req.user);
+  if (!hostMode && Number(npc.creator_id) !== Number(req.user.id)) {
+    return res.status(403).json({ error: '仅房主或该 NPC 创建者可编辑' });
+  }
+
+  const name = String(req.body?.name ?? npc.name).trim().slice(0, 24) || npc.name;
+  const role = String(req.body?.role ?? npc.role).trim().slice(0, 32) || npc.role;
+  const colorRaw = String(req.body?.avatar_color ?? npc.avatar_color).trim();
+  const avatar_color = /^#[0-9a-f]{3,6}$/i.test(colorRaw) ? colorRaw : npc.avatar_color;
+  const avatarUrlRaw = String(req.body?.avatar_url ?? npc.avatar_url ?? '').trim().slice(0, 260);
+  if (avatarUrlRaw && !isAllowedStationImageUrl(avatarUrlRaw)) {
+    return res.status(400).json({ error: 'NPC 头像路径必须为站内受管图片路径' });
+  }
+  const personality = String(req.body?.personality ?? npc.personality).trim().slice(0, 400);
+  const public_bio = String(req.body?.public_bio ?? npc.public_bio).trim().slice(0, 300);
+  const secret_info = String(req.body?.secret_info ?? npc.secret_info).trim().slice(0, 600);
+  const modeRaw = String(req.body?.trigger_mode ?? npc.trigger_mode).trim();
+  const trigger_mode = VALID_NPC_MODES.has(modeRaw) ? modeRaw : npc.trigger_mode;
+  const keywords = String(req.body?.keywords ?? npc.keywords).trim().slice(0, 160);
+  const cooldown_sec = Math.min(
+    Math.max(Number.parseInt(req.body?.cooldown_sec ?? npc.cooldown_sec, 10) || 15, 5),
+    300
+  );
+  const enabled =
+    req.body?.enabled !== undefined
+      ? req.body.enabled === false || Number(req.body.enabled) === 0
+        ? 0
+        : 1
+      : Number(npc.enabled);
+
+  db.prepare(
+    `UPDATE trpg_npcs
+     SET name = ?, role = ?, avatar_color = ?, avatar_url = ?, personality = ?, public_bio = ?,
+         secret_info = ?, trigger_mode = ?, keywords = ?, cooldown_sec = ?, enabled = ?
+     WHERE id = ? AND room_id = ?`
+  ).run(
+    name,
+    role,
+    avatar_color,
+    avatarUrlRaw,
+    personality,
+    public_bio,
+    secret_info,
+    trigger_mode,
+    keywords,
+    cooldown_sec,
+    enabled,
+    npcId,
+    roomId
+  );
+
+  const updated = db.prepare('SELECT * FROM trpg_npcs WHERE id = ?').get(npcId);
+  broadcastSyncTrigger(roomId, 'npc');
+  return res.json({ npc: sanitizeNpcForViewer(updated, req.user.id, hostMode) });
+});
+
+router.delete('/rooms/:id/npcs/:npcId', requireUser, (req, res) => {
+  const roomId = Number(req.params.id);
+  const npcId = Number(req.params.npcId);
+  const db = getDb();
+  const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
+  const npc = db.prepare('SELECT * FROM trpg_npcs WHERE id = ? AND room_id = ?').get(npcId, roomId);
+  if (!room || !npc) return res.status(404).json({ error: 'NPC 不存在' });
+
+  if (!isRoomHost(room, req.user) && Number(npc.creator_id) !== Number(req.user.id)) {
+    return res.status(403).json({ error: '仅房主或该 NPC 创建者可删除' });
+  }
+
+  db.prepare('DELETE FROM trpg_npcs WHERE id = ? AND room_id = ?').run(npcId, roomId);
+  broadcastSyncTrigger(roomId, 'npc');
+  return res.json({ ok: true });
+});
+
+// ==================== 房间图片素材库 CRUD ====================
+router.get('/rooms/:id/assets', (req, res) => {
+  const roomId = Number(req.params.id);
+  const db = getDb();
+  const room = db.prepare('SELECT id FROM trpg_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: '房间不存在' });
+  return res.json({ assets: loadRoomAssets(db, roomId) });
+});
+
+router.post('/rooms/:id/assets', requireUser, (req, res) => {
+  const roomId = Number(req.params.id);
+  const db = getDb();
+  const room = db.prepare('SELECT id FROM trpg_rooms WHERE id = ?').get(roomId);
+  if (!room) return res.status(404).json({ error: '房间不存在' });
+
+  const kindRaw = String(req.body?.kind || 'scene').trim();
+  const kind = VALID_ASSET_KINDS.has(kindRaw) ? kindRaw : 'scene';
+  const title = String(req.body?.title || '').trim().slice(0, 48);
+  const description = String(req.body?.description || '').trim().slice(0, 200);
+  if (!title) return res.status(400).json({ error: '素材名称不能为空' });
+
+  let imageUrl = '';
+  const imageData = String(req.body?.imageData || '').trim();
+  const refUrl = String(req.body?.image_url || '').trim().slice(0, 260);
+
+  if (imageData) {
+    try {
+      imageUrl = saveBase64Upload(imageData, 'trpg-asset');
+    } catch (err) {
+      return res.status(400).json({ error: err.message });
+    }
+  } else if (refUrl) {
+    if (!isAllowedStationImageUrl(refUrl)) {
+      return res.status(400).json({ error: '仅允许引用站内图片路径（/images/、/uploads/、/media/works/）' });
+    }
+    imageUrl = refUrl;
+  } else {
+    return res.status(400).json({ error: '请上传图片或选择站内图片素材' });
+  }
+
+  const info = db
+    .prepare(
+      `INSERT INTO trpg_assets (room_id, kind, title, description, image_url, uploader_id)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .run(roomId, kind, title, description, imageUrl, req.user.id);
+
+  const asset = db.prepare('SELECT * FROM trpg_assets WHERE id = ?').get(info.lastInsertRowid);
+  broadcastSyncTrigger(roomId, 'asset');
+  return res.status(201).json({ asset });
+});
+
+router.delete('/rooms/:id/assets/:assetId', requireUser, (req, res) => {
+  const roomId = Number(req.params.id);
+  const assetId = Number(req.params.assetId);
+  const db = getDb();
+  const room = db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId);
+  const asset = db.prepare('SELECT * FROM trpg_assets WHERE id = ? AND room_id = ?').get(assetId, roomId);
+  if (!room || !asset) return res.status(404).json({ error: '素材不存在' });
+
+  if (!isRoomHost(room, req.user) && Number(asset.uploader_id) !== Number(req.user.id)) {
+    return res.status(403).json({ error: '仅房主或素材上传者可删除' });
+  }
+
+  db.prepare('DELETE FROM trpg_assets WHERE id = ? AND room_id = ?').run(assetId, roomId);
+  broadcastSyncTrigger(roomId, 'asset');
   return res.json({ ok: true });
 });
 

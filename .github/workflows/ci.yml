@@ -32,3 +32,7 @@ jobs:
         run: |
           DB_PATH=./data/ci-test.db SESSION_SECRET=ci-test-secret-0123456789abcdef node src/db/init.js
           rm -f ./data/ci-test.db ./data/ci-test.db-wal ./data/ci-test.db-shm
+
+      - name: Run TRPG AI anti-resonance & security regression tests
+        run: |
+          node --test scripts/test-trpg-ai-anti-resonance.mjs scripts/test-trpg-ai-regression.mjs

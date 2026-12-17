@@ -460,6 +460,11 @@ async function openAdminWithTab(tab) {
     $('#llmApiUrl').value = config.apiUrl || '';
     $('#llmModel').value = config.model || '';
     $('#llmKeyStatus').textContent = config.hasApiKey ? '● 密钥已加密存储' : '未配置密钥';
+    if ($('#llmImgApiUrl')) $('#llmImgApiUrl').value = config.imgApiUrl || '';
+    if ($('#llmImgModel')) $('#llmImgModel').value = config.imgModel || '';
+    if ($('#llmImgKeyStatus')) {
+      $('#llmImgKeyStatus').textContent = config.hasImgApiKey ? '● 已配置生图密钥' : '未配置（使用素材库）';
+    }
   } else if (tab === 'backup') {
     await loadAdminTelemetry();
   }
@@ -971,9 +976,13 @@ function bindGlobalEvents() {
           apiUrl: $('#llmApiUrl').value,
           model: $('#llmModel').value,
           apiKey: $('#llmApiKey').value,
+          imgApiUrl: $('#llmImgApiUrl')?.value || '',
+          imgModel: $('#llmImgModel')?.value || '',
+          imgApiKey: $('#llmImgApiKey')?.value || '',
         }),
       });
       $('#llmApiKey').value = '';
+      if ($('#llmImgApiKey')) $('#llmImgApiKey').value = '';
       showToast('✅ 模型配置已加密保存', 'ok');
       await openAdminWithTab('llm');
       if (currentView === 'chat') await loadChat(currentUser);

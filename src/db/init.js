@@ -457,6 +457,76 @@ export function initDatabase() {
     }
   }
 
+  // Sprint 11: 跑团 AI KP & 多 AI NPC 扮演系统（增量列迁移 + NPC/素材库表）
+  const trpgRoomColsLatest = db.prepare('PRAGMA table_info(trpg_rooms)').all().map((c) => c.name);
+  const trpgRoomAiCols = [
+    ['ai_kp_enabled', 'INTEGER NOT NULL DEFAULT 1'],
+    ['ai_kp_mode', "TEXT NOT NULL DEFAULT 'manual'"],
+    ['ai_kp_persona', "TEXT NOT NULL DEFAULT ''"],
+    ['ai_kp_outline', "TEXT NOT NULL DEFAULT ''"],
+    ['ai_kp_allow_act', 'INTEGER NOT NULL DEFAULT 0'],
+    ['ai_auto_paused', 'INTEGER NOT NULL DEFAULT 0'],
+    ['current_scene_title', "TEXT NOT NULL DEFAULT ''"],
+    ['current_scene_desc', "TEXT NOT NULL DEFAULT ''"],
+    ['current_scene_image', "TEXT NOT NULL DEFAULT ''"],
+    ['current_scene_mood', "TEXT NOT NULL DEFAULT 'rain'"],
+  ];
+  for (const [col, def] of trpgRoomAiCols) {
+    if (!trpgRoomColsLatest.includes(col)) {
+      db.exec(`ALTER TABLE trpg_rooms ADD COLUMN ${col} ${def};`);
+    }
+  }
+
+  const trpgLogColsLatest = db.prepare('PRAGMA table_info(trpg_logs)').all().map((c) => c.name);
+  const trpgLogAiCols = [
+    ['actor_kind', "TEXT NOT NULL DEFAULT 'human'"],
+    ['actor_npc_id', 'INTEGER DEFAULT NULL'],
+    ['turn_id', "TEXT NOT NULL DEFAULT ''"],
+    ['meta_json', "TEXT NOT NULL DEFAULT '{}'"],
+  ];
+  for (const [col, def] of trpgLogAiCols) {
+    if (!trpgLogColsLatest.includes(col)) {
+      db.exec(`ALTER TABLE trpg_logs ADD COLUMN ${col} ${def};`);
+    }
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS trpg_npcs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'NPC',
+      avatar_color TEXT NOT NULL DEFAULT '#b26bff',
+      avatar_url TEXT NOT NULL DEFAULT '',
+      personality TEXT NOT NULL DEFAULT '',
+      public_bio TEXT NOT NULL DEFAULT '',
+      secret_info TEXT NOT NULL DEFAULT '',
+      trigger_mode TEXT NOT NULL DEFAULT 'mention' CHECK(trigger_mode IN ('mention','auto','off')),
+      keywords TEXT NOT NULL DEFAULT '',
+      cooldown_sec INTEGER NOT NULL DEFAULT 15,
+      last_spoke_at INTEGER NOT NULL DEFAULT 0,
+      creator_id INTEGER,
+      enabled INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (room_id) REFERENCES trpg_rooms(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS trpg_assets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id INTEGER NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'scene' CHECK(kind IN ('scene','clue','portrait')),
+      title TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
+      image_url TEXT NOT NULL,
+      uploader_id INTEGER,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (room_id) REFERENCES trpg_rooms(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_trpg_npcs_room_enabled ON trpg_npcs(room_id, enabled);
+    CREATE INDEX IF NOT EXISTS idx_trpg_assets_room ON trpg_assets(room_id, kind, id DESC);
+  `);
+
   // 初始化站点统计
   db.prepare(
     `INSERT OR IGNORE INTO site_stats (key, value) VALUES ('total_visits', 0)`

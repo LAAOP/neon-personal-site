@@ -8578,3 +8578,774 @@ body.works-drawer-open {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   TRPG AI KP & NPC // 跑团 AI 主持人与多 NPC 系统（严格使用设计系统 CSS 变量）
+   ========================================================================== */
+
+.trpg-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.trpg-ai-auto-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.trpg-ai-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-success);
+  box-shadow: 0 0 8px var(--c-success);
+  flex-shrink: 0;
+}
+
+.trpg-ai-auto-btn.is-paused {
+  border-color: var(--c-highlight);
+  color: var(--c-highlight);
+  background: color-mix(in srgb, var(--c-highlight) 12%, transparent);
+}
+
+.trpg-ai-auto-btn.is-paused .trpg-ai-dot {
+  background: var(--c-highlight);
+  box-shadow: none;
+}
+
+/* 左栏 3 Tab 紧凑适配 */
+.full-seg.three-seg {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.full-seg.three-seg .seg-btn {
+  padding: 5px 4px;
+  font-size: 0.76rem;
+  gap: 3px;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.full-seg.three-seg .seg-btn .badge {
+  font-size: 0.7rem;
+  padding: 1px 4px;
+}
+
+/* 中栏顶部场景视窗（升级 .trpg-synopsis-bar，紧凑可折叠，绝不挤占日志区） */
+.trpg-scene-stage {
+  position: relative;
+  overflow: hidden;
+  align-items: center;
+  background: var(--deck-glass);
+  border-bottom: 1px solid var(--border);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.trpg-scene-stage.has-scene {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--c-primary) 10%, var(--bg-1)),
+    var(--bg-1) 60%
+  );
+  border-bottom-color: var(--border-strong);
+}
+
+.trpg-scene-stage.is-collapsed {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.trpg-scene-thumb-btn {
+  flex-shrink: 0;
+  width: 78px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg-0);
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.trpg-scene-thumb-btn:hover {
+  transform: scale(1.03);
+  box-shadow: var(--glow-primary);
+}
+
+.trpg-scene-thumb-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.trpg-scene-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.trpg-scene-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.trpg-scene-title {
+  font-size: 0.86rem;
+  color: var(--fg-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trpg-scene-stage.scene-scanning::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--c-primary) 28%, transparent) 50%,
+    transparent 100%
+  );
+  transform: translateY(-100%);
+  animation: trpgSceneSweep 0.95s ease-out forwards;
+}
+
+@keyframes trpgSceneSweep {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+/* 左栏 AI KP 控制卡 & NPC 卡片列表 */
+.trpg-ai-kp-card {
+  padding: 10px 12px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--c-primary) 8%, var(--bg-0));
+  border: 1px solid var(--border);
+}
+
+.trpg-ai-persona-text {
+  margin: 0 0 8px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.trpg-ai-kp-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.trpg-npc-card {
+  --npc-accent: var(--c-private);
+  padding: 10px 11px;
+  border-radius: 5px;
+  background: var(--bg-0);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--npc-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.16s ease, opacity 0.16s ease;
+}
+
+.trpg-npc-card:hover {
+  border-color: var(--border);
+  border-left-color: var(--npc-accent);
+}
+
+.trpg-npc-card.is-off {
+  opacity: 0.65;
+}
+
+.trpg-npc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.trpg-npc-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.trpg-npc-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--npc-accent) 24%, var(--bg-2));
+  border: 1px solid var(--npc-accent);
+  color: var(--fg-1);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.trpg-npc-name {
+  font-size: 0.86rem;
+  color: var(--fg-1);
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trpg-npc-bio {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--fg-2);
+  line-height: 1.45;
+}
+
+.trpg-npc-secret {
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--c-private) 12%, var(--bg-1));
+  border-left: 2px solid var(--c-private);
+  font-size: 0.78rem;
+  color: var(--fg-2);
+}
+
+.trpg-npc-secret summary {
+  cursor: pointer;
+  color: var(--c-private);
+  font-weight: 600;
+  list-style: none;
+}
+
+.trpg-npc-secret p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  color: var(--fg-1);
+}
+
+.trpg-npc-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* 日志区底部 AI 思考脉动条 */
+.trpg-ai-typing-bar {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  background: color-mix(in srgb, var(--c-primary) 12%, var(--bg-1));
+  border-top: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--c-primary);
+}
+
+.trpg-ai-typing-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.trpg-ai-pulse-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--c-primary);
+  box-shadow: 0 0 10px var(--c-primary);
+  flex-shrink: 0;
+  animation: trpgAiPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes trpgAiPulse {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.2);
+    opacity: 1;
+  }
+}
+
+/* AI KP 与 AI NPC 日志气泡增强 */
+.trpg-log-item.type-ai-kp {
+  position: relative;
+  overflow: hidden;
+  padding-left: 14px;
+  border-color: color-mix(in srgb, var(--c-primary) 42%, var(--border-subtle));
+  border-left-color: transparent;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--c-primary) 9%, var(--bg-1)),
+    color-mix(in srgb, var(--c-highlight) 5%, var(--bg-1))
+  );
+}
+
+.trpg-log-item.type-ai-kp::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--c-primary), var(--c-highlight));
+  pointer-events: none;
+}
+
+.trpg-log-item.type-ai-npc {
+  --npc-accent: var(--c-private);
+  border-left: 3px solid var(--npc-accent);
+  background: color-mix(in srgb, var(--npc-accent) 9%, var(--bg-1));
+}
+
+.trpg-badge-ai-kp {
+  border-color: color-mix(in srgb, var(--c-highlight) 65%, var(--c-primary));
+  color: var(--c-highlight);
+  background: color-mix(in srgb, var(--c-highlight) 12%, var(--bg-0));
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.trpg-badge-ai-npc {
+  border-color: var(--npc-accent, var(--c-private));
+  color: var(--npc-accent, var(--c-private));
+  background: color-mix(in srgb, var(--npc-accent, var(--c-private)) 14%, var(--bg-0));
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+/* 日志内嵌结构化卡片（线索芯片 / 场景缩略图 / 一键检定 / 采纳切幕） */
+.trpg-log-meta-cards {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.trpg-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trpg-meta-chip {
+  padding: 5px 10px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 55%, var(--border));
+  background: color-mix(in srgb, var(--c-primary) 12%, var(--bg-0));
+  color: var(--fg-1);
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.trpg-meta-chip:hover {
+  border-color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-primary) 22%, var(--bg-0));
+}
+
+.trpg-meta-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.trpg-meta-thumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-0);
+  color: var(--fg-2);
+  font-size: 0.78rem;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.trpg-meta-thumb:hover {
+  border-color: var(--c-primary);
+  color: var(--fg-1);
+}
+
+.trpg-meta-thumb img {
+  width: 56px;
+  height: 38px;
+  object-fit: cover;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.trpg-meta-action-btn {
+  padding: 6px 11px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--c-accent) 65%, var(--border));
+  background: color-mix(in srgb, var(--c-accent) 13%, var(--bg-0));
+  color: var(--fg-1);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.trpg-meta-action-btn:hover:not(:disabled) {
+  border-color: var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 24%, var(--bg-0));
+}
+
+.trpg-meta-action-btn.is-act {
+  border-color: color-mix(in srgb, var(--c-success) 65%, var(--border));
+  background: color-mix(in srgb, var(--c-success) 13%, var(--bg-0));
+}
+
+.trpg-meta-action-btn.is-act:hover:not(:disabled) {
+  border-color: var(--c-success);
+  background: color-mix(in srgb, var(--c-success) 24%, var(--bg-0));
+}
+
+/* 线索定位高亮闪烁 */
+.clue-item.clue-highlight-flash {
+  border-color: var(--c-primary);
+  box-shadow: var(--glow-primary);
+  background: color-mix(in srgb, var(--c-primary) 12%, var(--bg-0));
+}
+
+/* 发言栏 @ 点名浮层定位与桌面防换行 */
+.trpg-msg-form-rel {
+  position: relative;
+}
+
+.trpg-msg-form #summonKpBtn,
+.trpg-msg-form #trpgSendBtn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.trpg-msg-form input {
+  min-width: 120px;
+}
+
+.trpg-mention-menu {
+  background: var(--bg-1);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.trpg-mention-menu .slash-item.is-active,
+.trpg-mention-menu .slash-item:hover {
+  background: color-mix(in srgb, var(--c-primary) 16%, transparent);
+  color: var(--c-primary);
+}
+
+/* 弹窗辅助组件（折叠区 / 复选行 / 快捷意图芯片 / 站内素材选择器） */
+.trpg-collapsible-box {
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--bg-0);
+  padding: 8px 10px;
+}
+
+.trpg-collapsible-box summary {
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--fg-2);
+  font-weight: 600;
+}
+
+.trpg-collapsible-body {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.trpg-check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.84rem;
+  color: var(--fg-1);
+  cursor: pointer;
+}
+
+.trpg-check-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--c-primary);
+  flex-shrink: 0;
+}
+
+.trpg-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin-bottom: 6px;
+}
+
+.trpg-intent-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trpg-station-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 8px;
+  max-height: 168px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  background: var(--bg-0);
+}
+
+.trpg-station-item {
+  padding: 4px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-1);
+  color: var(--fg-2);
+  font-size: 0.75rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+}
+
+.trpg-station-item:hover,
+.trpg-station-item.active {
+  border-color: var(--c-primary);
+  color: var(--fg-1);
+  background: color-mix(in srgb, var(--c-primary) 12%, var(--bg-1));
+}
+
+.trpg-station-item img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
+.trpg-station-item span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trpg-assets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.trpg-asset-card {
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.trpg-asset-thumb {
+  position: relative;
+  border: none;
+  padding: 0;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: var(--bg-2);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.trpg-asset-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.trpg-asset-thumb .badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  background: var(--deck-glass);
+}
+
+.trpg-asset-body {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.trpg-asset-title {
+  font-size: 0.84rem;
+  color: var(--fg-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trpg-asset-desc {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.trpg-asset-foot {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+/* 低霓虹与减少动态偏好：关闭扫描线、脉动与发光 */
+[data-fx="low"] .trpg-ai-dot,
+[data-fx="low"] .trpg-ai-pulse-dot,
+[data-fx="low"] .trpg-scene-thumb-btn:hover,
+[data-fx="low"] .clue-item.clue-highlight-flash {
+  box-shadow: none;
+}
+
+[data-fx="low"] .trpg-scene-stage.scene-scanning::after,
+[data-fx="low"] .trpg-ai-pulse-dot {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trpg-scene-stage.scene-scanning::after,
+  .trpg-ai-pulse-dot {
+    animation: none;
+  }
+  .trpg-scene-thumb-btn:hover {
+    transform: none;
+  }
+}
+
+/* ≤900px 与 ≤768px 移动端适配（保证 ≥44px 点击目标且不挤压错位） */
+@media (max-width: 900px) {
+  .trpg-room-topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .trpg-topbar-left {
+    flex: 1 1 100%;
+  }
+
+  .trpg-topbar-acts {
+    flex: 1 1 auto;
+    max-width: 100%;
+  }
+
+  .trpg-topbar-right {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .trpg-msg-form {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .trpg-msg-form .segmented-ctrl {
+    flex: 1 1 auto;
+  }
+
+  .trpg-msg-form .whisper-select {
+    flex: 1 1 130px;
+    width: auto;
+  }
+
+  .trpg-msg-form input {
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .trpg-msg-form #summonKpBtn,
+  .trpg-msg-form #trpgSendBtn {
+    flex: 1 1 calc(50% - 4px);
+    order: 4;
+    justify-content: center;
+  }
+
+  .trpg-toggle-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .trpg-topbar-right .btn,
+  .full-seg.three-seg .seg-btn,
+  .trpg-msg-form .btn,
+  .trpg-msg-form input,
+  .trpg-ai-typing-bar .btn,
+  .trpg-meta-action-btn,
+  .trpg-meta-chip,
+  .trpg-npc-actions .btn,
+  .trpg-npc-actions .icon-act-btn,
+  .trpg-intent-chips .chip-btn {
+    min-height: 44px;
+  }
+
+  .trpg-scene-stage {
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+
+  .trpg-scene-thumb-btn {
+    width: 68px;
+    height: 44px;
+  }
+
+  .trpg-scene-stage #toggleSynopsisBtn {
+    min-height: 44px;
+    margin-left: auto;
+  }
+}
