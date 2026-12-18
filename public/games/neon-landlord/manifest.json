@@ -1,0 +1,31 @@
+{
+  "slug": "neon-landlord",
+  "title": "霓虹斗地主",
+  "summary": "经典 54 张扑克三人赛博霓虹斗地主：支持单机对战智能 AI，也支持固定 3 人联机开房、Bot 补位、定向私发手牌防偷看、断线快照恢复与王炸/飞机赛博特效。",
+  "description_md": "## 霓虹斗地主 // NEON LANDLORD\n\n在赛博霓虹牌桌中体验标准 54 张扑克三人斗地主。\n\n- **单机与联机双模式**：单人进入自动匹配两位本地 AI Bot 开局；联机模式支持固定 3 人开房与 AI Bot 补位托管；\n- **房主权威与严格防泄牌**：所有洗牌、发牌、牌型合法性与胜负裁决由房主端执行，手牌仅通过定向私密事件与按座位隔离快照下发，旁观者与对手不可见；\n- **完整经典牌型与翻倍**：支持单张、对子、三不带、三带一/二、顺子、连对、飞机（不带/带单/带对）、四带二、炸弹与王炸，炸弹/王炸/春天/反春自动翻倍；\n- **双主题与触屏多选**：完整响应 `NETRUNNER` / `OVERDRIVE` 双主题配色，支持点击单选与鼠标/手指滑动多选出牌。",
+  "genre": "strategy",
+  "tags": ["牌类", "斗地主", "联机", "三人", "策略"],
+  "controls": [
+    { "keys": "点击 / 滑动手牌", "desc": "单选或左右滑动批量多选扑克牌" },
+    { "keys": "出牌 / 不出 / 提示", "desc": "出牌、过牌或自动寻找最小压制组合" },
+    { "keys": "理牌", "desc": "按点数或按牌型分组整理手牌" }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-3",
+  "multiplayer_mode": "both",
+  "min_players": 3,
+  "max_players": 3,
+  "recommended_players": 3,
+  "fixed_players": 1,
+  "allow_bot_fill": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 50000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 12,
+  "ai_credit": "NEON ARCADE"
+}
