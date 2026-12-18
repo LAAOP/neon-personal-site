@@ -1,9 +1,15 @@
 import { api, showToast } from '../api.js';
 
 const MAX_MSG_BYTES = 64 * 1024; // 64 KB
+const MAX_ROOM_EVENT_BYTES = 32 * 1024; // 32 KB
+const MAX_ROOM_PUBLIC_STATE_BYTES = 64 * 1024; // 64 KB
+const MAX_ROOM_SNAPSHOT_BYTES = 128 * 1024; // 128 KB
+const MAX_ROOM_SNAPSHOT_ENVELOPE_BYTES = 256 * 1024; // 允许超 128KB 的快照到达校验函数以回传明确错误
+const MAX_ROOM_FINISH_BYTES = 16 * 1024; // 16 KB
 const MAX_COVER_REPLY_BYTES = 2 * 1024 * 1024; // 封面截图回复放宽至 2MB
 const MAX_MSGS_PER_SEC = 60;
 const SLOT_REGEX = /^[a-zA-Z0-9_-]{1,32}$/;
+const ROOM_EVENT_TYPE_REGEX = /^[a-zA-Z0-9_.:-]{1,40}$/;
 
 function readHostTheme() {
   const cs = getComputedStyle(document.documentElement);
@@ -37,6 +43,69 @@ function guestSaveKey(slug, slot) {
 }
 
 /**
+ * 严格白名单清洗房间状态对象：
+ * 绝不向沙箱 iframe 传递 userId / user_id / hostUserId / token / email / privateStates 等敏感字段。
+ */
+function sanitizeRoomInfo(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw.room && typeof raw.room === 'object' ? raw.room : raw;
+  const roomCode = String(r.roomCode || r.code || '').trim().toUpperCase();
+  if (!roomCode) return null;
+
+  const rawSeats = Array.isArray(r.seats) ? r.seats : [];
+  const seats = rawSeats.map((s) => ({
+    seat: Number(s?.seat ?? s?.seatIndex ?? s?.seat_index ?? 0),
+    nickname: String(s?.nickname || '玩家').slice(0, 24),
+    avatarColor: String(s?.avatarColor || s?.avatar_color || '#00F3FF').slice(0, 24),
+    ready: Boolean(s?.ready),
+    online: Boolean(s?.online),
+    isBot: Boolean(s?.isBot ?? s?.is_bot),
+  }));
+
+  const rawSnap = raw.snapshot !== undefined ? raw.snapshot : r.snapshot;
+  const snapshot =
+    rawSnap && typeof rawSnap === 'object'
+      ? {
+          version: Number(rawSnap.version ?? 0),
+          publicState: rawSnap.publicState !== undefined ? rawSnap.publicState : null,
+          privateState: rawSnap.privateState !== undefined ? rawSnap.privateState : null,
+        }
+      : null;
+
+  return {
+    roomCode,
+    gameSlug: String(r.gameSlug || r.game_slug || r.game?.slug || '').slice(0, 48),
+    status: String(r.status || 'waiting'),
+    roundNo: Number(r.roundNo ?? r.round_no ?? 0),
+    mySeat: Number(r.mySeat ?? -1),
+    hostSeat: Number(r.hostSeat ?? -1),
+    isHost: Boolean(r.isHost),
+    minPlayers: Number(r.minPlayers ?? r.min_players ?? 2),
+    maxPlayers: Number(r.maxPlayers ?? r.max_players ?? 2),
+    allowBotFill: Boolean(r.allowBotFill ?? r.allow_bot_fill),
+    seats,
+    snapshot,
+  };
+}
+
+function sanitizeRoomEvent(ev) {
+  if (!ev || typeof ev !== 'object') return null;
+  const targetSeat =
+    ev.targetSeat === null || ev.targetSeat === undefined || ev.targetSeat === ''
+      ? null
+      : Number(ev.targetSeat);
+  return {
+    seq: Number(ev.seq ?? 0),
+    roundNo: Number(ev.roundNo ?? ev.round_no ?? 0),
+    fromSeat: Number(ev.fromSeat ?? ev.from_seat ?? -1),
+    targetSeat: Number.isInteger(targetSeat) ? targetSeat : null,
+    type: String(ev.type || ''),
+    data: ev.data !== undefined ? ev.data : null,
+    createdAt: ev.createdAt ? String(ev.createdAt) : '',
+  };
+}
+
+/**
  * 宿主侧游戏通信桥：严格校验 event.source === iframe.contentWindow，
  * 绝不向沙箱内发送任何敏感信息（token/userId/email 等）。
  */
@@ -54,6 +123,7 @@ export function createGameBridge(iframe, options = {}) {
     onAchievement = null,
     onLog = null,
     onTraffic = null,
+    roomController = null,
     loadTimeoutMs = 10000,
   } = options;
 
@@ -137,6 +207,147 @@ export function createGameBridge(iframe, options = {}) {
 
   function sendSettings(overrides = {}) {
     postToGame('settings', buildSettings(overrides));
+  }
+
+  function pushRoomState(roomInfo) {
+    const clean = sanitizeRoomInfo(roomInfo);
+    if (clean) postToGame('room:state', clean);
+  }
+
+  function pushRoomStart(roomInfo) {
+    const clean = sanitizeRoomInfo(roomInfo);
+    if (clean) postToGame('room:start', clean);
+  }
+
+  function pushRoomEvent(ev) {
+    const clean = sanitizeRoomEvent(ev);
+    if (clean) postToGame('room:event', clean);
+  }
+
+  function pushRoomRematch(roomInfo) {
+    const clean = sanitizeRoomInfo(roomInfo);
+    if (clean) postToGame('room:rematch', clean);
+  }
+
+  function pushRoomClosed(reason = 'closed') {
+    postToGame('room:closed', { reason: String(reason || 'closed').slice(0, 120) });
+  }
+
+  function getRoomCodeFromController() {
+    const code = roomController?.roomCode || roomController?.getRoomInfo?.()?.roomCode || roomController?.getRoomInfo?.()?.code || '';
+    return String(code || '').trim().toUpperCase();
+  }
+
+  async function handleRoomEvent(msgType, id, payload) {
+    if (!roomController) {
+      return replyToGame(msgType, id, false, null, '当前不在联机房间中');
+    }
+    const evType = String(payload?.type || '').trim();
+    if (!ROOM_EVENT_TYPE_REGEX.test(evType)) {
+      return replyToGame(msgType, id, false, null, '无效的联机事件类型');
+    }
+
+    let targetSeat = null;
+    if (msgType === 'room:sendTo') {
+      const parsed = Number(payload?.targetSeat);
+      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 5) {
+        return replyToGame(msgType, id, false, null, '无效的目标座位号');
+      }
+      targetSeat = parsed;
+    }
+
+    const data = payload?.data !== undefined ? payload.data : null;
+    const payloadBytes = estimateBytes({ type: evType, data, targetSeat });
+    if (payloadBytes > MAX_ROOM_EVENT_BYTES) {
+      return replyToGame(msgType, id, false, null, '联机事件载荷超出 32KB 限制');
+    }
+
+    try {
+      let res;
+      if (msgType === 'room:broadcast' && typeof roomController.broadcast === 'function') {
+        res = await roomController.broadcast(evType, data);
+      } else if (msgType === 'room:sendTo' && typeof roomController.sendTo === 'function') {
+        res = await roomController.sendTo(targetSeat, evType, data);
+      } else if (typeof roomController.sendEvent === 'function') {
+        res = await roomController.sendEvent({ type: evType, data, targetSeat });
+      } else {
+        const code = getRoomCodeFromController();
+        if (!code) throw new Error('房间码缺失');
+        res = await api(`/api/arcade/rooms/${encodeURIComponent(code)}/event`, {
+          method: 'POST',
+          body: JSON.stringify({ type: evType, data, targetSeat }),
+        });
+      }
+      replyToGame(msgType, id, true, { seq: Number(res?.seq ?? res?.event?.seq ?? 0) });
+    } catch (err) {
+      replyToGame(msgType, id, false, null, err?.message || '发送联机事件失败');
+    }
+  }
+
+  async function handleRoomSaveSnapshot(id, payload) {
+    if (!roomController) {
+      return replyToGame('room:saveSnapshot', id, false, null, '当前不在联机房间中');
+    }
+    const publicState = payload?.publicState !== undefined ? payload.publicState : null;
+    const privateStates = payload?.privateStates !== undefined ? payload.privateStates : {};
+
+    if (privateStates !== null && (typeof privateStates !== 'object' || Array.isArray(privateStates))) {
+      return replyToGame('room:saveSnapshot', id, false, null, 'privateStates 必须为按座位号映射的对象');
+    }
+    if (publicState !== null && estimateBytes(publicState) > MAX_ROOM_PUBLIC_STATE_BYTES) {
+      return replyToGame('room:saveSnapshot', id, false, null, 'publicState 超出 64KB 限制');
+    }
+    if (estimateBytes({ publicState, privateStates }) > MAX_ROOM_SNAPSHOT_BYTES) {
+      return replyToGame('room:saveSnapshot', id, false, null, '联机快照超出 128KB 限制');
+    }
+
+    try {
+      let res;
+      if (typeof roomController.saveSnapshot === 'function') {
+        res = await roomController.saveSnapshot({ publicState, privateStates });
+      } else {
+        const code = getRoomCodeFromController();
+        if (!code) throw new Error('房间码缺失');
+        res = await api(`/api/arcade/rooms/${encodeURIComponent(code)}/snapshot`, {
+          method: 'PUT',
+          body: JSON.stringify({ publicState, privateStates }),
+        });
+      }
+      replyToGame('room:saveSnapshot', id, true, { version: Number(res?.version ?? 0) });
+    } catch (err) {
+      replyToGame('room:saveSnapshot', id, false, null, err?.message || '保存联机快照失败');
+    }
+  }
+
+  async function handleRoomFinishMatch(id, payload) {
+    if (!roomController) {
+      return replyToGame('room:finishMatch', id, false, null, '当前不在联机房间中');
+    }
+    const winnerSeats = Array.isArray(payload?.winnerSeats)
+      ? payload.winnerSeats.map((n) => Number.parseInt(n, 10)).filter((n) => Number.isInteger(n) && n >= 0 && n <= 5)
+      : [];
+    const scores = payload?.scores !== undefined ? payload.scores : null;
+    const summary = String(payload?.summary || '').trim().slice(0, 300);
+
+    if (estimateBytes({ winnerSeats, scores, summary }) > MAX_ROOM_FINISH_BYTES) {
+      return replyToGame('room:finishMatch', id, false, null, '结算数据超出 16KB 限制');
+    }
+
+    try {
+      if (typeof roomController.finishMatch === 'function') {
+        await roomController.finishMatch({ winnerSeats, scores, summary });
+      } else {
+        const code = getRoomCodeFromController();
+        if (!code) throw new Error('房间码缺失');
+        await api(`/api/arcade/rooms/${encodeURIComponent(code)}/finish`, {
+          method: 'POST',
+          body: JSON.stringify({ winnerSeats, scores, summary }),
+        });
+      }
+      replyToGame('room:finishMatch', id, true, { ok: true });
+    } catch (err) {
+      replyToGame('room:finishMatch', id, false, null, err?.message || '提交联机结算失败');
+    }
   }
 
   // 10 秒加载超时检测
@@ -241,8 +452,13 @@ export function createGameBridge(iframe, options = {}) {
     if (rateTimestamps.length >= MAX_MSGS_PER_SEC) return;
     rateTimestamps.push(now);
 
-    // 体积校验：普通消息 ≤ 64KB（封面截图回传放宽至 2MB）
-    const limit = msg.type === 'captureCover:reply' ? MAX_COVER_REPLY_BYTES : MAX_MSG_BYTES;
+    // 体积校验：普通消息 ≤ 64KB（联机快照外层放宽至 256KB 以便回传 128KB 超限报错；封面截图回传放宽至 2MB）
+    let limit = MAX_MSG_BYTES;
+    if (msg.type === 'captureCover:reply') {
+      limit = MAX_COVER_REPLY_BYTES;
+    } else if (msg.type === 'room:saveSnapshot') {
+      limit = MAX_ROOM_SNAPSHOT_ENVELOPE_BYTES;
+    }
     if (estimateBytes(msg) > limit) return;
 
     onTraffic?.({
@@ -272,7 +488,21 @@ export function createGameBridge(iframe, options = {}) {
           clearTimeout(loadTimer);
         }
         sendSettings();
+        if (roomController) {
+          const latestRoom = roomController.getRoomInfo?.();
+          if (latestRoom) pushRoomState(latestRoom);
+        }
         onReady?.(payload);
+        break;
+      case 'room:broadcast':
+      case 'room:sendTo':
+        handleRoomEvent(msg.type, msg.id, payload);
+        break;
+      case 'room:saveSnapshot':
+        handleRoomSaveSnapshot(msg.id, payload);
+        break;
+      case 'room:finishMatch':
+        handleRoomFinishMatch(msg.id, payload);
         break;
       case 'submitScore':
         handleSubmitScore(msg.id, payload);
@@ -372,6 +602,11 @@ export function createGameBridge(iframe, options = {}) {
       }
     },
     sendSettings,
+    pushRoomState,
+    pushRoomStart,
+    pushRoomEvent,
+    pushRoomRematch,
+    pushRoomClosed,
     async captureCover() {
       const res = await requestFromGame('captureCover', {}, 4000);
       if (!res?.dataUrl) throw new Error('未能获取到游戏画布封面');

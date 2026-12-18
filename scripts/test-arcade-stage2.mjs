@@ -38,7 +38,7 @@ test('1. neon-game-sdk.js 经典脚本规范、体积与零 ES Module 校验', (
   assert.ok(raw.includes('NeonGame'), 'SDK 必须挂载 window.NeonGame');
   assert.ok(raw.includes('__neon: 1'), 'SDK 必须使用 __neon:1 协议');
   assert.ok(raw.includes('captureCover'), 'SDK 必须实现 captureCover');
-  assert.ok(rawBytes <= 8192 && gzipBytes <= 3072, `SDK 体积应轻量 (raw=${rawBytes}B, gzip=${gzipBytes}B)`);
+  assert.ok(rawBytes <= 11 * 1024 && gzipBytes <= 4096, `SDK v2 体积应 ≤ 11KB (raw=${rawBytes}B, gzip=${gzipBytes}B)`);
 });
 
 test('2. arcade-bridge.js 严格校验 event.source、无 origin 依赖、限流与清理逻辑', () => {
@@ -53,14 +53,16 @@ test('2. arcade-bridge.js 严格校验 event.source、无 origin 依赖、限流
   assert.ok(raw.includes('MutationObserver'), '必须监听主题与低霓虹模式切换并实时推送');
 });
 
-test('3. 两款内置样板游戏 manifest 同步与静态体检（neon-snake 零错误零警告）', () => {
+test('3. 内置样板游戏 manifest 同步与静态体检（neon-snake 与 neon-gomoku 零错误零警告）', () => {
   const res = syncBuiltinGames(getDb(), BUILTIN_GAMES_DIR);
-  assert.equal(res.added, 2, '应自动同步 sdk-test 与 neon-snake 两款内置游戏');
+  assert.ok(res.added >= 3, `应自动同步 sdk-test、neon-snake 与 neon-gomoku 等内置游戏，实际 added=${res.added}`);
 
   const db = getDb();
   const snake = db.prepare("SELECT * FROM games WHERE slug = 'neon-snake'").get();
+  const gomoku = db.prepare("SELECT * FROM games WHERE slug = 'neon-gomoku'").get();
   const sdkTest = db.prepare("SELECT * FROM games WHERE slug = 'sdk-test'").get();
   assert.ok(snake && snake.status === 'published' && snake.source === 'builtin');
+  assert.ok(gomoku && gomoku.status === 'published' && gomoku.source === 'builtin');
   assert.ok(sdkTest && sdkTest.status === 'hidden' && sdkTest.source === 'builtin');
 
   const snakeHtml = fs.readFileSync(path.join(BUILTIN_GAMES_DIR, 'neon-snake', 'index.html'), 'utf8');

@@ -54,6 +54,13 @@
     .canvas-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
     canvas { border: 1px solid var(--ng-accent, #FF00FF); border-radius: 4px; max-width: 100%; }
     img.preview { max-width: 140px; border: 1px solid var(--ng-success, #00FF9D); border-radius: 4px; display: none; }
+    .room-box { display: flex; flex-direction: column; gap: 8px; }
+    .room-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .room-log {
+      max-height: 140px; overflow: auto; white-space: pre-wrap;
+      padding: 6px 8px; border-radius: 4px; background: var(--ng-bg0, #05050A);
+      border: 1px solid rgba(159,184,204,0.2); font-size: 11px; color: var(--ng-fg2, #9fb8cc);
+    }
   </style>
 </head>
 <body>
@@ -145,6 +152,24 @@
           <div class="out" id="outCover">点击截取验证 WebP 输出</div>
         </div>
         <img id="coverPreview" class="preview" alt="封面预览" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>10. 联机房间自检区 (NeonGame.room)</span>
+        <span class="pill" id="stRoom">单机降级</span>
+      </h2>
+      <div class="room-box">
+        <div class="out" id="outRoomInfo">NeonGame.room.info = null（单机或独立模式，点击按钮可测试兜底不报错）</div>
+        <div class="room-actions">
+          <button id="btnRoomBroadcast" type="button">📡 广播测试</button>
+          <button id="btnRoomSendTo1" type="button">🔒 定向私发给 Seat 1</button>
+          <button id="btnRoomSnapshot" type="button">💾 保存分离快照</button>
+          <button id="btnRoomFinish" type="button">🏁 结束联机对局</button>
+        </div>
+        <div class="out" id="outRoomAction">-</div>
+        <div class="room-log" id="outRoomLog">[等待联机事件日志…]</div>
       </div>
     </div>
   </div>
@@ -285,8 +310,95 @@
       window.addEventListener('keydown', function (e) { markKey(e.code || e.key, true); });
       window.addEventListener('keyup', function (e) { markKey(e.code || e.key, false); });
 
+      // 10. 联机房间自检区
+      var roomLogs = [];
+      function appendRoomLog(tag, payload) {
+        var line = '[' + new Date().toTimeString().slice(0, 8) + '] ' + tag + ' ' + JSON.stringify(payload || {});
+        roomLogs.unshift(line);
+        if (roomLogs.length > 30) roomLogs.length = 30;
+        var el = document.getElementById('outRoomLog');
+        if (el) el.textContent = roomLogs.join('\n');
+      }
+      function renderRoomInfo() {
+        var info = NeonGame.room && NeonGame.room.info;
+        var st = document.getElementById('stRoom');
+        var out = document.getElementById('outRoomInfo');
+        if (!info) {
+          if (st) { st.textContent = '单机降级'; st.className = 'pill'; }
+          if (out) { out.textContent = 'NeonGame.room.isMultiplayer = false · info = null'; out.className = 'out'; }
+          return;
+        }
+        if (st) { st.textContent = 'ROOM ' + info.roomCode; st.className = 'pill ok'; }
+        if (out) {
+          out.textContent = JSON.stringify({
+            roomCode: info.roomCode,
+            status: info.status,
+            roundNo: info.roundNo,
+            mySeat: info.mySeat,
+            hostSeat: info.hostSeat,
+            isHost: info.isHost,
+            seats: info.seats,
+            snapshot: info.snapshot
+          });
+          out.className = 'out ok';
+        }
+      }
+
+      if (NeonGame.room) {
+        NeonGame.room.on('state', function (info) { renderRoomInfo(); appendRoomLog('STATE', { code: info && info.roomCode, status: info && info.status, seat: info && info.mySeat }); });
+        NeonGame.room.on('start', function (info) { renderRoomInfo(); appendRoomLog('START', { roundNo: info && info.roundNo }); });
+        NeonGame.room.on('event', function (ev) { appendRoomLog('EVENT', ev); });
+        NeonGame.room.on('rematch', function (info) { renderRoomInfo(); appendRoomLog('REMATCH', { roundNo: info && info.roundNo }); });
+        NeonGame.room.on('closed', function (p) { renderRoomInfo(); appendRoomLog('CLOSED', p); });
+      }
+
+      document.getElementById('btnRoomBroadcast').onclick = async function () {
+        try {
+          var r = await NeonGame.room.broadcast('ping', { msg: 'hello-all', ts: Date.now() });
+          setState('stRoom', 'outRoomAction', true, 'broadcast OK: seq=' + (r && r.seq));
+          appendRoomLog('TX_BROADCAST', r);
+        } catch (err) {
+          setState('stRoom', 'outRoomAction', false, 'broadcast ERR: ' + err.message);
+        }
+      };
+      document.getElementById('btnRoomSendTo1').onclick = async function () {
+        try {
+          var r = await NeonGame.room.sendTo(1, 'secret_card', { card: 'A♠-ONLY-SEAT-1', ts: Date.now() });
+          setState('stRoom', 'outRoomAction', true, 'sendTo(1) OK: seq=' + (r && r.seq));
+          appendRoomLog('TX_SEND_TO_1', r);
+        } catch (err) {
+          setState('stRoom', 'outRoomAction', false, 'sendTo(1) ERR: ' + err.message);
+        }
+      };
+      document.getElementById('btnRoomSnapshot').onclick = async function () {
+        try {
+          var r = await NeonGame.room.saveSnapshot({
+            publicState: { note: 'diag-public', ts: Date.now() },
+            privateStates: { '0': { secret: 'SEAT-0-HAND' }, '1': { secret: 'SEAT-1-HAND' } }
+          });
+          setState('stRoom', 'outRoomAction', true, 'saveSnapshot OK: version=' + (r && r.version));
+          appendRoomLog('TX_SNAPSHOT', r);
+        } catch (err) {
+          setState('stRoom', 'outRoomAction', false, 'saveSnapshot ERR: ' + err.message);
+        }
+      };
+      document.getElementById('btnRoomFinish').onclick = async function () {
+        try {
+          await NeonGame.room.finishMatch({
+            winnerSeats: [0],
+            scores: { '0': 100, '1': 60 },
+            summary: 'SDK 联机自检结算完成'
+          });
+          setState('stRoom', 'outRoomAction', true, 'finishMatch OK');
+          appendRoomLog('TX_FINISH', { ok: true });
+        } catch (err) {
+          setState('stRoom', 'outRoomAction', false, 'finishMatch ERR: ' + err.message);
+        }
+      };
+
+      renderRoomInfo();
       renderSettings(NeonGame.settings);
-      NeonGame.ready({ title: 'SDK 自检台', version: '1.0' });
+      NeonGame.ready({ title: 'SDK 自检台', version: '2.0' });
     })();
   </script>
 </body>

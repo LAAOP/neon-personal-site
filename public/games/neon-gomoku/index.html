@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>霓虹五子棋 // NEON GOMOKU</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: var(--ng-bg0, #05050A);
+      color: var(--ng-fg1, #E2F1F8);
+      font-family: var(--ng-font-mono, monospace);
+    }
+    .app {
+      width: 100%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 8px 10px; gap: 6px;
+    }
+    .hud {
+      width: 100%; max-width: 560px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 10px; border-radius: 6px;
+      background: var(--ng-bg1, #0b101e);
+      border: 1px solid rgba(159, 184, 204, 0.24);
+      font-size: 12px;
+    }
+    .players {
+      display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1;
+    }
+    .p-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 7px; border-radius: 4px;
+      border: 1px solid transparent;
+      color: var(--ng-fg2, #9fb8cc);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46%;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .p-badge.active {
+      border-color: var(--ng-highlight, #FCEE0A);
+      color: var(--ng-fg1, #E2F1F8);
+      font-weight: 700;
+    }
+    .dot {
+      width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+    }
+    .dot.p0 { background: var(--ng-primary, #00F3FF); box-shadow: 0 0 8px var(--ng-primary, #00F3FF); }
+    .dot.p1 { background: var(--ng-accent, #FF00FF); box-shadow: 0 0 8px var(--ng-accent, #FF00FF); }
+    .hud-right {
+      display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+    }
+    .tag {
+      padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 700;
+      border: 1px solid var(--ng-primary, #00F3FF);
+      color: var(--ng-primary, #00F3FF);
+    }
+    .tag.mp {
+      border-color: var(--ng-success, #00FF9D);
+      color: var(--ng-success, #00FF9D);
+    }
+    button.mini-btn {
+      padding: 3px 8px; border-radius: 4px; cursor: pointer;
+      font-family: inherit; font-size: 11px; font-weight: 700;
+      background: transparent;
+      color: var(--ng-primary, #00F3FF);
+      border: 1px solid var(--ng-primary, #00F3FF);
+    }
+    button.mini-btn:hover {
+      background: var(--ng-primary, #00F3FF);
+      color: var(--ng-bg0, #05050A);
+    }
+    .stage {
+      position: relative; width: 100%; flex: 1; min-height: 0;
+      display: flex; align-items: center; justify-content: center;
+      touch-action: manipulation;
+    }
+    canvas {
+      display: block; cursor: pointer;
+      border-radius: 6px;
+      background: var(--ng-bg0, #05050A);
+      box-shadow: 0 0 0 1px rgba(0, 243, 255, 0.45);
+    }
+    .foot {
+      width: 100%; max-width: 560px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 11px; color: var(--ng-fg2, #9fb8cc);
+      padding: 2px 4px;
+    }
+    .status-text {
+      color: var(--ng-fg1, #E2F1F8);
+      font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="hud">
+      <div class="players">
+        <span class="p-badge active" id="badgeP0"><span class="dot p0"></span><span id="nameP0">玩家</span></span>
+        <span class="p-badge" id="badgeP1"><span class="dot p1"></span><span id="nameP1">NEON AI</span></span>
+      </div>
+      <div class="hud-right">
+        <span class="tag" id="modeTag">SOLO AI</span>
+        <button class="mini-btn" id="btnSoloRestart" type="button">重开</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="board" width="540" height="540"></canvas>
+    </div>
+
+    <div class="foot">
+      <span class="status-text" id="statusText">轮到青棋先行落子</span>
+      <span id="metaText">第 0 手 · 15×15</span>
+    </div>
+  </div>
+
+  <script src="/games/_sdk/neon-game-sdk.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var SIZE = 15;
+      var LOGIC_SIZE = 540;
+      var PAD = 28;
+      var STEP = (LOGIC_SIZE - PAD * 2) / (SIZE - 1);
+      var DIRS = [[1, 0], [0, 1], [1, 1], [1, -1]];
+
+      var canvas = document.getElementById('board');
+      var stage = document.getElementById('stage');
+      var ctx = canvas.getContext('2d');
+      var badgeP0 = document.getElementById('badgeP0');
+      var badgeP1 = document.getElementById('badgeP1');
+      var nameP0 = document.getElementById('nameP0');
+      var nameP1 = document.getElementById('nameP1');
+      var modeTag = document.getElementById('modeTag');
+      var btnSoloRestart = document.getElementById('btnSoloRestart');
+      var statusText = document.getElementById('statusText');
+      var metaText = document.getElementById('metaText');
+
+      // 棋盘核心状态（0=空，1=Seat0 青棋，2=Seat1 洋红棋）
+      var board = createEmptyBoard();
+      var turnSeat = 0;      // 0 或 1
+      var firstSeat = 0;     // 本局先手座位
+      var moveCount = 0;
+      var lastMove = null;   // { x, y, seat }
+      var winLine = null;    // [{ x, y }, ...]
+      var winnerSeat = -1;   // -1 未结束, 0/1 胜者, 2 平局
+      var finished = false;
+      var stateSeq = 0;
+      var currentRoundNo = 0;
+      var hoverCell = null;
+      var ripples = [];
+      var startTs = Date.now();
+      var aiTimer = null;
+      var paused = false;
+      var rafId = 0;
+      var mpInitializedRound = -1;
+
+      function createEmptyBoard() {
+        var b = [];
+        for (var y = 0; y < SIZE; y++) {
+          var row = [];
+          for (var x = 0; x < SIZE; x++) row.push(0);
+          b.push(row);
+        }
+        return b;
+      }
+
+      // WebAudio 零依赖合成音效
+      var audioCtx = null;
+      function ensureAudio() {
+        if (NeonGame.settings.muted) return null;
+        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+      }
+      function playTone(freq, dur, type, endFreq) {
+        if (NeonGame.settings.muted) return;
+        var ac = ensureAudio();
+        if (!ac) return;
+        var vol = Math.min(1, Math.max(0.05, Number(NeonGame.settings.volume || 0.7))) * 0.14;
+        var now = ac.currentTime;
+        var osc = ac.createOscillator();
+        var gain = ac.createGain();
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, now + dur);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+      function sfxPlace(seat) { playTone(seat === 0 ? 540 : 410, 0.08, 'triangle', seat === 0 ? 740 : 300); }
+      function sfxWin() {
+        playTone(523, 0.12, 'triangle', 659);
+        setTimeout(function () { playTone(659, 0.14, 'triangle', 784); }, 90);
+        setTimeout(function () { playTone(784, 0.24, 'triangle', 1046); }, 180);
+      }
+
+      function clearAiTimer() {
+        if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+      }
+
+      function inBounds(x, y) {
+        return x >= 0 && x < SIZE && y >= 0 && y < SIZE;
+      }
+
+      function checkWin(b, x, y, stone) {
+        for (var d = 0; d < DIRS.length; d++) {
+          var dx = DIRS[d][0], dy = DIRS[d][1];
+          var cells = [{ x: x, y: y }];
+          var nx = x + dx, ny = y + dy;
+          while (inBounds(nx, ny) && b[ny][nx] === stone) {
+            cells.push({ x: nx, y: ny });
+            nx += dx; ny += dy;
+          }
+          nx = x - dx; ny = y - dy;
+          while (inBounds(nx, ny) && b[ny][nx] === stone) {
+            cells.unshift({ x: nx, y: ny });
+            nx -= dx; ny -= dy;
+          }
+          if (cells.length >= 5) return cells;
+        }
+        return null;
+      }
+
+      // 启发式攻防评分五子棋 AI
+      function evalPointForStone(b, x, y, stone) {
+        var total = 0;
+        for (var d = 0; d < DIRS.length; d++) {
+          var dx = DIRS[d][0], dy = DIRS[d][1];
+          var count = 1, openEnds = 0;
+          var nx = x + dx, ny = y + dy;
+          while (inBounds(nx, ny) && b[ny][nx] === stone) { count++; nx += dx; ny += dy; }
+          if (inBounds(nx, ny) && b[ny][nx] === 0) openEnds++;
+          nx = x - dx; ny = y - dy;
+          while (inBounds(nx, ny) && b[ny][nx] === stone) { count++; nx -= dx; ny -= dy; }
+          if (inBounds(nx, ny) && b[ny][nx] === 0) openEnds++;
+
+          if (count >= 5) total += 100000;
+          else if (count === 4 && openEnds === 2) total += 18000;
+          else if (count === 4 && openEnds === 1) total += 3800;
+          else if (count === 3 && openEnds === 2) total += 3400;
+          else if (count === 3 && openEnds === 1) total += 450;
+          else if (count === 2 && openEnds === 2) total += 280;
+          else if (count === 2 && openEnds === 1) total += 45;
+          else if (count === 1 && openEnds === 2) total += 10;
+        }
+        return total;
+      }
+
+      function chooseAiMove(b, aiSeat) {
+        if (moveCount === 0) return { x: 7, y: 7 };
+        var myStone = aiSeat + 1;
+        var oppStone = (1 - aiSeat) + 1;
+        var candidates = [];
+        var mark = {};
+
+        for (var y = 0; y < SIZE; y++) {
+          for (var x = 0; x < SIZE; x++) {
+            if (b[y][x] === 0) continue;
+            for (var oy = -2; oy <= 2; oy++) {
+              for (var ox = -2; ox <= 2; ox++) {
+                var cx = x + ox, cy = y + oy;
+                if (!inBounds(cx, cy) || b[cy][cx] !== 0) continue;
+                var key = cy * SIZE + cx;
+                if (!mark[key]) {
+                  mark[key] = true;
+                  candidates.push({ x: cx, y: cy });
+                }
+              }
+            }
+          }
+        }
+        if (!candidates.length) return { x: 7, y: 7 };
+
+        var best = candidates[0], bestScore = -1;
+        for (var i = 0; i < candidates.length; i++) {
+          var c = candidates[i];
+          var atk = evalPointForStone(b, c.x, c.y, myStone);
+          var def = evalPointForStone(b, c.x, c.y, oppStone);
+          var centerBonus = 14 - (Math.abs(c.x - 7) + Math.abs(c.y - 7));
+          var score = atk * 1.08 + def + centerBonus + Math.random() * 2;
+          if (score > bestScore) {
+            bestScore = score;
+            best = c;
+          }
+        }
+        return best;
+      }
+
+      function addRipple(x, y, seat) {
+        if (NeonGame.settings.reducedMotion || NeonGame.settings.lowFx) return;
+        ripples.push({ x: x, y: y, seat: seat, r: 4, alpha: 0.9 });
+      }
+
+      function exportBoardState() {
+        return {
+          seq: stateSeq,
+          roundNo: currentRoundNo,
+          board: board,
+          turnSeat: turnSeat,
+          firstSeat: firstSeat,
+          moveCount: moveCount,
+          lastMove: lastMove,
+          winLine: winLine,
+          winnerSeat: winnerSeat,
+          finished: finished
+        };
+      }
+
+      function applyBoardState(st, playSound) {
+        if (!st || !Array.isArray(st.board) || st.board.length !== SIZE) return;
+        var prevMoves = moveCount;
+        stateSeq = Number(st.seq || 0);
+        currentRoundNo = Number(st.roundNo || currentRoundNo || 1);
+        board = st.board.map(function (row) { return row.slice(0, SIZE); });
+        turnSeat = Number(st.turnSeat) === 1 ? 1 : 0;
+        firstSeat = Number(st.firstSeat) === 1 ? 1 : 0;
+        moveCount = Number(st.moveCount || 0);
+        lastMove = st.lastMove || null;
+        winLine = Array.isArray(st.winLine) ? st.winLine : null;
+        winnerSeat = typeof st.winnerSeat === 'number' ? st.winnerSeat : -1;
+        finished = Boolean(st.finished);
+        if (playSound && moveCount > prevMoves && lastMove) {
+          addRipple(lastMove.x, lastMove.y, lastMove.seat);
+          if (finished && (winnerSeat === 0 || winnerSeat === 1)) sfxWin();
+          else sfxPlace(lastMove.seat);
+        }
+        updateHud();
+        scheduleBotIfHostTurn();
+      }
+
+      function getSeatNickname(seat) {
+        if (NeonGame.room.isMultiplayer && NeonGame.room.info && Array.isArray(NeonGame.room.info.seats)) {
+          for (var i = 0; i < NeonGame.room.info.seats.length; i++) {
+            var s = NeonGame.room.info.seats[i];
+            if (s.seat === seat) return s.nickname + (s.isBot ? ' [BOT]' : '');
+          }
+          return '空位 #' + (seat + 1);
+        }
+        return seat === 0 ? (NeonGame.settings.player.nickname || '玩家') : 'NEON AI';
+      }
+
+      function isSeatBot(seat) {
+        var info = NeonGame.room.info;
+        if (!info || !Array.isArray(info.seats)) return false;
+        for (var i = 0; i < info.seats.length; i++) {
+          if (info.seats[i].seat === seat) return Boolean(info.seats[i].isBot);
+        }
+        return false;
+      }
+
+      function updateHud() {
+        var isMp = NeonGame.room.isMultiplayer;
+        var info = NeonGame.room.info;
+        nameP0.textContent = getSeatNickname(0);
+        nameP1.textContent = getSeatNickname(1);
+        badgeP0.classList.toggle('active', !finished && turnSeat === 0);
+        badgeP1.classList.toggle('active', !finished && turnSeat === 1);
+
+        if (isMp && info) {
+          modeTag.textContent = 'ROOM ' + info.roomCode;
+          modeTag.className = 'tag mp';
+          btnSoloRestart.style.display = 'none';
+        } else {
+          modeTag.textContent = 'SOLO AI';
+          modeTag.className = 'tag';
+          btnSoloRestart.style.display = '';
+        }
+
+        if (isMp && info && info.status === 'waiting') {
+          statusText.textContent = '等待房主开始对局…';
+        } else if (finished) {
+          if (winnerSeat === 2) statusText.textContent = '棋逢对手 · 平局收官！';
+          else statusText.textContent = '五连胜利：' + getSeatNickname(winnerSeat);
+        } else if (isMp && info) {
+          if (info.mySeat < 0) {
+            statusText.textContent = '观战中 · 轮到 ' + getSeatNickname(turnSeat);
+          } else if (info.mySeat === turnSeat) {
+            statusText.textContent = '轮到你落子（' + (turnSeat === 0 ? '青棋' : '洋红棋') + '）';
+          } else {
+            statusText.textContent = '等待对手 ' + getSeatNickname(turnSeat) + ' 落子…';
+          }
+        } else {
+          statusText.textContent = turnSeat === 0 ? '轮到你落子（青棋）' : 'NEON AI 思考中…';
+        }
+
+        metaText.textContent = '第 ' + moveCount + ' 手' + (isMp && info ? ' · 第 ' + (info.roundNo || 1) + ' 局' : ' · 15×15');
+      }
+
+      function resetSoloGame() {
+        clearAiTimer();
+        board = createEmptyBoard();
+        turnSeat = 0;
+        firstSeat = 0;
+        moveCount = 0;
+        lastMove = null;
+        winLine = null;
+        winnerSeat = -1;
+        finished = false;
+        ripples = [];
+        startTs = Date.now();
+        updateHud();
+      }
+
+      function hostStartRound(roundNo) {
+        clearAiTimer();
+        currentRoundNo = Math.max(1, Number(roundNo || 1));
+        mpInitializedRound = currentRoundNo;
+        firstSeat = (currentRoundNo - 1) % 2;
+        board = createEmptyBoard();
+        turnSeat = firstSeat;
+        moveCount = 0;
+        lastMove = null;
+        winLine = null;
+        winnerSeat = -1;
+        finished = false;
+        ripples = [];
+        stateSeq += 1;
+        startTs = Date.now();
+        updateHud();
+        var st = exportBoardState();
+        NeonGame.room.broadcast('state', st).catch(function () {});
+        NeonGame.room.saveSnapshot({ publicState: st, privateStates: {} }).catch(function () {});
+        scheduleBotIfHostTurn();
+      }
+
+      function scheduleBotIfHostTurn() {
+        clearAiTimer();
+        if (!NeonGame.room.isMultiplayer || finished) return;
+        var info = NeonGame.room.info;
+        if (!info || !info.isHost || info.status !== 'playing') return;
+        if (!isSeatBot(turnSeat)) return;
+        var botSeat = turnSeat;
+        aiTimer = setTimeout(function () {
+          aiTimer = null;
+          if (finished || turnSeat !== botSeat) return;
+          var mv = chooseAiMove(board, botSeat);
+          hostCommitMove(botSeat, mv.x, mv.y);
+        }, 420);
+      }
+
+      function hostCommitMove(seat, x, y) {
+        var info = NeonGame.room.info;
+        if (!info || !info.isHost || info.status !== 'playing') return;
+        if (finished || seat !== turnSeat) return;
+        if (!inBounds(x, y) || board[y][x] !== 0) return;
+
+        var stone = seat + 1;
+        board[y][x] = stone;
+        moveCount += 1;
+        lastMove = { x: x, y: y, seat: seat };
+        addRipple(x, y, seat);
+
+        var line = checkWin(board, x, y, stone);
+        if (line) {
+          finished = true;
+          winnerSeat = seat;
+          winLine = line;
+          sfxWin();
+          NeonGame.haptic(60);
+        } else if (moveCount >= SIZE * SIZE) {
+          finished = true;
+          winnerSeat = 2;
+          sfxPlace(seat);
+        } else {
+          turnSeat = 1 - seat;
+          sfxPlace(seat);
+          NeonGame.haptic(18);
+        }
+
+        stateSeq += 1;
+        updateHud();
+        var st = exportBoardState();
+        NeonGame.room.broadcast('state', st).catch(function () {});
+        NeonGame.room.saveSnapshot({ publicState: st, privateStates: {} }).catch(function () {});
+
+        if (finished) {
+          var winners = winnerSeat === 2 ? [] : [winnerSeat];
+          var scores = {};
+          scores['0'] = winnerSeat === 0 ? 100 : (winnerSeat === 2 ? 50 : 0);
+          scores['1'] = winnerSeat === 1 ? 100 : (winnerSeat === 2 ? 50 : 0);
+          var summary = winnerSeat === 2
+            ? '双方平局（共 ' + moveCount + ' 手）'
+            : getSeatNickname(winnerSeat) + ' 五子连珠获胜（共 ' + moveCount + ' 手）';
+          NeonGame.room.finishMatch({ winnerSeats: winners, scores: scores, summary: summary }).catch(function () {});
+        } else {
+          scheduleBotIfHostTurn();
+        }
+      }
+
+      function soloCommitMove(seat, x, y) {
+        if (finished || seat !== turnSeat || !inBounds(x, y) || board[y][x] !== 0) return;
+        var stone = seat + 1;
+        board[y][x] = stone;
+        moveCount += 1;
+        lastMove = { x: x, y: y, seat: seat };
+        addRipple(x, y, seat);
+
+        var line = checkWin(board, x, y, stone);
+        if (line) {
+          finished = true;
+          winnerSeat = seat;
+          winLine = line;
+          sfxWin();
+          NeonGame.haptic(60);
+          updateHud();
+          var dur = Math.max(3200, Date.now() - startTs);
+          var sc = seat === 0 ? Math.min(5000, 1000 + Math.max(0, 225 - moveCount) * 8) : Math.min(400, moveCount * 10);
+          setTimeout(function () {
+            NeonGame.gameOver({
+              score: sc,
+              mode: 'default',
+              durationMs: dur,
+              summary: seat === 0 ? '你以 ' + moveCount + ' 手击败 NEON AI！' : 'NEON AI 在第 ' + moveCount + ' 手获胜'
+            });
+          }, 550);
+          return;
+        }
+        if (moveCount >= SIZE * SIZE) {
+          finished = true;
+          winnerSeat = 2;
+          updateHud();
+          setTimeout(function () {
+            NeonGame.gameOver({ score: 500, mode: 'default', durationMs: Math.max(3200, Date.now() - startTs), summary: '棋盘已满 · 平局' });
+          }, 550);
+          return;
+        }
+
+        sfxPlace(seat);
+        NeonGame.haptic(18);
+        turnSeat = 1 - seat;
+        updateHud();
+
+        if (turnSeat === 1) {
+          clearAiTimer();
+          aiTimer = setTimeout(function () {
+            aiTimer = null;
+            if (finished || NeonGame.room.isMultiplayer) return;
+            var mv = chooseAiMove(board, 1);
+            soloCommitMove(1, mv.x, mv.y);
+          }, 360);
+        }
+      }
+
+      function handleBoardClick(x, y) {
+        if (paused || finished || !inBounds(x, y) || board[y][x] !== 0) return;
+        if (NeonGame.room.isMultiplayer) {
+          var info = NeonGame.room.info;
+          if (!info || info.status !== 'playing') return;
+          if (info.mySeat < 0 || info.mySeat !== turnSeat) return;
+          if (info.isHost) {
+            hostCommitMove(info.mySeat, x, y);
+          } else {
+            NeonGame.room.sendToHost('move', { x: x, y: y }).catch(function () {});
+          }
+        } else {
+          if (turnSeat !== 0) return;
+          soloCommitMove(0, x, y);
+        }
+      }
+
+      function eventToCell(ev) {
+        var rect = canvas.getBoundingClientRect();
+        var lx = ((ev.clientX - rect.left) / rect.width) * LOGIC_SIZE;
+        var ly = ((ev.clientY - rect.top) / rect.height) * LOGIC_SIZE;
+        var gx = Math.round((lx - PAD) / STEP);
+        var gy = Math.round((ly - PAD) / STEP);
+        if (!inBounds(gx, gy)) return null;
+        var px = PAD + gx * STEP, py = PAD + gy * STEP;
+        if (Math.hypot(lx - px, ly - py) > STEP * 0.46) return null;
+        return { x: gx, y: gy };
+      }
+
+      canvas.addEventListener('mousemove', function (e) { hoverCell = eventToCell(e); });
+      canvas.addEventListener('mouseleave', function () { hoverCell = null; });
+      canvas.addEventListener('pointerdown', function (e) {
+        var cell = eventToCell(e);
+        if (cell) handleBoardClick(cell.x, cell.y);
+      });
+
+      btnSoloRestart.onclick = function () {
+        if (!NeonGame.room.isMultiplayer) resetSoloGame();
+      };
+      window.addEventListener('keydown', function (e) {
+        if ((e.key === 'r' || e.key === 'R') && !NeonGame.room.isMultiplayer) resetSoloGame();
+      });
+
+      function resizeCanvas() {
+        var rect = stage.getBoundingClientRect();
+        var side = Math.max(220, Math.floor(Math.min(rect.width, rect.height, 560)));
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.style.width = side + 'px';
+        canvas.style.height = side + 'px';
+        canvas.width = Math.round(LOGIC_SIZE * dpr);
+        canvas.height = Math.round(LOGIC_SIZE * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function draw() {
+        var t = NeonGame.settings.theme;
+        var lowFx = NeonGame.settings.lowFx || NeonGame.settings.reducedMotion;
+        var cBg0 = t.bg0 || '#05050A';
+        var cBg1 = t.bg1 || '#0b101e';
+        var cP0 = t.primary || '#00F3FF';
+        var cP1 = t.accent || '#FF00FF';
+        var cHi = t.highlight || '#FCEE0A';
+
+        ctx.fillStyle = cBg0;
+        ctx.fillRect(0, 0, LOGIC_SIZE, LOGIC_SIZE);
+
+        // 棋盘内框背景
+        ctx.fillStyle = cBg1;
+        ctx.fillRect(PAD - 14, PAD - 14, LOGIC_SIZE - (PAD - 14) * 2, LOGIC_SIZE - (PAD - 14) * 2);
+
+        // 网格线
+        ctx.strokeStyle = 'rgba(159, 184, 204, 0.28)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (var i = 0; i < SIZE; i++) {
+          var pos = PAD + i * STEP;
+          ctx.moveTo(PAD, pos); ctx.lineTo(LOGIC_SIZE - PAD, pos);
+          ctx.moveTo(pos, PAD); ctx.lineTo(pos, LOGIC_SIZE - PAD);
+        }
+        ctx.stroke();
+
+        // 星位与天元
+        var stars = [3, 7, 11];
+        ctx.fillStyle = cP0;
+        for (var sy = 0; sy < stars.length; sy++) {
+          for (var sx = 0; sx < stars.length; sx++) {
+            ctx.beginPath();
+            ctx.arc(PAD + stars[sx] * STEP, PAD + stars[sy] * STEP, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 悬停预览光标
+        var canLocalClick = !finished && (
+          (!NeonGame.room.isMultiplayer && turnSeat === 0) ||
+          (NeonGame.room.isMultiplayer && NeonGame.room.info && NeonGame.room.info.status === 'playing' && NeonGame.room.info.mySeat === turnSeat)
+        );
+        if (hoverCell && canLocalClick && board[hoverCell.y][hoverCell.x] === 0) {
+          var hx = PAD + hoverCell.x * STEP, hy = PAD + hoverCell.y * STEP;
+          ctx.save();
+          ctx.strokeStyle = turnSeat === 0 ? cP0 : cP1;
+          ctx.globalAlpha = 0.65;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(hx, hy, STEP * 0.36, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 落子波纹
+        for (var ri = ripples.length - 1; ri >= 0; ri--) {
+          var rp = ripples[ri];
+          rp.r += 1.4;
+          rp.alpha -= 0.04;
+          if (rp.alpha <= 0) { ripples.splice(ri, 1); continue; }
+          ctx.save();
+          ctx.strokeStyle = rp.seat === 0 ? cP0 : cP1;
+          ctx.globalAlpha = rp.alpha;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(PAD + rp.x * STEP, PAD + rp.y * STEP, rp.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 棋子绘制
+        var radius = STEP * 0.41;
+        for (var y = 0; y < SIZE; y++) {
+          for (var x = 0; x < SIZE; x++) {
+            var v = board[y][x];
+            if (!v) continue;
+            var cx = PAD + x * STEP, cy = PAD + y * STEP;
+            var col = v === 1 ? cP0 : cP1;
+            ctx.save();
+            if (!lowFx) {
+              ctx.shadowColor = col;
+              ctx.shadowBlur = 12;
+            }
+            var grad = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.3, 2, cx, cy, radius);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.28, col);
+            grad.addColorStop(1, cBg0);
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        // 最后落子标记
+        if (lastMove) {
+          var lx = PAD + lastMove.x * STEP, ly = PAD + lastMove.y * STEP;
+          ctx.save();
+          ctx.strokeStyle = cHi;
+          ctx.lineWidth = 2;
+          ctx.strokeRect(lx - 5, ly - 5, 10, 10);
+          ctx.restore();
+        }
+
+        // 五连高亮线
+        if (winLine && winLine.length >= 5) {
+          var a = winLine[0], b = winLine[winLine.length - 1];
+          ctx.save();
+          ctx.strokeStyle = cHi;
+          ctx.lineWidth = 4;
+          if (!lowFx) { ctx.shadowColor = cHi; ctx.shadowBlur = 14; }
+          ctx.beginPath();
+          ctx.moveTo(PAD + a.x * STEP, PAD + a.y * STEP);
+          ctx.lineTo(PAD + b.x * STEP, PAD + b.y * STEP);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      function loop() {
+        if (!paused) draw();
+        rafId = requestAnimationFrame(loop);
+      }
+
+      // SDK v1 生命周期绑定
+      NeonGame.on('settings', function () { updateHud(); draw(); });
+      NeonGame.on('pause', function () { paused = true; });
+      NeonGame.on('resume', function () { paused = false; });
+      NeonGame.on('restart', function () {
+        if (!NeonGame.room.isMultiplayer) resetSoloGame();
+      });
+
+      // SDK v2 联机事件绑定
+      NeonGame.room.on('state', function (info) {
+        if (!info) { updateHud(); return; }
+        var snap = info.snapshot && info.snapshot.publicState;
+        if (snap && snap.board && (!info.roundNo || Number(snap.roundNo) === Number(info.roundNo))) {
+          if (Number(snap.seq || 0) >= stateSeq || Number(snap.roundNo) !== currentRoundNo) {
+            applyBoardState(snap, false);
+          }
+        } else if (info.status === 'playing' && info.isHost && mpInitializedRound !== info.roundNo) {
+          hostStartRound(info.roundNo || 1);
+        }
+        updateHud();
+        scheduleBotIfHostTurn();
+      });
+
+      NeonGame.room.on('start', function (info) {
+        stateSeq = 0;
+        if (info && info.isHost) {
+          hostStartRound(info.roundNo || 1);
+        } else {
+          board = createEmptyBoard();
+          moveCount = 0; lastMove = null; winLine = null; winnerSeat = -1; finished = false;
+          currentRoundNo = (info && info.roundNo) || 1;
+          firstSeat = (currentRoundNo - 1) % 2;
+          turnSeat = firstSeat;
+          updateHud();
+        }
+      });
+
+      NeonGame.room.on('rematch', function (info) {
+        stateSeq = 0;
+        if (info && info.isHost) {
+          hostStartRound(info.roundNo || (currentRoundNo + 1));
+        } else {
+          board = createEmptyBoard();
+          moveCount = 0; lastMove = null; winLine = null; winnerSeat = -1; finished = false;
+          currentRoundNo = (info && info.roundNo) || (currentRoundNo + 1);
+          firstSeat = (currentRoundNo - 1) % 2;
+          turnSeat = firstSeat;
+          updateHud();
+        }
+      });
+
+      NeonGame.room.on('event', function (ev) {
+        if (!ev) return;
+        if (ev.type === 'move' && NeonGame.room.info && NeonGame.room.info.isHost) {
+          var d = ev.data || {};
+          hostCommitMove(Number(ev.fromSeat), Number(d.x), Number(d.y));
+        } else if (ev.type === 'state' && ev.data && ev.data.board) {
+          if (Number(ev.data.seq || 0) > stateSeq || Number(ev.data.roundNo || 0) !== currentRoundNo) {
+            applyBoardState(ev.data, true);
+          }
+        }
+      });
+
+      NeonGame.room.on('closed', function () {
+        clearAiTimer();
+        statusText.textContent = '联机房间已关闭，已切换为只读结束态';
+        finished = true;
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+      updateHud();
+      loop();
+      NeonGame.ready({ title: '霓虹五子棋', version: '1.0' });
+    })();
+  </script>
+</body>
+</html>

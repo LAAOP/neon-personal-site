@@ -23,9 +23,11 @@ import {
   escapeHtmlServer,
   lintGameHtml,
   normalizeControls,
+  normalizeMultiplayerMeta,
   normalizeTags,
   sanitizeEntryFile,
 } from '../utils/arcade.js';
+import arcadeRoomsRouter, { scheduleArcadeRoomCleanup } from './arcade-rooms.js';
 
 const UPLOADS_DIR = path.join(ROOT_DIR, 'data', 'uploads');
 const MAX_HTML_BYTES = 3 * 1024 * 1024; // 3 MB
@@ -56,6 +58,7 @@ function hydrateGame(row) {
   const currentVer = Number(row.current_version || 0);
   const playUrl =
     currentVer > 0 && row.status === 'published' ? `/play/${row.slug}/v${currentVer}/` : '';
+  const mp = normalizeMultiplayerMeta(row);
 
   return {
     id: row.id,
@@ -69,6 +72,12 @@ function hydrateGame(row) {
     aspect: row.aspect || '16:9',
     supports_touch: Number(row.supports_touch) !== 0,
     players: row.players || '1',
+    multiplayer_mode: mp.multiplayer_mode,
+    min_players: mp.min_players,
+    max_players: mp.max_players,
+    recommended_players: mp.recommended_players,
+    fixed_players: mp.fixed_players === 1,
+    allow_bot_fill: mp.allow_bot_fill === 1,
     score_label: row.score_label || '分数',
     score_order: row.score_order === 'asc' ? 'asc' : 'desc',
     score_max: Number(row.score_max || 0),
@@ -291,6 +300,8 @@ arcadePlayRouter.get('/:slug/:version/*', (req, res) => {
    2. 游戏厅 REST API：/api/arcade
    ========================================================================== */
 const router = Router();
+router.use('/rooms', arcadeRoomsRouter);
+scheduleArcadeRoomCleanup();
 
 // 游戏列表（访客仅见 published，站长见全部未软删；附个人最佳与全站最高分）
 router.get('/games', (req, res) => {
@@ -364,6 +375,12 @@ router.get('/games', (req, res) => {
       aspect: g.aspect,
       supports_touch: g.supports_touch,
       players: g.players,
+      multiplayer_mode: g.multiplayer_mode,
+      min_players: g.min_players,
+      max_players: g.max_players,
+      recommended_players: g.recommended_players,
+      fixed_players: g.fixed_players,
+      allow_bot_fill: g.allow_bot_fill,
       score_label: g.score_label,
       score_order: g.score_order,
       score_max: g.score_max,
@@ -853,6 +870,7 @@ router.post('/games', requireAdmin, (req, res) => {
   const supports_touch =
     req.body?.supports_touch === false || Number(req.body?.supports_touch) === 0 ? 0 : 1;
   const players = String(req.body?.players || '1').trim().slice(0, 16) || '1';
+  const mp = normalizeMultiplayerMeta(req.body || {});
   const score_label = String(req.body?.score_label || '分数').trim().slice(0, 24) || '分数';
   const orderRaw = String(req.body?.score_order || 'desc').trim().toLowerCase();
   const score_order = VALID_SCORE_ORDERS.has(orderRaw) ? orderRaw : 'desc';
@@ -869,9 +887,11 @@ router.post('/games', requireAdmin, (req, res) => {
     .prepare(
       `INSERT INTO games (
          slug, title, summary, description_md, genre, tags, controls_json, aspect,
-         supports_touch, players, score_label, score_order, score_max, cover_url,
+         supports_touch, players, multiplayer_mode, min_players, max_players,
+         recommended_players, fixed_players, allow_bot_fill,
+         score_label, score_order, score_max, cover_url,
          source, current_version, status, featured, sort_order, ai_credit
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'uploaded', 0, 'draft', ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'uploaded', 0, 'draft', ?, ?, ?)`
     )
     .run(
       slug,
@@ -884,6 +904,12 @@ router.post('/games', requireAdmin, (req, res) => {
       aspect,
       supports_touch,
       players,
+      mp.multiplayer_mode,
+      mp.min_players,
+      mp.max_players,
+      mp.recommended_players,
+      mp.fixed_players,
+      mp.allow_bot_fill,
       score_label,
       score_order,
       score_max,
@@ -928,6 +954,7 @@ router.put('/games/:slug', requireAdmin, (req, res) => {
         : 1
       : existing.supports_touch;
   const players = String(req.body?.players ?? existing.players).trim().slice(0, 16) || '1';
+  const mp = normalizeMultiplayerMeta(req.body || {}, existing);
   const score_label = String(req.body?.score_label ?? existing.score_label).trim().slice(0, 24) || '分数';
   const orderRaw = String(req.body?.score_order ?? existing.score_order).trim().toLowerCase();
   const score_order = VALID_SCORE_ORDERS.has(orderRaw) ? orderRaw : existing.score_order;
@@ -955,7 +982,10 @@ router.put('/games/:slug', requireAdmin, (req, res) => {
   db.prepare(
     `UPDATE games
      SET title = ?, summary = ?, description_md = ?, genre = ?, tags = ?, controls_json = ?,
-         aspect = ?, supports_touch = ?, players = ?, score_label = ?, score_order = ?,
+         aspect = ?, supports_touch = ?, players = ?,
+         multiplayer_mode = ?, min_players = ?, max_players = ?,
+         recommended_players = ?, fixed_players = ?, allow_bot_fill = ?,
+         score_label = ?, score_order = ?,
          score_max = ?, cover_url = ?, status = ?, featured = ?, sort_order = ?, ai_credit = ?,
          updated_at = datetime('now', '+8 hours')
      WHERE id = ?`
@@ -969,6 +999,12 @@ router.put('/games/:slug', requireAdmin, (req, res) => {
     aspect,
     supports_touch,
     players,
+    mp.multiplayer_mode,
+    mp.min_players,
+    mp.max_players,
+    mp.recommended_players,
+    mp.fixed_players,
+    mp.allow_bot_fill,
     score_label,
     score_order,
     score_max,
@@ -1026,7 +1062,7 @@ router.post('/games/:slug/versions', requireAdmin, (req, res) => {
 
   const sha256 = crypto.createHash('sha256').update(htmlBuf).digest('hex');
   const previewToken = crypto.randomBytes(24).toString('hex');
-  const lint = lintGameHtml(html);
+  const lint = lintGameHtml(html, existing);
 
   db.prepare(
     `INSERT INTO game_versions (

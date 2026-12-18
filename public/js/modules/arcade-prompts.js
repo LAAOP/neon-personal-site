@@ -11,6 +11,7 @@ export const LINT_FIX_SUGGESTIONS = {
   BLOCKED_DIALOG: '移除 alert() / confirm() / prompt()（沙箱内禁用），请改用游戏内 Canvas 或 DOM 浮层提示。',
   MISSING_SDK_SCRIPT: '在 <head> 或游戏脚本之前引入经典脚本：<script src="/games/_sdk/neon-game-sdk.js"></script>。',
   MISSING_SDK_READY: '在初始化完成后立即调用 NeonGame.ready({ title, version })，通知宿主隐藏加载遮罩。',
+  MISSING_MP_SDK: '该游戏启用了在线联机模式，请接入 NeonGame.room（on/broadcast/sendTo/sendToHost/saveSnapshot/finishMatch）并支持单机降级。',
 };
 
 export const NEON_GAME_SPEC_SUMMARY = `## 一、交付格式（必须严格遵守）
@@ -54,6 +55,48 @@ NeonGame.haptic(30);  // 可选，手机震动
 - 深空黑背景配极淡网格/扫描线，霓虹描边与适度发光，全部取自 theme。
 - 打击感：适度 hit-stop、数字跳动、粒子迸发与受控镜头震动；标题画面带故障感与 \`PRESS SPACE / TAP TO START\` 提示。`;
 
+export const NEON_MULTIPLAYER_SPEC_SUMMARY = `## 联机开发规范（\`NeonGame.room\` · SDK v2）
+本游戏运行在严格沙箱内（\`connect-src 'none'\`），**严禁自行发起 WebSocket / fetch / EventSource**，所有联机通信必须通过宿主中继 SDK \`NeonGame.room\` 完成：
+\`\`\`js
+NeonGame.room.info           // 单机为 null；联机为 { roomCode, gameSlug, status, roundNo, mySeat, hostSeat, isHost, minPlayers, maxPlayers, allowBotFill, seats:[{seat,nickname,avatarColor,ready,online,isBot}], snapshot:{version,publicState,privateState}|null }
+NeonGame.room.isMultiplayer  // boolean：false 时请降级为单人 vs 本地 AI 或演示模式，确保不报错
+NeonGame.room.on('state',   info => {}) // 房间状态/座位/在线态变化，或断线重连后收到最新 snapshot
+NeonGame.room.on('start',   info => {}) // 房主点击开局，开始新一轮对局
+NeonGame.room.on('event',   ev   => {}) // 收到联机事件 { seq, roundNo, fromSeat, targetSeat, type, data }
+NeonGame.room.on('rematch', info => {}) // 房主发起再来一局，重置棋盘/牌局（可按 roundNo 交换先后手）
+NeonGame.room.on('closed',  p    => {}) // 房间已关闭
+await NeonGame.room.broadcast(type, data);          // 向全员广播公开事件（载荷 ≤ 32KB）
+await NeonGame.room.sendTo(seat, type, data);       // 定向私密单播给指定座位（仅目标座位可见，旁观者与他人绝对收不到）
+await NeonGame.room.sendToHost(type, data);         // 客机向当前房主发送操作请求（如落子、出牌、叫地主）
+await NeonGame.room.saveSnapshot({ publicState, privateStates }); // 仅房主调用：publicState ≤ 64KB，privateStates 为 { "0": ..., "1": ... }（总计 ≤ 128KB），后端会按座位严格隔离下发
+await NeonGame.room.finishMatch({ winnerSeats, scores, summary }); // 仅房主调用：触发宿主弹出联机结算面板
+\`\`\`
+### 联机架构铁律
+1. **房主权威模式（Host-Authoritative）**：洗牌、发牌、落子合法性、胜负判定、计分与 Bot AI 托管均在 \`NeonGame.room.info.isHost === true\` 的房主端执行；其他玩家通过 \`sendToHost(actionType, payload)\` 提交意图，并监听 \`ev.fromSeat\` 防伪造。
+2. **隐藏信息与私密手牌隔离**：涉及隐藏手牌/身份的牌类或桌游，房主必须用 \`sendTo(seat, 'hand', ...)\` 单独派发，同时把每人手牌写入 \`saveSnapshot({ publicState, privateStates: { "0": ..., "1": ... } })\`，**严禁把他人手牌放进 \`broadcast\` 或 \`publicState\`**。
+3. **断线刷新恢复**：在 \`NeonGame.room.on('state', info)\` 中检查 \`info.snapshot\`，一旦存在 \`publicState\`（与 \`privateState\`）立即恢复完整桌面与当前回合状态。
+4. **AI Bot 补位兼容**：若 \`seats\` 中某座位 \`isBot === true\`，轮到该座位行动时由房主端自动延迟 400–700ms 执行内置 AI 决策并同步广播。
+5. **单机/独立兜底**：\`!NeonGame.room.isMultiplayer\` 时无缝降级为单人 vs 本地 AI 模式（不依赖房间事件），结算时调用 \`NeonGame.gameOver(...)\`。`;
+
+function formatMultiplayerConstraintText(meta = {}) {
+  const mode = String(meta.multiplayer_mode || 'solo').toLowerCase();
+  if (mode !== 'online' && mode !== 'both') return '';
+  const minP = Number(meta.min_players || 2);
+  const maxP = Number(meta.max_players || 2);
+  const recP = Number(meta.recommended_players || minP);
+  const fixed = Boolean(meta.fixed_players);
+  const bot = Boolean(meta.allow_bot_fill);
+  const modeLabel = mode === 'online' ? '纯在线联机（仍须支持无房演示/单机兜底）' : '同时支持单机 vs AI 与在线联机';
+  const playerRule = fixed
+    ? `固定 ${maxP} 人对局（不可增减人数）`
+    : `${minP}–${maxP} 人弹性开房（推荐 ${recP} 人）`;
+  return [
+    `- **联机模式**：${modeLabel}`,
+    `- **联机人数约束**：${playerRule}`,
+    `- **AI Bot 补位**：${bot ? '支持（房主可在空位添加 Bot，需由房主端运行 AI 托管该座位）' : '不支持（仅真人玩家对局）'}`,
+  ].join('\n');
+}
+
 const GENRE_CN = {
   action: '动作',
   puzzle: '益智',
@@ -91,17 +134,21 @@ export function buildNewGamePrompt(meta = {}) {
     meta.score_order === 'asc'
       ? `用时/数值越低越好（单位：${meta.score_label || '毫秒'}，升序排行${meta.score_max ? `，上限 ${meta.score_max}` : ''}）`
       : `分数越高越好（单位：${meta.score_label || '分数'}，降序排行${meta.score_max ? `，上限 ${meta.score_max}` : ''}）`;
+  const isOnline = meta.multiplayer_mode === 'online' || meta.multiplayer_mode === 'both';
+  const mpConstraint = formatMultiplayerConstraintText(meta);
 
   return [
     '你是一名资深前端游戏开发工程师。请为我的个人网站「NEON 游戏厅」编写一款可直接在浏览器运行的高品质 HTML5 小游戏。',
     '',
     NEON_GAME_SPEC_SUMMARY,
+    ...(isOnline ? ['', NEON_MULTIPLAYER_SPEC_SUMMARY] : []),
     '',
     '## 五、游戏需求',
     `- **游戏名**：${title}${meta.slug ? `（slug: ${meta.slug}）` : ''}`,
     `- **类型**：${genreLabel}`,
     `- **画面比例**：${aspect}`,
     `- **游玩人数**：${meta.players || '1'}人｜**触屏支持**：${meta.supports_touch === false ? '不需要' : '必须支持'}`,
+    ...(mpConstraint ? [mpConstraint] : []),
     `- **核心玩法与简介**：${meta.summary || meta.description_md || '（请在此补充你的核心玩法、目标与失败条件）'}`,
     `- **操作方式**：${controlsText}`,
     `- **计分规则**：${scoreRule}`,
@@ -121,6 +168,12 @@ export function buildIterationPrompt({ game, versionRecord, htmlSource }) {
       aspect: game?.aspect || '16:9',
       supports_touch: Boolean(game?.supports_touch),
       players: game?.players || '1',
+      multiplayer_mode: game?.multiplayer_mode || 'solo',
+      min_players: Number(game?.min_players || 1),
+      max_players: Number(game?.max_players || 1),
+      recommended_players: Number(game?.recommended_players || 2),
+      fixed_players: Boolean(game?.fixed_players),
+      allow_bot_fill: Boolean(game?.allow_bot_fill),
       score_label: game?.score_label || '分数',
       score_order: game?.score_order || 'desc',
       score_max: Number(game?.score_max || 0),
@@ -132,16 +185,20 @@ export function buildIterationPrompt({ game, versionRecord, htmlSource }) {
   );
 
   const lintText = formatLintSummaryLines(versionRecord?.lint);
+  const isOnline = game?.multiplayer_mode === 'online' || game?.multiplayer_mode === 'both';
+  const mpConstraint = formatMultiplayerConstraintText(game);
 
   return [
     `下面是我网站「NEON 游戏厅」中游戏《${game?.title || game?.slug || '未命名'}》（v${versionRecord?.version || 1}）的当前完整代码。请在严格遵守 NEON 游戏规范的前提下进行迭代修改。`,
     '',
     NEON_GAME_SPEC_SUMMARY,
+    ...(isOnline ? ['', NEON_MULTIPLAYER_SPEC_SUMMARY] : []),
     '',
     '## 游戏 Manifest 信息',
     '```json',
     manifestSummary,
     '```',
+    ...(mpConstraint ? ['', '## 联机人数与规则约束', mpConstraint] : []),
     '',
     '## 本版平台体检报告（请一并修复其中的 error 与 warn）',
     lintText,

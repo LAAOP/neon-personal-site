@@ -27,6 +27,7 @@ let currentUser = null;
 let currentView = 'home';
 let pendingWorkDeepLinkId = null;
 let pendingArcadeDeepLinkSlug = null;
+let pendingArcadeRoomCode = null;
 let currentProfile = null;
 let selectedMood = '👋 路过';
 let selectedAccColor = '#00f0ff';
@@ -370,19 +371,35 @@ async function performLogout() {
 
 function parseHashRoute(rawHash) {
   const cleaned = String(rawHash || '').replace(/^#/, '');
-  if (!cleaned) return { view: '', workId: null, arcadeSlug: null, keepHash: false };
+  if (!cleaned) return { view: '', workId: null, arcadeSlug: null, arcadeRoomCode: null, keepHash: false };
   const worksDetailMatch = /^works\/(\d+)(?:$|[/?])/.exec(cleaned);
   if (worksDetailMatch) {
-    return { view: 'works', workId: Number(worksDetailMatch[1]), arcadeSlug: null, keepHash: true };
+    return { view: 'works', workId: Number(worksDetailMatch[1]), arcadeSlug: null, arcadeRoomCode: null, keepHash: true };
   }
   if (cleaned.startsWith('works?')) {
-    return { view: 'works', workId: null, arcadeSlug: null, keepHash: true };
+    return { view: 'works', workId: null, arcadeSlug: null, arcadeRoomCode: null, keepHash: true };
+  }
+  const arcadeRoomMatch = /^arcade\/room\/([a-z0-9]{6})(?:$|[/?])/i.exec(cleaned);
+  if (arcadeRoomMatch) {
+    return {
+      view: 'arcade',
+      workId: null,
+      arcadeSlug: null,
+      arcadeRoomCode: arcadeRoomMatch[1].toUpperCase(),
+      keepHash: true,
+    };
   }
   const arcadeMatch = /^arcade\/([a-z0-9-]{2,40})(?:$|[/?])/i.exec(cleaned);
   if (arcadeMatch) {
-    return { view: 'arcade', workId: null, arcadeSlug: arcadeMatch[1].toLowerCase(), keepHash: true };
+    return {
+      view: 'arcade',
+      workId: null,
+      arcadeSlug: arcadeMatch[1].toLowerCase(),
+      arcadeRoomCode: null,
+      keepHash: true,
+    };
   }
-  return { view: cleaned.split(/[/?]/)[0], workId: null, arcadeSlug: null, keepHash: false };
+  return { view: cleaned.split(/[/?]/)[0], workId: null, arcadeSlug: null, arcadeRoomCode: null, keepHash: false };
 }
 
 async function refreshCurrentView() {
@@ -397,8 +414,10 @@ async function refreshCurrentView() {
     await loadWorks(currentUser, { deepLinkId: deepId });
   } else if (currentView === 'arcade') {
     const deepSlug = pendingArcadeDeepLinkSlug;
+    const deepRoom = pendingArcadeRoomCode;
     pendingArcadeDeepLinkSlug = null;
-    await loadArcade(currentUser, { deepLinkSlug: deepSlug });
+    pendingArcadeRoomCode = null;
+    await loadArcade(currentUser, { deepLinkSlug: deepSlug, deepLinkRoomCode: deepRoom });
   } else if (currentView === 'todos') {
     await loadTodos(currentUser);
   } else if (currentView === 'chat') {
@@ -422,6 +441,9 @@ export function switchView(view, options = {}) {
   if (options.arcadeSlug) {
     pendingArcadeDeepLinkSlug = String(options.arcadeSlug).toLowerCase();
   }
+  if (options.arcadeRoomCode) {
+    pendingArcadeRoomCode = String(options.arcadeRoomCode).trim().toUpperCase();
+  }
 
   notifyRouteForFx(currentView);
   $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === `view-${currentView}`));
@@ -433,9 +455,11 @@ export function switchView(view, options = {}) {
     const targetHash =
       currentView === 'works' && pendingWorkDeepLinkId
         ? `#works/${pendingWorkDeepLinkId}`
-        : currentView === 'arcade' && pendingArcadeDeepLinkSlug
-          ? `#arcade/${pendingArcadeDeepLinkSlug}`
-          : `#${currentView}`;
+        : currentView === 'arcade' && pendingArcadeRoomCode
+          ? `#arcade/room/${pendingArcadeRoomCode}`
+          : currentView === 'arcade' && pendingArcadeDeepLinkSlug
+            ? `#arcade/${pendingArcadeDeepLinkSlug}`
+            : `#${currentView}`;
     if (window.location.hash !== targetHash) {
       history.replaceState(null, '', `${window.location.pathname}${window.location.search}${targetHash}`);
     }
@@ -1096,9 +1120,17 @@ async function bootstrap() {
     jumpToTrpgRoom,
     onLaunchGame: launchArcadeGame,
   });
-  initArcade(getUser, { switchView, openAuthLoginModal });
+  initArcade(getUser, {
+    switchView,
+    openAuthLoginModal,
+    onGuestAuth: (guestUser) => {
+      currentUser = guestUser;
+      syncAuthUI();
+    },
+  });
   initArcadeStudio(getUser, {
     onReloadArcade: () => loadArcade(getUser()),
+    onOpenArcadeRoom: (code) => switchView('arcade', { arcadeRoomCode: code }),
   });
   registerArcadeAdminHandler((opts) => openArcadeStudio(opts));
   initTodos(getUser, () => switchView('sparks'), launchArcadeGame);
@@ -1130,11 +1162,16 @@ async function bootstrap() {
 
   await Promise.all([loadSlides(), loadProfileAndStats(true), loadGuestbook()]);
 
-  // 检查跑团邀请直达链接 ?inviteRoom=<id>
+  // 检查跑团邀请直达链接 ?inviteRoom=<id> 或游戏厅联机邀请 ?arcadeRoom=<CODE>
   const urlParams = new URLSearchParams(window.location.search);
   const inviteRoom = Number(urlParams.get('inviteRoom') || 0);
   if (inviteRoom > 0) {
     jumpToTrpgRoom(inviteRoom);
+    return;
+  }
+  const arcadeRoomParam = String(urlParams.get('arcadeRoom') || '').trim().toUpperCase();
+  if (/^[A-Z2-9]{6}$/.test(arcadeRoomParam)) {
+    switchView('arcade', { arcadeRoomCode: arcadeRoomParam, keepHash: true });
     return;
   }
 
@@ -1143,6 +1180,8 @@ async function bootstrap() {
     if (!parsed.view) return;
     if (parsed.view === 'works' && parsed.workId) {
       switchView('works', { workId: parsed.workId, keepHash: true });
+    } else if (parsed.view === 'arcade' && parsed.arcadeRoomCode) {
+      switchView('arcade', { arcadeRoomCode: parsed.arcadeRoomCode, keepHash: true });
     } else if (parsed.view === 'arcade' && parsed.arcadeSlug) {
       switchView('arcade', { arcadeSlug: parsed.arcadeSlug, keepHash: true });
     } else if (parsed.view !== currentView || parsed.keepHash) {
@@ -1155,6 +1194,7 @@ async function bootstrap() {
     switchView(parsedInit.view, {
       workId: parsedInit.workId,
       arcadeSlug: parsedInit.arcadeSlug,
+      arcadeRoomCode: parsedInit.arcadeRoomCode,
       keepHash: parsedInit.keepHash,
     });
   } else {

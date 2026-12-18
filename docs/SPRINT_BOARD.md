@@ -8,7 +8,7 @@
 
 ---
 
-## 已完成全部里程碑（Sprint 0 – Sprint 10）
+## 已完成全部里程碑（Sprint 0 – Sprint 13）
 
 ### Sprint 0 · 基础全栈与赛博基线（`51c9628`）
 - [x] Node.js 24 + Express + 原生 SQLite (`node:sqlite` WAL) 架构、用户系统、脱敏部署脚本与 GitHub Actions CI
@@ -85,3 +85,9 @@
 - [x] **街机大厅与全屏游戏舱 (`arcade.js`, `index.html`, `style.css`)**：8-Tab 顶栏与 `360px` 移动端横向滑动 Tab 适配、深链 `#arcade/<slug>`；大厅含「继续游玩」4 机台横条、分类计数芯片、CRT 扫描线机台卡与站长 `⋯` 软删撤销菜单；全屏游戏舱（`sandbox="allow-scripts allow-pointer-lock"`，零 `allow-same-origin`）含开机加载动画与 10s 超时降级、双 `Esc` 暂停退出、300px 折叠侧栏（`<kbd>` 按键 + 全部/本周排行榜）、结算叠加面板（数字滚动/新纪录闪烁/访客提交/复制战绩）、多点触控虚拟手柄，打开时自动暂停主站粒子画布、HUD `rAF` 与环境音景，退出时完整释放
 - [x] **站长「游戏仓库」与 AI 迭代闭环 (`arcade-studio.js`, `arcade-prompts.js`)**：640px 右侧宽抽屉（站长控制台 `🕹 游戏仓库` Tab 直达），覆盖「01 基本信息（Slug 实时查重、4 档可视化比例、动态按键编辑、一键生成新游戏提示词）→ 02 代码与版本（剪贴板/拖入 `.html`、体检报告与修复建议、版本历史、逐行 Diff、一键生成带源码与 warn 的修改提示词、回滚）→ 03 试玩与封面（迷你沙箱、实时开发者控制台、一键截封面、6 项发布前验收清单）」
 - [x] **全站六项解耦联动、安全回归 CI 与开发手册**：番茄钟短休息弹出「☕ 休息 5 分钟 · 来一局？」直达最近机台 & 专注期摸鱼提醒条；Ctrl+K `/play` 与游戏全局检索；黑客终端 `goto arcade` 与 `insert coin` 随机开局彩蛋；主页方案 A「HIGH SCORE // 本周霓虹榜」横条（无数据自动隐藏）；聊天助手 `/status` 与上下文注入本周游戏局数/新纪录；成果展示页「🕹 互动游戏」快捷跳转带；站长备份 Tab 展示 `data/games/` 统计与 `README.md` PowerShell `robocopy` 同步示例；新增综合安全回归 `scripts/test-arcade.mjs` 接入 Node 24 CI 与完整开发手册 `docs/ARCADE_GUIDE.md`
+
+### Sprint 13 · 霓虹游戏厅联机房间系统（`feat/arcade-multiplayer`）
+- [x] **联机数据迁移与按座位隔离 SSE 房间中继 (`src/db/init.js`, `src/utils/arcade.js`, `src/routes/arcade-rooms.js`, `src/routes/arcade.js`)**：`games` 表增量迁移 6 个联机字段（`multiplayer_mode` / `min_players` / `max_players` / `recommended_players` / `fixed_players` / `allow_bot_fill`）并同步 `manifest.json`；新建 `arcade_rooms`、`arcade_room_seats`（同房单人唯一座位索引）、`arcade_room_events`（200 条环形裁剪）三张表；实现 `/api/arcade/rooms/*` 全套房间接口与按座位严格隐私隔离的 SSE 推送总线（20s 心跳、`Last-Event-ID`/`afterSeq` 补发过滤、4s 掉线宽限、60s 房主离线自动顺延、单座位 15 条/秒限流、超 6 小时无人在线死房 30 分钟周期清理），严守 `/play/*` 的 `connect-src 'none'` CSP 零放宽
+- [x] **SDK v2、安全通信桥升级与内置联机样板 (`neon-game-sdk.js`, `arcade-bridge.js`, `sdk-test`, `neon-gomoku`)**：向后兼容升级 `neon-game-sdk.js` 至 v2（9.61 KB ≤ 11KB），新增 `NeonGame.room` 命名空间与单机/独立预览零异常兜底；`createGameBridge` 支持 `roomController` 转发（32KB 事件 / 128KB 快照体积校验）与白名单敏感字段剥离（零泄露 `userId`/`token`/`email`/`privateStates`）；升级 `sdk-test` 增加联机房间自检区，新增内置 1:1 联机样板机台 **霓虹五子棋 (`neon-gomoku`)**（支持单人 AI、2 人房主权威联机、Bot 补位、刷新恢复棋盘与再来一局换先）
+- [x] **前端联机大厅、免注册邀请入座与站长双窗试玩 (`index.html`, `arcade.js`, `app.js`, `arcade-studio.js`, `arcade-prompts.js`, `style.css`)**：大厅新增「🔑 房间码加入」「🌐 开设联机房」幽灵按钮与「LIVE ROOMS // 正在等人的联机房」横条，机台卡展示联机人数徽章与双入口；建房弹窗按游戏动态渲染固定人数锁定条或 `min..max` 推荐芯片；全屏游戏舱支持 `/?arcadeRoom=<CODE>#arcade` 与 `#arcade/room/<CODE>` 深链、复用 `POST /api/auth/guest` 一键免注册入座、等待大厅座位遮罩、SSE 重连黄条快照恢复、联机结算与再来一局；站长仓库 Tab 1 增加联机配置与自动附带 `NeonGame.room` 规范的 AI 提示词，Tab 3 支持一键开启草稿私有双窗联机试玩房；全 CSS 变量适配 `NETRUNNER`/`OVERDRIVE`/`[data-fx="low"]` 与 `390×844` 移动端
+- [x] **联机自动化回归、CI 接入与开发手册 (`scripts/test-arcade-multiplayer.mjs`, `.github/workflows/ci.yml`, `docs/ARCADE_GUIDE.md`)**：新增 Node 24 端到端联机测试覆盖人数约束/Bot 补位、3 人房斗地主级 SSE 与快照防偷看隔离、`afterSeq` 断线补发与房主顺延、权限/体积/速率限流与 CSP 红线，并接入 GitHub Actions CI；同步完善 `docs/ARCADE_GUIDE.md` 联机 SDK 指南与双窗调试教程

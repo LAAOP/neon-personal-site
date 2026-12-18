@@ -1087,6 +1087,8 @@
         </div>
         <div class="section-tools">
           <span class="arcade-stats-mono" id="arcadeStatsText">正在扫描机台信号…</span>
+          <button class="btn btn-ghost btn-sm" id="arcadeJoinCodeBtn" type="button">🔑 房间码加入</button>
+          <button class="btn btn-ghost-accent btn-sm" id="arcadeCreateRoomBtn" type="button">🌐 开设联机房</button>
           <button class="btn btn-primary btn-sm" id="arcadeAddGameBtn" type="button" style="display:none;">+ 接入新游戏</button>
         </div>
       </div>
@@ -1101,6 +1103,15 @@
       <div class="arcade-continue-wrap" id="arcadeContinueWrap" style="display:none;">
         <div class="arcade-sub-kicker">CONTINUE // 继续游玩</div>
         <div class="arcade-continue-strip" id="arcadeContinueStrip"></div>
+      </div>
+
+      <!-- 公开活跃联机房横条（无活跃房间自动整块隐藏） -->
+      <div class="arcade-live-rooms-wrap" id="arcadeLiveRoomsWrap" style="display:none;">
+        <div class="arcade-live-rooms-head">
+          <div class="arcade-sub-kicker">LIVE ROOMS // 正在等人的联机房</div>
+          <button class="btn btn-ghost btn-sm" id="arcadeRefreshRoomsBtn" type="button" aria-label="刷新联机房列表">↻ 刷新</button>
+        </div>
+        <div class="arcade-live-rooms-strip" id="arcadeLiveRoomsStrip"></div>
       </div>
 
       <!-- 分类频道条 + 搜索与排序 -->
@@ -1128,8 +1139,11 @@
           <button class="btn btn-sm btn-ghost" id="arcadeBackBtn" type="button">← 返回大厅</button>
           <span class="badge badge-primary" id="arcadePlayerBadge">CAB</span>
           <strong class="arcade-player-title" id="arcadePlayerTitle">加载中…</strong>
+          <button class="arcade-room-code-pill" id="arcadeMpCodePill" type="button" style="display:none;" title="点击复制房间码">ROOM: ------</button>
         </div>
         <div class="arcade-player-controls">
+          <button class="btn btn-sm btn-ghost-accent" id="arcadeMpInviteBtn" type="button" style="display:none;" title="复制邀请朋友链接">🔗 邀请朋友</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeMpLeaveBtn" type="button" style="display:none;" title="离开联机房间">🚪 离开房间</button>
           <button class="btn btn-sm btn-ghost" id="arcadePauseBtn" type="button" title="暂停 / 继续 (Esc)">⏸ 暂停</button>
           <button class="btn btn-sm btn-ghost" id="arcadeRestartBtn" type="button" title="重新开始">↻ 重开</button>
           <button class="btn btn-sm btn-ghost" id="arcadeMuteBtn" type="button" title="静音 / 开启游戏声音">🔊 声音</button>
@@ -1142,6 +1156,18 @@
       <div class="arcade-player-body" id="arcadePlayerBody">
         <!-- 中间机台舞台 -->
         <div class="arcade-stage-shell" id="arcadeStageShell">
+          <!-- 免注册游客一键入座条（未登录进入联机房时显示） -->
+          <form class="arcade-mp-guest-bar" id="arcadeMpGuestBar" style="display:none;">
+            <span class="arcade-mp-guest-label">⚡ 受邀入座（免注册）：</span>
+            <input id="arcadeMpGuestNick" type="text" maxlength="20" placeholder="输入你的昵称直接入座…" required />
+            <button class="btn btn-sm btn-ghost-accent" id="arcadeMpGuestJoinBtn" type="submit">一键入座</button>
+          </form>
+
+          <!-- SSE 断线重连黄条 -->
+          <div class="arcade-mp-reconnect-bar" id="arcadeMpReconnectBar" style="display:none;" role="status">
+            <span>⚡ 联机通道连接中断，正在自动重连并同步最新对局快照…</span>
+          </div>
+
           <!-- 开发/运行错误红条 -->
           <div class="arcade-error-bar" id="arcadeErrorBar" style="display:none;" role="alert">
             <span id="arcadeErrorText"></span>
@@ -1205,6 +1231,43 @@
                 </div>
               </div>
             </div>
+
+            <!-- 联机等待大厅遮罩（waiting 状态覆盖在舞台上方，不销毁 iframe） -->
+            <div class="arcade-mp-overlay" id="arcadeMpLobbyOverlay" style="display:none;">
+              <div class="arcade-mp-lobby-card">
+                <div class="arcade-mp-lobby-head">
+                  <div>
+                    <div class="arcade-go-kicker">MULTIPLAYER LOBBY // 联机等待大厅</div>
+                    <strong class="arcade-mp-lobby-title" id="arcadeMpLobbyTitle">等待玩家入座…</strong>
+                  </div>
+                  <span class="badge badge-primary" id="arcadeMpLobbyCount">0 / 2</span>
+                </div>
+                <div class="arcade-mp-seats-grid" id="arcadeMpSeatsGrid"></div>
+                <div class="arcade-mp-lobby-hint" id="arcadeMpStartHint"></div>
+                <div class="arcade-mp-lobby-actions" id="arcadeMpLobbyActions">
+                  <button class="btn btn-sm btn-ghost-accent" id="arcadeMpReadyBtn" type="button" style="display:none;">✓ 准备</button>
+                  <button class="btn btn-sm btn-ghost" id="arcadeMpAddBotBtn" type="button" style="display:none;">🤖 + Bot 补位</button>
+                  <button class="btn btn-sm btn-ghost" id="arcadeMpRemoveBotBtn" type="button" style="display:none;">🤖 - 移除 Bot</button>
+                  <button class="btn btn-sm btn-primary" id="arcadeMpStartBtn" type="button" style="display:none;">🚀 开始对局</button>
+                  <button class="btn btn-sm btn-ghost" id="arcadeMpLobbyInviteBtn" type="button">🔗 复制邀请链接</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 联机对局结算遮罩（收到 match_finished 弹出） -->
+            <div class="arcade-mp-overlay" id="arcadeMpFinishOverlay" style="display:none;">
+              <div class="arcade-gameover-card arcade-mp-finish-card">
+                <div class="arcade-go-kicker">MATCH COMPLETE // 联机战局结算</div>
+                <div class="arcade-mp-finish-winners" id="arcadeMpFinishWinners">本局结束</div>
+                <p class="arcade-go-summary" id="arcadeMpFinishSummary"></p>
+                <div class="arcade-mp-finish-scores" id="arcadeMpFinishScores"></div>
+                <div class="gb-time" id="arcadeMpFinishWaitText" style="display:none;text-align:center;">⏳ 等待房主开启下一局…</div>
+                <div class="arcade-go-actions">
+                  <button class="btn btn-primary btn-sm" id="arcadeMpRematchBtn" type="button" style="display:none;">🔄 再来一局</button>
+                  <button class="btn btn-ghost btn-sm" id="arcadeMpFinishLeaveBtn" type="button">← 返回大厅</button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- 虚拟手柄覆盖层（仅触屏且 supports_touch=1 显示，支持多点触控，可手动隐藏） -->
@@ -1225,6 +1288,14 @@
 
         <!-- 右侧可折叠信息栏（宽 300px） -->
         <aside class="arcade-sidebar" id="arcadeSidebar" aria-label="机台详情与排行榜">
+          <div class="arcade-side-section" id="arcadeMpSeatsSideCard" style="display:none;">
+            <div class="arcade-side-head">
+              <strong>🌐 当前座位与在线状态</strong>
+              <span class="badge badge-primary" id="arcadeMpSideRound">第 1 局</span>
+            </div>
+            <div class="arcade-mp-side-seats" id="arcadeMpSideSeatsList"></div>
+          </div>
+
           <div class="arcade-side-section">
             <div class="arcade-side-head">
               <strong>⌨ 操作说明</strong>
@@ -1363,6 +1434,57 @@
             </div>
 
             <div class="arcade-studio-card">
+              <div class="arcade-side-head">
+                <strong>🌐 联机房间配置</strong>
+                <span class="gb-time" id="stMpSummaryBadge">仅单机</span>
+              </div>
+              <div class="segmented-ctrl arcade-mp-mode-seg" id="stMpModeSeg" role="radiogroup" aria-label="联机模式">
+                <button class="seg-btn active" type="button" data-mp-mode="solo">单机</button>
+                <button class="seg-btn" type="button" data-mp-mode="local">同屏多人</button>
+                <button class="seg-btn" type="button" data-mp-mode="online">仅在线联机</button>
+                <button class="seg-btn" type="button" data-mp-mode="both">单机+联机</button>
+              </div>
+              <div class="arcade-mp-studio-detail" id="stMpDetailBox" style="display:none;">
+                <div class="form-row-3">
+                  <div class="form-field" style="margin:0;">
+                    <label for="stMinPlayers">最少人数</label>
+                    <div class="arcade-stepper">
+                      <button type="button" class="arcade-step-btn" data-step-target="stMinPlayers" data-step-delta="-1">−</button>
+                      <input id="stMinPlayers" type="number" min="2" max="6" value="2" />
+                      <button type="button" class="arcade-step-btn" data-step-target="stMinPlayers" data-step-delta="1">+</button>
+                    </div>
+                  </div>
+                  <div class="form-field" style="margin:0;">
+                    <label for="stMaxPlayers">最多人数</label>
+                    <div class="arcade-stepper">
+                      <button type="button" class="arcade-step-btn" data-step-target="stMaxPlayers" data-step-delta="-1">−</button>
+                      <input id="stMaxPlayers" type="number" min="2" max="6" value="2" />
+                      <button type="button" class="arcade-step-btn" data-step-target="stMaxPlayers" data-step-delta="1">+</button>
+                    </div>
+                  </div>
+                  <div class="form-field" style="margin:0;">
+                    <label for="stRecPlayers">推荐人数</label>
+                    <div class="arcade-stepper">
+                      <button type="button" class="arcade-step-btn" data-step-target="stRecPlayers" data-step-delta="-1">−</button>
+                      <input id="stRecPlayers" type="number" min="2" max="6" value="2" />
+                      <button type="button" class="arcade-step-btn" data-step-target="stRecPlayers" data-step-delta="1">+</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="arcade-check-inline" style="margin-top:8px;">
+                  <label class="trpg-check-row" for="stFixedPlayers" style="margin:0;">
+                    <input id="stFixedPlayers" type="checkbox" />
+                    <span>🔒 固定人数（建房不可增减）</span>
+                  </label>
+                  <label class="trpg-check-row" for="stAllowBotFill" style="margin:0;">
+                    <input id="stAllowBotFill" type="checkbox" />
+                    <span>🤖 允许 AI Bot 补位开局</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="arcade-studio-card">
               <div class="arcade-side-head"><strong>🏆 计分配置（娱乐榜单）</strong></div>
               <div class="form-row-3">
                 <div class="form-field" style="margin:0;">
@@ -1464,6 +1586,7 @@
             <div class="arcade-mini-bar">
               <select id="stPreviewVerSelect" aria-label="选择要试玩的版本"></select>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-sm btn-ghost-accent" id="stOpenMpTestRoomBtn" type="button" style="display:none;">🧪 开启双窗联机试玩</button>
                 <button class="btn btn-sm btn-ghost" id="stMiniPauseBtn" type="button">⏸ 暂停</button>
                 <button class="btn btn-sm btn-ghost" id="stMiniRestartBtn" type="button">↻ 重开</button>
                 <button class="btn btn-sm btn-ghost" id="stMiniMuteBtn" type="button">🔊 声音</button>
@@ -2371,6 +2494,81 @@
         <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
           <button class="btn btn-sm btn-ghost" data-close-modal="arcadePromptModal" type="button">关闭</button>
           <button class="btn btn-sm btn-primary" id="arcadePromptCopyBtn" type="button">📋 一键复制完整提示词</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 开设联机房弹窗 -->
+  <div class="modal-backdrop" id="arcadeCreateRoomModal" role="dialog" aria-modal="true" aria-label="开设联机房">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>🌐 开设联机房 // CREATE ROOM</h3>
+        <button class="modal-close-x" data-close-modal="arcadeCreateRoomModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <form class="modal-body" id="arcadeCreateRoomForm">
+        <div class="form-field">
+          <label for="crGameSelect">选择联机游戏</label>
+          <select id="crGameSelect" required></select>
+        </div>
+        <div class="form-field" id="crPlayersSection"></div>
+        <div class="arcade-cr-options">
+          <label class="trpg-check-row" for="crIsPrivate" style="margin:0;">
+            <input id="crIsPrivate" type="checkbox" />
+            <span>🔒 仅凭房间码 / 邀请链接进入（不在公开大厅显示）</span>
+          </label>
+          <label class="trpg-check-row" id="crBotWrap" for="crAllowBotFill" style="margin:0;display:none;">
+            <input id="crAllowBotFill" type="checkbox" checked />
+            <span>🤖 允许房主在空位添加 AI Bot 补位</span>
+          </label>
+        </div>
+        <div class="form-notice" id="crNotice"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+          <button class="btn btn-sm btn-ghost" data-close-modal="arcadeCreateRoomModal" type="button">取消</button>
+          <button class="btn btn-sm btn-primary" id="crSubmitBtn" type="submit">🌐 创建并进入房间</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 房间码加入弹窗 -->
+  <div class="modal-backdrop" id="arcadeJoinCodeModal" role="dialog" aria-modal="true" aria-label="输入房间码加入">
+    <div class="modal-panel sm">
+      <div class="modal-head">
+        <h3>🔑 房间码加入</h3>
+        <button class="modal-close-x" data-close-modal="arcadeJoinCodeModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <form class="modal-body" id="arcadeJoinCodeForm">
+        <div class="form-field">
+          <label for="jcRoomCodeInput">输入 6 位房间码（如 NX7K2P）</label>
+          <input id="jcRoomCodeInput" class="arcade-room-code-input" type="text" maxlength="6" placeholder="XXXXXX" autocomplete="off" required />
+        </div>
+        <div class="form-notice" id="jcNotice"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+          <button class="btn btn-sm btn-ghost" data-close-modal="arcadeJoinCodeModal" type="button">取消</button>
+          <button class="btn btn-sm btn-primary" id="jcSubmitBtn" type="submit">→ 进入房间</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 站长双窗联机试玩邀请弹窗 -->
+  <div class="modal-backdrop" id="arcadeStudioMpTestModal" role="dialog" aria-modal="true" aria-label="双窗联机试玩">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>🧪 双窗联机试玩房已就绪</h3>
+        <button class="modal-close-x" data-close-modal="arcadeStudioMpTestModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="gb-time" style="margin:0 0 10px;">已为当前草稿创建私有联机测试房（不会在公开大厅展示）。点击下方按钮复制链接，在浏览器<strong>无痕窗口</strong>打开即可自己扮演 2 号玩家联调测试！</p>
+        <div class="arcade-mp-test-code-row">
+          <span class="badge badge-primary" id="stMpTestCode">ROOM: ------</span>
+          <input id="stMpTestUrl" type="text" readonly />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-ghost" data-close-modal="arcadeStudioMpTestModal" type="button">关闭</button>
+          <button class="btn btn-sm btn-ghost-accent" id="stMpTestCopyBtn" type="button">📋 复制邀请链接</button>
+          <button class="btn btn-sm btn-primary" id="stMpTestEnterBtn" type="button">▶ 进入 1 号房主位</button>
         </div>
       </div>
     </div>

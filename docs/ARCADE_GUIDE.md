@@ -61,6 +61,10 @@ NEON ARCADE 采用「**隔离不透明源 + 极简通信桥**」架构，确保�
 | 宿主 → 游戏 | `pause` / `resume` / `restart` | 宿主要求暂停、恢复或重开一局 |
 | 宿主 → 游戏 | `vkey` | 虚拟手柄按键事件，SDK 自动向 `window` 派发合成 `KeyboardEvent` |
 | 宿主 → 游戏 | `captureCover` | 站长截封面请求，SDK 查找面积最大 `<canvas>` 回传 WebP dataURL |
+| 游戏 → 宿主 | `room:broadcast` / `room:sendTo` | 发送公开广播或按座位定向私密联机事件（载荷 ≤ 32KB，单座位 ≤ 15 条/秒） |
+| 游戏 → 宿主 | `room:saveSnapshot` | 仅房主调用：保存公共状态（≤ 64KB）与按座位分离的私密状态（总计 ≤ 128KB） |
+| 游戏 → 宿主 | `room:finishMatch` | 仅房主调用：上报联机战果 `{ winnerSeats, scores, summary }` 弹出联机结算面板 |
+| 宿主 → 游戏 | `room:state` / `room:start` / `room:event` / `room:rematch` / `room:closed` | 宿主经 SSE 中继下发的房间状态（已剥离敏感字段）、开局、联机事件、再来一局与关房通知 |
 
 ---
 
@@ -151,6 +155,7 @@ Canvas 绘图请始终读取 `NeonGame.settings.theme.*`，即可自动同步主
 | **WARN**（可发布，建议修） | `BLOCKED_DIALOG` | 使用了 `alert` / `confirm` / `prompt` | 沙箱内禁用原生弹窗，改用游戏内 Canvas/DOM 提示 |
 | **WARN**（可发布，建议修） | `MISSING_SDK_SCRIPT` | 未引入 `/games/_sdk/neon-game-sdk.js` | 在游戏脚本前加入 `<script src="/games/_sdk/neon-game-sdk.js"></script>` |
 | **WARN**（可发布，建议修） | `MISSING_SDK_READY` | 未调用 `NeonGame.ready()` | 初始化完成后立即调用 `NeonGame.ready({ title, version })` |
+| **WARN**（可发布，建议修） | `MISSING_MP_SDK` | 游戏声明支持在线联机，但未调用 `NeonGame.room` | 接入 `NeonGame.room` 联机 API（并在 `!NeonGame.room.isMultiplayer` 时支持单机降级） |
 
 ---
 
@@ -192,3 +197,142 @@ Canvas 绘图请始终读取 `NeonGame.settings.theme.*`，即可自动同步主
 
 请先用 5–8 行描述你的设计方案，然后直接输出完整的单文件 HTML 代码。
 ```
+
+---
+
+## 7. 联机游戏开发与 `NeonGame.room` SDK 参考（Sprint 13）
+
+NEON ARCADE 联机系统采用「**零放宽沙箱 + 宿主 SSE 中继 + 房主权威逻辑**」架构：游戏本身依然运行在 `connect-src 'none'` 的隔离 iframe 内，**无需任何后端自定义游戏逻辑**，粘贴单文件 HTML 即可支持 2–6 人实时联机、隐藏手牌防偷看、断线重连恢复与 AI Bot 补位。
+
+### 7.1 `manifest.json` 联机元数据配置
+在仓库内置游戏的 `manifest.json` 或站长「游戏仓库」Tab 1 中配置以下 6 个字段：
+
+```json
+{
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 2,
+  "recommended_players": 2,
+  "fixed_players": 1,
+  "allow_bot_fill": 1
+}
+```
+
+- `multiplayer_mode`：`'solo'`（仅单机）| `'local'`（本地同屏）| `'online'`（纯在线联机）| `'both'`（同时支持单机 vs AI 与在线联机）。
+- `min_players` / `max_players` / `recommended_players`：在线模式人数范围（2–6），建房弹窗自动按此渲染芯片与默认推荐人数。
+- `fixed_players`：`1` 表示固定人数不可增减（如双人五子棋=2、三人斗地主=3），服务端建房时强制锁死无视篡改。
+- `allow_bot_fill`：`1` 表示允许房主在等待大厅向空位添加由游戏内 AI 托管的 `NEON-BOT` 补位开局。
+
+### 7.2 `NeonGame.room` API 速查（SDK v2）
+```js
+// 当前房间状态（单机/独立预览时 info 为 null、isMultiplayer 为 false）
+NeonGame.room.info;
+// {
+//   roomCode: 'NX7K2P',
+//   gameSlug: 'neon-gomoku',
+//   status: 'waiting' | 'playing' | 'finished',
+//   roundNo: 1,
+//   mySeat: 0,          // 未入座/旁观者为 -1
+//   hostSeat: 0,
+//   isHost: true,
+//   minPlayers: 2,
+//   maxPlayers: 2,
+//   allowBotFill: true,
+//   seats: [{ seat: 0, nickname: '房主', avatarColor: '#00F3FF', ready: true, online: true, isBot: false }],
+//   snapshot: { version: 3, publicState: {...}, privateState: {...} } | null
+// }
+
+NeonGame.room.isMultiplayer; // boolean
+
+// 订阅联机事件（均返回取消订阅函数）
+const offState   = NeonGame.room.on('state',   (info) => {}); // 入房、座位变化、刷新恢复快照
+const offStart   = NeonGame.room.on('start',   (info) => {}); // 房主点击开始对局
+const offEvent   = NeonGame.room.on('event',   (ev)   => {}); // { seq, roundNo, fromSeat, targetSeat, type, data }
+const offRematch = NeonGame.room.on('rematch', (info) => {}); // 房主发起再来一局
+const offClosed  = NeonGame.room.on('closed',  (p)    => {}); // 房间已关闭
+
+// 上行通信（独立/单机模式下安全降级为 console 日志并 resolve，不抛异常）
+await NeonGame.room.broadcast('state', { board, turnSeat });                 // 全员广播（≤ 32KB）
+await NeonGame.room.sendTo(1, 'deal_hand', { cards: ['大王', '2♠'] });        // 私密单播，仅 Seat 1 可见
+await NeonGame.room.sendToHost('move', { x: 7, y: 7 });                      // 客机发请求给房主
+await NeonGame.room.saveSnapshot({ publicState, privateStates });            // 仅房主保存断线恢复快照
+await NeonGame.room.finishMatch({ winnerSeats: [0], scores: { '0': 100 }, summary: 'Seat 1 获胜' });
+```
+
+> **安全边界**：宿主 `arcade-bridge.js` 会强制清洗房间对象，**绝不向 iframe 传递 `user_id`、`token`、`email` 或其他座位的 `privateStates`**；服务端强制写入真实 `fromSeat`，防止客机伪造他人或房主指令。
+
+### 7.3 房主权威架构示例（参考 `public/games/neon-gomoku/`）
+所有规则裁决、合法性校验、胜负判定与 Bot 托管都由 `NeonGame.room.info.isHost === true` 的房主端统一执行：
+
+```js
+// 1. 客机点击棋盘只发送意图给房主
+function onCellTap(x, y) {
+  const info = NeonGame.room.info;
+  if (!info || info.status !== 'playing' || info.mySeat !== turnSeat) return;
+  if (info.isHost) {
+    hostApplyMove(info.mySeat, x, y);
+  } else {
+    NeonGame.room.sendToHost('move', { x, y }).catch(() => {});
+  }
+}
+
+// 2. 房主接收并依据服务端注入的 ev.fromSeat 校验合法性
+NeonGame.room.on('event', (ev) => {
+  if (ev.type === 'move' && NeonGame.room.info?.isHost) {
+    hostApplyMove(ev.fromSeat, ev.data.x, ev.data.y);
+  } else if (ev.type === 'state') {
+    renderBoardState(ev.data);
+  }
+});
+
+// 3. 房主落子后广播公开状态、持久化快照，并在终局触发联机结算
+function hostApplyMove(seat, x, y) {
+  if (seat !== turnSeat || board[y][x] !== 0) return;
+  board[y][x] = seat + 1;
+  turnSeat = 1 - seat;
+  const pub = { roundNo: NeonGame.room.info.roundNo, board, turnSeat };
+  NeonGame.room.broadcast('state', pub).catch(() => {});
+  NeonGame.room.saveSnapshot({ publicState: pub, privateStates: {} }).catch(() => {});
+}
+```
+
+### 7.4 定向私发手牌与分离快照示例（三人斗地主 / 隐藏身份类）
+后端 SSE 总线与 `GET /api/arcade/rooms/:code` 均按座位号强制隔离，**旁观者与非目标座位永远无法收到其他玩家的私密事件或手牌快照**：
+
+```js
+// 房主发牌（仅房主端持有完整牌堆 hands = { '0': [...], '1': [...], '2': [...] }）
+async function hostDealCards(hands, publicTable) {
+  // 1. 先存分离快照：服务端只会把 privateStates[String(mySeat)] 下发给对应座位
+  await NeonGame.room.saveSnapshot({
+    publicState: publicTable,
+    privateStates: {
+      '0': { hand: hands[0] },
+      '1': { hand: hands[1] },
+      '2': { hand: hands[2] },
+    },
+  });
+
+  // 2. 广播公共桌面信息（严禁包含任何人的手牌！）
+  await NeonGame.room.broadcast('table_sync', publicTable);
+
+  // 3. 逐个座位私密单播各自手牌（Seat 1 的事件绝不会推给 Seat 2 或旁观者）
+  for (let seat = 0; seat < 3; seat += 1) {
+    await NeonGame.room.sendTo(seat, 'my_hand', { hand: hands[seat] });
+  }
+}
+
+// 客户端断线刷新恢复（ready 后宿主会立即下发含 snapshot 的 room:state）
+NeonGame.room.on('state', (info) => {
+  if (!info?.snapshot) return;
+  if (info.snapshot.publicState) restorePublicTable(info.snapshot.publicState);
+  if (info.snapshot.privateState?.hand) restoreMyHand(info.snapshot.privateState.hand);
+});
+```
+
+### 7.5 站长双窗无痕联机调试教程
+上架或迭代联机游戏时，无需部署到公网即可单人完成多端联调：
+1. 在站长「游戏仓库」**01 基本信息** 中将 `联机模式` 设为 `仅在线联机` 或 `单机+联机`，配置好人数与 Bot 补位选项（点击 **「🤖 生成新游戏提示词」** 会自动附带完整 `NeonGame.room` 规范）。
+2. 在 **02 代码与版本** 粘贴 HTML 并保存版本（确认 0 error，且无 `MISSING_MP_SDK` 警告）。
+3. 切到 **03 试玩与封面**，点击工具条上的 **「🧪 开启双窗联机试玩」** —— 平台会自动为该草稿创建一个私有测试联机房并生成邀请链接（`/?arcadeRoom=XXXXXX#arcade`）。
+4. 点击 **「📋 复制邀请链接」** 后，在浏览器的**无痕窗口**打开该链接，输入任意临时昵称点击「一键入座」（免注册）即可扮演 2 号玩家；回到主窗口点击 **「▶ 进入 1 号房主位」** 即可同屏左右分窗完整联调开局、落子/发牌、刷新断线恢复与再来一局！
+

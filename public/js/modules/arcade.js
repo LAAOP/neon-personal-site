@@ -2,7 +2,10 @@ import {
   $,
   $$,
   api,
+  closeModal,
   escapeHtml,
+  openModal,
+  setNotice,
   showToast,
   showUndoToast,
   timeTagHtml,
@@ -49,10 +52,20 @@ let adminDrawerHandler = null;
 // 大厅状态
 let allGamesCache = [];
 let filteredGamesCache = [];
+let liveRoomsCache = [];
 let activeGenre = '';
 let searchQuery = '';
 let activeSort = 'featured';
 let searchTimer = null;
+let createRoomSelectedPlayers = 2;
+
+// 联机房间运行态（关闭游戏舱时必定彻底释放）
+let isRoomMode = false;
+let activeRoomCode = '';
+let activeRoomState = null; // { room, snapshot }
+let activeRoomSse = null;
+let roomHadDisconnect = false;
+let activeMpFinishResult = null;
 
 // 游戏舱运行态（严格保证进出 20 次零内存与监听泄漏）
 let playerOpen = false;
@@ -177,6 +190,47 @@ function renderContinueStrip() {
     .join('');
 }
 
+function renderLiveRoomsStrip() {
+  const wrap = $('#arcadeLiveRoomsWrap');
+  const strip = $('#arcadeLiveRoomsStrip');
+  if (!wrap || !strip) return;
+
+  if (!liveRoomsCache.length) {
+    wrap.style.display = 'none';
+    strip.innerHTML = '';
+    return;
+  }
+
+  wrap.style.display = 'block';
+  strip.innerHTML = liveRoomsCache
+    .map((r) => {
+      const statusText = r.status === 'waiting' ? '等待开局' : '对局中';
+      const statusCls = r.status === 'waiting' ? 'badge-success' : 'badge-highlight';
+      const btnText = r.isMember ? '回到房间' : r.canJoin ? '加入' : '观战';
+      return `
+        <div class="arcade-live-room-card">
+          <div class="arcade-live-room-top">
+            <strong class="arcade-live-room-title">${escapeHtml(r.gameTitle || r.gameSlug)}</strong>
+            <span class="badge ${statusCls}">${statusText}</span>
+          </div>
+          <div class="arcade-live-room-meta">
+            <span class="arcade-live-room-code">ROOM ${escapeHtml(r.code)}</span>
+            <span>👥 ${Number(r.occupied || 0)}/${Number(r.maxPlayers || 2)}</span>
+            <span>房主: ${escapeHtml(r.hostNickname || '房主')}</span>
+          </div>
+          <button class="btn btn-sm ${r.canJoin || r.isMember ? 'btn-ghost-accent' : 'btn-ghost'}" type="button" data-join-live-room="${escapeHtml(r.code)}">${btnText}</button>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+function getMultiplayerBadgeText(g) {
+  if (g.multiplayer_mode !== 'online' && g.multiplayer_mode !== 'both') return '';
+  if (g.fixed_players) return `🌐 固定${Number(g.max_players || 2)}人`;
+  return `🌐 ${Number(g.min_players || 2)}–${Number(g.max_players || 4)}人`;
+}
+
 function renderGamesGrid() {
   const grid = $('#arcadeGamesGrid');
   if (!grid) return;
@@ -262,15 +316,35 @@ function renderGamesGrid() {
           </div>
         `;
 
+      const mpBadgeText = getMultiplayerBadgeText(g);
+      const isOnlineOnly = g.multiplayer_mode === 'online';
+      const isBothMode = g.multiplayer_mode === 'both';
+
+      const dualActionsHtml = isBothMode
+        ? `
+          <div class="arcade-card-dual-actions" data-stop-launch="1">
+            <button class="btn btn-sm btn-ghost" type="button" data-launch-solo="${escapeHtml(g.slug)}">▶ 单人</button>
+            <button class="btn btn-sm btn-ghost-accent" type="button" data-launch-online="${escapeHtml(g.slug)}">🌐 联机</button>
+          </div>
+        `
+        : isOnlineOnly
+          ? `
+            <div class="arcade-card-dual-actions" data-stop-launch="1">
+              <button class="btn btn-sm btn-ghost-accent" type="button" data-launch-online="${escapeHtml(g.slug)}" style="width:100%;">🌐 开设 / 加入联机房</button>
+            </div>
+          `
+          : '';
+
       return `
-        <article class="cyber-card arcade-card" tabindex="0" role="button" data-launch-game="${escapeHtml(g.slug)}" aria-label="启动游戏：${escapeHtml(g.title)}">
+        <article class="cyber-card arcade-card ${isBothMode || isOnlineOnly ? 'is-mp-capable' : ''}" tabindex="0" role="button" data-launch-game="${escapeHtml(g.slug)}" data-mp-mode="${escapeHtml(g.multiplayer_mode || 'solo')}" aria-label="启动游戏：${escapeHtml(g.title)}">
           <div class="arcade-card-screen">
             ${coverHtml}
             <div class="arcade-crt-scanlines" aria-hidden="true"></div>
             <div class="arcade-crt-vignette" aria-hidden="true"></div>
             <span class="arcade-cab-badge">CAB // ${cabNo}</span>
             <span class="arcade-genre-badge">${escapeHtml(genreLabel)}</span>
-            <div class="arcade-insert-coin" aria-hidden="true"><span>▶ INSERT COIN</span></div>
+            ${mpBadgeText ? `<span class="arcade-mp-badge">${escapeHtml(mpBadgeText)}</span>` : ''}
+            <div class="arcade-insert-coin" aria-hidden="true"><span>${isOnlineOnly ? '🌐 ONLINE ROOM' : '▶ INSERT COIN'}</span></div>
           </div>
           <div class="arcade-card-body">
             <div class="arcade-card-title-row">
@@ -281,6 +355,7 @@ function renderGamesGrid() {
               </div>
             </div>
             <p class="arcade-card-summary">${escapeHtml(g.summary || '点击插入代币启动机台')}</p>
+            ${dualActionsHtml}
             <div class="arcade-card-metrics">
               <span title="全站最高">🏆 ${escapeHtml(topText)}</span>
               <span title="我的最佳">⭐ ${escapeHtml(myText)}</span>
@@ -308,15 +383,29 @@ function syncFocusWarnBanner() {
   }
 }
 
+export async function refreshLiveRooms() {
+  try {
+    const res = await api('/api/arcade/rooms');
+    liveRoomsCache = res.rooms || [];
+  } catch {
+    liveRoomsCache = [];
+  }
+  renderLiveRoomsStrip();
+}
+
 export async function loadArcade(_user, options = {}) {
   syncFocusWarnBanner();
   const qs = new URLSearchParams();
   if (activeSort) qs.set('sort', activeSort);
 
   try {
-    // 拉取基础列表用于各分类计数与继续游玩条
-    const fullRes = await api(`/api/arcade/games?sort=${encodeURIComponent(activeSort)}`);
+    // 并行拉取游戏列表与公开联机房列表
+    const [fullRes, roomsRes] = await Promise.all([
+      api(`/api/arcade/games?sort=${encodeURIComponent(activeSort)}`),
+      api('/api/arcade/rooms').catch(() => ({ rooms: [] })),
+    ]);
     allGamesCache = fullRes.games || [];
+    liveRoomsCache = roomsRes.rooms || [];
 
     if (activeGenre || searchQuery) {
       if (activeGenre) qs.set('genre', activeGenre);
@@ -329,9 +418,12 @@ export async function loadArcade(_user, options = {}) {
 
     renderGenreBar();
     renderContinueStrip();
+    renderLiveRoomsStrip();
     renderGamesGrid();
 
-    if (options.deepLinkSlug) {
+    if (options.deepLinkRoomCode) {
+      await openArcadeRoom(options.deepLinkRoomCode);
+    } else if (options.deepLinkSlug) {
       await openArcadeGame(options.deepLinkSlug);
     }
   } catch (err) {
@@ -631,7 +723,42 @@ function releaseAllVpadKeys() {
   $$('#arcadeVirtualGamepad [data-vkey].is-pressed').forEach((el) => el.classList.remove('is-pressed'));
 }
 
+function teardownRoomConnection() {
+  if (activeRoomSse) {
+    try {
+      activeRoomSse.close();
+    } catch {
+      // ignore
+    }
+    activeRoomSse = null;
+  }
+  isRoomMode = false;
+  activeRoomCode = '';
+  activeRoomState = null;
+  roomHadDisconnect = false;
+  activeMpFinishResult = null;
+
+  const hideIds = [
+    '#arcadeMpCodePill',
+    '#arcadeMpInviteBtn',
+    '#arcadeMpLeaveBtn',
+    '#arcadeMpGuestBar',
+    '#arcadeMpReconnectBar',
+    '#arcadeMpLobbyOverlay',
+    '#arcadeMpFinishOverlay',
+    '#arcadeMpSeatsSideCard',
+  ];
+  for (const sel of hideIds) {
+    const el = $(sel);
+    if (el) el.style.display = 'none';
+  }
+  if ($('#arcadePauseBtn')) $('#arcadePauseBtn').style.display = 'inline-flex';
+  if ($('#arcadeRestartBtn')) $('#arcadeRestartBtn').style.display = 'inline-flex';
+  if ($('#arcadeBackBtn')) $('#arcadeBackBtn').style.display = 'inline-flex';
+}
+
 function teardownPlayer() {
+  teardownRoomConnection();
   stopBootTimer();
   stopScoreAnim();
   releaseAllVpadKeys();
@@ -683,8 +810,33 @@ function teardownPlayer() {
   lastSubmittedRank = null;
 }
 
+export async function leaveArcadeRoom(notifyServer = true) {
+  const code = activeRoomCode;
+  if (notifyServer && code && getUserFn()) {
+    try {
+      await api(`/api/arcade/rooms/${encodeURIComponent(code)}/leave`, { method: 'POST', body: '{}' });
+    } catch {
+      // 忽略离房网络异常，仍继续本地清理
+    }
+  }
+  teardownPlayer();
+  if (window.location.hash.startsWith('#arcade/')) {
+    history.replaceState(null, '', `${window.location.pathname}#arcade`);
+  }
+  loadArcade(getUserFn()).catch(() => {});
+}
+
 export function closeArcadePlayer(force = false) {
   if (!playerOpen) return;
+  if (isRoomMode) {
+    if (!force && activeRoomState?.room?.status === 'playing') {
+      if (!confirm('对局正在进行中，确定离开联机房间？你可以凭房间码随时重连。')) {
+        return;
+      }
+    }
+    leaveArcadeRoom(true);
+    return;
+  }
   if (!force && isGameReady && !isGameOver) {
     if (!confirm('确定离开当前机台？未保存的对局进度可能丢失。')) {
       return;
@@ -700,7 +852,7 @@ export function closeArcadePlayer(force = false) {
   loadArcade(getUserFn()).catch(() => {});
 }
 
-function mountGameIframe(playUrl, game) {
+function mountGameIframe(playUrl, game, roomController = null) {
   const mount = $('#arcadeIframeMount');
   if (!mount) return;
 
@@ -742,10 +894,13 @@ function mountGameIframe(playUrl, game) {
     getMuted: () => isGameMuted,
     getVolume: () => 0.75,
     getGuestNickname: () => localStorage.getItem(GUEST_NICK_KEY) || '赛博访客',
+    roomController,
     onReady: () => {
       isGameReady = true;
       finishBootLoader();
-      focusGameIframe();
+      if (!isRoomMode || activeRoomState?.room?.status === 'playing') {
+        focusGameIframe();
+      }
     },
     onGameOver: (info) => {
       handleGameOverOverlay(info);
@@ -791,6 +946,7 @@ export async function openArcadeGame(slug, options = {}) {
 
   // 若已处于打开状态，先彻底清理旧桥接（不重复暂停粒子）
   if (playerOpen) {
+    teardownRoomConnection();
     stopBootTimer();
     stopScoreAnim();
     releaseAllVpadKeys();
@@ -891,6 +1047,649 @@ export async function openArcadeGame(slug, options = {}) {
   api(`/api/arcade/games/${encodeURIComponent(game.slug)}/play`, { method: 'POST' }).catch(() => {});
 }
 
+/* ==================== 2.5 联机开房弹窗、房间码加入与全屏联机游戏舱 ==================== */
+
+function copyTextWithFallback(text, okMsg) {
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(
+      () => showToast(okMsg, 'ok'),
+      () => prompt('复制以下内容：', text)
+    );
+  } else {
+    prompt('复制以下内容：', text);
+  }
+}
+
+function getRoomInviteUrl(code) {
+  return `${window.location.origin}/?arcadeRoom=${encodeURIComponent(code)}#arcade`;
+}
+
+function getOnlineCapableGames() {
+  const isAdmin = getUserFn()?.role === 'admin';
+  return allGamesCache.filter(
+    (g) => (g.multiplayer_mode === 'online' || g.multiplayer_mode === 'both') && (isAdmin || g.status === 'published')
+  );
+}
+
+function renderCreateRoomDynamicPlayers(game) {
+  const sec = $('#crPlayersSection');
+  const botWrap = $('#crBotWrap');
+  const botCb = $('#crAllowBotFill');
+  if (!sec) return;
+
+  if (!game) {
+    sec.innerHTML = '<div class="gb-time">暂无支持在线联机的游戏。</div>';
+    if (botWrap) botWrap.style.display = 'none';
+    return;
+  }
+
+  const minP = Math.max(2, Number(game.min_players || 2));
+  const maxP = Math.min(6, Math.max(minP, Number(game.max_players || minP)));
+  const recP = Math.min(maxP, Math.max(minP, Number(game.recommended_players || minP)));
+
+  if (game.fixed_players) {
+    createRoomSelectedPlayers = maxP;
+    sec.innerHTML = `
+      <label>对局人数</label>
+      <div class="arcade-cr-fixed-note">
+        🔒 本游戏为固定 <strong>${maxP}</strong> 人对局（不可增减人数）
+      </div>
+    `;
+  } else {
+    createRoomSelectedPlayers = recP;
+    const chips = [];
+    for (let n = minP; n <= maxP; n += 1) {
+      const isRec = n === recP;
+      chips.push(`
+        <button class="arcade-player-chip ${n === createRoomSelectedPlayers ? 'active' : ''}" type="button" data-cr-players="${n}">
+          <strong>${n} 人</strong>
+          ${isRec ? '<span class="arcade-rec-tag">推荐</span>' : ''}
+        </button>
+      `);
+    }
+    sec.innerHTML = `
+      <label>选择房间人数（${minP}–${maxP} 人）</label>
+      <div class="arcade-player-chips" id="crPlayerChips">${chips.join('')}</div>
+    `;
+  }
+
+  if (botWrap) {
+    botWrap.style.display = game.allow_bot_fill ? 'flex' : 'none';
+  }
+  if (botCb) {
+    botCb.checked = Boolean(game.allow_bot_fill);
+  }
+}
+
+export async function openCreateRoomModal(preselectSlug = '') {
+  if (!getUserFn()) {
+    showToast('请先登录或注册后再开设联机房（受邀加入朋友房间可免注册）', 'err');
+    depsRef.openAuthLoginModal?.();
+    return;
+  }
+  if (!allGamesCache.length) {
+    try {
+      const res = await api('/api/arcade/games');
+      allGamesCache = res.games || [];
+    } catch {
+      // ignore
+    }
+  }
+  const games = getOnlineCapableGames();
+  if (!games.length) {
+    showToast('当前游戏厅暂无支持在线联机的游戏', 'err');
+    return;
+  }
+
+  const sel = $('#crGameSelect');
+  if (sel) {
+    sel.innerHTML = games
+      .map((g) => `<option value="${escapeHtml(g.slug)}">${escapeHtml(g.title)}（${escapeHtml(getMultiplayerBadgeText(g))}）</option>`)
+      .join('');
+    if (preselectSlug && games.some((g) => g.slug === preselectSlug)) {
+      sel.value = preselectSlug;
+    }
+    const chosen = games.find((g) => g.slug === sel.value) || games[0];
+    renderCreateRoomDynamicPlayers(chosen);
+  }
+  if ($('#crIsPrivate')) $('#crIsPrivate').checked = false;
+  setNotice('#crNotice', '');
+  openModal('arcadeCreateRoomModal');
+}
+
+function openJoinCodeModal() {
+  if ($('#jcRoomCodeInput')) $('#jcRoomCodeInput').value = '';
+  setNotice('#jcNotice', '');
+  openModal('arcadeJoinCodeModal');
+  setTimeout(() => $('#jcRoomCodeInput')?.focus(), 40);
+}
+
+function renderMpSidebarSeats(room) {
+  const card = $('#arcadeMpSeatsSideCard');
+  const list = $('#arcadeMpSideSeatsList');
+  const roundBadge = $('#arcadeMpSideRound');
+  if (!card || !list || !room) return;
+
+  card.style.display = 'block';
+  if (roundBadge) {
+    roundBadge.textContent = room.roundNo > 0 ? `第 ${room.roundNo} 局` : '等待中';
+  }
+
+  const bySeat = new Map((room.seats || []).map((s) => [s.seatIndex, s]));
+  const rows = [];
+  for (let i = 0; i < room.maxPlayers; i += 1) {
+    const s = bySeat.get(i);
+    if (!s) {
+      rows.push(`
+        <div class="arcade-mp-side-seat is-empty">
+          <span class="arcade-seat-dot"></span>
+          <span class="arcade-mp-side-name">空位 #${i + 1}</span>
+        </div>
+      `);
+      continue;
+    }
+    const isMe = room.mySeat === i;
+    rows.push(`
+      <div class="arcade-mp-side-seat ${isMe ? 'is-me' : ''}">
+        <span class="arcade-seat-dot ${s.online ? 'online' : ''}" style="--seat-color:${escapeHtml(s.avatarColor || '#00F3FF')};"></span>
+        <span class="arcade-mp-side-name">${escapeHtml(s.nickname)}</span>
+        <span class="arcade-mp-side-tags">
+          ${s.isHost ? '<span class="badge badge-primary">房主</span>' : ''}
+          ${s.isBot ? '<span class="badge badge-private">BOT</span>' : ''}
+          ${isMe ? '<span class="badge badge-success">我</span>' : ''}
+        </span>
+      </div>
+    `);
+  }
+  list.innerHTML = rows.join('');
+}
+
+function renderMpLobbyOverlay() {
+  const overlay = $('#arcadeMpLobbyOverlay');
+  if (!overlay || !isRoomMode || !activeRoomState?.room) {
+    if (overlay) overlay.style.display = 'none';
+    return;
+  }
+
+  const room = activeRoomState.room;
+  const user = getUserFn();
+
+  // 未登录游客免注册一键入座条
+  const guestBar = $('#arcadeMpGuestBar');
+  if (guestBar) {
+    const showGuest = !user && room.status === 'waiting';
+    guestBar.style.display = showGuest ? 'flex' : 'none';
+    if (showGuest && $('#arcadeMpGuestNick') && !$('#arcadeMpGuestNick').value) {
+      $('#arcadeMpGuestNick').value = localStorage.getItem(GUEST_NICK_KEY) || '';
+    }
+  }
+
+  renderMpSidebarSeats(room);
+
+  if (room.status !== 'waiting') {
+    overlay.style.display = 'none';
+    return;
+  }
+
+  overlay.style.display = 'flex';
+  const titleEl = $('#arcadeMpLobbyTitle');
+  const countEl = $('#arcadeMpLobbyCount');
+  const gridEl = $('#arcadeMpSeatsGrid');
+  const hintEl = $('#arcadeMpStartHint');
+  const readyBtn = $('#arcadeMpReadyBtn');
+  const addBotBtn = $('#arcadeMpAddBotBtn');
+  const remBotBtn = $('#arcadeMpRemoveBotBtn');
+  const startBtn = $('#arcadeMpStartBtn');
+
+  if (titleEl) titleEl.textContent = `${room.game?.title || room.gameSlug} · 房间 ${room.code}`;
+  if (countEl) countEl.textContent = `${room.occupied} / ${room.maxPlayers}`;
+
+  const bySeat = new Map((room.seats || []).map((s) => [s.seatIndex, s]));
+  const cards = [];
+  for (let i = 0; i < room.maxPlayers; i += 1) {
+    const s = bySeat.get(i);
+    if (!s) {
+      cards.push(`
+        <div class="arcade-mp-seat-card is-empty">
+          <div class="arcade-seat-idx">SEAT ${i + 1}</div>
+          <div class="arcade-seat-empty-txt">等待玩家入座…</div>
+        </div>
+      `);
+      continue;
+    }
+    const isMe = room.mySeat === i;
+    const initial = String(s.nickname || '?').slice(0, 1).toUpperCase();
+    cards.push(`
+      <div class="arcade-mp-seat-card ${isMe ? 'is-me' : ''} ${s.ready ? 'is-ready' : ''}">
+        <div class="arcade-seat-top">
+          <span class="arcade-seat-idx">SEAT ${i + 1}</span>
+          <span class="arcade-seat-online ${s.online ? 'online' : ''}">${s.isBot ? 'AI' : s.online ? '● 在线' : '○ 离线'}</span>
+        </div>
+        <div class="arcade-seat-user">
+          <span class="arcade-seat-avatar" style="background:${escapeHtml(s.avatarColor || '#00F3FF')};">${escapeHtml(initial)}</span>
+          <strong class="arcade-seat-nick">${escapeHtml(s.nickname)}</strong>
+        </div>
+        <div class="arcade-seat-badges">
+          ${s.isHost ? '<span class="badge badge-primary">房主</span>' : ''}
+          ${s.isBot ? '<span class="badge badge-private">🤖 BOT</span>' : ''}
+          ${isMe ? '<span class="badge">我</span>' : ''}
+          <span class="badge ${s.ready ? 'badge-success' : 'badge-highlight'}">${s.ready ? '✓ 已准备' : '等待中'}</span>
+        </div>
+      </div>
+    `);
+  }
+  if (gridEl) gridEl.innerHTML = cards.join('');
+
+  const mySeatObj = room.mySeat >= 0 ? bySeat.get(room.mySeat) : null;
+  const humans = (room.seats || []).filter((s) => !s.isBot);
+  const bots = (room.seats || []).filter((s) => s.isBot);
+  const unreadyHumans = humans.filter((s) => !s.isHost && !s.ready);
+
+  if (readyBtn) {
+    if (user && mySeatObj && !room.isHost) {
+      readyBtn.style.display = 'inline-flex';
+      readyBtn.textContent = mySeatObj.ready ? '✕ 取消准备' : '✓ 准备';
+    } else {
+      readyBtn.style.display = 'none';
+    }
+  }
+
+  if (addBotBtn) {
+    addBotBtn.style.display = room.isHost && room.allowBotFill && room.occupied < room.maxPlayers ? 'inline-flex' : 'none';
+  }
+  if (remBotBtn) {
+    remBotBtn.style.display = room.isHost && room.allowBotFill && bots.length > 0 ? 'inline-flex' : 'none';
+  }
+
+  let blockReason = '';
+  if (!user) {
+    blockReason = '在上方输入昵称点击「一键入座」即可直接加入本局，无需注册密码。';
+  } else if (room.mySeat < 0) {
+    blockReason = '当前座位已满，你正以旁观者身份等待开局。';
+  } else if (room.fixedPlayers && room.occupied !== room.maxPlayers) {
+    blockReason = `本游戏为固定 ${room.maxPlayers} 人局，还差 ${room.maxPlayers - room.occupied} 人入座${room.allowBotFill ? '（或添加 Bot 补位）' : ''}。`;
+  } else if (room.occupied < room.minPlayers) {
+    blockReason = `人数不足，至少还差 ${room.minPlayers - room.occupied} 人才能开局。`;
+  } else if (unreadyHumans.length > 0) {
+    blockReason = `等待玩家准备：${unreadyHumans.map((u) => u.nickname).join('、')}`;
+  } else if (!room.isHost) {
+    blockReason = '全员已就绪，等待房主点击「开始对局」…';
+  }
+
+  if (hintEl) {
+    hintEl.textContent = blockReason;
+    hintEl.style.display = blockReason ? 'block' : 'none';
+  }
+
+  if (startBtn) {
+    if (room.isHost) {
+      startBtn.style.display = 'inline-flex';
+      const canStart =
+        humans.length >= 1 &&
+        (room.fixedPlayers ? room.occupied === room.maxPlayers : room.occupied >= room.minPlayers) &&
+        unreadyHumans.length === 0;
+      startBtn.disabled = !canStart;
+      startBtn.title = canStart ? '立即开始联机对局' : blockReason;
+    } else {
+      startBtn.style.display = 'none';
+    }
+  }
+}
+
+function renderMpFinishOverlay(result) {
+  activeMpFinishResult = result;
+  const overlay = $('#arcadeMpFinishOverlay');
+  if (!overlay || !activeRoomState?.room) return;
+
+  const room = activeRoomState.room;
+  const bySeat = new Map((room.seats || []).map((s) => [s.seatIndex, s]));
+  const winners = Array.isArray(result?.winnerSeats) ? result.winnerSeats : [];
+
+  const winEl = $('#arcadeMpFinishWinners');
+  const sumEl = $('#arcadeMpFinishSummary');
+  const scoresEl = $('#arcadeMpFinishScores');
+  const waitEl = $('#arcadeMpFinishWaitText');
+  const rematchBtn = $('#arcadeMpRematchBtn');
+  const leaveBtn = $('#arcadeMpFinishLeaveBtn');
+
+  if (winEl) {
+    if (!winners.length) {
+      winEl.textContent = '🤝 平局收官';
+    } else {
+      const names = winners.map((s) => bySeat.get(Number(s))?.nickname || `Seat ${Number(s) + 1}`);
+      winEl.textContent = `🏆 胜者：${names.join(' / ')}`;
+    }
+  }
+  if (sumEl) sumEl.textContent = result?.summary || '本局联机对战已结束';
+
+  if (scoresEl) {
+    const scoreMap = result?.scores && typeof result.scores === 'object' ? result.scores : null;
+    if (scoreMap) {
+      const rows = (room.seats || []).map((s) => {
+        const val = scoreMap[String(s.seatIndex)];
+        const isWin = winners.includes(s.seatIndex);
+        return `
+          <div class="arcade-lb-row ${isWin ? 'is-me' : ''}">
+            <span class="arcade-lb-rank">S${s.seatIndex + 1}</span>
+            <span class="arcade-lb-nick">${escapeHtml(s.nickname)}${isWin ? ' 🏆' : ''}</span>
+            <strong class="arcade-lb-score">${escapeHtml(val !== undefined ? String(val) : '--')}</strong>
+          </div>
+        `;
+      });
+      scoresEl.innerHTML = rows.join('');
+    } else {
+      scoresEl.innerHTML = '';
+    }
+  }
+
+  if (rematchBtn) rematchBtn.style.display = room.isHost ? 'inline-flex' : 'none';
+  if (waitEl) waitEl.style.display = room.isHost ? 'none' : 'block';
+  if (leaveBtn) leaveBtn.textContent = room.isHost ? '← 返回大厅' : '🚪 离开房间';
+  overlay.style.display = 'flex';
+}
+
+function buildRoomController(code) {
+  return {
+    roomCode: code,
+    getRoomInfo: () => activeRoomState,
+    async broadcast(type, data) {
+      return api(`/api/arcade/rooms/${encodeURIComponent(code)}/event`, {
+        method: 'POST',
+        body: JSON.stringify({ type, data, targetSeat: null }),
+      });
+    },
+    async sendTo(targetSeat, type, data) {
+      return api(`/api/arcade/rooms/${encodeURIComponent(code)}/event`, {
+        method: 'POST',
+        body: JSON.stringify({ type, data, targetSeat }),
+      });
+    },
+    async saveSnapshot({ publicState, privateStates }) {
+      return api(`/api/arcade/rooms/${encodeURIComponent(code)}/snapshot`, {
+        method: 'PUT',
+        body: JSON.stringify({ publicState, privateStates }),
+      });
+    },
+    async finishMatch({ winnerSeats, scores, summary }) {
+      return api(`/api/arcade/rooms/${encodeURIComponent(code)}/finish`, {
+        method: 'POST',
+        body: JSON.stringify({ winnerSeats, scores, summary }),
+      });
+    },
+  };
+}
+
+function connectRoomStream(code) {
+  if (activeRoomSse) {
+    try {
+      activeRoomSse.close();
+    } catch {
+      // ignore
+    }
+    activeRoomSse = null;
+  }
+
+  const sse = new EventSource(`/api/arcade/rooms/${encodeURIComponent(code)}/stream`);
+  activeRoomSse = sse;
+
+  sse.onopen = async () => {
+    const bar = $('#arcadeMpReconnectBar');
+    if (bar) bar.style.display = 'none';
+    if (roomHadDisconnect && isRoomMode && activeRoomCode === code) {
+      roomHadDisconnect = false;
+      try {
+        const fresh = await api(`/api/arcade/rooms/${encodeURIComponent(code)}`);
+        activeRoomState = fresh;
+        renderMpLobbyOverlay();
+        activeBridge?.pushRoomState(fresh);
+        showToast('✅ 联机通道已重连，已恢复最新对局状态', 'ok');
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  sse.onerror = () => {
+    if (!isRoomMode || activeRoomCode !== code) return;
+    roomHadDisconnect = true;
+    const bar = $('#arcadeMpReconnectBar');
+    if (bar) bar.style.display = 'flex';
+  };
+
+  sse.addEventListener('room_state', (e) => {
+    if (!isRoomMode || activeRoomCode !== code) return;
+    try {
+      const payload = JSON.parse(e.data);
+      activeRoomState = { room: payload.room, snapshot: payload.snapshot };
+      renderMpLobbyOverlay();
+      if (payload.room?.status === 'playing') {
+        const finOv = $('#arcadeMpFinishOverlay');
+        if (finOv) finOv.style.display = 'none';
+      }
+      activeBridge?.pushRoomState(activeRoomState);
+    } catch {
+      // ignore malformed
+    }
+  });
+
+  sse.addEventListener('game_start', async () => {
+    if (!isRoomMode || activeRoomCode !== code) return;
+    try {
+      const fresh = await api(`/api/arcade/rooms/${encodeURIComponent(code)}`);
+      activeRoomState = fresh;
+      renderMpLobbyOverlay();
+      const finOv = $('#arcadeMpFinishOverlay');
+      if (finOv) finOv.style.display = 'none';
+      activeBridge?.pushRoomStart(fresh);
+      focusGameIframe();
+    } catch {
+      // ignore
+    }
+  });
+
+  sse.addEventListener('game_event', (e) => {
+    if (!isRoomMode || activeRoomCode !== code) return;
+    try {
+      const ev = JSON.parse(e.data);
+      activeBridge?.pushRoomEvent(ev);
+    } catch {
+      // ignore
+    }
+  });
+
+  sse.addEventListener('game_rematch', async () => {
+    if (!isRoomMode || activeRoomCode !== code) return;
+    try {
+      const fresh = await api(`/api/arcade/rooms/${encodeURIComponent(code)}`);
+      activeRoomState = fresh;
+      renderMpLobbyOverlay();
+      const finOv = $('#arcadeMpFinishOverlay');
+      if (finOv) finOv.style.display = 'none';
+      activeBridge?.pushRoomRematch(fresh);
+      focusGameIframe();
+      showToast(`🔄 第 ${fresh.room?.roundNo || 1} 局已开启！`, 'ok');
+    } catch {
+      // ignore
+    }
+  });
+
+  sse.addEventListener('match_finished', (e) => {
+    if (!isRoomMode || activeRoomCode !== code) return;
+    try {
+      const result = JSON.parse(e.data);
+      if (activeRoomState?.room) activeRoomState.room.status = 'finished';
+      renderMpFinishOverlay(result);
+    } catch {
+      // ignore
+    }
+  });
+
+  sse.addEventListener('room_closed', (e) => {
+    if (!isRoomMode || activeRoomCode !== code) return;
+    let reason = 'closed';
+    try {
+      reason = JSON.parse(e.data)?.reason || 'closed';
+    } catch {
+      // ignore
+    }
+    activeBridge?.pushRoomClosed(reason);
+    showToast('房间已关闭，即将返回游戏厅大厅', 'err');
+    teardownPlayer();
+    if (window.location.hash.startsWith('#arcade/')) {
+      history.replaceState(null, '', `${window.location.pathname}#arcade`);
+    }
+    loadArcade(getUserFn()).catch(() => {});
+  });
+}
+
+export async function openArcadeRoom(rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!/^[A-Z2-9]{6}$/.test(code)) {
+    showToast('无效的 6 位房间码', 'err');
+    return;
+  }
+
+  let payload;
+  try {
+    payload = await api(`/api/arcade/rooms/${encodeURIComponent(code)}`);
+  } catch (err) {
+    showToast(err.message || '房间不存在或已关闭', 'err');
+    return;
+  }
+
+  // 已登录用户进入等待中的房间时自动幂等入座
+  if (getUserFn() && payload.room?.mySeat < 0 && payload.room?.status === 'waiting') {
+    try {
+      payload = await api(`/api/arcade/rooms/${encodeURIComponent(code)}/join`, {
+        method: 'POST',
+        body: '{}',
+      });
+    } catch (err) {
+      showToast(err.message || '座位已满，将以旁观者身份进入', 'ok');
+    }
+  }
+
+  const room = payload.room;
+  const game = room?.game;
+  if (!game || !game.playUrl) {
+    showToast('该房间对应的游戏版本不可用', 'err');
+    return;
+  }
+
+  let detail = null;
+  try {
+    detail = await api(`/api/arcade/games/${encodeURIComponent(game.slug)}`);
+  } catch {
+    detail = { game, controls: [], leaderboard: [], myBest: null, playUrl: game.playUrl };
+  }
+
+  if (playerOpen) {
+    teardownRoomConnection();
+    stopBootTimer();
+    stopScoreAnim();
+    releaseAllVpadKeys();
+    activeBridge?.destroy();
+    activeBridge = null;
+    activeIframe?.remove();
+    activeIframe = null;
+  } else {
+    playerOpen = true;
+    pauseParticlesForModal();
+    pauseHomeHudLoop();
+    duckAmbientForMedia();
+    document.body.classList.add('arcade-player-open');
+  }
+
+  isRoomMode = true;
+  activeRoomCode = code;
+  activeRoomState = { room: payload.room, snapshot: payload.snapshot };
+  activeGame = detail.game || game;
+  activeDetail = detail;
+  rotateHintDismissed = false;
+  gamepadHiddenByUser = false;
+  activeLbRange = 'all';
+
+  // 更新地址为 #arcade/room/<CODE>（清除 ?arcadeRoom= 查询串防止刷新反复弹窗）
+  const cleanSearch = new URLSearchParams(window.location.search);
+  cleanSearch.delete('arcadeRoom');
+  const qsStr = cleanSearch.toString();
+  const nextUrl = `${window.location.pathname}${qsStr ? `?${qsStr}` : ''}#arcade/room/${code}`;
+  history.replaceState(null, '', nextUrl);
+
+  // 填充游戏舱顶栏与右侧栏
+  $('#arcadePlayerTitle').textContent = activeGame.title;
+  $('#arcadePlayerBadge').textContent = 'ONLINE';
+  if ($('#arcadeMpCodePill')) {
+    $('#arcadeMpCodePill').textContent = `ROOM: ${code}`;
+    $('#arcadeMpCodePill').style.display = 'inline-flex';
+  }
+  if ($('#arcadeMpInviteBtn')) $('#arcadeMpInviteBtn').style.display = 'inline-flex';
+  if ($('#arcadeMpLeaveBtn')) $('#arcadeMpLeaveBtn').style.display = 'inline-flex';
+  if ($('#arcadePauseBtn')) $('#arcadePauseBtn').style.display = 'none';
+  if ($('#arcadeRestartBtn')) $('#arcadeRestartBtn').style.display = 'none';
+  if ($('#arcadeBackBtn')) $('#arcadeBackBtn').style.display = 'none';
+
+  $('#arcadeSideVersion').textContent = `v${activeGame.current_version || 1}`;
+  $('#arcadeSideUpdated').innerHTML = timeTagHtml(activeGame.updated_at || activeGame.created_at);
+  $('#arcadeSideDesc').textContent = activeGame.summary || activeGame.description_md || '暂无补充说明。';
+
+  renderSidebarControls(detail.controls || activeGame.controls || []);
+  renderMyBestBox(detail.myBest, activeGame);
+  renderSidebarLeaderboard(detail.leaderboard || [], activeGame);
+
+  const frame = $('#arcadeCabinetFrame');
+  if (frame) {
+    frame.style.setProperty('--arcade-aspect', ASPECT_CSS_MAP[activeGame.aspect] || '16 / 9');
+    frame.dataset.aspect = activeGame.aspect || '16:9';
+  }
+
+  const playerEl = $('#arcadePlayer');
+  if (playerEl) playerEl.style.display = 'flex';
+  $('#arcadePlayerBody')?.classList.toggle('info-collapsed', infoCollapsed);
+  $('#arcadeInfoToggleBtn')?.setAttribute('aria-pressed', String(!infoCollapsed));
+  $('#arcadeMuteBtn').textContent = isGameMuted ? '🔇 已静音' : '🔊 声音';
+  syncVirtualGamepadVisibility();
+  updateRotateHint();
+
+  if (!boundPlayerKeydown) {
+    boundPlayerKeydown = (e) => {
+      if (!playerOpen) return;
+      if (e.key === 'Escape' && !isRoomMode) {
+        if (isGameOver) {
+          e.preventDefault();
+          closeArcadePlayer(true);
+          return;
+        }
+        e.preventDefault();
+        if (!isGamePaused) {
+          isGamePaused = true;
+          activeBridge?.pause();
+          const btn = $('#arcadePauseBtn');
+          if (btn) btn.textContent = '▶ 继续';
+          showToast('⏸ 游戏已暂停 — 再按一次 Esc 返回大厅', 'ok');
+        } else {
+          closeArcadePlayer(false);
+        }
+      }
+    };
+    document.addEventListener('keydown', boundPlayerKeydown);
+  }
+
+  if (!boundPlayerResize) {
+    boundPlayerResize = () => {
+      if (!playerOpen) return;
+      updateRotateHint();
+      syncVirtualGamepadVisibility();
+    };
+    window.addEventListener('resize', boundPlayerResize);
+  }
+
+  const controller = buildRoomController(code);
+  mountGameIframe(game.playUrl, activeGame, controller);
+  renderMpLobbyOverlay();
+  connectRoomStream(code);
+}
+
 /* ==================== 3. 模块初始化与事件委托 ==================== */
 
 export function initArcade(getUser, deps = {}) {
@@ -933,10 +1732,201 @@ export function initArcade(getUser, deps = {}) {
     if (adminDrawerHandler) {
       adminDrawerHandler({ mode: 'create' });
     } else {
-      showToast('站长发布台将在阶段 4 启用', 'ok');
+      showToast('站长发布台尚未初始化', 'ok');
     }
   };
   $('#arcadeAddGameBtn')?.addEventListener('click', triggerAdminCreate);
+
+  // 大厅联机入口：房间码加入、开设联机房、刷新活跃房、点击加入活跃房
+  $('#arcadeJoinCodeBtn')?.addEventListener('click', openJoinCodeModal);
+  $('#arcadeCreateRoomBtn')?.addEventListener('click', () => openCreateRoomModal(''));
+  $('#arcadeRefreshRoomsBtn')?.addEventListener('click', () => refreshLiveRooms());
+  $('#arcadeLiveRoomsStrip')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-join-live-room]');
+    if (btn) openArcadeRoom(btn.dataset.joinLiveRoom);
+  });
+
+  // 开设联机房弹窗交互
+  $('#crGameSelect')?.addEventListener('change', (e) => {
+    const chosen = getOnlineCapableGames().find((g) => g.slug === e.target.value);
+    renderCreateRoomDynamicPlayers(chosen || null);
+  });
+
+  $('#crPlayersSection')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-cr-players]');
+    if (!chip) return;
+    createRoomSelectedPlayers = Number.parseInt(chip.dataset.crPlayers, 10) || 2;
+    $$('#crPlayerChips [data-cr-players]').forEach((b) => b.classList.toggle('active', b === chip));
+  });
+
+  $('#arcadeCreateRoomForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const slug = $('#crGameSelect')?.value || '';
+    if (!slug) return;
+    const btn = $('#crSubmitBtn');
+    if (btn) btn.disabled = true;
+    setNotice('#crNotice', '正在开设联机房间…');
+    try {
+      const res = await api('/api/arcade/rooms', {
+        method: 'POST',
+        body: JSON.stringify({
+          slug,
+          maxPlayers: createRoomSelectedPlayers,
+          isPrivate: Boolean($('#crIsPrivate')?.checked),
+          allowBotFill: Boolean($('#crAllowBotFill')?.checked),
+        }),
+      });
+      closeModal('arcadeCreateRoomModal');
+      setNotice('#crNotice', '');
+      await openArcadeRoom(res.room.code);
+      showToast(`🌐 房间 ${res.room.code} 已就绪，复制链接邀请好友吧！`, 'ok');
+    } catch (err) {
+      setNotice('#crNotice', err.message || '开房失败', 'err');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  // 房间码加入弹窗提交
+  $('#jcRoomCodeInput')?.addEventListener('input', (e) => {
+    e.target.value = String(e.target.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+  });
+  $('#arcadeJoinCodeForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = String($('#jcRoomCodeInput')?.value || '').trim().toUpperCase();
+    if (!/^[A-Z2-9]{6}$/.test(code)) {
+      setNotice('#jcNotice', '请输入 6 位大写房间码（不含 0/O/1/I）', 'err');
+      return;
+    }
+    setNotice('#jcNotice', '正在连接房间…');
+    closeModal('arcadeJoinCodeModal');
+    await openArcadeRoom(code);
+  });
+
+  // 联机游戏舱控制条、游客一键入座、等待大厅与结算面板事件
+  $('#arcadeMpCodePill')?.addEventListener('click', () => {
+    if (activeRoomCode) copyTextWithFallback(activeRoomCode, `📋 已复制房间码：${activeRoomCode}`);
+  });
+  $('#arcadeMpInviteBtn')?.addEventListener('click', () => {
+    if (activeRoomCode) copyTextWithFallback(getRoomInviteUrl(activeRoomCode), '🔗 已复制邀请链接，发给朋友即可免注册入座！');
+  });
+  $('#arcadeMpLobbyInviteBtn')?.addEventListener('click', () => {
+    if (activeRoomCode) copyTextWithFallback(getRoomInviteUrl(activeRoomCode), '🔗 已复制邀请链接，发给朋友即可免注册入座！');
+  });
+  $('#arcadeMpLeaveBtn')?.addEventListener('click', () => closeArcadePlayer(false));
+  $('#arcadeMpFinishLeaveBtn')?.addEventListener('click', () => leaveArcadeRoom(true));
+
+  $('#arcadeMpGuestBar')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeRoomCode) return;
+    const nick = String($('#arcadeMpGuestNick')?.value || '').trim().slice(0, 20);
+    if (!nick) return;
+    try {
+      localStorage.setItem(GUEST_NICK_KEY, nick);
+    } catch {
+      // ignore
+    }
+    const btn = $('#arcadeMpGuestJoinBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const authRes = await api('/api/auth/guest', {
+        method: 'POST',
+        body: JSON.stringify({ nickname: nick }),
+      });
+      if (authRes.user) {
+        depsRef.onGuestAuth?.(authRes.user);
+      }
+      const joinRes = await api(`/api/arcade/rooms/${encodeURIComponent(activeRoomCode)}/join`, {
+        method: 'POST',
+        body: '{}',
+      });
+      activeRoomState = { room: joinRes.room, snapshot: joinRes.snapshot };
+      renderMpLobbyOverlay();
+      activeBridge?.sendSettings();
+      activeBridge?.pushRoomState(activeRoomState);
+      connectRoomStream(activeRoomCode);
+      showToast(`⚡ ${nick} 已入座 Seat ${(joinRes.room?.mySeat ?? 0) + 1}`, 'ok');
+    } catch (err) {
+      showToast(err.message || '游客入座失败', 'err');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  $('#arcadeMpReadyBtn')?.addEventListener('click', async () => {
+    if (!activeRoomCode) return;
+    try {
+      const res = await api(`/api/arcade/rooms/${encodeURIComponent(activeRoomCode)}/ready`, {
+        method: 'POST',
+        body: '{}',
+      });
+      activeRoomState = { room: res.room, snapshot: res.snapshot };
+      renderMpLobbyOverlay();
+    } catch (err) {
+      showToast(err.message || '切换准备状态失败', 'err');
+    }
+  });
+
+  $('#arcadeMpAddBotBtn')?.addEventListener('click', async () => {
+    if (!activeRoomCode) return;
+    try {
+      const res = await api(`/api/arcade/rooms/${encodeURIComponent(activeRoomCode)}/bots`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'add' }),
+      });
+      activeRoomState = { room: res.room, snapshot: res.snapshot };
+      renderMpLobbyOverlay();
+    } catch (err) {
+      showToast(err.message || '添加 Bot 失败', 'err');
+    }
+  });
+
+  $('#arcadeMpRemoveBotBtn')?.addEventListener('click', async () => {
+    if (!activeRoomCode) return;
+    try {
+      const res = await api(`/api/arcade/rooms/${encodeURIComponent(activeRoomCode)}/bots`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'remove' }),
+      });
+      activeRoomState = { room: res.room, snapshot: res.snapshot };
+      renderMpLobbyOverlay();
+    } catch (err) {
+      showToast(err.message || '移除 Bot 失败', 'err');
+    }
+  });
+
+  $('#arcadeMpStartBtn')?.addEventListener('click', async () => {
+    if (!activeRoomCode) return;
+    const btn = $('#arcadeMpStartBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api(`/api/arcade/rooms/${encodeURIComponent(activeRoomCode)}/start`, {
+        method: 'POST',
+        body: '{}',
+      });
+      activeRoomState = { room: res.room, snapshot: res.snapshot };
+      renderMpLobbyOverlay();
+    } catch (err) {
+      showToast(err.message || '开局失败', 'err');
+      renderMpLobbyOverlay();
+    }
+  });
+
+  $('#arcadeMpRematchBtn')?.addEventListener('click', async () => {
+    if (!activeRoomCode) return;
+    try {
+      const res = await api(`/api/arcade/rooms/${encodeURIComponent(activeRoomCode)}/rematch`, {
+        method: 'POST',
+        body: '{}',
+      });
+      activeRoomState = { room: res.room, snapshot: res.snapshot };
+      const finOv = $('#arcadeMpFinishOverlay');
+      if (finOv) finOv.style.display = 'none';
+      renderMpLobbyOverlay();
+    } catch (err) {
+      showToast(err.message || '发起再来一局失败', 'err');
+    }
+  });
 
   // 继续游玩条点击启动
   $('#arcadeContinueStrip')?.addEventListener('click', (e) => {
@@ -1012,10 +2002,30 @@ export function initArcade(getUser, deps = {}) {
       return;
     }
 
+    const soloBtn = e.target.closest('[data-launch-solo]');
+    if (soloBtn) {
+      e.stopPropagation();
+      openArcadeGame(soloBtn.dataset.launchSolo);
+      return;
+    }
+
+    const onlineBtn = e.target.closest('[data-launch-online]');
+    if (onlineBtn) {
+      e.stopPropagation();
+      openCreateRoomModal(onlineBtn.dataset.launchOnline);
+      return;
+    }
+
     if (e.target.closest('[data-stop-launch]')) return;
 
     const card = e.target.closest('[data-launch-game]');
-    if (card) openArcadeGame(card.dataset.launchGame);
+    if (card) {
+      if (card.dataset.mpMode === 'online') {
+        openCreateRoomModal(card.dataset.launchGame);
+      } else {
+        openArcadeGame(card.dataset.launchGame);
+      }
+    }
   });
 
   $('#arcadeGamesGrid')?.addEventListener('keydown', (e) => {

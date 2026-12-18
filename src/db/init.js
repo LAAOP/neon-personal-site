@@ -541,6 +541,12 @@ export function initDatabase() {
       aspect TEXT NOT NULL DEFAULT '16:9' CHECK(aspect IN ('16:9','4:3','1:1','9:16')),
       supports_touch INTEGER NOT NULL DEFAULT 1,
       players TEXT NOT NULL DEFAULT '1',
+      multiplayer_mode TEXT NOT NULL DEFAULT 'solo' CHECK(multiplayer_mode IN ('solo','local','online','both')),
+      min_players INTEGER NOT NULL DEFAULT 1,
+      max_players INTEGER NOT NULL DEFAULT 1,
+      recommended_players INTEGER NOT NULL DEFAULT 2,
+      fixed_players INTEGER NOT NULL DEFAULT 0,
+      allow_bot_fill INTEGER NOT NULL DEFAULT 0,
       score_label TEXT NOT NULL DEFAULT '分数',
       score_order TEXT NOT NULL DEFAULT 'desc' CHECK(score_order IN ('desc','asc')),
       score_max INTEGER NOT NULL DEFAULT 0,
@@ -624,6 +630,81 @@ export function initDatabase() {
   if (!gameCols.includes('deleted_at')) {
     db.exec('ALTER TABLE games ADD COLUMN deleted_at TEXT DEFAULT NULL;');
   }
+
+  // Sprint 13: 游戏厅 2–6 人联机开房系统增量迁移与房间三表
+  const gameMpCols = [
+    ['multiplayer_mode', "TEXT NOT NULL DEFAULT 'solo'"],
+    ['min_players', 'INTEGER NOT NULL DEFAULT 1'],
+    ['max_players', 'INTEGER NOT NULL DEFAULT 1'],
+    ['recommended_players', 'INTEGER NOT NULL DEFAULT 2'],
+    ['fixed_players', 'INTEGER NOT NULL DEFAULT 0'],
+    ['allow_bot_fill', 'INTEGER NOT NULL DEFAULT 0'],
+  ];
+  for (const [col, def] of gameMpCols) {
+    if (!gameCols.includes(col)) {
+      db.exec(`ALTER TABLE games ADD COLUMN ${col} ${def};`);
+    }
+  }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS arcade_rooms (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      game_id INTEGER NOT NULL,
+      game_slug TEXT NOT NULL,
+      host_user_id INTEGER NOT NULL,
+      min_players INTEGER NOT NULL DEFAULT 2,
+      max_players INTEGER NOT NULL DEFAULT 4,
+      fixed_players INTEGER NOT NULL DEFAULT 0,
+      allow_bot_fill INTEGER NOT NULL DEFAULT 0,
+      is_private INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'waiting' CHECK(status IN ('waiting','playing','finished')),
+      round_no INTEGER NOT NULL DEFAULT 0,
+      public_state_json TEXT NOT NULL DEFAULT '',
+      private_states_json TEXT NOT NULL DEFAULT '{}',
+      state_version INTEGER NOT NULL DEFAULT 0,
+      last_event_seq INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS arcade_room_seats (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id INTEGER NOT NULL,
+      seat_index INTEGER NOT NULL,
+      user_id INTEGER DEFAULT NULL,
+      nickname TEXT NOT NULL,
+      avatar_color TEXT NOT NULL DEFAULT '#00F3FF',
+      is_bot INTEGER NOT NULL DEFAULT 0,
+      ready INTEGER NOT NULL DEFAULT 0,
+      joined_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(room_id, seat_index),
+      FOREIGN KEY (room_id) REFERENCES arcade_rooms(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS arcade_room_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      room_id INTEGER NOT NULL,
+      seq INTEGER NOT NULL,
+      round_no INTEGER NOT NULL DEFAULT 1,
+      from_seat INTEGER NOT NULL,
+      target_seat INTEGER DEFAULT NULL,
+      event_type TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (room_id) REFERENCES arcade_rooms(id) ON DELETE CASCADE
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_arcade_room_seats_user
+      ON arcade_room_seats(room_id, user_id) WHERE user_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS idx_arcade_room_events_room_seq
+      ON arcade_room_events(room_id, seq);
+    CREATE INDEX IF NOT EXISTS idx_arcade_rooms_status_private
+      ON arcade_rooms(status, is_private, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_arcade_rooms_slug
+      ON arcade_rooms(game_slug, status);
+  `);
 
   // 初始化站点统计
   db.prepare(
