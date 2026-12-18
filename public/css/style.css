@@ -11330,3 +11330,552 @@ body.arcade-player-open .cyber-footer {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==== ARCADE MULTIPLAYER (SPRINT 13) ==== */
+.arcade-live-rooms-wrap {
+  margin-bottom: 18px;
+}
+
+.arcade-live-rooms-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.arcade-live-rooms-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+  gap: 10px;
+}
+
+.arcade-live-room-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.arcade-live-room-card:hover {
+  border-color: var(--c-primary);
+  transform: translateY(-1px);
+}
+
+.arcade-live-room-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arcade-live-room-title {
+  font-size: 0.9rem;
+  color: var(--fg-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arcade-live-room-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--fg-2);
+}
+
+.arcade-live-room-code {
+  color: var(--c-primary);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.arcade-mp-badge {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 3;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--bg-0) 84%, transparent);
+  border: 1px solid var(--c-success);
+  color: var(--c-success);
+}
+
+.arcade-card-dual-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.arcade-card-dual-actions .btn {
+  justify-content: center;
+  padding: 5px 8px;
+  font-size: 0.78rem;
+}
+
+/* 开设联机房 & 房间码加入弹窗 */
+.arcade-cr-fixed-note {
+  padding: 10px 12px;
+  border-radius: 5px;
+  border: 1px solid var(--c-highlight);
+  background: color-mix(in srgb, var(--c-highlight) 10%, var(--bg-1));
+  color: var(--fg-1);
+  font-size: 0.86rem;
+}
+
+.arcade-player-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.arcade-player-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--fg-2);
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+}
+
+.arcade-player-chip:hover {
+  border-color: var(--c-primary);
+  color: var(--fg-1);
+}
+
+.arcade-player-chip.active {
+  border-color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-primary) 16%, var(--bg-1));
+  color: var(--c-primary);
+}
+
+.arcade-rec-tag {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--c-success) 20%, var(--bg-0));
+  border: 1px solid var(--c-success);
+  color: var(--c-success);
+}
+
+.arcade-cr-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.arcade-room-code-input {
+  font-family: var(--font-mono);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* 全屏游戏舱联机条、等待大厅与联机结算 */
+.arcade-room-code-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: color-mix(in srgb, var(--c-primary) 14%, var(--bg-1));
+  border: 1px solid var(--c-primary);
+  color: var(--c-primary);
+  flex-shrink: 0;
+}
+
+.arcade-room-code-pill:hover {
+  background: color-mix(in srgb, var(--c-primary) 24%, var(--bg-1));
+}
+
+.arcade-mp-guest-bar {
+  width: 100%;
+  max-width: 760px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c-private) 14%, var(--bg-2));
+  border: 1px solid var(--c-private);
+}
+
+.arcade-mp-guest-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--fg-1);
+  white-space: nowrap;
+}
+
+.arcade-mp-guest-bar input {
+  flex: 1;
+  min-width: 140px;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+}
+
+.arcade-mp-reconnect-bar {
+  width: 100%;
+  max-width: 760px;
+  padding: 7px 12px;
+  margin-bottom: 8px;
+  border-radius: 5px;
+  border: 1px solid var(--c-highlight);
+  background: color-mix(in srgb, var(--c-highlight) 14%, var(--bg-1));
+  color: var(--c-highlight);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arcade-mp-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: color-mix(in srgb, var(--bg-0) 86%, transparent);
+  backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+
+.arcade-mp-lobby-card {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--bg-2);
+  border: 1px solid var(--border-hi);
+}
+
+.arcade-mp-lobby-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.arcade-mp-lobby-title {
+  font-size: 1rem;
+  color: var(--fg-1);
+}
+
+.arcade-mp-seats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
+  gap: 8px;
+}
+
+.arcade-mp-seat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+}
+
+.arcade-mp-seat-card.is-me {
+  border-color: var(--c-primary);
+}
+
+.arcade-mp-seat-card.is-ready {
+  border-color: var(--c-success);
+}
+
+.arcade-mp-seat-card.is-empty {
+  border-style: dashed;
+  justify-content: center;
+  align-items: center;
+  min-height: 92px;
+  color: var(--fg-3);
+}
+
+.arcade-seat-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.arcade-seat-idx {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--fg-3);
+}
+
+.arcade-seat-online {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--fg-3);
+}
+
+.arcade-seat-online.online {
+  color: var(--c-success);
+}
+
+.arcade-seat-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.arcade-seat-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--bg-0);
+  flex-shrink: 0;
+}
+
+.arcade-seat-nick {
+  font-size: 0.86rem;
+  color: var(--fg-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arcade-seat-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.arcade-seat-empty-txt {
+  font-size: 0.8rem;
+  color: var(--fg-3);
+}
+
+.arcade-mp-lobby-hint {
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  color: var(--c-highlight);
+  font-size: 0.82rem;
+}
+
+.arcade-mp-lobby-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.arcade-mp-finish-winners {
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--c-highlight);
+  text-align: center;
+}
+
+.arcade-mp-finish-scores {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+}
+
+/* 右侧栏实时座位状态卡 */
+.arcade-mp-side-seats {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.arcade-mp-side-seat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 5px;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.arcade-mp-side-seat.is-me {
+  border-color: var(--c-primary);
+}
+
+.arcade-mp-side-seat.is-empty {
+  border-style: dashed;
+  color: var(--fg-3);
+}
+
+.arcade-seat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fg-3);
+  flex-shrink: 0;
+}
+
+.arcade-seat-dot.online {
+  background: var(--c-success);
+  box-shadow: 0 0 6px var(--c-success);
+}
+
+.arcade-mp-side-name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arcade-mp-side-tags {
+  display: inline-flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Studio 联机配置步进器与双窗试玩弹窗 */
+.arcade-mp-mode-seg {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.arcade-mp-studio-detail {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+}
+
+.arcade-stepper {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 30px;
+  gap: 4px;
+  align-items: center;
+}
+
+.arcade-stepper input {
+  text-align: center;
+  padding: 5px 4px;
+  font-family: var(--font-mono);
+}
+
+.arcade-step-btn {
+  height: 32px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+  color: var(--fg-1);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.arcade-step-btn:hover:not(:disabled) {
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}
+
+.arcade-step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.arcade-mp-test-code-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.arcade-mp-test-code-row input {
+  flex: 1;
+  min-width: 200px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+
+[data-fx="low"] .arcade-mp-overlay {
+  backdrop-filter: none;
+  background: var(--bg-0);
+}
+
+[data-fx="low"] .arcade-seat-dot.online {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcade-live-room-card,
+  .arcade-player-chip {
+    transition: none;
+  }
+  .arcade-live-room-card:hover {
+    transform: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .arcade-mp-mode-seg {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .arcade-mp-seats-grid {
+    grid-template-columns: 1fr;
+  }
+  .arcade-mp-lobby-card {
+    padding: 12px;
+  }
+  .arcade-mp-guest-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .arcade-room-code-pill {
+    font-size: 0.72rem;
+    padding: 2px 7px;
+  }
+}

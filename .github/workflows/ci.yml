@@ -23,7 +23,7 @@ jobs:
 
       - name: Syntax check all JS modules
         run: |
-          for f in $(find src public/js -name '*.js'); do
+          for f in $(find src public/js public/games/_sdk -name '*.js'); do
             echo "Checking $f"
             node --check "$f"
           done
@@ -37,6 +37,6 @@ jobs:
         run: |
           node --test scripts/test-trpg-ai-anti-resonance.mjs scripts/test-trpg-ai-regression.mjs
 
-      - name: Run Arcade Stage 1-5 backend, SDK, Studio & security regression tests
+      - name: Run Arcade Stage 1-5 & Multiplayer backend, SDK, Studio & security regression tests
         run: |
-          node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs
+          node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs

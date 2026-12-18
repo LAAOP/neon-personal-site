@@ -2,6 +2,7 @@ import {
   $,
   $$,
   api,
+  closeModal,
   escapeHtml,
   openModal,
   readFileAsDataUrl,
@@ -30,6 +31,7 @@ const CN_SLUG_MAP = [
 let initialized = false;
 let getUserFn = () => null;
 let onReloadArcade = null;
+let onOpenArcadeRoom = null;
 
 // 抽屉运行态
 let drawerOpen = false;
@@ -39,6 +41,8 @@ let currentSlug = '';
 let currentGame = null;
 let versionsList = [];
 let selectedAspect = '16:9';
+let selectedMpMode = 'solo'; // 'solo' | 'local' | 'online' | 'both'
+let lastTestRoomCode = '';
 let slugManuallyEdited = false;
 let slugCheckTimer = null;
 let isDirty = false;
@@ -130,6 +134,74 @@ function renderControlsEditor() {
     .join('');
 }
 
+function clampMpInt(val, min, max, fallback) {
+  const n = Number.parseInt(val, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(n, min), max);
+}
+
+function syncMpStudioUi(autoUpdatePlayersText = false) {
+  const isOnline = selectedMpMode === 'online' || selectedMpMode === 'both';
+  const detailBox = $('#stMpDetailBox');
+  const badge = $('#stMpSummaryBadge');
+  const fixedEl = $('#stFixedPlayers');
+  const minEl = $('#stMinPlayers');
+  const maxEl = $('#stMaxPlayers');
+  const recEl = $('#stRecPlayers');
+  const botEl = $('#stAllowBotFill');
+
+  $$('#stMpModeSeg [data-mp-mode]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.mpMode === selectedMpMode)
+  );
+  if (detailBox) detailBox.style.display = isOnline ? 'block' : 'none';
+
+  let minP = clampMpInt(minEl?.value, 2, 6, 2);
+  let maxP = clampMpInt(maxEl?.value, 2, 6, Math.max(minP, 2));
+  if (maxP < minP) maxP = minP;
+  const fixed = Boolean(fixedEl?.checked);
+  let recP = clampMpInt(recEl?.value, minP, maxP, minP);
+  if (fixed) {
+    minP = maxP;
+    recP = maxP;
+  }
+
+  if (minEl) {
+    minEl.value = String(minP);
+    minEl.disabled = fixed;
+  }
+  if (maxEl) maxEl.value = String(maxP);
+  if (recEl) {
+    recEl.value = String(recP);
+    recEl.disabled = fixed;
+  }
+  $$('#stMpDetailBox [data-step-target]').forEach((btn) => {
+    const t = btn.dataset.stepTarget;
+    btn.disabled = fixed && (t === 'stMinPlayers' || t === 'stRecPlayers');
+  });
+
+  if (badge) {
+    if (selectedMpMode === 'solo') badge.textContent = '仅单机';
+    else if (selectedMpMode === 'local') badge.textContent = '本地同屏多人';
+    else {
+      const pTxt = fixed ? `固定 ${maxP} 人` : `${minP}–${maxP} 人（推荐 ${recP}）`;
+      const botTxt = botEl?.checked ? ' · 支持 Bot' : '';
+      badge.textContent = `${selectedMpMode === 'online' ? '纯联机' : '单机+联机'} · ${pTxt}${botTxt}`;
+    }
+  }
+
+  if (autoUpdatePlayersText && $('#stGamePlayers')) {
+    if (selectedMpMode === 'solo') $('#stGamePlayers').value = '1';
+    else if (selectedMpMode === 'local') $('#stGamePlayers').value = '1-2';
+    else if (fixed) $('#stGamePlayers').value = selectedMpMode === 'both' ? `1-${maxP}` : String(maxP);
+    else $('#stGamePlayers').value = selectedMpMode === 'both' ? `1-${maxP}` : `${minP}-${maxP}`;
+  }
+
+  const mpTestBtn = $('#stOpenMpTestRoomBtn');
+  if (mpTestBtn) {
+    mpTestBtn.style.display = isOnline && versionsList.length > 0 ? 'inline-flex' : 'none';
+  }
+}
+
 function collectMetaForm() {
   const slug = String($('#stGameSlug')?.value || '').trim().toLowerCase();
   const title = String($('#stGameTitle')?.value || '').trim();
@@ -152,12 +224,31 @@ function collectMetaForm() {
     .map((r) => ({ keys: String(r.keys || '').trim(), desc: String(r.desc || '').trim() }))
     .filter((r) => r.keys && r.desc);
 
+  const isOnline = selectedMpMode === 'online' || selectedMpMode === 'both';
+  const fixed_players = isOnline && Boolean($('#stFixedPlayers')?.checked) ? 1 : 0;
+  const allow_bot_fill = isOnline && Boolean($('#stAllowBotFill')?.checked) ? 1 : 0;
+  let min_players = isOnline ? clampMpInt($('#stMinPlayers')?.value, 2, 6, 2) : 1;
+  let max_players = isOnline ? clampMpInt($('#stMaxPlayers')?.value, 2, 6, Math.max(min_players, 2)) : (selectedMpMode === 'local' ? 2 : 1);
+  if (max_players < min_players) max_players = min_players;
+  if (fixed_players === 1) min_players = max_players;
+  const recommended_players = fixed_players === 1
+    ? max_players
+    : isOnline
+      ? clampMpInt($('#stRecPlayers')?.value, min_players, max_players, min_players)
+      : max_players;
+
   return {
     slug,
     title,
     summary,
     genre,
     players,
+    multiplayer_mode: selectedMpMode,
+    min_players,
+    max_players,
+    recommended_players,
+    fixed_players,
+    allow_bot_fill,
     ai_credit,
     tags,
     aspect: selectedAspect,
@@ -569,6 +660,7 @@ function syncPreviewSelectorAndMount() {
   sel.value = String(previewVersionNum);
   const verObj = versionsList.find((v) => v.version === previewVersionNum);
   mountMiniPreview(verObj);
+  syncMpStudioUi(false);
 }
 
 /* ==================== 4. 抽屉开关、保存草稿与发布 ==================== */
@@ -621,6 +713,7 @@ function resetStudioForm() {
   currentGame = null;
   versionsList = [];
   selectedAspect = '16:9';
+  selectedMpMode = 'solo';
   slugManuallyEdited = false;
   previewVersionNum = 0;
   consoleEntries = [];
@@ -642,6 +735,11 @@ function resetStudioForm() {
   $('#stGameTags').value = '';
   $('#stGameTouch').checked = true;
   $('#stGameFeatured').checked = false;
+  if ($('#stMinPlayers')) $('#stMinPlayers').value = '2';
+  if ($('#stMaxPlayers')) $('#stMaxPlayers').value = '2';
+  if ($('#stRecPlayers')) $('#stRecPlayers').value = '2';
+  if ($('#stFixedPlayers')) $('#stFixedPlayers').checked = false;
+  if ($('#stAllowBotFill')) $('#stAllowBotFill').checked = false;
   $('#stScoreLabel').value = '分数';
   $('#stScoreOrder').value = 'desc';
   $('#stScoreMax').value = '0';
@@ -660,6 +758,7 @@ function resetStudioForm() {
 
   updateSummaryCounter();
   updateCodeMetrics();
+  syncMpStudioUi(false);
   renderControlsEditor();
   renderVersionsList();
   renderCoverPreview('');
@@ -686,6 +785,7 @@ export async function openArcadeStudio(opts = {}) {
       currentGame = g;
       versionsList = detail.versions || [];
       selectedAspect = g.aspect || '16:9';
+      selectedMpMode = g.multiplayer_mode || 'solo';
       controlsRows = (detail.controls || g.controls || []).map((c) => ({
         keys: c.keys || '',
         desc: c.desc || '',
@@ -703,6 +803,11 @@ export async function openArcadeStudio(opts = {}) {
       $('#stGameTags').value = (g.tags || []).join(', ');
       $('#stGameTouch').checked = Boolean(g.supports_touch);
       $('#stGameFeatured').checked = Boolean(g.featured);
+      if ($('#stMinPlayers')) $('#stMinPlayers').value = String(Math.max(2, Number(g.min_players || 2)));
+      if ($('#stMaxPlayers')) $('#stMaxPlayers').value = String(Math.max(2, Number(g.max_players || 2)));
+      if ($('#stRecPlayers')) $('#stRecPlayers').value = String(Math.max(2, Number(g.recommended_players || 2)));
+      if ($('#stFixedPlayers')) $('#stFixedPlayers').checked = Boolean(g.fixed_players);
+      if ($('#stAllowBotFill')) $('#stAllowBotFill').checked = Boolean(g.allow_bot_fill);
       $('#stScoreLabel').value = g.score_label || '分数';
       $('#stScoreOrder').value = g.score_order || 'desc';
       $('#stScoreMax').value = String(g.score_max || 0);
@@ -712,6 +817,7 @@ export async function openArcadeStudio(opts = {}) {
         b.classList.toggle('active', b.dataset.aspect === selectedAspect)
       );
       updateSummaryCounter();
+      syncMpStudioUi(false);
       renderControlsEditor();
       renderVersionsList();
       renderCoverPreview(g.cover_url || '');
@@ -753,6 +859,7 @@ export function initArcadeStudio(getUser, deps = {}) {
   initialized = true;
   getUserFn = getUser;
   onReloadArcade = deps.onReloadArcade || null;
+  onOpenArcadeRoom = deps.onOpenArcadeRoom || null;
 
   $('#arcadeStudioCloseBtn')?.addEventListener('click', () => closeArcadeStudio(false));
   $('#arcadeStudioDrawer')?.addEventListener('click', (e) => {
@@ -802,6 +909,40 @@ export function initArcadeStudio(getUser, deps = {}) {
     selectedAspect = btn.dataset.aspect;
     $$('#stAspectPicker [data-aspect]').forEach((b) => b.classList.toggle('active', b === btn));
     setDirty(true);
+  });
+
+  // 联机配置分段按钮、步进器与开关联动
+  $('#stMpModeSeg')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mp-mode]');
+    if (!btn) return;
+    selectedMpMode = btn.dataset.mpMode || 'solo';
+    syncMpStudioUi(true);
+    setDirty(true);
+  });
+
+  $('#stMpDetailBox')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-step-target]');
+    if (!btn || btn.disabled) return;
+    const inp = document.getElementById(btn.dataset.stepTarget);
+    if (!inp) return;
+    const delta = Number.parseInt(btn.dataset.stepDelta || '0', 10) || 0;
+    const next = clampMpInt(Number(inp.value || 2) + delta, 2, 6, 2);
+    inp.value = String(next);
+    if (btn.dataset.stepTarget === 'stMinPlayers' && Number($('#stMaxPlayers').value) < next) {
+      $('#stMaxPlayers').value = String(next);
+    }
+    if (btn.dataset.stepTarget === 'stMaxPlayers' && Number($('#stMinPlayers').value) > next) {
+      $('#stMinPlayers').value = String(next);
+    }
+    syncMpStudioUi(true);
+    setDirty(true);
+  });
+
+  ['#stMinPlayers', '#stMaxPlayers', '#stRecPlayers', '#stFixedPlayers', '#stAllowBotFill'].forEach((sel) => {
+    $(sel)?.addEventListener('change', () => {
+      syncMpStudioUi(true);
+      setDirty(true);
+    });
   });
 
   // 操作说明编辑器增删改
@@ -1027,6 +1168,63 @@ export function initArcadeStudio(getUser, deps = {}) {
     miniMuted = !miniMuted;
     $('#stMiniMuteBtn').textContent = miniMuted ? '🔇 已静音' : '🔊 声音';
     miniBridge?.sendSettings({ muted: miniMuted });
+  });
+
+  // 站长开启草稿双窗联机试玩房
+  $('#stOpenMpTestRoomBtn')?.addEventListener('click', async () => {
+    const btn = $('#stOpenMpTestRoomBtn');
+    if (btn) btn.disabled = true;
+    try {
+      await ensureGameCreatedOrUpdated();
+      if (!versionsList.length) {
+        throw new Error('请先在「02 代码与版本」中保存一个可运行版本');
+      }
+      const res = await api('/api/arcade/rooms', {
+        method: 'POST',
+        body: JSON.stringify({
+          slug: currentSlug,
+          isPrivate: true,
+        }),
+      });
+      const code = res.room?.code || '';
+      if (!code) throw new Error('未能创建联机试玩房');
+      lastTestRoomCode = code;
+      const inviteFullUrl = `${window.location.origin}/?arcadeRoom=${encodeURIComponent(code)}#arcade`;
+      if ($('#stMpTestCode')) $('#stMpTestCode').textContent = `ROOM: ${code}`;
+      if ($('#stMpTestUrl')) $('#stMpTestUrl').value = inviteFullUrl;
+      openModal('arcadeStudioMpTestModal');
+    } catch (err) {
+      showToast(err.message || '创建联机试玩房失败', 'err');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  $('#stMpTestCopyBtn')?.addEventListener('click', () => {
+    const url = $('#stMpTestUrl')?.value || '';
+    if (!url) return;
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(url).then(
+        () => showToast('📋 已复制联机试玩链接，去无痕窗口打开扮演 2 号玩家吧！', 'ok'),
+        () => {
+          $('#stMpTestUrl')?.select();
+          document.execCommand?.('copy');
+          showToast('📋 已复制联机试玩链接', 'ok');
+        }
+      );
+    } else {
+      $('#stMpTestUrl')?.select();
+      document.execCommand?.('copy');
+      showToast('📋 已复制联机试玩链接', 'ok');
+    }
+  });
+
+  $('#stMpTestEnterBtn')?.addEventListener('click', () => {
+    if (!lastTestRoomCode) return;
+    const code = lastTestRoomCode;
+    closeModal('arcadeStudioMpTestModal');
+    closeArcadeStudio(true);
+    onOpenArcadeRoom?.(code);
   });
 
   $('#stConsoleFilterSeg')?.addEventListener('click', (e) => {

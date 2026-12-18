@@ -20,6 +20,97 @@ export const VALID_GENRES = new Set([
 export const VALID_ASPECTS = new Set(['16:9', '4:3', '1:1', '9:16']);
 export const VALID_SCORE_ORDERS = new Set(['desc', 'asc']);
 export const VALID_STATUSES = new Set(['draft', 'published', 'hidden']);
+export const VALID_MULTIPLAYER_MODES = new Set(['solo', 'local', 'online', 'both']);
+
+function clampInt(raw, min, max, fallback) {
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(n, min), max);
+}
+
+function toFlagInt(raw, fallback = 0) {
+  if (raw === undefined || raw === null) return fallback ? 1 : 0;
+  if (typeof raw === 'boolean') return raw ? 1 : 0;
+  if (typeof raw === 'string') {
+    const s = raw.trim().toLowerCase();
+    if (s === 'true' || s === '1' || s === 'yes') return 1;
+    if (s === 'false' || s === '0' || s === 'no' || s === '') return 0;
+  }
+  return Number(raw) ? 1 : 0;
+}
+
+/**
+ * 规范化游戏联机配置字段，保证所有范围约束在 DB 与接口层完全一致
+ */
+export function normalizeMultiplayerMeta(input = {}, fallback = null) {
+  const base = fallback || {
+    multiplayer_mode: 'solo',
+    min_players: 1,
+    max_players: 1,
+    recommended_players: 2,
+    fixed_players: 0,
+    allow_bot_fill: 0,
+  };
+
+  const rawMode =
+    input.multiplayer_mode !== undefined ? String(input.multiplayer_mode).trim().toLowerCase() : base.multiplayer_mode;
+  const multiplayer_mode = VALID_MULTIPLAYER_MODES.has(rawMode) ? rawMode : 'solo';
+  const isOnline = multiplayer_mode === 'online' || multiplayer_mode === 'both';
+
+  const fixed_players = toFlagInt(
+    input.fixed_players !== undefined ? input.fixed_players : base.fixed_players,
+    0
+  );
+  const allow_bot_fill = toFlagInt(
+    input.allow_bot_fill !== undefined ? input.allow_bot_fill : base.allow_bot_fill,
+    0
+  );
+
+  let min_players;
+  let max_players;
+  let recommended_players;
+
+  if (isOnline) {
+    const rawMin = input.min_players !== undefined ? input.min_players : base.min_players;
+    const rawMax = input.max_players !== undefined ? input.max_players : base.max_players;
+    min_players = clampInt(rawMin, 2, 6, 2);
+    max_players = clampInt(rawMax, 2, 6, Math.max(min_players, 2));
+    if (max_players < min_players) max_players = min_players;
+    if (fixed_players === 1) {
+      min_players = max_players;
+      recommended_players = max_players;
+    } else {
+      const rawRec =
+        input.recommended_players !== undefined ? input.recommended_players : base.recommended_players;
+      recommended_players = clampInt(rawRec, min_players, max_players, Math.min(max_players, Math.max(min_players, 2)));
+    }
+  } else {
+    const rawMin = input.min_players !== undefined ? input.min_players : base.min_players;
+    const rawMax = input.max_players !== undefined ? input.max_players : base.max_players;
+    const defaultMin = 1;
+    const defaultMax = multiplayer_mode === 'local' ? 2 : 1;
+    min_players = clampInt(rawMin, 1, 6, defaultMin);
+    max_players = clampInt(rawMax, 1, 6, Math.max(min_players, defaultMax));
+    if (max_players < min_players) max_players = min_players;
+    if (fixed_players === 1) {
+      min_players = max_players;
+      recommended_players = max_players;
+    } else {
+      const rawRec =
+        input.recommended_players !== undefined ? input.recommended_players : base.recommended_players;
+      recommended_players = clampInt(rawRec, min_players, max_players, min_players);
+    }
+  }
+
+  return {
+    multiplayer_mode,
+    min_players,
+    max_players,
+    recommended_players,
+    fixed_players,
+    allow_bot_fill,
+  };
+}
 
 export const ALLOWED_PLAY_EXTENSIONS = new Map([
   ['.html', 'text/html; charset=utf-8'],
@@ -120,7 +211,7 @@ export function sanitizeEntryFile(raw) {
  * - warn: 仅提示不阻断（网络 API、浏览器存储、原生弹窗、未引 SDK、未调 NeonGame.ready）
  * - info: 文件大小、script 数量、是否含 requestAnimationFrame
  */
-export function lintGameHtml(html) {
+export function lintGameHtml(html, options = {}) {
   const text = String(html || '');
   const sizeBytes = Buffer.byteLength(text, 'utf8');
   const errors = [];
@@ -206,6 +297,15 @@ export function lintGameHtml(html) {
     });
   }
 
+  const usesMultiplayerSdk = /\bNeonGame\s*(?:\?\.)?\s*\.\s*room\b/.test(text);
+  const mpMode = String(options?.multiplayer_mode || '').toLowerCase();
+  if ((mpMode === 'online' || mpMode === 'both') && !usesMultiplayerSdk) {
+    warnings.push({
+      code: 'MISSING_MP_SDK',
+      message: '该游戏声明支持联机，但代码中未检测到 NeonGame.room 联机 SDK 调用',
+    });
+  }
+
   // 3. info 信息
   const scriptMatches = text.match(/<script\b/gi);
   const scriptCount = scriptMatches ? scriptMatches.length : 0;
@@ -220,6 +320,7 @@ export function lintGameHtml(html) {
       sizeKB: Math.round((sizeBytes / 1024) * 10) / 10,
       scriptCount,
       hasRequestAnimationFrame,
+      usesMultiplayerSdk,
     },
   };
 }
@@ -268,6 +369,7 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
     const aspect = VALID_ASPECTS.has(manifest.aspect) ? manifest.aspect : '16:9';
     const supports_touch = manifest.supports_touch === false || Number(manifest.supports_touch) === 0 ? 0 : 1;
     const players = String(manifest.players || '1').trim().slice(0, 16) || '1';
+    const mpMeta = normalizeMultiplayerMeta(manifest);
     const score_label = String(manifest.score_label || '分数').trim().slice(0, 24) || '分数';
     const score_order = VALID_SCORE_ORDERS.has(manifest.score_order) ? manifest.score_order : 'desc';
     const score_max = Math.max(0, Number.parseInt(manifest.score_max ?? 0, 10) || 0);
@@ -286,9 +388,11 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
         .prepare(
           `INSERT INTO games (
              slug, title, summary, description_md, genre, tags, controls_json, aspect,
-             supports_touch, players, score_label, score_order, score_max, cover_url,
+             supports_touch, players, multiplayer_mode, min_players, max_players,
+             recommended_players, fixed_players, allow_bot_fill,
+             score_label, score_order, score_max, cover_url,
              entry_file, source, current_version, status, featured, sort_order, ai_credit
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'builtin', ?, ?, ?, ?, ?)`
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'builtin', ?, ?, ?, ?, ?)`
         )
         .run(
           slug,
@@ -301,6 +405,12 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
           aspect,
           supports_touch,
           players,
+          mpMeta.multiplayer_mode,
+          mpMeta.min_players,
+          mpMeta.max_players,
+          mpMeta.recommended_players,
+          mpMeta.fixed_players,
+          mpMeta.allow_bot_fill,
           score_label,
           score_order,
           score_max,
@@ -318,7 +428,10 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
       db.prepare(
         `UPDATE games
          SET title = ?, summary = ?, description_md = ?, genre = ?, tags = ?, controls_json = ?,
-             aspect = ?, supports_touch = ?, players = ?, score_label = ?, score_order = ?,
+             aspect = ?, supports_touch = ?, players = ?,
+             multiplayer_mode = ?, min_players = ?, max_players = ?,
+             recommended_players = ?, fixed_players = ?, allow_bot_fill = ?,
+             score_label = ?, score_order = ?,
              score_max = ?, cover_url = ?, entry_file = ?, current_version = ?, status = ?,
              featured = ?, sort_order = ?, ai_credit = ?, deleted_at = NULL,
              updated_at = datetime('now', '+8 hours')
@@ -333,6 +446,12 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
         aspect,
         supports_touch,
         players,
+        mpMeta.multiplayer_mode,
+        mpMeta.min_players,
+        mpMeta.max_players,
+        mpMeta.recommended_players,
+        mpMeta.fixed_players,
+        mpMeta.allow_bot_fill,
         score_label,
         score_order,
         score_max,
@@ -360,7 +479,7 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
       const buf = fs.readFileSync(entryPath);
       sizeBytes = buf.length;
       sha256 = crypto.createHash('sha256').update(buf).digest('hex');
-      lintReport = JSON.stringify(lintGameHtml(buf.toString('utf8')));
+      lintReport = JSON.stringify(lintGameHtml(buf.toString('utf8'), mpMeta));
     }
 
     const verRow = db
