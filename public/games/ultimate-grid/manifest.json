@@ -1,0 +1,42 @@
+{
+  "slug": "ultimate-grid",
+  "title": "ULTIMATE GRID // 嵌套九宫",
+  "summary": "81 格超级井字棋（Ultimate Tic-Tac-Toe）：小格相对位置决定对手下步大格，配备脉冲合法框、悬停虚线路由指引与全息大符号横扫特效。",
+  "description_md": "## ULTIMATE GRID // 嵌套九宫\n\n高策略深度的 81 格超级井字棋（Ultimate Tic-Tac-Toe）。\n\n- **位置路由博弈**：你在小棋盘中的落子相对位置，直接强制决定对手下一步必须落子的大棋盘；若目标大盘已分胜负或满格，对手获得自由落子权；\n- **可视化战术辅助**：脉冲边框高亮当前合法盘面，悬停格子时显示虚线路由预览与自由权警告；\n- **全息占领特效**：赢下任意小盘后触发全息大符号（X / O）横扫锁定；\n- **计分规则**：率先在大棋盘连成 3 格获胜，胜者评分 = 1800 + 占领大格数×120 - 总步数×10（保底 600 分）。",
+  "genre": "strategy",
+  "tags": [
+    "井字棋",
+    "棋类",
+    "双人",
+    "联机",
+    "策略"
+  ],
+  "controls": [
+    {
+      "keys": "悬停合法小格",
+      "desc": "查看将把对手送往的目标大格虚线路由"
+    },
+    {
+      "keys": "点击 / 触屏落子",
+      "desc": "在脉冲高亮的合法小棋盘内放置符号"
+    }
+  ],
+  "aspect": "1:1",
+  "supports_touch": true,
+  "players": "1-2",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 2,
+  "recommended_players": 2,
+  "fixed_players": 1,
+  "allow_bot_fill": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": false,
+  "sort_order": 60,
+  "ai_credit": "NEON ARCADE"
+}

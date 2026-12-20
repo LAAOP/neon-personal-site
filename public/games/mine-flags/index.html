@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MINE FLAGS // 爆破抢旗</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+:root {
+  --ng-primary: #00F3FF;
+  --ng-accent: #FF00FF;
+  --ng-highlight: #FCEE0A;
+  --ng-danger: #FF003C;
+  --ng-success: #00FF9D;
+  --ng-private: #B26BFF;
+  --ng-bg0: #05050A;
+  --ng-bg1: #0b101e;
+  --ng-fg1: #E2F1F8;
+  --ng-fg2: #9fb8cc;
+  --ng-font-display: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --ng-font-mono: 'Consolas', 'Courier New', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ng-bg0);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 7px;
+  gap: 5px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 85% 75% at 50% 48%, color-mix(in srgb, var(--ng-primary) 9%, var(--ng-bg1)) 0%, var(--ng-bg0) 78%),
+    var(--ng-bg0);
+}
+
+@keyframes shakeHit {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 3px); }
+  40% { transform: translate(4px, -3px); }
+  60% { transform: translate(-3px, -2px); }
+  80% { transform: translate(3px, 2px); }
+}
+.app.shake { animation: shakeHit 0.28s cubic-bezier(.36, .07, .19, .97); }
+.app.reduced-motion.shake,
+.app.low-fx.shake { animation: none; }
+
+/* 顶部标题栏 */
+.hud-top {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hud-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.brand-title {
+  font-size: clamp(13px, 2vw, 17px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-primary);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--ng-primary) 55%, transparent);
+  white-space: nowrap;
+}
+
+.room-pill {
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 50%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 12%, var(--ng-bg1));
+  color: var(--ng-fg1);
+  white-space: nowrap;
+}
+.room-pill.mp {
+  border-color: color-mix(in srgb, var(--ng-success) 70%, transparent);
+  color: var(--ng-success);
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.remain-chip {
+  padding: 3px 8px;
+  border-radius: 7px;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid color-mix(in srgb, var(--ng-highlight) 48%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  color: var(--ng-highlight);
+  white-space: nowrap;
+}
+
+.icon-btn {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+}
+.icon-btn:hover {
+  border-color: var(--ng-primary);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ng-primary) 42%, transparent);
+}
+.icon-btn:active { transform: scale(0.94); }
+
+/* 双方抢旗进度条（目标 26 颗） */
+.race-panel {
+  width: 100%;
+  max-width: 720px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ng-bg1) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 26%, transparent);
+  flex-shrink: 0;
+}
+
+.racer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  background: color-mix(in srgb, var(--ng-bg0) 62%, transparent);
+  min-width: 0;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.racer.p0.active {
+  border-color: var(--ng-primary);
+  box-shadow: 0 0 15px color-mix(in srgb, var(--ng-primary) 48%, transparent);
+}
+.racer.p1.active {
+  border-color: var(--ng-accent);
+  box-shadow: 0 0 15px color-mix(in srgb, var(--ng-accent) 48%, transparent);
+}
+
+.racer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.racer.p1 .racer-head { flex-direction: row-reverse; }
+
+.racer-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.racer.p1 .racer-id { flex-direction: row-reverse; }
+
+.flag-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.flag-dot.p0 { background: var(--ng-primary); box-shadow: 0 0 8px var(--ng-primary); }
+.flag-dot.p1 { background: var(--ng-accent); box-shadow: 0 0 8px var(--ng-accent); }
+
+.racer-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ng-fg1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.racer-score {
+  font-family: var(--ng-font-mono);
+  font-size: 15px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.racer.p0 .racer-score { color: var(--ng-primary); }
+.racer.p1 .racer-score { color: var(--ng-accent); }
+
+.prog-track {
+  position: relative;
+  height: 7px;
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-bg0) 90%, transparent);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent);
+}
+
+.prog-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  transition: width 0.28s cubic-bezier(.22, 1, .36, 1);
+}
+.racer.p0 .prog-fill {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ng-primary) 55%, var(--ng-bg1)), var(--ng-primary));
+  box-shadow: 0 0 10px var(--ng-primary);
+}
+.racer.p1 .prog-fill {
+  margin-left: auto;
+  background: linear-gradient(270deg, color-mix(in srgb, var(--ng-accent) 55%, var(--ng-bg1)), var(--ng-accent));
+  box-shadow: 0 0 10px var(--ng-accent);
+}
+
+.race-mid {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 72px;
+}
+.target-label {
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--ng-fg2);
+}
+.combo-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  color: var(--ng-bg0);
+  background: linear-gradient(135deg, var(--ng-highlight), var(--ng-accent));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-highlight) 60%, transparent);
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 0.18s, transform 0.18s;
+}
+.combo-badge.show {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* 中央 16×16 棋盘画布舞台 */
+.stage {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+#mineCanvas {
+  display: block;
+  border-radius: 10px;
+  cursor: pointer;
+  background: var(--ng-bg0);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--ng-primary) 45%, transparent),
+    0 0 28px color-mix(in srgb, var(--ng-bg0) 88%, transparent);
+}
+#mineCanvas.radar-cursor {
+  cursor: crosshair;
+  box-shadow:
+    0 0 0 2px var(--ng-highlight),
+    0 0 26px color-mix(in srgb, var(--ng-highlight) 42%, transparent);
+}
+
+/* 底部技能与状态栏 */
+.hud-foot {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 24%, transparent);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.status-text {
+  font-weight: 800;
+  color: var(--ng-fg1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.foot-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.radar-btn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1.5px solid var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-highlight) 14%, var(--ng-bg0));
+  color: var(--ng-highlight);
+  font-family: var(--ng-font-display);
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: transform 0.12s, box-shadow 0.15s, background 0.15s, opacity 0.15s;
+}
+.radar-btn:hover:not(:disabled) {
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-highlight) 55%, transparent);
+  transform: translateY(-1px);
+}
+.radar-btn.armed {
+  background: var(--ng-highlight);
+  color: var(--ng-bg0);
+  box-shadow: 0 0 20px var(--ng-highlight);
+}
+.radar-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.timer-pill {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-family: var(--ng-font-mono);
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ng-primary);
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 80%, transparent);
+  min-width: 44px;
+  text-align: center;
+}
+.timer-pill.urgent {
+  color: var(--ng-danger);
+  border-color: var(--ng-danger);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ng-danger) 55%, transparent);
+}
+
+/* 弹窗 & Toast */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--ng-bg0) 76%, transparent);
+  backdrop-filter: blur(6px);
+}
+.modal-backdrop.open { display: flex; }
+
+.modal-panel {
+  width: 100%;
+  max-width: 440px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ng-bg1) 96%, var(--ng-primary)), var(--ng-bg0));
+  border: 1.5px solid var(--ng-primary);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--ng-primary) 35%, transparent);
+  text-align: center;
+}
+.modal-title {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-highlight);
+  margin: 0 0 6px;
+}
+.modal-sub { font-size: 13px; color: var(--ng-fg2); margin: 0 0 12px; }
+.rules-list {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.62;
+  padding-left: 18px;
+  margin: 10px 0 16px;
+}
+.rules-list li { margin-bottom: 5px; }
+.btn-primary {
+  min-height: 38px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ng-primary);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  color: var(--ng-bg0);
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.toast {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 60;
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-bg1) 96%, transparent);
+  border: 1.5px solid var(--ng-accent);
+  color: var(--ng-fg1);
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 540px) {
+  .app { padding: 4px 6px 6px; gap: 4px; }
+  .room-pill { display: none; }
+  .race-panel { padding: 4px 6px; gap: 6px; }
+  .racer { padding: 3px 5px; }
+  .racer-name { font-size: 11px; }
+  .racer-score { font-size: 13px; }
+  .radar-btn { padding: 0 8px; font-size: 11px; }
+  .hud-foot { padding: 4px 8px; font-size: 11px; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="hud-top">
+    <div class="hud-brand">
+      <div class="brand-title">MINE FLAGS</div>
+      <div class="room-pill" id="roomPill">SOLO AI</div>
+    </div>
+    <div class="hud-actions">
+      <div class="remain-chip" id="remainMinesChip">剩余雷 51</div>
+      <button class="icon-btn" id="btnSoloRestart" type="button">↻ 重开</button>
+      <button class="icon-btn" id="btnMute" title="音效开关" aria-label="音效开关">🔊</button>
+      <button class="icon-btn" id="btnRules" title="规则说明" aria-label="规则说明">?</button>
+    </div>
+  </header>
+
+  <section class="race-panel">
+    <div class="racer p0 active" id="racerP0">
+      <div class="racer-head">
+        <span class="racer-id"><span class="flag-dot p0"></span><span class="racer-name" id="nameP0">玩家</span></span>
+        <span class="racer-score" id="scoreP0">0/26</span>
+      </div>
+      <div class="prog-track"><div class="prog-fill" id="progP0"></div></div>
+    </div>
+
+    <div class="race-mid">
+      <span class="target-label">TARGET 26</span>
+      <span class="combo-badge" id="comboBadge">2x COMBO</span>
+    </div>
+
+    <div class="racer p1" id="racerP1">
+      <div class="racer-head">
+        <span class="racer-id"><span class="flag-dot p1"></span><span class="racer-name" id="nameP1">NEON-AI</span></span>
+        <span class="racer-score" id="scoreP1">0/26</span>
+      </div>
+      <div class="prog-track"><div class="prog-fill" id="progP1"></div></div>
+    </div>
+  </section>
+
+  <main class="stage" id="stage">
+    <canvas id="mineCanvas" width="544" height="544"></canvas>
+  </main>
+
+  <footer class="hud-foot">
+    <span class="status-text" id="statusText">轮到你抢雷 · 挖中地雷得 1 分并连击！</span>
+    <div class="foot-controls">
+      <button class="radar-btn" id="btnRadar" type="button">📡 5×5 探测 (1)</button>
+      <span class="timer-pill" id="timerPill">25s</span>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-panel" id="modalPanel"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. 基础常量：16×16 棋盘、51 颗逻辑炸弹、率先 26 颗获胜
+   * ========================================================= */
+  var N = 16;
+  var TOTAL_MINES = 51;
+  var WIN_TARGET = 26;
+  var LOGIC_SIZE = 544;
+  var PAD = 16;
+  var CELL = (LOGIC_SIZE - PAD * 2) / N; // 32px
+  var TURN_SECONDS = 25;
+
+  // 数字 1..8 赛博色板
+  var NUM_COLORS = ['', '#00F3FF', '#00FF9D', '#FF00FF', '#FCEE0A', '#FF7A00', '#B26BFF', '#FF003C', '#FFFFFF'];
+  // 连击递增电子音阶
+  var COMBO_SCALE = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1567.98];
+
+  function createGrid(val) {
+    var g = [];
+    for (var y = 0; y < N; y++) {
+      var row = [];
+      for (var x = 0; x < N; x++) row.push(val);
+      g.push(row);
+    }
+    return g;
+  }
+
+  function inBounds(x, y) {
+    return x >= 0 && x < N && y >= 0 && y < N;
+  }
+
+  function generateMineField() {
+    var mines = createGrid(0);
+    var ids = [];
+    for (var i = 0; i < N * N; i++) ids.push(i);
+    for (var j = ids.length - 1; j > 0; j--) {
+      var k = Math.floor(Math.random() * (j + 1));
+      var tmp = ids[j]; ids[j] = ids[k]; ids[k] = tmp;
+    }
+    for (var m = 0; m < TOTAL_MINES; m++) {
+      var idx = ids[m];
+      mines[Math.floor(idx / N)][idx % N] = 1;
+    }
+    return mines;
+  }
+
+  function countAdjacentMines(mineGrid, x, y) {
+    var cnt = 0;
+    for (var dy = -1; dy <= 1; dy++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        var nx = x + dx, ny = y + dy;
+        if (inBounds(nx, ny) && mineGrid[ny][nx] === 1) cnt++;
+      }
+    }
+    return cnt;
+  }
+
+  /* =========================================================
+   * 2. Web Audio API 实时合成音效引擎
+   * ========================================================= */
+  var SFX = (function () {
+    var ctx = null;
+    var localMuted = false;
+
+    function isMuted() { return localMuted || !!settings.muted; }
+    function vol() {
+      var v = typeof settings.volume === 'number' ? settings.volume : 0.7;
+      return Math.max(0, Math.min(1, v));
+    }
+    function ensureCtx() {
+      if (isMuted()) return null;
+      try {
+        if (!ctx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          ctx = new AC();
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(c, freq, start, dur, type, gainVal, endFreq) {
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + dur);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(gainVal * vol(), start + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    }
+
+    return {
+      unlock: function () { ensureCtx(); },
+      toggleLocalMute: function () { localMuted = !localMuted; updateMuteIcon(); },
+      isMuted: isMuted,
+      mineHit: function (combo) {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        var idx = Math.min(COMBO_SCALE.length - 1, Math.max(0, (combo || 1) - 1));
+        var f = COMBO_SCALE[idx];
+        tone(c, 150, t, 0.14, 'sawtooth', 0.16, 48);
+        tone(c, f, t, 0.16, 'triangle', 0.18, f * 1.15);
+        if (combo >= 2) {
+          tone(c, f * 1.5, t + 0.06, 0.16, 'sine', 0.12);
+        }
+      },
+      safeOpen: function (count) {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 320, t, 0.07, 'sine', 0.11, count > 5 ? 560 : 240);
+      },
+      radar: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 980, t, 0.24, 'sine', 0.14, 1560);
+        tone(c, 1480, t + 0.16, 0.26, 'triangle', 0.11, 880);
+      },
+      win: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [523, 659, 784, 1046, 1318].forEach(function (f, i) {
+          tone(c, f, t + i * 0.08, 0.25, 'triangle', 0.16);
+        });
+      },
+      lose: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [440, 392, 349, 261].forEach(function (f, i) {
+          tone(c, f, t + i * 0.11, 0.22, 'sawtooth', 0.11);
+        });
+      }
+    };
+  })();
+
+  /* =========================================================
+   * 3. 扫雷约束推理 + 概率分布 AI（绝不偷看雷图！）
+   * ========================================================= */
+  function chooseAiMove(viewGrid, scores) {
+    var hiddenCells = [];
+    for (var y = 0; y < N; y++) {
+      for (var x = 0; x < N; x++) {
+        if (viewGrid[y][x] === -1) hiddenCells.push({ x: x, y: y });
+      }
+    }
+    if (!hiddenCells.length) return null;
+
+    var sureMines = {};
+    var sureSafe = {};
+    var probSum = {};
+    var probCnt = {};
+
+    // 遍历全部已翻开的数字格（1..8），建立局部雷概率约束
+    for (var cy = 0; cy < N; cy++) {
+      for (var cx = 0; cx < N; cx++) {
+        var num = viewGrid[cy][cx];
+        if (num < 1 || num > 8) continue;
+
+        var foundMines = 0;
+        var adjHidden = [];
+        for (var dy = -1; dy <= 1; dy++) {
+          for (var dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            var nx = cx + dx, ny = cy + dy;
+            if (!inBounds(nx, ny)) continue;
+            var v = viewGrid[ny][nx];
+            if (v === 10 || v === 11) foundMines++;
+            else if (v === -1) adjHidden.push({ x: nx, y: ny });
+          }
+        }
+        if (!adjHidden.length) continue;
+
+        var rem = num - foundMines;
+        if (rem <= 0) {
+          for (var s = 0; s < adjHidden.length; s++) {
+            sureSafe[adjHidden[s].y * N + adjHidden[s].x] = true;
+          }
+        } else if (rem >= adjHidden.length) {
+          for (var m = 0; m < adjHidden.length; m++) {
+            sureMines[adjHidden[m].y * N + adjHidden[m].x] = true;
+          }
+        } else {
+          var p = rem / adjHidden.length;
+          for (var k = 0; k < adjHidden.length; k++) {
+            var key = adjHidden[k].y * N + adjHidden[k].x;
+            // 取更高概率约束，辅助局部多约束叠加
+            probSum[key] = Math.max(probSum[key] || 0, p) + p * 0.12;
+            probCnt[key] = (probCnt[key] || 0) + 1;
+          }
+        }
+      }
+    }
+
+    // 1. 优先直接挖 100% 必中雷格（实现连击！）
+    var sureList = Object.keys(sureMines);
+    if (sureList.length > 0) {
+      var pickKey = Number(sureList[Math.floor(Math.random() * sureList.length)]);
+      return { x: pickKey % N, y: Math.floor(pickKey / N) };
+    }
+
+    // 2. 无 100% 必中格时，计算每格的雷概率并挑选最高概率格（避开 0% 必安全格）
+    var remainMines = Math.max(1, TOTAL_MINES - ((scores[0] || 0) + (scores[1] || 0)));
+    var baseProb = remainMines / Math.max(1, hiddenCells.length);
+
+    var bestCells = [];
+    var bestProb = -1;
+    for (var i = 0; i < hiddenCells.length; i++) {
+      var c = hiddenCells[i];
+      var cKey = c.y * N + c.x;
+      var est = sureSafe[cKey] ? 0.0 : (probCnt[cKey] ? probSum[cKey] : baseProb);
+      // 若有未过期的 5×5 雷达扫描结果，略微加权高密度雷达区
+      if (publicState && publicState.radarPulse && !sureSafe[cKey]) {
+        var rp = publicState.radarPulse;
+        if (Math.abs(c.x - rp.x) <= 2 && Math.abs(c.y - rp.y) <= 2) {
+          if (rp.count === 0) est = 0;
+          else est += (rp.count / 25) * 0.45;
+        }
+      }
+      if (est > bestProb + 0.005) {
+        bestProb = est;
+        bestCells = [c];
+      } else if (Math.abs(est - bestProb) <= 0.005) {
+        bestCells.push(c);
+      }
+    }
+
+    return bestCells[Math.floor(Math.random() * bestCells.length)];
+  }
+
+  /* =========================================================
+   * 4. 状态管理、SDK v2 联机接线与房主权威引擎
+   * ========================================================= */
+  var DEFAULT_SEATS = [
+    { seat: 0, nickname: '玩家', ready: true, online: true, isBot: false },
+    { seat: 1, nickname: 'NEON-AI', ready: true, online: true, isBot: true }
+  ];
+
+  var settings = {
+    muted: false,
+    volume: 0.75,
+    reducedMotion: false,
+    lowFx: false,
+    touch: false,
+    theme: null,
+    player: { nickname: '玩家' }
+  };
+
+  var isMultiplayer = false;
+  var roomClosedReason = '';
+  var roomInfo = {
+    roomCode: '',
+    status: 'playing',
+    roundNo: 1,
+    mySeat: 0,
+    hostSeat: 0,
+    isHost: true,
+    seats: DEFAULT_SEATS.map(function (s) { return Object.assign({}, s); }),
+    snapshot: null
+  };
+
+  var publicState = null;
+  var hoverCell = null;
+  var radarArmed = false;
+  var isPaused = false;
+  var rulesModalOpen = false;
+  var soloBootTimer = null;
+  var roundStartTs = Date.now();
+  var lastSeenActionId = 0;
+
+  // 房主绝对私有完整雷图（绝不放入 publicState！）
+  var hostMineGrid = null;
+  var hostStateSeq = 0;
+  var hostActionSeq = 0;
+  var hostBotTimer = null;
+  var hostTimeoutTimer = null;
+  var mpInitializedRound = -1;
+  var matchFinishSentRound = 0;
+
+  // Canvas 粒子、波纹与连击浮字
+  var particles = [];
+  var ripples = [];
+  var floatingTexts = [];
+  var activeRadarFx = null; // { x, y, count, startMs, durMs }
+
+  function hasSDK() { return typeof NeonGame !== 'undefined' && NeonGame; }
+  function safeCall(fn) { try { return fn(); } catch (e) { return undefined; } }
+  function isSpectator() { return isMultiplayer && Number(roomInfo.mySeat) < 0; }
+
+  function getSeatObj(seatIdx) {
+    if (Array.isArray(roomInfo.seats)) {
+      for (var i = 0; i < roomInfo.seats.length; i++) {
+        if (Number(roomInfo.seats[i].seat) === seatIdx) return roomInfo.seats[i];
+      }
+    }
+    return DEFAULT_SEATS[seatIdx] || { seat: seatIdx, nickname: seatIdx === 0 ? '青旗手' : '洋红旗手', isBot: false, online: true };
+  }
+
+  function getSeatName(seatIdx) {
+    var s = getSeatObj(seatIdx);
+    return (s.nickname || (seatIdx === 0 ? '青旗手' : '洋红旗手')) + (s.isBot && isMultiplayer ? ' [BOT]' : '');
+  }
+
+  function clearHostTimers() {
+    if (hostBotTimer) { clearTimeout(hostBotTimer); hostBotTimer = null; }
+    if (hostTimeoutTimer) { clearTimeout(hostTimeoutTimer); hostTimeoutTimer = null; }
+  }
+
+  async function hostBroadcastAndSave() {
+    if (!roomInfo.isHost || !publicState) return;
+    hostStateSeq += 1;
+    publicState.stateSeq = hostStateSeq;
+    var pubCopy = JSON.parse(JSON.stringify(publicState));
+
+    // 仅房主私有快照保存完整雷图，客机永远为空对象，杜绝透视
+    var privMap = {};
+    var hKey = String(typeof roomInfo.hostSeat === 'number' && roomInfo.hostSeat >= 0 ? roomInfo.hostSeat : 0);
+    privMap[hKey] = { mineGrid: hostMineGrid };
+    privMap[hKey === '0' ? '1' : '0'] = {};
+
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      await safeCall(function () {
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap });
+      });
+      await safeCall(function () {
+        return NeonGame.room.broadcast('sync', { publicState: pubCopy });
+      });
+    }
+    applyPublicState(pubCopy);
+    scheduleHostTurn();
+  }
+
+  function hostStartNewRound(roundNo) {
+    if (!roomInfo.isHost) return;
+    clearHostTimers();
+    var rNo = Math.max(1, Number(roundNo || 1));
+    mpInitializedRound = rNo;
+    roundStartTs = Date.now();
+    radarArmed = false;
+    particles = [];
+    ripples = [];
+    floatingTexts = [];
+    activeRadarFx = null;
+
+    hostMineGrid = generateMineField();
+    var firstSeat = (rNo - 1) % 2;
+
+    publicState = {
+      roundNo: rNo,
+      stateSeq: hostStateSeq,
+      phase: 'playing',
+      viewGrid: createGrid(-1), // -1=未翻开, 0..8=数字, 10=Seat0旗, 11=Seat1旗
+      turnSeat: firstSeat,
+      scores: [0, 0],
+      streak: 0,
+      radarLeft: [1, 1],
+      radarPulse: null,
+      turnDeadline: Date.now() + TURN_SECONDS * 1000,
+      lastAction: null,
+      result: null
+    };
+    hostBroadcastAndSave();
+  }
+
+  function hostRevealSafeFlood(startX, startY) {
+    var queue = [{ x: startX, y: startY }];
+    var opened = 0;
+    while (queue.length > 0) {
+      var cur = queue.shift();
+      if (!inBounds(cur.x, cur.y)) continue;
+      if (publicState.viewGrid[cur.y][cur.x] !== -1) continue;
+      if (hostMineGrid[cur.y][cur.x] === 1) continue;
+
+      var adj = countAdjacentMines(hostMineGrid, cur.x, cur.y);
+      publicState.viewGrid[cur.y][cur.x] = adj;
+      opened++;
+
+      if (adj === 0) {
+        for (var dy = -1; dy <= 1; dy++) {
+          for (var dx = -1; dx <= 1; dx++) {
+            if (dx === 0 && dy === 0) continue;
+            var nx = cur.x + dx, ny = cur.y + dy;
+            if (inBounds(nx, ny) && publicState.viewGrid[ny][nx] === -1 && hostMineGrid[ny][nx] === 0) {
+              queue.push({ x: nx, y: ny });
+            }
+          }
+        }
+      }
+    }
+    return opened;
+  }
+
+  function hostHandleClickCell(fromSeat, x, y) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'playing' || !hostMineGrid) return;
+    if (fromSeat !== publicState.turnSeat) return;
+    var gx = Math.floor(Number(x)), gy = Math.floor(Number(y));
+    if (!inBounds(gx, gy)) return;
+    if (publicState.viewGrid[gy][gx] !== -1) return;
+
+    clearHostTimers();
+
+    if (hostMineGrid[gy][gx] === 1) {
+      // 挖到逻辑炸弹：插己方霓虹旗、+1 分、触发连击并继续行动！
+      publicState.viewGrid[gy][gx] = fromSeat === 0 ? 10 : 11;
+      publicState.scores[fromSeat] += 1;
+      publicState.streak += 1;
+      publicState.lastAction = {
+        id: ++hostActionSeq,
+        kind: 'mine',
+        seat: fromSeat,
+        x: gx,
+        y: gy,
+        combo: publicState.streak
+      };
+
+      if (publicState.scores[fromSeat] >= WIN_TARGET) {
+        hostFinishRound(fromSeat);
+        return;
+      }
+
+      publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+      hostBroadcastAndSave();
+    } else {
+      // 挖到安全空地/数字：标准扫雷展开并移交回合
+      var openedCnt = hostRevealSafeFlood(gx, gy);
+      publicState.streak = 0;
+      publicState.turnSeat = 1 - fromSeat;
+      publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+      publicState.lastAction = {
+        id: ++hostActionSeq,
+        kind: 'safe',
+        seat: fromSeat,
+        x: gx,
+        y: gy,
+        opened: openedCnt
+      };
+      hostBroadcastAndSave();
+    }
+  }
+
+  function hostHandleRadar(fromSeat, x, y) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'playing' || !hostMineGrid) return;
+    if (fromSeat !== publicState.turnSeat) return;
+    if ((publicState.radarLeft[fromSeat] || 0) <= 0) {
+      hostReject(fromSeat, '本局脉冲探测技能已使用');
+      return;
+    }
+    var gx = Math.floor(Number(x)), gy = Math.floor(Number(y));
+    if (!inBounds(gx, gy)) return;
+
+    // 统计以 (gx, gy) 为中心的 5×5 区域内尚未被挖出的剩余地雷总数
+    var remainInBox = 0;
+    for (var dy = -2; dy <= 2; dy++) {
+      for (var dx = -2; dx <= 2; dx++) {
+        var nx = gx + dx, ny = gy + dy;
+        if (inBounds(nx, ny) && publicState.viewGrid[ny][nx] === -1 && hostMineGrid[ny][nx] === 1) {
+          remainInBox++;
+        }
+      }
+    }
+
+    publicState.radarLeft[fromSeat] = 0;
+    publicState.radarPulse = { x: gx, y: gy, count: remainInBox, seat: fromSeat };
+    publicState.lastAction = {
+      id: ++hostActionSeq,
+      kind: 'radar',
+      seat: fromSeat,
+      x: gx,
+      y: gy,
+      count: remainInBox
+    };
+    // 不消耗连击，也不结束当前回合，刷新步时
+    publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+    hostBroadcastAndSave();
+  }
+
+  function hostFinishRound(winnerSeat) {
+    clearHostTimers();
+    var s0 = publicState.scores[0];
+    var s1 = publicState.scores[1];
+    var scoresMap = { '0': s0, '1': s1 };
+    var summary = getSeatName(winnerSeat) + ' 率先抢下 ' + WIN_TARGET + ' 颗逻辑炸弹获胜！（比分 ' + s0 + ' : ' + s1 + '）';
+
+    // 终局后揭晓棋盘剩余所有未挖出的地雷位置（用 12 标记）
+    if (hostMineGrid) {
+      for (var y = 0; y < N; y++) {
+        for (var x = 0; x < N; x++) {
+          if (publicState.viewGrid[y][x] === -1 && hostMineGrid[y][x] === 1) {
+            publicState.viewGrid[y][x] = 12;
+          }
+        }
+      }
+    }
+
+    publicState.phase = 'finished';
+    publicState.turnDeadline = 0;
+    publicState.result = {
+      winnerSeat: winnerSeat,
+      winnerSeats: [winnerSeat],
+      scores: scoresMap,
+      summary: summary
+    };
+
+    hostBroadcastAndSave();
+
+    if (isMultiplayer && hasSDK() && NeonGame.room && matchFinishSentRound !== publicState.roundNo) {
+      matchFinishSentRound = publicState.roundNo;
+      safeCall(function () {
+        return NeonGame.room.finishMatch({
+          winnerSeats: [winnerSeat],
+          scores: scoresMap,
+          summary: summary
+        });
+      });
+    } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
+      var soloScore = winnerSeat === 0 ? (1000 + Math.max(0, s0 - s1) * 40) : (s0 * 20);
+      var dur = Math.max(3000, Date.now() - roundStartTs);
+      setTimeout(function () {
+        if (!isMultiplayer && publicState && publicState.phase === 'finished') {
+          safeCall(function () {
+            NeonGame.gameOver({
+              score: soloScore,
+              mode: 'default',
+              durationMs: dur,
+              summary: summary
+            });
+          });
+        }
+      }, 900);
+    }
+  }
+
+  function hostReject(seat, reason) {
+    if (seat === roomInfo.mySeat) { showToast(reason); return; }
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendTo(seat, 'reject', { reason: reason }); });
+    }
+  }
+
+  function scheduleHostTurn() {
+    clearHostTimers();
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'playing' || isPaused || roomClosedReason) return;
+
+    var turnSeat = publicState.turnSeat;
+    var sObj = getSeatObj(turnSeat);
+    if (sObj && sObj.isBot) {
+      var delay = publicState.streak > 0 ? 480 : 620;
+      hostBotTimer = setTimeout(function () {
+        if (!publicState || publicState.phase !== 'playing' || publicState.turnSeat !== turnSeat || isPaused) return;
+        var mv = chooseAiMove(publicState.viewGrid, publicState.scores);
+        if (mv) hostHandleClickCell(turnSeat, mv.x, mv.y);
+      }, delay);
+    } else {
+      var remain = Math.max(1000, (publicState.turnDeadline || (Date.now() + TURN_SECONDS * 1000)) - Date.now());
+      hostTimeoutTimer = setTimeout(function () {
+        if (!publicState || publicState.phase !== 'playing' || publicState.turnSeat !== turnSeat || isPaused) return;
+        var mv = chooseAiMove(publicState.viewGrid, publicState.scores);
+        if (mv) hostHandleClickCell(turnSeat, mv.x, mv.y);
+      }, remain + 250);
+    }
+  }
+
+  function applyPublicState(nextPub) {
+    if (!nextPub) return;
+    if (publicState && nextPub.roundNo === publicState.roundNo && nextPub.stateSeq < publicState.stateSeq) {
+      return;
+    }
+    var prevPhase = publicState ? publicState.phase : null;
+    publicState = nextPub;
+
+    if (publicState.turnSeat !== roomInfo.mySeat) {
+      radarArmed = false;
+    }
+
+    if (publicState.lastAction && publicState.lastAction.id > lastSeenActionId) {
+      lastSeenActionId = publicState.lastAction.id;
+      triggerActionFx(publicState.lastAction);
+    }
+
+    if (publicState.phase === 'finished' && prevPhase !== 'finished' && publicState.result) {
+      var iWon = !isSpectator() && publicState.result.winnerSeat === roomInfo.mySeat;
+      setTimeout(function () { iWon ? SFX.win() : SFX.lose(); }, 350);
+    }
+
+    renderUi();
+  }
+
+  /* =========================================================
+   * 5. 特效系统：连击浮字、爆炸粒子、5×5 脉冲探测波
+   * ========================================================= */
+  function triggerActionFx(act) {
+    var th = (settings && settings.theme) || {};
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+    var cx = PAD + act.x * CELL + CELL * 0.5;
+    var cy = PAD + act.y * CELL + CELL * 0.5;
+    var seatCol = act.seat === 0 ? (th.primary || '#00F3FF') : (th.accent || '#FF00FF');
+
+    if (act.kind === 'mine') {
+      var combo = act.combo || 1;
+      SFX.mineHit(combo);
+      safeCall(function () { NeonGame.haptic(combo >= 2 ? 45 : 22); });
+      ripples.push({ x: cx, y: cy, r: 6, maxR: combo >= 2 ? 46 : 30, alpha: 0.95, col: seatCol });
+
+      if (!reduced) {
+        var pCnt = combo >= 2 ? 16 : 9;
+        for (var i = 0; i < pCnt; i++) {
+          var a = Math.random() * Math.PI * 2;
+          var sp = 45 + Math.random() * 110;
+          particles.push({
+            x: cx, y: cy,
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+            life: 0.44, maxLife: 0.44,
+            col: (i % 3 === 0) ? (th.highlight || '#FCEE0A') : seatCol
+          });
+        }
+        if (combo >= 2) {
+          var app = document.getElementById('app');
+          app.classList.remove('shake');
+          void app.offsetWidth;
+          app.classList.add('shake');
+        }
+      }
+
+      var label = combo >= 4 ? (combo + 'x STREAK!') : (combo >= 2 ? (combo + 'x COMBO!') : '+1 🚩');
+      floatingTexts.push({
+        x: Math.max(66, Math.min(LOGIC_SIZE - 66, cx)),
+        y: Math.max(40, cy - 8),
+        text: label,
+        col: combo >= 2 ? (th.highlight || '#FCEE0A') : seatCol,
+        size: combo >= 3 ? 21 : (combo === 2 ? 18 : 14),
+        life: combo >= 2 ? 1.05 : 0.72,
+        maxLife: combo >= 2 ? 1.05 : 0.72
+      });
+    } else if (act.kind === 'safe') {
+      SFX.safeOpen(act.opened || 1);
+      ripples.push({ x: cx, y: cy, r: 4, maxR: 24, alpha: 0.65, col: th.fg2 || '#9fb8cc' });
+    } else if (act.kind === 'radar') {
+      SFX.radar();
+      safeCall(function () { NeonGame.haptic(35); });
+      activeRadarFx = { x: act.x, y: act.y, count: act.count, startMs: performance.now(), durMs: 5200 };
+      showToast('📡 5×5 脉冲探测完成：区域内剩余 ' + act.count + ' 颗未挖地雷！');
+    }
+  }
+
+  /* =========================================================
+   * 6. 16×16 赛博雷区 Canvas 渲染引擎
+   * ========================================================= */
+  var canvas = document.getElementById('mineCanvas');
+  var ctx = canvas.getContext('2d');
+  var stage = document.getElementById('stage');
+
+  function resizeCanvas() {
+    var rect = stage.getBoundingClientRect();
+    var side = Math.max(240, Math.floor(Math.min(rect.width - 4, rect.height - 4, 560)));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = side + 'px';
+    canvas.style.height = side + 'px';
+    canvas.width = Math.round(LOGIC_SIZE * dpr);
+    canvas.height = Math.round(LOGIC_SIZE * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawNeonFlag(cx, cy, col, reduced) {
+    ctx.save();
+    if (!reduced) { ctx.shadowColor = col; ctx.shadowBlur = 10; }
+    // 旗杆
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cy + 9);
+    ctx.lineTo(cx - 4, cy - 9);
+    ctx.stroke();
+    // 赛博三角旗面
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(cx - 3, cy - 9);
+    ctx.lineTo(cx + 9, cy - 3);
+    ctx.lineTo(cx - 3, cy + 3);
+    ctx.closePath();
+    ctx.fill();
+    // 底座
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - 9, cy + 9);
+    ctx.lineTo(cx + 3, cy + 9);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawScene(nowMs, dt) {
+    var th = (settings && settings.theme) || {};
+    var cBg0 = th.bg0 || '#05050A';
+    var cBg1 = th.bg1 || '#0b101e';
+    var cPri = th.primary || '#00F3FF';
+    var cAcc = th.accent || '#FF00FF';
+    var cHi = th.highlight || '#FCEE0A';
+    var cDan = th.danger || '#FF003C';
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    ctx.fillStyle = cBg0;
+    ctx.fillRect(0, 0, LOGIC_SIZE, LOGIC_SIZE);
+
+    if (!publicState || !publicState.viewGrid) return;
+
+    var grid = publicState.viewGrid;
+    var myTurn = !isSpectator() && publicState.phase === 'playing' && publicState.turnSeat === roomInfo.mySeat;
+
+    // 1. 绘制 16×16 格子
+    for (var y = 0; y < N; y++) {
+      for (var x = 0; x < N; x++) {
+        var v = grid[y][x];
+        var rx = PAD + x * CELL;
+        var ry = PAD + y * CELL;
+        var cx = rx + CELL * 0.5;
+        var cy = ry + CELL * 0.5;
+
+        if (v === -1) {
+          // 未翻开赛博金属块
+          ctx.fillStyle = ((x + y) % 2 === 0) ? '#131d35' : '#10182d';
+          ctx.fillRect(rx + 1.5, ry + 1.5, CELL - 3, CELL - 3);
+          ctx.strokeStyle = 'rgba(0, 243, 255, 0.2)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(rx + 1.5, ry + 1.5, CELL - 3, CELL - 3);
+        } else {
+          // 已翻开底槽
+          ctx.fillStyle = cBg1;
+          ctx.fillRect(rx + 1, ry + 1, CELL - 2, CELL - 2);
+          ctx.strokeStyle = 'rgba(159, 184, 204, 0.1)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(rx + 1, ry + 1, CELL - 2, CELL - 2);
+
+          if (v >= 1 && v <= 8) {
+            ctx.save();
+            ctx.fillStyle = NUM_COLORS[v] || cPri;
+            ctx.font = '900 16px ' + (th.fontMono || 'monospace');
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            if (!reduced) { ctx.shadowColor = NUM_COLORS[v]; ctx.shadowBlur = 5; }
+            ctx.fillText(String(v), cx, cy + 1);
+            ctx.restore();
+          } else if (v === 10 || v === 11) {
+            var flagCol = v === 10 ? cPri : cAcc;
+            ctx.fillStyle = v === 10 ? 'rgba(0,243,255,0.14)' : 'rgba(255,0,255,0.14)';
+            ctx.fillRect(rx + 1.5, ry + 1.5, CELL - 3, CELL - 3);
+            drawNeonFlag(cx, cy, flagCol, reduced);
+          } else if (v === 12) {
+            // 终局揭晓的剩余未挖逻辑炸弹
+            ctx.save();
+            ctx.fillStyle = cDan;
+            ctx.globalAlpha = 0.72;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    // 棋盘霓虹外框
+    ctx.strokeStyle = cPri;
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(PAD, PAD, N * CELL, N * CELL);
+
+    // 2. 悬停高亮（普通 1×1 或 雷达 5×5 预览框）
+    if (myTurn && hoverCell) {
+      if (radarArmed) {
+        var x0 = Math.max(0, hoverCell.x - 2), x1 = Math.min(N - 1, hoverCell.x + 2);
+        var y0 = Math.max(0, hoverCell.y - 2), y1 = Math.min(N - 1, hoverCell.y + 2);
+        var bx = PAD + x0 * CELL, by = PAD + y0 * CELL;
+        var bw = (x1 - x0 + 1) * CELL, bh = (y1 - y0 + 1) * CELL;
+        ctx.save();
+        ctx.fillStyle = 'rgba(252, 238, 10, 0.14)';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = cHi;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([6, 4]);
+        ctx.strokeRect(bx + 1, by + 1, bw - 2, bh - 2);
+        ctx.restore();
+      } else if (grid[hoverCell.y][hoverCell.x] === -1) {
+        var hx = PAD + hoverCell.x * CELL, hy = PAD + hoverCell.y * CELL;
+        var hCol = roomInfo.mySeat === 0 ? cPri : cAcc;
+        ctx.save();
+        ctx.strokeStyle = hCol;
+        ctx.lineWidth = 2.2;
+        ctx.fillStyle = roomInfo.mySeat === 0 ? 'rgba(0,243,255,0.18)' : 'rgba(255,0,255,0.18)';
+        ctx.fillRect(hx + 2, hy + 2, CELL - 4, CELL - 4);
+        ctx.strokeRect(hx + 2, hy + 2, CELL - 4, CELL - 4);
+        ctx.restore();
+      }
+    }
+
+    // 3. 5×5 脉冲探测激活展示框
+    if (activeRadarFx) {
+      var elapsed = nowMs - activeRadarFx.startMs;
+      if (elapsed >= activeRadarFx.durMs) {
+        activeRadarFx = null;
+      } else {
+        var alpha = elapsed > activeRadarFx.durMs - 900 ? (activeRadarFx.durMs - elapsed) / 900 : 1;
+        var rx0 = Math.max(0, activeRadarFx.x - 2), rx1 = Math.min(N - 1, activeRadarFx.x + 2);
+        var ry0 = Math.max(0, activeRadarFx.y - 2), ry1 = Math.min(N - 1, activeRadarFx.y + 2);
+        var rbx = PAD + rx0 * CELL, rby = PAD + ry0 * CELL;
+        var rbw = (rx1 - rx0 + 1) * CELL, rbh = (ry1 - ry0 + 1) * CELL;
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, alpha);
+        ctx.fillStyle = 'rgba(252, 238, 10, 0.12)';
+        ctx.fillRect(rbx, rby, rbw, rbh);
+        ctx.strokeStyle = cHi;
+        ctx.lineWidth = 2.4;
+        if (!reduced) { ctx.shadowColor = cHi; ctx.shadowBlur = 12; }
+        ctx.strokeRect(rbx + 1, rby + 1, rbw - 2, rbh - 2);
+
+        // 中心探测结果浮标
+        var rcx = rbx + rbw * 0.5, rcy = rby + rbh * 0.5;
+        ctx.fillStyle = 'rgba(5, 5, 10, 0.9)';
+        ctx.fillRect(rcx - 46, rcy - 15, 92, 30);
+        ctx.strokeRect(rcx - 46, rcy - 15, 92, 30);
+        ctx.fillStyle = cHi;
+        ctx.font = '900 13px ' + (th.fontMono || 'monospace');
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('📡 剩 ' + activeRadarFx.count + ' 雷', rcx, rcy + 1);
+        ctx.restore();
+      }
+    }
+
+    // 4. 波纹、爆炸粒子与连击浮字
+    for (var ri = ripples.length - 1; ri >= 0; ri--) {
+      var rp = ripples[ri];
+      rp.r += dt * 76;
+      rp.alpha -= dt * 2.3;
+      if (rp.alpha <= 0 || rp.r >= rp.maxR) { ripples.splice(ri, 1); continue; }
+      ctx.save();
+      ctx.strokeStyle = rp.col;
+      ctx.globalAlpha = Math.max(0, rp.alpha);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (var pi = particles.length - 1; pi >= 0; pi--) {
+      var pt = particles[pi];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) { particles.splice(pi, 1); continue; }
+      ctx.save();
+      ctx.fillStyle = pt.col;
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+      ctx.restore();
+    }
+
+    for (var fi = floatingTexts.length - 1; fi >= 0; fi--) {
+      var ft = floatingTexts[fi];
+      ft.y -= dt * 38;
+      ft.life -= dt;
+      if (ft.life <= 0) { floatingTexts.splice(fi, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, ft.life / (ft.maxLife * 0.45));
+      ctx.font = '900 ' + ft.size + 'px ' + (th.fontMono || 'monospace');
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (!reduced) { ctx.shadowColor = ft.col; ctx.shadowBlur = 14; }
+      ctx.fillStyle = ft.col;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+  }
+
+  /* =========================================================
+   * 7. DOM HUD、抢旗进度条与弹窗渲染
+   * ========================================================= */
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function updateMuteIcon() {
+    var btn = document.getElementById('btnMute');
+    if (btn) btn.textContent = SFX.isMuted() ? '🔇' : '🔊';
+  }
+
+  function renderUi() {
+    var pill = document.getElementById('roomPill');
+    var remainChip = document.getElementById('remainMinesChip');
+    var btnRestart = document.getElementById('btnSoloRestart');
+    var rP0 = document.getElementById('racerP0');
+    var rP1 = document.getElementById('racerP1');
+    var nameP0 = document.getElementById('nameP0');
+    var nameP1 = document.getElementById('nameP1');
+    var scoreP0 = document.getElementById('scoreP0');
+    var scoreP1 = document.getElementById('scoreP1');
+    var progP0 = document.getElementById('progP0');
+    var progP1 = document.getElementById('progP1');
+    var comboBadge = document.getElementById('comboBadge');
+    var statusText = document.getElementById('statusText');
+    var btnRadar = document.getElementById('btnRadar');
+
+    if (pill) {
+      if (isMultiplayer && roomInfo.roomCode) {
+        pill.className = 'room-pill mp';
+        pill.textContent = 'ROOM ' + roomInfo.roomCode + ' · R' + (publicState ? publicState.roundNo : 1);
+      } else {
+        pill.className = 'room-pill';
+        pill.textContent = 'SOLO AI · R' + (publicState ? publicState.roundNo : 1);
+      }
+    }
+    if (btnRestart) btnRestart.style.display = isMultiplayer ? 'none' : '';
+
+    if (nameP0) nameP0.textContent = getSeatName(0);
+    if (nameP1) nameP1.textContent = getSeatName(1);
+
+    var s0 = publicState && publicState.scores ? publicState.scores[0] : 0;
+    var s1 = publicState && publicState.scores ? publicState.scores[1] : 0;
+    var remMines = Math.max(0, TOTAL_MINES - s0 - s1);
+    if (remainChip) remainChip.textContent = '剩余雷 ' + remMines;
+    if (scoreP0) scoreP0.textContent = s0 + '/' + WIN_TARGET;
+    if (scoreP1) scoreP1.textContent = s1 + '/' + WIN_TARGET;
+    if (progP0) progP0.style.width = Math.min(100, (s0 / WIN_TARGET) * 100).toFixed(1) + '%';
+    if (progP1) progP1.style.width = Math.min(100, (s1 / WIN_TARGET) * 100).toFixed(1) + '%';
+
+    var playing = publicState && publicState.phase === 'playing';
+    if (rP0) rP0.classList.toggle('active', playing && publicState.turnSeat === 0);
+    if (rP1) rP1.classList.toggle('active', playing && publicState.turnSeat === 1);
+
+    if (comboBadge) {
+      var st = publicState ? (publicState.streak || 0) : 0;
+      comboBadge.classList.toggle('show', playing && st >= 2);
+      if (st >= 2) comboBadge.textContent = st >= 4 ? (st + 'x STREAK') : (st + 'x COMBO');
+    }
+
+    var myTurn = !isSpectator() && playing && publicState.turnSeat === roomInfo.mySeat;
+    var myRadarLeft = (!isSpectator() && publicState && publicState.radarLeft) ? (publicState.radarLeft[roomInfo.mySeat] || 0) : 0;
+    if (btnRadar) {
+      btnRadar.textContent = radarArmed ? '📡 点击棋盘探测 (取消)' : ('📡 5×5 探测 (' + myRadarLeft + ')');
+      btnRadar.classList.toggle('armed', radarArmed);
+      btnRadar.disabled = !myTurn || myRadarLeft <= 0;
+    }
+    canvas.classList.toggle('radar-cursor', radarArmed && myTurn);
+
+    if (statusText) {
+      if (roomClosedReason) {
+        statusText.textContent = '联机房间已关闭';
+      } else if (!publicState) {
+        statusText.textContent = isMultiplayer ? '等待房主开始对局...' : '初始化雷区中...';
+      } else if (publicState.phase === 'finished' && publicState.result) {
+        statusText.textContent = publicState.result.summary;
+      } else if (radarArmed && myTurn) {
+        statusText.textContent = '📡 脉冲瞄准中：点击任意格扫描 5×5 区域剩余地雷数（不消耗连击）';
+      } else if (isSpectator()) {
+        statusText.textContent = '观战中 · 轮到 ' + getSeatName(publicState.turnSeat) + ' 抢雷';
+      } else if (myTurn) {
+        statusText.textContent = publicState.streak > 0
+          ? ('🔥 连击中！继续点击抢夺地雷！')
+          : ('轮到你抢雷（' + (roomInfo.mySeat === 0 ? '青旗' : '洋红旗') + '）· 挖中地雷继续连击');
+      } else {
+        statusText.textContent = '等待 ' + getSeatName(publicState.turnSeat) + ' 排查雷区...';
+      }
+    }
+
+    renderModals();
+  }
+
+  function renderModals() {
+    var backdrop = document.getElementById('modalBackdrop');
+    var panel = document.getElementById('modalPanel');
+    if (!backdrop || !panel) return;
+
+    if (rulesModalOpen) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">MINE FLAGS · 爆破抢旗</h2>' +
+        '<p class="modal-sub">16×16 共享雷区 · 51 颗逻辑炸弹 · 率先抢满 26 颗获胜</p>' +
+        '<ul class="rules-list">' +
+          '<li><b>反转排雷规则</b>：这里不是避雷，而是<b>主动抢先挖出地雷</b>！数字代表周围 8 格内的总雷数（含已插旗的地雷）。</li>' +
+          '<li><b>连击机制</b>：挖到地雷时插上己方霓虹旗、得分 +1，并<b>立即继续你的回合</b>；挖到安全空地/数字则展开并移交回合。</li>' +
+          '<li><b>5×5 脉冲探测</b>：每人每局拥有 1 次探测技能，可扫描任意 5×5 区域内剩余未挖出的地雷总数，不耗回合且不断连击。</li>' +
+        '</ul>' +
+        '<button class="btn-primary" data-modal="close-rules" type="button">开始抢旗</button>';
+      return;
+    }
+
+    if (roomClosedReason) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">房间已关闭</h2><p class="modal-sub">' + escapeHtml(roomClosedReason) + '</p>';
+      return;
+    }
+
+    if (isPaused) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">PAUSED // 已暂停</h2><p class="modal-sub">雷区计时已暂停，恢复后将继续对局。</p>';
+      return;
+    }
+
+    if (isMultiplayer && !publicState) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">联机大厅 · 等待开局</h2>' +
+        '<p class="modal-sub">房间号：' + escapeHtml(roomInfo.roomCode || '---') + '（固定 2 人局，支持 Bot 补位）</p>' +
+        '<p class="modal-sub">' + (roomInfo.isHost ? '请在大厅点击「开始游戏」生成加密雷区' : '等待房主开始游戏...') + '</p>';
+      return;
+    }
+
+    if (publicState && publicState.phase === 'finished' && publicState.result) {
+      var r = publicState.result;
+      var iWon = !isSpectator() && r.winnerSeat === roomInfo.mySeat;
+      var col = iWon ? 'var(--ng-success)' : 'var(--ng-accent)';
+      var title = isSpectator() ? (escapeHtml(getSeatName(r.winnerSeat)) + ' 获胜') : (iWon ? 'VICTORY // 爆破之王' : 'DEFEAT // 抢旗惜败');
+      var rematchBtn = !isMultiplayer
+        ? '<button class="btn-primary" data-modal="solo-rematch" type="button">再来一局</button>'
+        : '<span style="font-size:12px;color:var(--ng-fg2)">' + (roomInfo.isHost ? '可在宿主结算栏点击「再来一局」' : '等待房主开启下一局...') + '</span>';
+
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title" style="color:' + col + '">' + title + '</h2>' +
+        '<p class="modal-sub">' + escapeHtml(r.summary) + '</p>' +
+        rematchBtn;
+      return;
+    }
+
+    backdrop.classList.remove('open');
+  }
+
+  /* =========================================================
+   * 8. 棋盘指针交互与主循环
+   * ========================================================= */
+  function eventToCell(ev) {
+    var rect = canvas.getBoundingClientRect();
+    var lx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * LOGIC_SIZE;
+    var ly = ((ev.clientY - rect.top) / Math.max(1, rect.height)) * LOGIC_SIZE;
+    var gx = Math.floor((lx - PAD) / CELL);
+    var gy = Math.floor((ly - PAD) / CELL);
+    if (!inBounds(gx, gy)) return null;
+    return { x: gx, y: gy };
+  }
+
+  function setupInteractions() {
+    canvas.addEventListener('pointermove', function (e) { hoverCell = eventToCell(e); });
+    canvas.addEventListener('pointerleave', function () { hoverCell = null; });
+    canvas.addEventListener('pointerdown', function (e) {
+      SFX.unlock();
+      if (isPaused || roomClosedReason || isSpectator() || !publicState || publicState.phase !== 'playing') return;
+      if (publicState.turnSeat !== roomInfo.mySeat) return;
+      var cell = eventToCell(e);
+      if (!cell) return;
+
+      if (radarArmed) {
+        radarArmed = false;
+        renderUi();
+        if (roomInfo.isHost) {
+          hostHandleRadar(roomInfo.mySeat, cell.x, cell.y);
+        } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+          safeCall(function () { return NeonGame.room.sendToHost('radar', { x: cell.x, y: cell.y }); });
+        }
+        return;
+      }
+
+      if (publicState.viewGrid[cell.y][cell.x] !== -1) return;
+      if (roomInfo.isHost) {
+        hostHandleClickCell(roomInfo.mySeat, cell.x, cell.y);
+      } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+        safeCall(function () { return NeonGame.room.sendToHost('dig', { x: cell.x, y: cell.y }); });
+      }
+    });
+
+    document.getElementById('btnRadar').addEventListener('click', function () {
+      SFX.unlock();
+      if (!publicState || publicState.phase !== 'playing' || isSpectator()) return;
+      if (publicState.turnSeat !== roomInfo.mySeat) return;
+      if ((publicState.radarLeft[roomInfo.mySeat] || 0) <= 0) return;
+      radarArmed = !radarArmed;
+      renderUi();
+    });
+
+    document.getElementById('btnSoloRestart').addEventListener('click', function () {
+      if (!isMultiplayer) {
+        SFX.unlock();
+        hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+      }
+    });
+    document.getElementById('btnMute').addEventListener('click', function () { SFX.toggleLocalMute(); });
+    document.getElementById('btnRules').addEventListener('click', function () {
+      SFX.unlock();
+      rulesModalOpen = !rulesModalOpen;
+      renderModals();
+    });
+
+    document.getElementById('modalPanel').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-modal]');
+      if (!btn) return;
+      SFX.unlock();
+      var act = btn.getAttribute('data-modal');
+      if (act === 'close-rules') { rulesModalOpen = false; renderModals(); }
+      else if (act === 'solo-rematch' && !isMultiplayer) { hostStartNewRound((publicState ? publicState.roundNo : 1) + 1); }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+  }
+
+  var lastTs = 0;
+  function mainLoop(ts) {
+    var dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    drawScene(ts, dt);
+
+    var pill = document.getElementById('timerPill');
+    if (pill) {
+      if (publicState && publicState.phase === 'playing' && !isPaused) {
+        var sec = Math.ceil(Math.max(0, (publicState.turnDeadline || Date.now()) - Date.now()) / 1000);
+        pill.textContent = sec + 's';
+        pill.classList.toggle('urgent', sec <= 6);
+      } else {
+        pill.textContent = '--s';
+        pill.classList.remove('urgent');
+      }
+    }
+    requestAnimationFrame(mainLoop);
+  }
+
+  /* =========================================================
+   * 9. SDK v1 + v2 生命周期与联机接线
+   * ========================================================= */
+  function applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    settings = Object.assign({}, settings, s);
+    if (s.player && s.player.nickname && !isMultiplayer && roomInfo.seats[0]) {
+      roomInfo.seats[0].nickname = s.player.nickname;
+    }
+    if (s.theme && typeof s.theme === 'object') {
+      var root = document.documentElement.style;
+      var map = {
+        primary: '--ng-primary', accent: '--ng-accent', highlight: '--ng-highlight',
+        danger: '--ng-danger', success: '--ng-success', private: '--ng-private',
+        bg0: '--ng-bg0', bg1: '--ng-bg1', fg1: '--ng-fg1', fg2: '--ng-fg2',
+        fontDisplay: '--ng-font-display', fontMono: '--ng-font-mono'
+      };
+      Object.keys(map).forEach(function (k) {
+        if (s.theme[k]) root.setProperty(map[k], s.theme[k]);
+      });
+    }
+    var app = document.getElementById('app');
+    if (app) {
+      app.classList.toggle('reduced-motion', !!settings.reducedMotion);
+      app.classList.toggle('low-fx', !!settings.lowFx);
+    }
+    updateMuteIcon();
+    renderUi();
+  }
+
+  function enterSoloMode() {
+    if (isMultiplayer) return;
+    roomInfo = {
+      roomCode: '',
+      status: 'playing',
+      roundNo: 1,
+      mySeat: 0,
+      hostSeat: 0,
+      isHost: true,
+      seats: DEFAULT_SEATS.map(function (s) { return Object.assign({}, s); }),
+      snapshot: null
+    };
+    if (settings.player && settings.player.nickname) {
+      roomInfo.seats[0].nickname = settings.player.nickname;
+    }
+    hostStartNewRound(1);
+  }
+
+  function syncRoomInfo(info) {
+    if (!info || !info.roomCode) return;
+    if (soloBootTimer) { clearTimeout(soloBootTimer); soloBootTimer = null; }
+
+    var switching = !isMultiplayer;
+    isMultiplayer = true;
+    roomClosedReason = '';
+
+    if (switching) {
+      clearHostTimers();
+      publicState = null;
+      hostMineGrid = null;
+      radarArmed = false;
+      hostStateSeq = 0;
+      lastSeenActionId = 0;
+      mpInitializedRound = -1;
+    }
+
+    roomInfo = Object.assign({}, roomInfo, info);
+
+    var snap = info.snapshot || null;
+    var snapPub = snap && snap.publicState ? snap.publicState : null;
+    var snapPriv = snap && snap.privateState ? snap.privateState : null;
+
+    if (roomInfo.isHost && snapPriv && Array.isArray(snapPriv.mineGrid)) {
+      hostMineGrid = snapPriv.mineGrid;
+    }
+
+    if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
+        hostStateSeq = Number(snapPub.stateSeq || 0);
+      }
+      applyPublicState(snapPub);
+      if (roomInfo.isHost && hostMineGrid) scheduleHostTurn();
+      return;
+    }
+
+    if (info.status === 'playing' && info.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+      hostStartNewRound(info.roundNo || 1);
+      return;
+    }
+
+    renderUi();
+  }
+
+  function initSDK() {
+    if (hasSDK()) {
+      if (NeonGame.settings) applySettings(NeonGame.settings);
+
+      safeCall(function () { NeonGame.on('settings', applySettings); });
+      safeCall(function () { NeonGame.on('pause', function () { isPaused = true; clearHostTimers(); renderModals(); }); });
+      safeCall(function () { NeonGame.on('resume', function () { isPaused = false; renderModals(); if (roomInfo.isHost) scheduleHostTurn(); }); });
+      safeCall(function () {
+        NeonGame.on('restart', function () {
+          isPaused = false;
+          rulesModalOpen = false;
+          if (!isMultiplayer) hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+        });
+      });
+
+      if (NeonGame.room) {
+        safeCall(function () { NeonGame.room.on('state', syncRoomInfo); });
+        safeCall(function () {
+          NeonGame.room.on('start', function (info) {
+            clearHostTimers();
+            publicState = null; hostMineGrid = null; radarArmed = false;
+            hostStateSeq = 0; lastSeenActionId = 0; matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('rematch', function (info) {
+            clearHostTimers();
+            publicState = null; hostMineGrid = null; radarArmed = false;
+            hostStateSeq = 0; lastSeenActionId = 0; matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('event', function (evt) {
+            if (!evt) return;
+            var type = evt.type, data = evt.data || {};
+            if (type === 'sync' && data.publicState) {
+              applyPublicState(data.publicState);
+            } else if (type === 'dig' && roomInfo.isHost) {
+              hostHandleClickCell(Number(evt.fromSeat), Number(data.x), Number(data.y));
+            } else if (type === 'radar' && roomInfo.isHost) {
+              hostHandleRadar(Number(evt.fromSeat), Number(data.x), Number(data.y));
+            } else if (type === 'reject' && data.reason) {
+              showToast(data.reason);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('closed', function (p) {
+            clearHostTimers();
+            roomClosedReason = (p && p.reason) ? ('房间已关闭（' + p.reason + '）') : '联机房间已关闭';
+            renderUi();
+          });
+        });
+      }
+
+      safeCall(function () {
+        NeonGame.ready({ title: 'MINE FLAGS // 爆破抢旗', version: '1.0.0' });
+      });
+
+      if (NeonGame.room && NeonGame.room.isMultiplayer && NeonGame.room.info) {
+        syncRoomInfo(NeonGame.room.info);
+      } else if (NeonGame.isStandalone) {
+        enterSoloMode();
+      } else {
+        soloBootTimer = setTimeout(function () {
+          soloBootTimer = null;
+          if (!isMultiplayer && !publicState) enterSoloMode();
+        }, 180);
+      }
+    } else {
+      enterSoloMode();
+    }
+  }
+
+  resizeCanvas();
+  setupInteractions();
+  initSDK();
+  requestAnimationFrame(mainLoop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+  "slug": "neon-fleet",
+  "title": "NEON FLEET // 赛博海战",
+  "summary": "经典双 10×10 战术海战棋：阶段一隐蔽部署 5 艘舰船（阵型严格隐私隔离），阶段二声呐雷达轰炸并支持命中连射，内置概率密度与十字追击 AI。",
+  "description_md": "## NEON FLEET // 赛博海战\n\n经典双 10×10 战术海战棋的赛博声呐雷达版。\n\n- **阶段一隐蔽布阵**：在己方海域部署 5 艘舰船，支持旋转与随机布阵，舰船坐标严格隔离存储，仅击沉后显形；\n- **阶段二雷达轰炸**：轮流攻击敌方雷达格，命中立即奖励继续开火连射；\n- **战术 AI**：内置概率密度热图 + 十字追击算法，单机与联机 Bot 均具挑战性；\n- **计分规则**：率先击沉对方全部 5 艘舰船获胜，评分 = 1000 + 剩余舰船数×200 + 命中率×10 - 开火次数×6（保底 500 分）。",
+  "genre": "strategy",
+  "tags": [
+    "海战",
+    "棋类",
+    "双人",
+    "联机",
+    "策略"
+  ],
+  "controls": [
+    {
+      "keys": "点击 / 拖拽左侧海域",
+      "desc": "部署 5 艘舰船并点击部署完毕"
+    },
+    {
+      "keys": "R / 右键 / 旋转按钮",
+      "desc": "切换舰船横竖朝向或随机布阵"
+    },
+    {
+      "keys": "点击右侧敌方雷达",
+      "desc": "发射导弹轰炸（命中可连射）"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-2",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 2,
+  "recommended_players": 2,
+  "fixed_players": 1,
+  "allow_bot_fill": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": false,
+  "sort_order": 35,
+  "ai_credit": "NEON ARCADE"
+}

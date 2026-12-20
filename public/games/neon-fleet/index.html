@@ -1,0 +1,2299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NEON FLEET // 赛博海战</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+:root {
+  --ng-primary: #00F3FF;
+  --ng-accent: #FF00FF;
+  --ng-highlight: #FCEE0A;
+  --ng-danger: #FF003C;
+  --ng-success: #00FF9D;
+  --ng-private: #B26BFF;
+  --ng-bg0: #05050A;
+  --ng-bg1: #0b101e;
+  --ng-fg1: #E2F1F8;
+  --ng-fg2: #9fb8cc;
+  --ng-font-display: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --ng-font-mono: 'Consolas', 'Courier New', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ng-bg0);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 85% 70% at 50% 48%, color-mix(in srgb, var(--ng-primary) 10%, var(--ng-bg1)) 0%, var(--ng-bg0) 76%),
+    var(--ng-bg0);
+}
+
+@keyframes shakeHit {
+  0%, 100% { transform: translate(0, 0); }
+  15% { transform: translate(-7px, 4px); }
+  30% { transform: translate(7px, -4px); }
+  45% { transform: translate(-5px, -3px); }
+  60% { transform: translate(4px, 3px); }
+  80% { transform: translate(-2px, 2px); }
+}
+.app.shake { animation: shakeHit 0.42s cubic-bezier(.36, .07, .19, .97); }
+.app.reduced-motion.shake,
+.app.low-fx.shake { animation: none; }
+
+/* 顶部战术 HUD */
+.hud-top {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 14px;
+  min-height: 46px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ng-bg1) 95%, transparent), color-mix(in srgb, var(--ng-bg0) 74%, transparent));
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 34%, transparent);
+}
+
+.hud-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-title {
+  font-size: clamp(13px, 1.55vw, 17px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-primary);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--ng-primary) 55%, transparent);
+  white-space: nowrap;
+}
+
+.room-pill {
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 12%, var(--ng-bg1));
+  color: var(--ng-fg1);
+  white-space: nowrap;
+}
+.room-pill.mp {
+  border-color: color-mix(in srgb, var(--ng-success) 70%, transparent);
+  color: var(--ng-success);
+}
+
+.phase-banner {
+  flex: 1;
+  min-width: 0;
+  max-width: 460px;
+  text-align: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-highlight) 42%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phase-banner.my-turn {
+  color: var(--ng-success);
+  border-color: color-mix(in srgb, var(--ng-success) 68%, transparent);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-success) 28%, transparent);
+}
+.phase-banner.opp-turn {
+  color: var(--ng-accent);
+  border-color: color-mix(in srgb, var(--ng-accent) 55%, transparent);
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.stat-chip {
+  padding: 3px 9px;
+  border-radius: 8px;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 38%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  color: var(--ng-fg1);
+  white-space: nowrap;
+}
+.stat-chip b { color: var(--ng-primary); }
+.stat-chip.streak {
+  border-color: var(--ng-danger);
+  color: var(--ng-highlight);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ng-danger) 45%, transparent);
+}
+
+.icon-btn {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  color: var(--ng-fg1);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+}
+.icon-btn:hover {
+  border-color: var(--ng-primary);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ng-primary) 42%, transparent);
+}
+.icon-btn:active { transform: scale(0.94); }
+
+/* 中央战术 Canvas 舞台 */
+.stage-wrap {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 10px;
+  touch-action: none;
+}
+
+#fleetCanvas {
+  display: block;
+  border-radius: 10px;
+  background: var(--ng-bg0);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ng-primary) 35%, transparent),
+    0 0 28px color-mix(in srgb, var(--ng-bg0) 85%, transparent);
+  touch-action: none;
+}
+
+/* 底部舰队指挥栏 */
+.bottom-dock {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 14px 8px;
+  min-height: 56px;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--ng-bg1) 96%, transparent), color-mix(in srgb, var(--ng-bg0) 72%, transparent));
+  border-top: 1px solid color-mix(in srgb, var(--ng-primary) 30%, transparent);
+  flex-wrap: wrap;
+}
+
+.fleet-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.ship-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1.5px solid color-mix(in srgb, var(--ng-fg2) 34%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 78%, transparent);
+  color: var(--ng-fg1);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s, opacity 0.15s;
+}
+.ship-chip:hover { border-color: var(--ng-primary); }
+.ship-chip.selected {
+  border-color: var(--ng-highlight);
+  color: var(--ng-highlight);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ng-highlight) 42%, transparent);
+  transform: translateY(-2px);
+}
+.ship-chip.sunk {
+  border-color: color-mix(in srgb, var(--ng-danger) 65%, transparent);
+  color: var(--ng-danger);
+  opacity: 0.65;
+  text-decoration: line-through;
+}
+.ship-chip.readonly { cursor: default; }
+
+.ship-cells-mini {
+  display: inline-flex;
+  gap: 2px;
+}
+.ship-cell-dot {
+  width: 6px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--ng-primary);
+}
+.ship-chip.selected .ship-cell-dot { background: var(--ng-highlight); }
+.ship-chip.sunk .ship-cell-dot { background: var(--ng-danger); }
+
+.dock-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.btn {
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 92%, transparent);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: transform 0.1s, box-shadow 0.15s, opacity 0.15s;
+}
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-primary) 45%, transparent);
+}
+.btn:active:not(:disabled) { transform: scale(0.95); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  border-color: var(--ng-primary);
+  color: var(--ng-bg0);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ng-primary) 45%, transparent);
+}
+.btn-accent {
+  border-color: var(--ng-accent);
+  color: var(--ng-accent);
+  background: color-mix(in srgb, var(--ng-accent) 14%, var(--ng-bg1));
+}
+
+.timer-badge {
+  font-family: var(--ng-font-mono);
+  font-size: 12px;
+  font-weight: 900;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 80%, transparent);
+  color: var(--ng-primary);
+  min-width: 58px;
+  text-align: center;
+}
+.timer-badge.urgent {
+  border-color: var(--ng-danger);
+  color: var(--ng-danger);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ng-danger) 55%, transparent);
+}
+
+/* 击沉全屏警报条 */
+.alert-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sunk-alert-bar {
+  width: 100%;
+  padding: 14px 20px;
+  text-align: center;
+  border-top: 2px solid var(--ng-danger);
+  border-bottom: 2px solid var(--ng-danger);
+  background: linear-gradient(90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--ng-danger) 30%, var(--ng-bg0)) 20%,
+    color-mix(in srgb, var(--ng-bg1) 92%, var(--ng-danger)) 50%,
+    color-mix(in srgb, var(--ng-danger) 30%, var(--ng-bg0)) 80%,
+    transparent 100%);
+  box-shadow: 0 0 42px color-mix(in srgb, var(--ng-danger) 60%, transparent);
+  animation: alertSweep 1.55s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.sunk-alert-bar.friendly {
+  border-color: var(--ng-accent);
+}
+.sunk-alert-title {
+  font-size: clamp(20px, 3.6vw, 34px);
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: var(--ng-highlight);
+  text-shadow: 0 0 18px var(--ng-danger);
+}
+.sunk-alert-sub {
+  margin-top: 3px;
+  font-family: var(--ng-font-mono);
+  font-size: clamp(11px, 1.4vw, 14px);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--ng-fg1);
+}
+@keyframes alertSweep {
+  0% { transform: scaleY(0.15); opacity: 0; }
+  16% { transform: scaleY(1.04); opacity: 1; }
+  78% { transform: scaleY(1); opacity: 1; }
+  100% { transform: scaleY(0.2); opacity: 0; }
+}
+.app.reduced-motion .sunk-alert-bar {
+  animation: alertFade 1.2s ease forwards;
+}
+@keyframes alertFade {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Toast 与 弹窗 */
+.toast {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 60;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-bg1) 96%, transparent);
+  border: 1.5px solid var(--ng-accent);
+  color: var(--ng-fg1);
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--ng-bg0) 76%, transparent);
+  backdrop-filter: blur(6px);
+}
+.modal-backdrop.open { display: flex; }
+
+.modal-panel {
+  width: 100%;
+  max-width: 480px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ng-bg1) 96%, var(--ng-primary)), var(--ng-bg0));
+  border: 1.5px solid var(--ng-primary);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--ng-primary) 35%, transparent);
+  text-align: center;
+}
+.modal-title {
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--ng-highlight);
+  margin: 0 0 6px;
+}
+.modal-sub { font-size: 13px; color: var(--ng-fg2); margin: 0 0 12px; }
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 16px;
+  font-size: 13px;
+}
+.score-table th, .score-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent);
+  text-align: left;
+}
+.score-table th { color: var(--ng-fg2); font-size: 11px; }
+.score-table td:last-child, .score-table th:last-child {
+  text-align: right;
+  font-family: var(--ng-font-mono);
+  font-weight: 800;
+  color: var(--ng-primary);
+}
+.rules-list {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.6;
+  padding-left: 18px;
+  margin: 10px 0 16px;
+}
+.rules-list li { margin-bottom: 6px; }
+.modal-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+  .hud-top { padding: 4px 8px; min-height: 40px; }
+  .room-pill { display: none; }
+  .brand-title { font-size: 12px; }
+  .bottom-dock { padding: 4px 8px 6px; gap: 6px; }
+  .ship-chip { padding: 4px 6px; font-size: 10px; }
+  .btn { min-height: 32px; padding: 0 9px; font-size: 11px; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="hud-top">
+    <div class="hud-brand">
+      <div class="brand-title">NEON FLEET</div>
+      <div class="room-pill" id="roomPill">单机海战</div>
+    </div>
+
+    <div class="phase-banner" id="phaseBanner">阶段一：隐蔽布阵中...</div>
+
+    <div class="hud-right">
+      <div class="stat-chip" id="fleetStatChip">敌舰残存 <b>5</b>/5</div>
+      <div class="stat-chip streak" id="streakChip" style="display:none">连击 ×2</div>
+      <button class="icon-btn" id="btnMute" title="音效开关" aria-label="音效开关">🔊</button>
+      <button class="icon-btn" id="btnRules" title="海战规则" aria-label="海战规则">?</button>
+    </div>
+  </header>
+
+  <main class="stage-wrap" id="stageWrap">
+    <canvas id="fleetCanvas" width="960" height="450"></canvas>
+  </main>
+
+  <footer class="bottom-dock">
+    <div class="fleet-chips" id="fleetChips"></div>
+    <div class="dock-controls" id="dockControls"></div>
+  </footer>
+
+  <div class="alert-layer" id="alertLayer"></div>
+  <div class="toast" id="toast"></div>
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-panel" id="modalPanel"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. 基础常量：10×10 网格、5 艘赛博舰船定义与布局坐标
+   * ========================================================= */
+  var GRID_N = 10;
+  var LOGIC_W = 960;
+  var LOGIC_H = 450;
+  var CELL = 36;
+  var GRID_PX = GRID_N * CELL; // 360
+  var LEFT_X = 52;
+  var RIGHT_X = 548;
+  var GRID_Y = 52;
+  var COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
+
+  var SHIP_SPECS = [
+    { id: 'carrier',    name: '霓虹航母',   len: 5, code: 'CVN-05' },
+    { id: 'battleship', name: '量子战列舰', len: 4, code: 'BBG-04' },
+    { id: 'cruiser',    name: '幽灵巡洋舰', len: 3, code: 'CGN-03' },
+    { id: 'submarine',  name: '深潜脉冲艇', len: 3, code: 'SSN-03' },
+    { id: 'destroyer',  name: '疾风驱逐舰', len: 2, code: 'DDG-02' }
+  ];
+
+  var TURN_SECONDS = 25;
+  var DEPLOY_SECONDS = 45;
+
+  /* =========================================================
+   * 2. Web Audio API 声呐与战斗音效合成器
+   * ========================================================= */
+  var SFX = (function () {
+    var ctx = null;
+    var localMuted = false;
+
+    function isMuted() { return localMuted || !!settings.muted; }
+    function vol() {
+      var v = typeof settings.volume === 'number' ? settings.volume : 0.7;
+      return Math.max(0, Math.min(1, v));
+    }
+    function ensureCtx() {
+      if (isMuted()) return null;
+      try {
+        if (!ctx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          ctx = new AC();
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(c, freq, start, dur, type, gainVal, endFreq) {
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + dur);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(gainVal * vol(), start + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    }
+    function noise(c, start, dur, gainVal, filterFreq, q) {
+      var len = Math.max(1, Math.floor(c.sampleRate * dur));
+      var buf = c.createBuffer(1, len, c.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+      var src = c.createBufferSource();
+      src.buffer = buf;
+      var flt = c.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(filterFreq || 800, start);
+      if (q) flt.Q.setValueAtTime(q, start);
+      var g = c.createGain();
+      g.gain.setValueAtTime(gainVal * vol(), start);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(c.destination);
+      src.start(start);
+      src.stop(start + dur + 0.02);
+    }
+
+    return {
+      unlock: function () { ensureCtx(); },
+      toggleLocalMute: function () { localMuted = !localMuted; updateMuteIcon(); },
+      isMuted: isMuted,
+      sonar: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 1320, t, 0.24, 'sine', 0.06, 1280);
+        tone(c, 1320, t + 0.26, 0.16, 'sine', 0.025, 1260);
+      },
+      place: function () {
+        var c = ensureCtx(); if (!c) return;
+        tone(c, 520, c.currentTime, 0.07, 'triangle', 0.12, 740);
+      },
+      launch: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 780, t, 0.22, 'sawtooth', 0.1, 220);
+        noise(c, t, 0.2, 0.12, 1600, 1.5);
+      },
+      splash: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        noise(c, t, 0.34, 0.2, 950, 0.8);
+        tone(c, 260, t, 0.14, 'sine', 0.1, 95);
+      },
+      hit: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 160, t, 0.36, 'sawtooth', 0.24, 34);
+        noise(c, t, 0.38, 0.3, 420, 0.7);
+        noise(c, t + 0.03, 0.18, 0.15, 2200, 1.2);
+      },
+      sunk: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 120, t, 0.52, 'sawtooth', 0.28, 28);
+        noise(c, t, 0.55, 0.34, 360, 0.6);
+        // 警报双音
+        tone(c, 880, t + 0.12, 0.16, 'square', 0.1, 660);
+        tone(c, 880, t + 0.34, 0.18, 'square', 0.1, 660);
+      },
+      win: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [523, 659, 784, 1046, 1318].forEach(function (f, i) {
+          tone(c, f, t + i * 0.085, 0.26, 'triangle', 0.16);
+        });
+      },
+      lose: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [440, 392, 349, 261].forEach(function (f, i) {
+          tone(c, f, t + i * 0.12, 0.24, 'sawtooth', 0.12);
+        });
+      }
+    };
+  })();
+
+  /* =========================================================
+   * 3. 舰船布局校验、随机生成与智能海战 AI
+   * ========================================================= */
+  function createGrid(fill) {
+    var g = [];
+    for (var y = 0; y < GRID_N; y++) {
+      var row = [];
+      for (var x = 0; x < GRID_N; x++) row.push(fill || 0);
+      g.push(row);
+    }
+    return g;
+  }
+
+  function shipCells(ship) {
+    var cells = [];
+    for (var i = 0; i < ship.len; i++) {
+      cells.push({
+        x: ship.x + (ship.dir === 'H' ? i : 0),
+        y: ship.y + (ship.dir === 'V' ? i : 0)
+      });
+    }
+    return cells;
+  }
+
+  function canPlaceShip(ships, ignoreId, x, y, len, dir) {
+    var dx = dir === 'H' ? 1 : 0;
+    var dy = dir === 'V' ? 1 : 0;
+    if (x < 0 || y < 0 || x + dx * (len - 1) >= GRID_N || y + dy * (len - 1) >= GRID_N) return false;
+    var occ = {};
+    for (var i = 0; i < ships.length; i++) {
+      var s = ships[i];
+      if (s.id === ignoreId) continue;
+      var cs = shipCells(s);
+      for (var j = 0; j < cs.length; j++) occ[cs[j].y * 10 + cs[j].x] = true;
+    }
+    for (var k = 0; k < len; k++) {
+      var cx = x + dx * k, cy = y + dy * k;
+      if (occ[cy * 10 + cx]) return false;
+    }
+    return true;
+  }
+
+  function validateFleet(rawShips) {
+    if (!Array.isArray(rawShips) || rawShips.length !== SHIP_SPECS.length) return null;
+    var byId = {};
+    var occ = {};
+    var clean = [];
+    for (var i = 0; i < SHIP_SPECS.length; i++) {
+      var spec = SHIP_SPECS[i];
+      var found = rawShips.find(function (s) { return s && s.id === spec.id; });
+      if (!found || byId[spec.id]) return null;
+      byId[spec.id] = true;
+      var x = Math.floor(Number(found.x));
+      var y = Math.floor(Number(found.y));
+      var dir = found.dir === 'V' ? 'V' : 'H';
+      var ship = { id: spec.id, name: spec.name, code: spec.code, len: spec.len, x: x, y: y, dir: dir, hits: 0, sunk: false };
+      var cells = shipCells(ship);
+      for (var j = 0; j < cells.length; j++) {
+        var c = cells[j];
+        if (c.x < 0 || c.x >= GRID_N || c.y < 0 || c.y >= GRID_N) return null;
+        var key = c.y * 10 + c.x;
+        if (occ[key]) return null;
+        occ[key] = true;
+      }
+      clean.push(ship);
+    }
+    return clean;
+  }
+
+  function generateRandomFleet() {
+    var ships = [];
+    for (var i = 0; i < SHIP_SPECS.length; i++) {
+      var spec = SHIP_SPECS[i];
+      var placed = false;
+      for (var tries = 0; tries < 250; tries++) {
+        var dir = Math.random() < 0.5 ? 'H' : 'V';
+        var maxX = dir === 'H' ? GRID_N - spec.len : GRID_N - 1;
+        var maxY = dir === 'V' ? GRID_N - spec.len : GRID_N - 1;
+        var x = Math.floor(Math.random() * (maxX + 1));
+        var y = Math.floor(Math.random() * (maxY + 1));
+        if (canPlaceShip(ships, null, x, y, spec.len, dir)) {
+          ships.push({ id: spec.id, name: spec.name, code: spec.code, len: spec.len, x: x, y: y, dir: dir, hits: 0, sunk: false });
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        return SHIP_SPECS.map(function (sp, idx) {
+          return { id: sp.id, name: sp.name, code: sp.code, len: sp.len, x: 0, y: idx * 2, dir: 'H', hits: 0, sunk: false };
+        });
+      }
+    }
+    return ships;
+  }
+
+  /**
+   * 智能海战 AI：
+   * 1) 目标追击模式：若存在已命中但未击沉的格子（值为 2），优先沿连线方向两端追击，否则十字搜索四周未打格子。
+   * 2) 概率密度 + 棋盘格搜索：统计所有尚未击沉敌舰在每个空白格的合法摆放覆盖数，叠加奇偶棋盘格加权选择最优格。
+   */
+  function botChooseShot(shotsGrid, sunkEnemyShips) {
+    var activeHits = [];
+    for (var y = 0; y < GRID_N; y++) {
+      for (var x = 0; x < GRID_N; x++) {
+        if (shotsGrid[y][x] === 2) activeHits.push({ x: x, y: y });
+      }
+    }
+
+    function inB(cx, cy) { return cx >= 0 && cx < GRID_N && cy >= 0 && cy < GRID_N; }
+
+    // 1. 命中追击模式
+    if (activeHits.length > 0) {
+      var scoreMap = {};
+      var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+      // 检查是否已有横向或纵向连续命中
+      var hitSet = {};
+      activeHits.forEach(function (h) { hitSet[h.y * 10 + h.x] = true; });
+
+      for (var i = 0; i < activeHits.length; i++) {
+        var h = activeHits[i];
+        var horizAdj = hitSet[h.y * 10 + (h.x - 1)] || hitSet[h.y * 10 + (h.x + 1)];
+        var vertAdj = hitSet[(h.y - 1) * 10 + h.x] || hitSet[(h.y + 1) * 10 + h.x];
+
+        for (var d = 0; d < dirs.length; d++) {
+          var nx = h.x + dirs[d][0], ny = h.y + dirs[d][1];
+          if (!inB(nx, ny) || shotsGrid[ny][nx] !== 0) continue;
+          var key = ny * 10 + nx;
+          var w = 10;
+          if (horizAdj && dirs[d][1] === 0) w += 40;
+          if (vertAdj && dirs[d][0] === 0) w += 40;
+          scoreMap[key] = (scoreMap[key] || 0) + w;
+        }
+      }
+
+      var bestTargets = [];
+      var maxW = -1;
+      Object.keys(scoreMap).forEach(function (k) {
+        var wv = scoreMap[k];
+        if (wv > maxW) { maxW = wv; bestTargets = [Number(k)]; }
+        else if (wv === maxW) bestTargets.push(Number(k));
+      });
+      if (bestTargets.length > 0) {
+        var pickKey = bestTargets[Math.floor(Math.random() * bestTargets.length)];
+        return { x: pickKey % 10, y: Math.floor(pickKey / 10) };
+      }
+    }
+
+    // 2. 概率密度 + 棋盘格搜索模式
+    var sunkIds = {};
+    (sunkEnemyShips || []).forEach(function (s) { sunkIds[s.id] = true; });
+    var remainLens = SHIP_SPECS.filter(function (sp) { return !sunkIds[sp.id]; }).map(function (sp) { return sp.len; });
+    if (!remainLens.length) remainLens = [2];
+    var minLen = Math.min.apply(null, remainLens);
+
+    var heat = createGrid(0);
+    for (var li = 0; li < remainLens.length; li++) {
+      var L = remainLens[li];
+      // 横向
+      for (var hy = 0; hy < GRID_N; hy++) {
+        for (var hx = 0; hx <= GRID_N - L; hx++) {
+          var okH = true;
+          for (var k = 0; k < L; k++) {
+            if (shotsGrid[hy][hx + k] !== 0) { okH = false; break; }
+          }
+          if (okH) {
+            for (var k2 = 0; k2 < L; k2++) heat[hy][hx + k2] += 1;
+          }
+        }
+      }
+      // 纵向
+      for (var vx = 0; vx < GRID_N; vx++) {
+        for (var vy = 0; vy <= GRID_N - L; vy++) {
+          var okV = true;
+          for (var kv = 0; kv < L; kv++) {
+            if (shotsGrid[vy + kv][vx] !== 0) { okV = false; break; }
+          }
+          if (okV) {
+            for (var kv2 = 0; kv2 < L; kv2++) heat[vy + kv2][vx] += 1;
+          }
+        }
+      }
+    }
+
+    var bestCells = [];
+    var bestScore = -1;
+    for (var cy = 0; cy < GRID_N; cy++) {
+      for (var cx = 0; cx < GRID_N; cx++) {
+        if (shotsGrid[cy][cx] !== 0) continue;
+        // 棋盘格奇偶步进加权
+        var parityBonus = ((cx + cy) % minLen === 0) ? 1.35 : 1.0;
+        var sc = heat[cy][cx] * parityBonus;
+        if (sc > bestScore + 0.001) {
+          bestScore = sc;
+          bestCells = [{ x: cx, y: cy }];
+        } else if (Math.abs(sc - bestScore) <= 0.001) {
+          bestCells.push({ x: cx, y: cy });
+        }
+      }
+    }
+    if (bestCells.length > 0) {
+      return bestCells[Math.floor(Math.random() * bestCells.length)];
+    }
+    return { x: 0, y: 0 };
+  }
+
+  /* =========================================================
+   * 4. 状态管理、SDK v2 联机接线与房主权威引擎
+   * ========================================================= */
+  var DEFAULT_SEATS = [
+    { seat: 0, nickname: '指挥官', ready: true, online: true, isBot: false },
+    { seat: 1, nickname: 'NEON-AI', ready: true, online: true, isBot: true }
+  ];
+
+  var settings = {
+    muted: false,
+    volume: 0.75,
+    reducedMotion: false,
+    lowFx: false,
+    touch: false,
+    theme: null,
+    player: { nickname: '指挥官' }
+  };
+
+  var isMultiplayer = false;
+  var roomClosedReason = '';
+  var roomInfo = {
+    roomCode: '',
+    status: 'playing',
+    roundNo: 1,
+    mySeat: 0,
+    hostSeat: 0,
+    isHost: true,
+    seats: DEFAULT_SEATS.map(function (s) { return Object.assign({}, s); }),
+    snapshot: null
+  };
+
+  var publicState = null;
+  var myShips = generateRandomFleet();
+  var selectedShipId = SHIP_SPECS[0].id;
+  var deployDir = 'H';
+  var hoverLeftCell = null;
+  var hoverRightCell = null;
+  var draggingShipId = null;
+
+  var isPaused = false;
+  var rulesModalOpen = false;
+  var soloBootTimer = null;
+  var roundStartTs = Date.now();
+  var lastSeenActionId = 0;
+
+  // 房主私密状态（双方阵型绝不进入 publicState）
+  var hostShips = { 0: null, 1: null };
+  var hostStateSeq = 0;
+  var hostActionSeq = 0;
+  var hostBotTimer = null;
+  var hostTimeoutTimer = null;
+  var mpInitializedRound = -1;
+  var matchFinishSentRound = 0;
+
+  // 动画状态（雷达光束、导弹弹道、爆炸/水花粒子）
+  var radarAngle = 0;
+  var sonarTimer = 0;
+  var missiles = [];
+  var particles = [];
+  var ripples = [];
+
+  function hasSDK() { return typeof NeonGame !== 'undefined' && NeonGame; }
+  function safeCall(fn) { try { return fn(); } catch (e) { return undefined; } }
+  function isSpectator() { return isMultiplayer && Number(roomInfo.mySeat) < 0; }
+
+  function getSeatObj(seatIdx) {
+    if (Array.isArray(roomInfo.seats)) {
+      for (var i = 0; i < roomInfo.seats.length; i++) {
+        if (Number(roomInfo.seats[i].seat) === seatIdx) return roomInfo.seats[i];
+      }
+    }
+    return DEFAULT_SEATS[seatIdx] || { seat: seatIdx, nickname: '玩家 #' + (seatIdx + 1), isBot: false, online: true };
+  }
+
+  function getSeatName(seatIdx) {
+    return getSeatObj(seatIdx).nickname || ('玩家 ' + (seatIdx + 1));
+  }
+
+  function clearHostTimers() {
+    if (hostBotTimer) { clearTimeout(hostBotTimer); hostBotTimer = null; }
+    if (hostTimeoutTimer) { clearTimeout(hostTimeoutTimer); hostTimeoutTimer = null; }
+  }
+
+  async function hostBroadcastAndSave() {
+    if (!roomInfo.isHost || !publicState) return;
+    hostStateSeq += 1;
+    publicState.stateSeq = hostStateSeq;
+    var pubCopy = JSON.parse(JSON.stringify(publicState));
+    var privMap = {
+      '0': { ships: hostShips[0] ? JSON.parse(JSON.stringify(hostShips[0])) : null },
+      '1': { ships: hostShips[1] ? JSON.parse(JSON.stringify(hostShips[1])) : null }
+    };
+
+    if (roomInfo.mySeat === 0 || roomInfo.mySeat === 1) {
+      if (hostShips[roomInfo.mySeat]) {
+        myShips = JSON.parse(JSON.stringify(hostShips[roomInfo.mySeat]));
+      }
+    }
+
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      await safeCall(function () {
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap });
+      });
+      await safeCall(function () {
+        return NeonGame.room.broadcast('sync', { publicState: pubCopy });
+      });
+    }
+
+    applyPublicState(pubCopy);
+    scheduleHostTurn();
+  }
+
+  function hostStartNewRound(roundNo) {
+    if (!roomInfo.isHost) return;
+    clearHostTimers();
+    var rNo = Math.max(1, Number(roundNo || 1));
+    mpInitializedRound = rNo;
+    roundStartTs = Date.now();
+    hostShips = { 0: null, 1: null };
+    myShips = generateRandomFleet();
+    selectedShipId = SHIP_SPECS[0].id;
+    deployDir = myShips[0].dir;
+    missiles = [];
+    particles = [];
+    ripples = [];
+
+    var readySeats = [false, false];
+    // 若有 Bot 座位，自动完成隐蔽布阵
+    for (var s = 0; s < 2; s++) {
+      var sObj = getSeatObj(s);
+      if (sObj && sObj.isBot) {
+        hostShips[s] = generateRandomFleet();
+        readySeats[s] = true;
+      }
+    }
+
+    publicState = {
+      roundNo: rNo,
+      stateSeq: hostStateSeq,
+      phase: (readySeats[0] && readySeats[1]) ? 'battle' : 'deploy', // 'deploy' | 'battle' | 'finished'
+      readySeats: readySeats,
+      turnSeat: Math.floor(Math.random() * 2),
+      turnDeadline: Date.now() + DEPLOY_SECONDS * 1000,
+      streak: 0,
+      shots: [createGrid(0), createGrid(0)], // shots[attacker][y][x]
+      sunkShips: [[], []], // sunkShips[defender] 已被击沉并公开显形的舰船
+      counts: { shots: [0, 0], hits: [0, 0], sunk: [0, 0] },
+      lastAction: null,
+      result: null
+    };
+
+    hostBroadcastAndSave();
+  }
+
+  function hostHandleDeploy(fromSeat, rawShips) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'deploy') return;
+    if (fromSeat !== 0 && fromSeat !== 1) return;
+    if (publicState.readySeats[fromSeat]) return;
+
+    var clean = validateFleet(rawShips);
+    if (!clean) {
+      hostReject(fromSeat, '舰队阵型校验失败，请检查是否重叠或越界');
+      return;
+    }
+
+    hostShips[fromSeat] = clean;
+    publicState.readySeats[fromSeat] = true;
+
+    if (publicState.readySeats[0] && publicState.readySeats[1]) {
+      clearHostTimers();
+      publicState.phase = 'battle';
+      publicState.turnSeat = (publicState.roundNo - 1) % 2;
+      publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+      publicState.streak = 0;
+    }
+    hostBroadcastAndSave();
+  }
+
+  function hostHandleFire(fromSeat, x, y) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'battle') return;
+    if (fromSeat !== publicState.turnSeat) { hostReject(fromSeat, '尚未轮到你开火'); return; }
+    var gx = Math.floor(Number(x)), gy = Math.floor(Number(y));
+    if (gx < 0 || gx >= GRID_N || gy < 0 || gy >= GRID_N) return;
+    if (publicState.shots[fromSeat][gy][gx] !== 0) {
+      hostReject(fromSeat, '该坐标已轰炸过');
+      return;
+    }
+
+    clearHostTimers();
+    var targetSeat = 1 - fromSeat;
+    var enemyFleet = hostShips[targetSeat] || [];
+    var hitShip = null;
+
+    for (var i = 0; i < enemyFleet.length; i++) {
+      var cells = shipCells(enemyFleet[i]);
+      for (var j = 0; j < cells.length; j++) {
+        if (cells[j].x === gx && cells[j].y === gy) { hitShip = enemyFleet[i]; break; }
+      }
+      if (hitShip) break;
+    }
+
+    publicState.counts.shots[fromSeat] += 1;
+    var outcome = 'miss';
+    var sunkName = '';
+
+    if (hitShip) {
+      publicState.counts.hits[fromSeat] += 1;
+      hitShip.hits += 1;
+      publicState.shots[fromSeat][gy][gx] = 2;
+      publicState.streak += 1;
+
+      if (hitShip.hits >= hitShip.len) {
+        hitShip.sunk = true;
+        outcome = 'sunk';
+        sunkName = hitShip.name;
+        publicState.counts.sunk[fromSeat] += 1;
+        // 将该船全部格子标为 3（已击沉）并公开整船位置
+        var scs = shipCells(hitShip);
+        for (var k = 0; k < scs.length; k++) {
+          publicState.shots[fromSeat][scs[k].y][scs[k].x] = 3;
+        }
+        publicState.sunkShips[targetSeat].push({
+          id: hitShip.id, name: hitShip.name, code: hitShip.code,
+          len: hitShip.len, x: hitShip.x, y: hitShip.y, dir: hitShip.dir, sunk: true
+        });
+      } else {
+        outcome = 'hit';
+      }
+    } else {
+      publicState.shots[fromSeat][gy][gx] = 1;
+      publicState.streak = 0;
+    }
+
+    publicState.lastAction = {
+      id: ++hostActionSeq,
+      attacker: fromSeat,
+      target: targetSeat,
+      x: gx,
+      y: gy,
+      outcome: outcome,
+      shipName: sunkName,
+      streak: publicState.streak
+    };
+
+    // 检查是否击沉敌方全部 5 艘舰船
+    if (publicState.counts.sunk[fromSeat] >= SHIP_SPECS.length) {
+      hostFinishRound(fromSeat);
+      return;
+    }
+
+    // 经典海战规则：命中（含击沉）奖励继续开火一次；未命中切换回合
+    if (outcome === 'miss') {
+      publicState.turnSeat = targetSeat;
+    }
+    publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+    hostBroadcastAndSave();
+  }
+
+  function hostFinishRound(winnerSeat) {
+    clearHostTimers();
+    var loserSeat = 1 - winnerSeat;
+    var winShots = Math.max(1, publicState.counts.shots[winnerSeat]);
+    var winHits = publicState.counts.hits[winnerSeat];
+    var accuracy = Math.round((winHits / winShots) * 100);
+    var myRemainShips = SHIP_SPECS.length - publicState.counts.sunk[loserSeat];
+    var winScore = Math.max(500, 1000 + myRemainShips * 200 + accuracy * 10 - winShots * 6);
+
+    var scoresMap = {};
+    scoresMap[String(winnerSeat)] = winScore;
+    scoresMap[String(loserSeat)] = Math.max(0, publicState.counts.sunk[loserSeat] * 120 + publicState.counts.hits[loserSeat] * 15);
+
+    var summary = getSeatName(winnerSeat) + ' 全歼敌方舰队！命中率 ' + accuracy + '% · 剩余 ' + myRemainShips + ' 艘舰船';
+
+    publicState.phase = 'finished';
+    publicState.turnDeadline = 0;
+    publicState.result = {
+      winnerSeat: winnerSeat,
+      winnerSeats: [winnerSeat],
+      accuracy: accuracy,
+      winScore: winScore,
+      scores: scoresMap,
+      summary: summary
+    };
+
+    hostBroadcastAndSave();
+
+    if (isMultiplayer && hasSDK() && NeonGame.room && matchFinishSentRound !== publicState.roundNo) {
+      matchFinishSentRound = publicState.roundNo;
+      safeCall(function () {
+        return NeonGame.room.finishMatch({
+          winnerSeats: [winnerSeat],
+          scores: scoresMap,
+          summary: summary
+        });
+      });
+    } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
+      var soloScore = winnerSeat === 0 ? winScore : scoresMap['0'];
+      var dur = Math.max(3000, Date.now() - roundStartTs);
+      setTimeout(function () {
+        if (!isMultiplayer && publicState && publicState.phase === 'finished') {
+          safeCall(function () {
+            NeonGame.gameOver({
+              score: soloScore,
+              mode: 'default',
+              durationMs: dur,
+              summary: summary
+            });
+          });
+        }
+      }, 900);
+    }
+  }
+
+  function hostReject(seat, reason) {
+    if (seat === roomInfo.mySeat) { showToast(reason); return; }
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendTo(seat, 'reject', { reason: reason }); });
+    }
+  }
+
+  function scheduleHostTurn() {
+    clearHostTimers();
+    if (!roomInfo.isHost || !publicState || isPaused || roomClosedReason) return;
+
+    if (publicState.phase === 'deploy') {
+      var remainDep = Math.max(1000, (publicState.turnDeadline || Date.now() + DEPLOY_SECONDS * 1000) - Date.now());
+      hostTimeoutTimer = setTimeout(function () {
+        if (!publicState || publicState.phase !== 'deploy' || isPaused) return;
+        for (var s = 0; s < 2; s++) {
+          if (!publicState.readySeats[s]) {
+            hostHandleDeploy(s, s === roomInfo.mySeat ? myShips : generateRandomFleet());
+          }
+        }
+      }, remainDep + 250);
+      return;
+    }
+
+    if (publicState.phase === 'battle') {
+      var turnSeat = publicState.turnSeat;
+      var sObj = getSeatObj(turnSeat);
+      if (sObj && sObj.isBot) {
+        var delay = 720 + Math.floor(Math.random() * 380);
+        hostBotTimer = setTimeout(function () {
+          if (!publicState || publicState.phase !== 'battle' || publicState.turnSeat !== turnSeat || isPaused) return;
+          var targetSeat = 1 - turnSeat;
+          var mv = botChooseShot(publicState.shots[turnSeat], publicState.sunkShips[targetSeat]);
+          hostHandleFire(turnSeat, mv.x, mv.y);
+        }, delay);
+      } else {
+        var remain = Math.max(1000, (publicState.turnDeadline || Date.now() + TURN_SECONDS * 1000) - Date.now());
+        hostTimeoutTimer = setTimeout(function () {
+          if (!publicState || publicState.phase !== 'battle' || publicState.turnSeat !== turnSeat || isPaused) return;
+          var mv = botChooseShot(publicState.shots[turnSeat], publicState.sunkShips[1 - turnSeat]);
+          hostHandleFire(turnSeat, mv.x, mv.y);
+        }, remain + 250);
+      }
+    }
+  }
+
+  function applyPublicState(nextPub) {
+    if (!nextPub) return;
+    if (publicState && nextPub.roundNo === publicState.roundNo && nextPub.stateSeq <= publicState.stateSeq) {
+      return;
+    }
+    var prevPhase = publicState ? publicState.phase : null;
+    publicState = nextPub;
+
+    if (publicState.lastAction && publicState.lastAction.id > lastSeenActionId) {
+      lastSeenActionId = publicState.lastAction.id;
+      spawnMissileFx(publicState.lastAction);
+    }
+
+    if (publicState.phase === 'finished' && prevPhase !== 'finished' && publicState.result) {
+      var iWon = !isSpectator() && publicState.result.winnerSeat === roomInfo.mySeat;
+      setTimeout(function () { iWon ? SFX.win() : SFX.lose(); }, 420);
+    }
+
+    renderUi();
+  }
+
+  /* =========================================================
+   * 5. 导弹弹道、爆炸故障粒子与击沉警报特效
+   * ========================================================= */
+  function spawnMissileFx(act) {
+    var baseSeat = isSpectator() ? 0 : roomInfo.mySeat;
+    var isMyAttack = (act.attacker === baseSeat);
+    var startX = isMyAttack ? (LEFT_X + GRID_PX * 0.5) : (RIGHT_X + GRID_PX * 0.5);
+    var startY = GRID_Y + GRID_PX * 0.5;
+    var targetGridX = isMyAttack ? RIGHT_X : LEFT_X;
+    var endX = targetGridX + act.x * CELL + CELL * 0.5;
+    var endY = GRID_Y + act.y * CELL + CELL * 0.5;
+
+    SFX.launch();
+    missiles.push({
+      sx: startX, sy: startY,
+      ex: endX, ey: endY,
+      t: 0, dur: (settings.reducedMotion || settings.lowFx) ? 0.12 : 0.3,
+      outcome: act.outcome,
+      shipName: act.shipName,
+      isMyAttack: isMyAttack
+    });
+  }
+
+  function triggerImpactFx(m) {
+    var th = (settings && settings.theme) || {};
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    if (m.outcome === 'miss') {
+      SFX.splash();
+      ripples.push({ x: m.ex, y: m.ey, r: 4, maxR: 26, alpha: 0.9, col: th.primary || '#00F3FF' });
+      if (!reduced) {
+        for (var i = 0; i < 8; i++) {
+          var a = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
+          var spd = 25 + Math.random() * 45;
+          particles.push({ x: m.ex, y: m.ey, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 0.42, maxLife: 0.42, col: th.primary || '#00F3FF', glitch: false });
+        }
+      }
+      return;
+    }
+
+    var isSunk = m.outcome === 'sunk';
+    if (isSunk) {
+      SFX.sunk();
+      safeCall(function () { NeonGame.haptic(80); });
+      showSunkAlert(m.shipName, m.isMyAttack);
+      if (!reduced) {
+        var app = document.getElementById('app');
+        app.classList.remove('shake');
+        void app.offsetWidth;
+        app.classList.add('shake');
+      }
+    } else {
+      SFX.hit();
+      safeCall(function () { NeonGame.haptic(40); });
+    }
+
+    ripples.push({ x: m.ex, y: m.ey, r: 5, maxR: isSunk ? 48 : 30, alpha: 1, col: th.danger || '#FF003C' });
+    if (!reduced) {
+      var cnt = isSunk ? 26 : 14;
+      for (var k = 0; k < cnt; k++) {
+        var ang = Math.random() * Math.PI * 2;
+        var sp = 40 + Math.random() * (isSunk ? 140 : 90);
+        var cPick = (k % 3 === 0) ? (th.highlight || '#FCEE0A') : (th.danger || '#FF003C');
+        particles.push({
+          x: m.ex, y: m.ey,
+          vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+          life: 0.5 + Math.random() * 0.25, maxLife: 0.75,
+          col: cPick, glitch: true
+        });
+      }
+    }
+  }
+
+  function showSunkAlert(shipName, isMyAttack) {
+    var layer = document.getElementById('alertLayer');
+    if (!layer) return;
+    layer.innerHTML =
+      '<div class="sunk-alert-bar' + (isMyAttack ? '' : ' friendly') + '">' +
+        '<div class="sunk-alert-title">' + (isMyAttack ? 'TARGET DESTROYED // 敌舰击沉' : 'HULL BREACH // 我舰沉没') + '</div>' +
+        '<div class="sunk-alert-sub">【' + escapeHtml(shipName || '未知舰船') + '】已从深海雷达信号中消失</div>' +
+      '</div>';
+  }
+
+  /* =========================================================
+   * 6. 16:9 战术海战 Canvas 渲染引擎
+   * ========================================================= */
+  var canvas = document.getElementById('fleetCanvas');
+  var ctx = canvas.getContext('2d');
+  var stageWrap = document.getElementById('stageWrap');
+
+  function resizeCanvas() {
+    var rect = stageWrap.getBoundingClientRect();
+    var scale = Math.min((rect.width - 12) / LOGIC_W, (rect.height - 8) / LOGIC_H);
+    var cssW = Math.max(320, Math.floor(LOGIC_W * scale));
+    var cssH = Math.max(150, Math.floor(LOGIC_H * scale));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    canvas.width = Math.round(LOGIC_W * dpr);
+    canvas.height = Math.round(LOGIC_H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawGridBase(ox, oy, title, accentCol, isRadar) {
+    var th = (settings && settings.theme) || {};
+    var cBg1 = th.bg1 || '#0b101e';
+    var cFg2 = th.fg2 || '#9fb8cc';
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    // 标题
+    ctx.fillStyle = accentCol;
+    ctx.font = 'bold 13px ' + (th.fontMono || 'monospace');
+    ctx.textAlign = 'left';
+    ctx.fillText(title, ox, oy - 24);
+
+    // 网格底板
+    ctx.fillStyle = cBg1;
+    ctx.fillRect(ox, oy, GRID_PX, GRID_PX);
+
+    // 坐标刻度 A-J & 1-10
+    ctx.fillStyle = cFg2;
+    ctx.font = 'bold 10px ' + (th.fontMono || 'monospace');
+    ctx.textAlign = 'center';
+    for (var i = 0; i < GRID_N; i++) {
+      ctx.fillText(COL_LABELS[i], ox + i * CELL + CELL * 0.5, oy - 7);
+      ctx.textAlign = 'right';
+      ctx.fillText(String(i + 1), ox - 7, oy + i * CELL + CELL * 0.62);
+      ctx.textAlign = 'center';
+    }
+
+    // 网格线
+    ctx.strokeStyle = 'rgba(159, 184, 204, 0.2)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var g = 0; g <= GRID_N; g++) {
+      ctx.moveTo(ox + g * CELL, oy); ctx.lineTo(ox + g * CELL, oy + GRID_PX);
+      ctx.moveTo(ox, oy + g * CELL); ctx.lineTo(ox + GRID_PX, oy + g * CELL);
+    }
+    ctx.stroke();
+
+    // 右侧雷达扫描光束与同心圆
+    if (isRadar) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(ox, oy, GRID_PX, GRID_PX);
+      ctx.clip();
+
+      var cx = ox + GRID_PX * 0.5;
+      var cy = oy + GRID_PX * 0.5;
+      ctx.strokeStyle = accentCol;
+      ctx.globalAlpha = 0.14;
+      for (var r = 60; r <= 180; r += 60) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (!reduced) {
+        var sweepLen = 0.72;
+        var steps = 12;
+        for (var s = 0; s < steps; s++) {
+          var a0 = radarAngle - (sweepLen * s) / steps;
+          var a1 = radarAngle - (sweepLen * (s + 1)) / steps;
+          ctx.fillStyle = accentCol;
+          ctx.globalAlpha = 0.15 * (1 - s / steps);
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, 260, a1, a0);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // 扫描前沿亮线
+        ctx.strokeStyle = accentCol;
+        ctx.globalAlpha = 0.55;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(radarAngle) * 260, cy + Math.sin(radarAngle) * 260);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 外框
+    ctx.strokeStyle = accentCol;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(ox, oy, GRID_PX, GRID_PX);
+  }
+
+  function drawShipBody(ox, oy, ship, color, alpha, isDashed) {
+    var pad = 5;
+    var rx = ox + ship.x * CELL + pad;
+    var ry = oy + ship.y * CELL + pad;
+    var rw = (ship.dir === 'H' ? ship.len * CELL : CELL) - pad * 2;
+    var rh = (ship.dir === 'V' ? ship.len * CELL : CELL) - pad * 2;
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    if (isDashed) ctx.setLineDash([5, 4]);
+    if (!reduced && !isDashed) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+    }
+
+    // 赛博切角舰体轮廓
+    var cut = 7;
+    ctx.beginPath();
+    ctx.moveTo(rx + cut, ry);
+    ctx.lineTo(rx + rw - cut, ry);
+    ctx.lineTo(rx + rw, ry + cut);
+    ctx.lineTo(rx + rw, ry + rh - cut);
+    ctx.lineTo(rx + rw - cut, ry + rh);
+    ctx.lineTo(rx + cut, ry + rh);
+    ctx.lineTo(rx, ry + rh - cut);
+    ctx.lineTo(rx, ry + cut);
+    ctx.closePath();
+
+    ctx.globalAlpha = alpha * 0.24;
+    ctx.fill();
+    ctx.globalAlpha = alpha;
+    ctx.stroke();
+
+    // 舰船中线炮塔节点
+    ctx.setLineDash([]);
+    var cells = shipCells(ship);
+    for (var i = 0; i < cells.length; i++) {
+      var cx = ox + cells[i].x * CELL + CELL * 0.5;
+      var cy = oy + cells[i].y * CELL + CELL * 0.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawShotsOverlay(ox, oy, shotsGrid) {
+    if (!shotsGrid) return;
+    var th = (settings && settings.theme) || {};
+    var cPri = th.primary || '#00F3FF';
+    var cDan = th.danger || '#FF003C';
+    var cHi = th.highlight || '#FCEE0A';
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    for (var y = 0; y < GRID_N; y++) {
+      for (var x = 0; x < GRID_N; x++) {
+        var v = shotsGrid[y][x];
+        if (!v) continue;
+        var cx = ox + x * CELL + CELL * 0.5;
+        var cy = oy + y * CELL + CELL * 0.5;
+
+        if (v === 1) {
+          // 未命中水花标记
+          ctx.save();
+          ctx.strokeStyle = cPri;
+          ctx.globalAlpha = 0.52;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = cPri;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else if (v === 2 || v === 3) {
+          // 命中 / 击沉红叉与火光
+          ctx.save();
+          if (!reduced) { ctx.shadowColor = cDan; ctx.shadowBlur = 10; }
+          ctx.strokeStyle = v === 3 ? cHi : cDan;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(cx - 8, cy - 8); ctx.lineTo(cx + 8, cy + 8);
+          ctx.moveTo(cx + 8, cy - 8); ctx.lineTo(cx - 8, cy + 8);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+  }
+
+  function drawScene(dt) {
+    var th = (settings && settings.theme) || {};
+    var cBg0 = th.bg0 || '#05050A';
+    var cPri = th.primary || '#00F3FF';
+    var cAcc = th.accent || '#FF00FF';
+    var cHi = th.highlight || '#FCEE0A';
+    var cDan = th.danger || '#FF003C';
+    var cSuc = th.success || '#00FF9D';
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    if (!isPaused && !reduced) {
+      radarAngle = (radarAngle + dt * 1.45) % (Math.PI * 2);
+    }
+
+    // 战斗中定期声呐滴答提示
+    if (publicState && publicState.phase === 'battle' && !isPaused) {
+      sonarTimer += dt;
+      if (sonarTimer >= 4.8) {
+        sonarTimer = 0;
+        SFX.sonar();
+      }
+    }
+
+    ctx.fillStyle = cBg0;
+    ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+
+    var baseSeat = isSpectator() ? 0 : roomInfo.mySeat;
+    var oppSeat = 1 - baseSeat;
+    var myReady = publicState && publicState.readySeats && publicState.readySeats[baseSeat];
+    var oppReady = publicState && publicState.readySeats && publicState.readySeats[oppSeat];
+    var isMyTurn = !isSpectator() && publicState && publicState.phase === 'battle' && publicState.turnSeat === baseSeat;
+
+    // 1. 左侧：我方海域
+    drawGridBase(LEFT_X, GRID_Y, 'MY SECTOR // 我方海域', cPri, false);
+
+    // 绘制我方舰船（观战模式不显示私密布阵）
+    if (!isSpectator()) {
+      for (var i = 0; i < myShips.length; i++) {
+        var sh = myShips[i];
+        var isSel = publicState && publicState.phase === 'deploy' && !myReady && sh.id === selectedShipId;
+        var col = isSel ? cHi : cPri;
+        drawShipBody(LEFT_X, GRID_Y, sh, col, isSel ? 0.96 : 0.86, false);
+      }
+
+      // 布阵悬停预览
+      if (publicState && publicState.phase === 'deploy' && !myReady && hoverLeftCell && selectedShipId) {
+        var spec = SHIP_SPECS.find(function (sp) { return sp.id === selectedShipId; });
+        if (spec) {
+          var valid = canPlaceShip(myShips, spec.id, hoverLeftCell.x, hoverLeftCell.y, spec.len, deployDir);
+          drawShipBody(
+            LEFT_X, GRID_Y,
+            { x: hoverLeftCell.x, y: hoverLeftCell.y, len: spec.len, dir: deployDir },
+            valid ? cSuc : cDan,
+            0.85,
+            true
+          );
+        }
+      }
+    }
+
+    if (publicState && publicState.shots) {
+      drawShotsOverlay(LEFT_X, GRID_Y, publicState.shots[oppSeat]);
+    }
+
+    // 2. 右侧：雷达攻击区
+    drawGridBase(RIGHT_X, GRID_Y, 'RADAR TARGET // 敌方海域', isMyTurn ? cSuc : cAcc, true);
+
+    // 已击沉敌舰显形
+    if (publicState && publicState.sunkShips && Array.isArray(publicState.sunkShips[oppSeat])) {
+      var sunkList = publicState.sunkShips[oppSeat];
+      for (var si = 0; si < sunkList.length; si++) {
+        drawShipBody(RIGHT_X, GRID_Y, sunkList[si], cDan, 0.92, false);
+      }
+    }
+
+    if (publicState && publicState.shots) {
+      drawShotsOverlay(RIGHT_X, GRID_Y, publicState.shots[baseSeat]);
+    }
+
+    // 雷达瞄准准星
+    if (isMyTurn && hoverRightCell && publicState.shots[baseSeat][hoverRightCell.y][hoverRightCell.x] === 0) {
+      var hx = RIGHT_X + hoverRightCell.x * CELL;
+      var hy = GRID_Y + hoverRightCell.y * CELL;
+      ctx.save();
+      ctx.strokeStyle = cHi;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(hx + 2, hy + 2, CELL - 4, CELL - 4);
+      ctx.beginPath();
+      ctx.moveTo(hx + CELL * 0.5, hy - 4); ctx.lineTo(hx + CELL * 0.5, hy + 8);
+      ctx.moveTo(hx + CELL * 0.5, hy + CELL - 8); ctx.lineTo(hx + CELL * 0.5, hy + CELL + 4);
+      ctx.moveTo(hx - 4, hy + CELL * 0.5); ctx.lineTo(hx + 8, hy + CELL * 0.5);
+      ctx.moveTo(hx + CELL - 8, hy + CELL * 0.5); ctx.lineTo(hx + CELL + 4, hy + CELL * 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. 中央战术分隔柱（回合指示）
+    var midX = LOGIC_W * 0.5;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 12px ' + (th.fontMono || 'monospace');
+    if (publicState && publicState.phase === 'deploy') {
+      ctx.fillStyle = cHi;
+      ctx.fillText('DEPLOY', midX, 175);
+      ctx.fillStyle = myReady ? cSuc : cPri;
+      ctx.fillText(myReady ? '我方就绪' : '布阵中', midX, 200);
+      ctx.fillStyle = oppReady ? cSuc : cAcc;
+      ctx.fillText(oppReady ? '敌方就绪' : '敌方布阵', midX, 224);
+    } else if (publicState && publicState.phase === 'battle') {
+      ctx.fillStyle = isMyTurn ? cSuc : cAcc;
+      ctx.fillText(isMyTurn ? 'FIRE ➔' : '⬅ INCOMING', midX, 215);
+      ctx.fillStyle = th.fg2 || '#9fb8cc';
+      ctx.font = '11px ' + (th.fontMono || 'monospace');
+      ctx.fillText(isMyTurn ? '轮到我方开火' : '敌方瞄准中', midX, 238);
+    }
+    ctx.restore();
+
+    // 4. 更新并绘制导弹弹道
+    for (var mi = missiles.length - 1; mi >= 0; mi--) {
+      var m = missiles[mi];
+      m.t += dt;
+      var p = Math.min(1, m.t / m.dur);
+      var mx = m.sx + (m.ex - m.sx) * p;
+      var my = m.sy + (m.ey - m.sy) * p - Math.sin(p * Math.PI) * 78;
+      var prevP = Math.max(0, p - 0.16);
+      var px = m.sx + (m.ex - m.sx) * prevP;
+      var py = m.sy + (m.ey - m.sy) * prevP - Math.sin(prevP * Math.PI) * 78;
+
+      ctx.save();
+      var mCol = m.isMyAttack ? cHi : cAcc;
+      if (!reduced) { ctx.shadowColor = mCol; ctx.shadowBlur = 14; }
+      ctx.strokeStyle = mCol;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(mx, my);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(mx, my, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (p >= 1) {
+        missiles.splice(mi, 1);
+        triggerImpactFx(m);
+      }
+    }
+
+    // 5. 更新并绘制水花/冲击波纹
+    for (var ri = ripples.length - 1; ri >= 0; ri--) {
+      var rp = ripples[ri];
+      rp.r += dt * 65;
+      rp.alpha -= dt * 1.8;
+      if (rp.alpha <= 0 || rp.r >= rp.maxR) { ripples.splice(ri, 1); continue; }
+      ctx.save();
+      ctx.strokeStyle = rp.col;
+      ctx.globalAlpha = Math.max(0, rp.alpha);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 6. 更新并绘制爆炸故障粒子
+    for (var pi = particles.length - 1; pi >= 0; pi--) {
+      var pt = particles[pi];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) { particles.splice(pi, 1); continue; }
+      ctx.save();
+      ctx.fillStyle = pt.col;
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      var sz = pt.glitch ? (Math.random() < 0.5 ? 6 : 3) : 3;
+      ctx.fillRect(pt.x - sz * 0.5, pt.y - sz * 0.5, pt.glitch ? sz * 1.5 : sz, sz);
+      ctx.restore();
+    }
+  }
+
+  /* =========================================================
+   * 7. DOM HUD、底部舰队栏与弹窗渲染
+   * ========================================================= */
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function updateMuteIcon() {
+    var btn = document.getElementById('btnMute');
+    if (btn) btn.textContent = SFX.isMuted() ? '🔇' : '🔊';
+  }
+
+  function renderUi() {
+    var pill = document.getElementById('roomPill');
+    var banner = document.getElementById('phaseBanner');
+    var statChip = document.getElementById('fleetStatChip');
+    var streakChip = document.getElementById('streakChip');
+    var chipsBox = document.getElementById('fleetChips');
+    var ctrlBox = document.getElementById('dockControls');
+
+    var baseSeat = isSpectator() ? 0 : roomInfo.mySeat;
+    var oppSeat = 1 - baseSeat;
+
+    if (pill) {
+      if (isMultiplayer && roomInfo.roomCode) {
+        pill.className = 'room-pill mp';
+        pill.textContent = 'ROOM ' + roomInfo.roomCode + ' · R' + (publicState ? publicState.roundNo : 1);
+      } else {
+        pill.className = 'room-pill';
+        pill.textContent = '单机海战 · R' + (publicState ? publicState.roundNo : 1);
+      }
+    }
+
+    if (publicState) {
+      var enemyRemain = SHIP_SPECS.length - (publicState.counts.sunk[baseSeat] || 0);
+      if (statChip) statChip.innerHTML = '敌舰残存 <b>' + enemyRemain + '</b>/5';
+
+      var st = publicState.streak || 0;
+      if (streakChip) {
+        streakChip.style.display = (publicState.phase === 'battle' && st >= 1) ? '' : 'none';
+        streakChip.textContent = '连射 ×' + (st + 1);
+      }
+
+      if (banner) {
+        banner.className = 'phase-banner';
+        if (roomClosedReason) {
+          banner.textContent = '联机房间已关闭';
+        } else if (publicState.phase === 'deploy') {
+          var myOk = publicState.readySeats[baseSeat];
+          banner.textContent = myOk
+            ? '我方舰队已部署，等待对手 ' + getSeatName(oppSeat) + ' 完成布阵...'
+            : '阶段一：点击左侧海域放置 5 艘舰船（按 R 或点旋转调整方向）';
+        } else if (publicState.phase === 'battle') {
+          var myTurn = !isSpectator() && publicState.turnSeat === baseSeat;
+          banner.classList.add(myTurn ? 'my-turn' : 'opp-turn');
+          banner.textContent = myTurn
+            ? (st > 0 ? '命中奖励！继续点击右侧雷达开火！' : '轮到你开火 · 点击右侧雷达攻击区发射导弹')
+            : ('等待对手 ' + getSeatName(publicState.turnSeat) + ' 声呐瞄准...');
+        } else if (publicState.phase === 'finished' && publicState.result) {
+          banner.textContent = publicState.result.summary;
+        }
+      }
+
+      // 底部舰船筹码栏
+      if (chipsBox) {
+        var inDeploy = publicState.phase === 'deploy' && !isSpectator() && !publicState.readySeats[baseSeat];
+        var sunkMap = {};
+        if (publicState.phase !== 'deploy' && publicState.sunkShips && publicState.sunkShips[oppSeat]) {
+          publicState.sunkShips[oppSeat].forEach(function (s) { sunkMap[s.id] = true; });
+        }
+
+        chipsBox.innerHTML = SHIP_SPECS.map(function (sp) {
+          var cls = ['ship-chip'];
+          if (inDeploy && selectedShipId === sp.id) cls.push('selected');
+          if (!inDeploy) cls.push('readonly');
+          if (sunkMap[sp.id]) cls.push('sunk');
+          var dots = '';
+          for (var d = 0; d < sp.len; d++) dots += '<span class="ship-cell-dot"></span>';
+          return '<button class="' + cls.join(' ') + '" data-ship-id="' + sp.id + '" type="button">' +
+            '<span>' + sp.name + '</span><span class="ship-cells-mini">' + dots + '</span></button>';
+        }).join('');
+      }
+
+      // 底部控制按钮
+      if (ctrlBox) {
+        if (publicState.phase === 'deploy' && !isSpectator()) {
+          var locked = !!publicState.readySeats[baseSeat];
+          ctrlBox.innerHTML =
+            '<button class="btn" id="btnRotate" type="button"' + (locked ? ' disabled' : '') + '>↻ 旋转 (' + (deployDir === 'H' ? '横' : '竖') + ')</button>' +
+            '<button class="btn btn-accent" id="btnRandom" type="button"' + (locked ? ' disabled' : '') + '>🎲 随机布阵</button>' +
+            '<button class="btn btn-primary" id="btnConfirmDeploy" type="button"' + (locked ? ' disabled' : '') + '>' + (locked ? '已就绪' : '✓ 部署完毕') + '</button>' +
+            '<div class="timer-badge" id="turnTimerBadge">--s</div>';
+        } else {
+          ctrlBox.innerHTML =
+            '<span style="font-size:11px;color:var(--ng-fg2);font-family:var(--ng-font-mono)">敌舰清单（击沉即划除）</span>' +
+            '<div class="timer-badge" id="turnTimerBadge">--s</div>';
+        }
+      }
+    }
+
+    renderModals();
+  }
+
+  function renderModals() {
+    var backdrop = document.getElementById('modalBackdrop');
+    var panel = document.getElementById('modalPanel');
+    if (!backdrop || !panel) return;
+
+    if (rulesModalOpen) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">NEON FLEET · 赛博海战</h2>' +
+        '<p class="modal-sub">固定 2 人联机 / 单机智能 AI · 双 10×10 战术海域</p>' +
+        '<ul class="rules-list">' +
+          '<li><b>阶段一 · 隐蔽布阵</b>：在左侧我方海域放置 5 艘舰船（5/4/3/3/2 格）。点击底部舰船或直接点击/拖拽左侧舰船移动，按 <b>R</b>、右键或点「旋转」切换横竖，确认后加密提交至房主。</li>' +
+          '<li><b>阶段二 · 声呐轰炸</b>：轮流点击右侧敌方雷达区开火。<b>命中后奖励继续开火一次</b>；整船所有格子被命中即击沉并显形通报舰名。</li>' +
+          '<li><b>胜负判定</b>：率先击沉对方全部 5 艘舰船的一方获胜！</li>' +
+        '</ul>' +
+        '<div class="modal-actions"><button class="btn btn-primary" data-modal="close-rules" type="button">进入战场</button></div>';
+      return;
+    }
+
+    if (roomClosedReason) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">房间已关闭</h2><p class="modal-sub">' + escapeHtml(roomClosedReason) + '</p>';
+      return;
+    }
+
+    if (isPaused) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">PAUSED // 已暂停</h2><p class="modal-sub">雷达扫描已暂停，恢复后将继续当前回合。</p>';
+      return;
+    }
+
+    if (isMultiplayer && !publicState) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">联机大厅 · 等待开局</h2>' +
+        '<p class="modal-sub">房间号：' + escapeHtml(roomInfo.roomCode || '---') + '（固定 2 人局，支持 Bot 补位）</p>' +
+        '<p class="modal-sub">' + (roomInfo.isHost ? '请在大厅点击「开始游戏」进入隐蔽布阵' : '等待房主开始游戏...') + '</p>';
+      return;
+    }
+
+    if (publicState && publicState.phase === 'finished' && publicState.result) {
+      var r = publicState.result;
+      var iWon = !isSpectator() && r.winnerSeat === roomInfo.mySeat;
+      var rows = [0, 1].map(function (s) {
+        var sh = publicState.counts.shots[s] || 0;
+        var hi = publicState.counts.hits[s] || 0;
+        var acc = sh > 0 ? Math.round((hi / sh) * 100) : 0;
+        return '<tr><td>' + escapeHtml(getSeatName(s)) + (!isSpectator() && s === roomInfo.mySeat ? ' (我)' : '') + '</td>' +
+          '<td>击沉 ' + (publicState.counts.sunk[s] || 0) + '/5 · 命中率 ' + acc + '%</td>' +
+          '<td>' + (r.scores[String(s)] || 0) + '</td></tr>';
+      }).join('');
+
+      var rematchBtn = !isMultiplayer
+        ? '<button class="btn btn-primary" data-modal="solo-rematch" type="button">再来一局</button>'
+        : '<span style="font-size:12px;color:var(--ng-fg2)">' + (roomInfo.isHost ? '可在宿主结算栏点击「再来一局」' : '等待房主开启下一局...') + '</span>';
+
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title" style="color:' + (iWon ? 'var(--ng-success)' : 'var(--ng-danger)') + '">' +
+          (isSpectator() ? (escapeHtml(getSeatName(r.winnerSeat)) + ' 获胜') : (iWon ? 'VICTORY // 制海权确立' : 'FLEET LOST // 舰队覆没')) +
+        '</h2>' +
+        '<p class="modal-sub">' + escapeHtml(r.summary) + '</p>' +
+        '<table class="score-table"><thead><tr><th>指挥官</th><th>战绩</th><th>评分</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<div class="modal-actions">' + rematchBtn + '</div>';
+      return;
+    }
+
+    backdrop.classList.remove('open');
+  }
+
+  /* =========================================================
+   * 8. 画布指针交互（布阵点选/拖拽/旋转 + 雷达开火）
+   * ========================================================= */
+  function pointerToGrid(ev) {
+    var rect = canvas.getBoundingClientRect();
+    var lx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * LOGIC_W;
+    var ly = ((ev.clientY - rect.top) / Math.max(1, rect.height)) * LOGIC_H;
+
+    if (lx >= LEFT_X && lx < LEFT_X + GRID_PX && ly >= GRID_Y && ly < GRID_Y + GRID_PX) {
+      return { side: 'left', x: Math.floor((lx - LEFT_X) / CELL), y: Math.floor((ly - GRID_Y) / CELL) };
+    }
+    if (lx >= RIGHT_X && lx < RIGHT_X + GRID_PX && ly >= GRID_Y && ly < GRID_Y + GRID_PX) {
+      return { side: 'right', x: Math.floor((lx - RIGHT_X) / CELL), y: Math.floor((ly - GRID_Y) / CELL) };
+    }
+    return null;
+  }
+
+  function findMyShipAt(gx, gy) {
+    for (var i = 0; i < myShips.length; i++) {
+      var cells = shipCells(myShips[i]);
+      for (var j = 0; j < cells.length; j++) {
+        if (cells[j].x === gx && cells[j].y === gy) return myShips[i];
+      }
+    }
+    return null;
+  }
+
+  function tryMoveSelectedShip(gx, gy) {
+    var sh = myShips.find(function (s) { return s.id === selectedShipId; });
+    if (!sh) return false;
+    if (canPlaceShip(myShips, sh.id, gx, gy, sh.len, deployDir)) {
+      sh.x = gx;
+      sh.y = gy;
+      sh.dir = deployDir;
+      SFX.place();
+      return true;
+    }
+    return false;
+  }
+
+  function setupInteractions() {
+    canvas.addEventListener('pointermove', function (e) {
+      var hit = pointerToGrid(e);
+      hoverLeftCell = (hit && hit.side === 'left') ? { x: hit.x, y: hit.y } : null;
+      hoverRightCell = (hit && hit.side === 'right') ? { x: hit.x, y: hit.y } : null;
+
+      if (draggingShipId && hoverLeftCell && publicState && publicState.phase === 'deploy' && !publicState.readySeats[roomInfo.mySeat]) {
+        tryMoveSelectedShip(hoverLeftCell.x, hoverLeftCell.y);
+      }
+    });
+
+    canvas.addEventListener('pointerleave', function () {
+      hoverLeftCell = null;
+      hoverRightCell = null;
+      draggingShipId = null;
+    });
+
+    canvas.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      if (publicState && publicState.phase === 'deploy' && !isSpectator() && !publicState.readySeats[roomInfo.mySeat]) {
+        deployDir = deployDir === 'H' ? 'V' : 'H';
+        SFX.place();
+        renderUi();
+      }
+    });
+
+    canvas.addEventListener('pointerdown', function (e) {
+      if (e.button === 2) return;
+      SFX.unlock();
+      if (isPaused || roomClosedReason || isSpectator() || !publicState) return;
+      var hit = pointerToGrid(e);
+      if (!hit) return;
+
+      // 阶段一：左侧海域布阵
+      if (publicState.phase === 'deploy' && !publicState.readySeats[roomInfo.mySeat] && hit.side === 'left') {
+        var existing = findMyShipAt(hit.x, hit.y);
+        if (existing && existing.id !== selectedShipId) {
+          selectedShipId = existing.id;
+          deployDir = existing.dir;
+          draggingShipId = existing.id;
+          SFX.place();
+          renderUi();
+          return;
+        }
+        if (tryMoveSelectedShip(hit.x, hit.y)) {
+          draggingShipId = selectedShipId;
+          renderUi();
+        } else if (existing) {
+          draggingShipId = existing.id;
+        } else {
+          showToast('该位置空间不足或与其他舰船重叠');
+        }
+        return;
+      }
+
+      // 阶段二：右侧敌方雷达开火
+      if (publicState.phase === 'battle' && hit.side === 'right') {
+        if (publicState.turnSeat !== roomInfo.mySeat) {
+          showToast('请等待敌方回合结束');
+          return;
+        }
+        if (publicState.shots[roomInfo.mySeat][hit.y][hit.x] !== 0) {
+          showToast('该坐标已轰炸过');
+          return;
+        }
+        if (roomInfo.isHost) {
+          hostHandleFire(roomInfo.mySeat, hit.x, hit.y);
+        } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+          safeCall(function () { return NeonGame.room.sendToHost('fire', { x: hit.x, y: hit.y }); });
+        }
+      }
+    });
+
+    canvas.addEventListener('pointerup', function () { draggingShipId = null; });
+    canvas.addEventListener('pointercancel', function () { draggingShipId = null; });
+
+    document.getElementById('fleetChips').addEventListener('click', function (e) {
+      if (!publicState || publicState.phase !== 'deploy' || isSpectator() || publicState.readySeats[roomInfo.mySeat]) return;
+      var btn = e.target.closest('[data-ship-id]');
+      if (!btn) return;
+      SFX.unlock();
+      var sid = btn.getAttribute('data-ship-id');
+      selectedShipId = sid;
+      var sh = myShips.find(function (s) { return s.id === sid; });
+      if (sh) deployDir = sh.dir;
+      SFX.place();
+      renderUi();
+    });
+
+    document.getElementById('dockControls').addEventListener('click', function (e) {
+      if (!publicState || publicState.phase !== 'deploy' || isSpectator() || publicState.readySeats[roomInfo.mySeat]) return;
+      SFX.unlock();
+      var id = e.target && e.target.id;
+      if (id === 'btnRotate') {
+        deployDir = deployDir === 'H' ? 'V' : 'H';
+        var sh = myShips.find(function (s) { return s.id === selectedShipId; });
+        if (sh && canPlaceShip(myShips, sh.id, sh.x, sh.y, sh.len, deployDir)) {
+          sh.dir = deployDir;
+        }
+        SFX.place();
+        renderUi();
+      } else if (id === 'btnRandom') {
+        myShips = generateRandomFleet();
+        var cur = myShips.find(function (s) { return s.id === selectedShipId; });
+        if (cur) deployDir = cur.dir;
+        SFX.place();
+        renderUi();
+      } else if (id === 'btnConfirmDeploy') {
+        var payload = myShips.map(function (s) { return { id: s.id, x: s.x, y: s.y, dir: s.dir }; });
+        if (roomInfo.isHost) {
+          hostHandleDeploy(roomInfo.mySeat, payload);
+        } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+          safeCall(function () { return NeonGame.room.sendToHost('deploy', { ships: payload }); });
+        }
+      }
+    });
+
+    window.addEventListener('keydown', function (e) {
+      if ((e.key === 'r' || e.key === 'R') && publicState && publicState.phase === 'deploy' && !isSpectator() && !publicState.readySeats[roomInfo.mySeat]) {
+        deployDir = deployDir === 'H' ? 'V' : 'H';
+        var sh = myShips.find(function (s) { return s.id === selectedShipId; });
+        if (sh && canPlaceShip(myShips, sh.id, sh.x, sh.y, sh.len, deployDir)) sh.dir = deployDir;
+        SFX.place();
+        renderUi();
+      }
+    });
+
+    document.getElementById('btnMute').addEventListener('click', function () { SFX.toggleLocalMute(); });
+    document.getElementById('btnRules').addEventListener('click', function () {
+      SFX.unlock();
+      rulesModalOpen = !rulesModalOpen;
+      renderModals();
+    });
+
+    document.getElementById('modalPanel').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-modal]');
+      if (!btn) return;
+      SFX.unlock();
+      var act = btn.getAttribute('data-modal');
+      if (act === 'close-rules') {
+        rulesModalOpen = false;
+        renderModals();
+      } else if (act === 'solo-rematch' && !isMultiplayer) {
+        hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+      }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+  }
+
+  /* =========================================================
+   * 9. 主渲染循环与 SDK v1 + v2 生命周期初始化
+   * ========================================================= */
+  var lastTs = 0;
+  function mainLoop(ts) {
+    var dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    drawScene(dt);
+
+    var badge = document.getElementById('turnTimerBadge');
+    if (badge) {
+      if (publicState && (publicState.phase === 'deploy' || publicState.phase === 'battle') && !isPaused) {
+        var sec = Math.ceil(Math.max(0, (publicState.turnDeadline || Date.now()) - Date.now()) / 1000);
+        badge.textContent = sec + 's';
+        badge.classList.toggle('urgent', sec <= 6);
+      } else {
+        badge.textContent = '--s';
+        badge.classList.remove('urgent');
+      }
+    }
+    requestAnimationFrame(mainLoop);
+  }
+
+  function applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    settings = Object.assign({}, settings, s);
+    if (s.player && s.player.nickname && !isMultiplayer && roomInfo.seats[0]) {
+      roomInfo.seats[0].nickname = s.player.nickname;
+    }
+    if (s.theme && typeof s.theme === 'object') {
+      var root = document.documentElement.style;
+      var map = {
+        primary: '--ng-primary', accent: '--ng-accent', highlight: '--ng-highlight',
+        danger: '--ng-danger', success: '--ng-success', private: '--ng-private',
+        bg0: '--ng-bg0', bg1: '--ng-bg1', fg1: '--ng-fg1', fg2: '--ng-fg2',
+        fontDisplay: '--ng-font-display', fontMono: '--ng-font-mono'
+      };
+      Object.keys(map).forEach(function (k) {
+        if (s.theme[k]) root.setProperty(map[k], s.theme[k]);
+      });
+    }
+    var app = document.getElementById('app');
+    if (app) {
+      app.classList.toggle('reduced-motion', !!settings.reducedMotion);
+      app.classList.toggle('low-fx', !!settings.lowFx);
+    }
+    updateMuteIcon();
+    renderUi();
+  }
+
+  function enterSoloMode() {
+    if (isMultiplayer) return;
+    roomInfo = {
+      roomCode: '',
+      status: 'playing',
+      roundNo: 1,
+      mySeat: 0,
+      hostSeat: 0,
+      isHost: true,
+      seats: DEFAULT_SEATS.map(function (s) { return Object.assign({}, s); }),
+      snapshot: null
+    };
+    if (settings.player && settings.player.nickname) {
+      roomInfo.seats[0].nickname = settings.player.nickname;
+    }
+    hostStartNewRound(1);
+  }
+
+  function syncRoomInfo(info) {
+    if (!info || !info.roomCode) return;
+    if (soloBootTimer) { clearTimeout(soloBootTimer); soloBootTimer = null; }
+
+    var switching = !isMultiplayer;
+    isMultiplayer = true;
+    roomClosedReason = '';
+
+    if (switching) {
+      clearHostTimers();
+      publicState = null;
+      hostShips = { 0: null, 1: null };
+      hostStateSeq = 0;
+      lastSeenActionId = 0;
+      mpInitializedRound = -1;
+    }
+
+    roomInfo = Object.assign({}, roomInfo, info);
+
+    var snap = info.snapshot || null;
+    var snapPub = snap && snap.publicState ? snap.publicState : null;
+    var snapPriv = snap && snap.privateState ? snap.privateState : null;
+
+    if (snapPriv && Array.isArray(snapPriv.ships)) {
+      myShips = JSON.parse(JSON.stringify(snapPriv.ships));
+      if (roomInfo.isHost && (roomInfo.mySeat === 0 || roomInfo.mySeat === 1)) {
+        hostShips[roomInfo.mySeat] = JSON.parse(JSON.stringify(snapPriv.ships));
+      }
+    }
+
+    if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
+        hostStateSeq = Number(snapPub.stateSeq || 0);
+      }
+      applyPublicState(snapPub);
+      if (roomInfo.isHost) scheduleHostTurn();
+      return;
+    }
+
+    if (info.status === 'playing' && info.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+      hostStartNewRound(info.roundNo || 1);
+      return;
+    }
+
+    renderUi();
+  }
+
+  function initSDK() {
+    if (hasSDK()) {
+      if (NeonGame.settings) applySettings(NeonGame.settings);
+
+      safeCall(function () { NeonGame.on('settings', applySettings); });
+      safeCall(function () { NeonGame.on('pause', function () { isPaused = true; clearHostTimers(); renderModals(); }); });
+      safeCall(function () { NeonGame.on('resume', function () { isPaused = false; renderModals(); if (roomInfo.isHost) scheduleHostTurn(); }); });
+      safeCall(function () {
+        NeonGame.on('restart', function () {
+          isPaused = false;
+          rulesModalOpen = false;
+          if (!isMultiplayer) hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+        });
+      });
+
+      if (NeonGame.room) {
+        safeCall(function () { NeonGame.room.on('state', syncRoomInfo); });
+        safeCall(function () {
+          NeonGame.room.on('start', function (info) {
+            clearHostTimers();
+            publicState = null; hostShips = { 0: null, 1: null }; hostStateSeq = 0; lastSeenActionId = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('rematch', function (info) {
+            clearHostTimers();
+            publicState = null; hostShips = { 0: null, 1: null }; hostStateSeq = 0; lastSeenActionId = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('event', function (evt) {
+            if (!evt) return;
+            var type = evt.type, data = evt.data || {};
+            if (type === 'sync' && data.publicState) {
+              applyPublicState(data.publicState);
+            } else if (type === 'deploy' && roomInfo.isHost) {
+              hostHandleDeploy(Number(evt.fromSeat), data.ships);
+            } else if (type === 'fire' && roomInfo.isHost) {
+              hostHandleFire(Number(evt.fromSeat), data.x, data.y);
+            } else if (type === 'reject' && data.reason) {
+              showToast(data.reason);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('closed', function (p) {
+            clearHostTimers();
+            roomClosedReason = (p && p.reason) ? ('房间已关闭（' + p.reason + '）') : '联机房间已关闭';
+            renderUi();
+          });
+        });
+      }
+
+      safeCall(function () {
+        NeonGame.ready({ title: 'NEON FLEET // 赛博海战', version: '1.0.0' });
+      });
+
+      if (NeonGame.room && NeonGame.room.isMultiplayer && NeonGame.room.info) {
+        syncRoomInfo(NeonGame.room.info);
+      } else if (NeonGame.isStandalone) {
+        enterSoloMode();
+      } else {
+        soloBootTimer = setTimeout(function () {
+          soloBootTimer = null;
+          if (!isMultiplayer && !publicState) enterSoloMode();
+        }, 180);
+      }
+    } else {
+      enterSoloMode();
+    }
+  }
+
+  resizeCanvas();
+  setupInteractions();
+  initSDK();
+  requestAnimationFrame(mainLoop);
+})();
+</script>
+</body>
+</html>

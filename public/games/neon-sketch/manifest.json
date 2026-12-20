@@ -1,0 +1,46 @@
+{
+  "slug": "neon-sketch",
+  "title": "NEON SKETCH // 神经画猜",
+  "summary": "2–6 人联机霓虹你画我猜，内置 160+ 日常与赛博词库，支持轻量点阵实时同步画布、两段式线索提示与防剧透猜词加分；单机自动进入自由涂鸦练习模式。",
+  "description_md": "## NEON SKETCH // 神经画猜\n\n2–6 人实时联机霓虹你画我猜派对画板。\n\n- **160+ 双主题词库**：覆盖日常与赛博词条，题目仅通过私密事件发给当前画手，严防剧透；\n- **轻量实时同步画布**：支持 6 色霓虹画笔、3 档粗细、橡皮、撤销与清空，笔画合批平滑同步；\n- **计分规则**：全员轮流作画 2 轮（每回合 60 秒，30 秒追加线索），猜中得 30 + 剩余秒数×1.2 分（首杀 +15 分），每有 1 人猜中画手 +25 分；\n- **单机涂鸦模式**：单人进入自动开启自由霓虹涂鸦与抽词练习。",
+  "genre": "casual",
+  "tags": [
+    "画猜",
+    "派对",
+    "多人",
+    "联机",
+    "休闲"
+  ],
+  "controls": [
+    {
+      "keys": "鼠标 / 触屏画板",
+      "desc": "使用 6 色霓虹笔、橡皮与撤销作画"
+    },
+    {
+      "keys": "右侧猜词输入框",
+      "desc": "根据字数与 30 秒提示提交答案"
+    },
+    {
+      "keys": "单机抽词练习",
+      "desc": "自由涂鸦与随机抽词热身"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-6",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 6,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 0,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 50000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 30,
+  "ai_credit": "NEON ARCADE"
+}

@@ -1,0 +1,1912 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ULTIMATE GRID // 嵌套九宫</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+:root {
+  --ng-primary: #00F3FF;
+  --ng-accent: #FF00FF;
+  --ng-highlight: #FCEE0A;
+  --ng-danger: #FF003C;
+  --ng-success: #00FF9D;
+  --ng-private: #B26BFF;
+  --ng-bg0: #05050A;
+  --ng-bg1: #0b101e;
+  --ng-fg1: #E2F1F8;
+  --ng-fg2: #9fb8cc;
+  --ng-font-display: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --ng-font-mono: 'Consolas', 'Courier New', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ng-bg0);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 8px;
+  gap: 5px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 85% 75% at 50% 50%, color-mix(in srgb, var(--ng-primary) 9%, var(--ng-bg1)) 0%, var(--ng-bg0) 78%),
+    var(--ng-bg0);
+}
+
+/* 顶部标题栏 */
+.hud-top {
+  width: 100%;
+  max-width: 580px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hud-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.brand-title {
+  font-size: clamp(13px, 2.5vw, 16px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-primary);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--ng-primary) 55%, transparent);
+  white-space: nowrap;
+}
+
+.room-pill {
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 50%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 12%, var(--ng-bg1));
+  color: var(--ng-fg1);
+  white-space: nowrap;
+}
+.room-pill.mp {
+  border-color: color-mix(in srgb, var(--ng-success) 70%, transparent);
+  color: var(--ng-success);
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+}
+.icon-btn:hover {
+  border-color: var(--ng-primary);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ng-primary) 42%, transparent);
+}
+.icon-btn:active { transform: scale(0.94); }
+
+/* 双方占格计分与自由权指示条 */
+.versus-strip {
+  width: 100%;
+  max-width: 580px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ng-bg1) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 26%, transparent);
+  flex-shrink: 0;
+}
+
+.p-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px;
+  border-radius: 8px;
+  border: 1.5px solid transparent;
+  background: color-mix(in srgb, var(--ng-bg0) 60%, transparent);
+  min-width: 0;
+  flex: 1;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.p-chip.p1 { justify-content: flex-end; }
+.p-chip.p0.active {
+  border-color: var(--ng-primary);
+  box-shadow: 0 0 15px color-mix(in srgb, var(--ng-primary) 48%, transparent);
+}
+.p-chip.p1.active {
+  border-color: var(--ng-accent);
+  box-shadow: 0 0 15px color-mix(in srgb, var(--ng-accent) 48%, transparent);
+}
+
+.sym-badge {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ng-font-mono);
+  font-size: 14px;
+  font-weight: 900;
+  border: 1.5px solid currentColor;
+  background: color-mix(in srgb, currentColor 16%, var(--ng-bg0));
+}
+.sym-badge.p0 { color: var(--ng-primary); text-shadow: 0 0 8px var(--ng-primary); }
+.sym-badge.p1 { color: var(--ng-accent); text-shadow: 0 0 8px var(--ng-accent); }
+
+.p-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ng-fg1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.p-score {
+  font-family: var(--ng-font-mono);
+  font-size: 15px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+.p-chip.p0 .p-score { color: var(--ng-primary); }
+.p-chip.p1 .p-score { color: var(--ng-accent); }
+
+.rule-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 38%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 80%, transparent);
+  color: var(--ng-fg2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.rule-pill.free {
+  border-color: var(--ng-highlight);
+  color: var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-highlight) 14%, var(--ng-bg0));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-highlight) 42%, transparent);
+}
+
+/* 1:1 居中嵌套九宫画布舞台 */
+.stage {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+#gridCanvas {
+  display: block;
+  border-radius: 10px;
+  cursor: pointer;
+  background: var(--ng-bg0);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--ng-primary) 45%, transparent),
+    0 0 28px color-mix(in srgb, var(--ng-bg0) 88%, transparent);
+}
+
+/* 底部状态与步时栏 */
+.hud-foot {
+  width: 100%;
+  max-width: 580px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 24%, transparent);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.status-text {
+  font-weight: 800;
+  color: var(--ng-fg1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.foot-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  color: var(--ng-fg2);
+}
+
+.timer-pill {
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-weight: 900;
+  color: var(--ng-primary);
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 80%, transparent);
+  min-width: 42px;
+  text-align: center;
+}
+.timer-pill.urgent {
+  color: var(--ng-danger);
+  border-color: var(--ng-danger);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ng-danger) 55%, transparent);
+}
+
+/* 特效横幅 */
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fx-banner {
+  padding: 11px 32px;
+  border-radius: 13px;
+  border: 2px solid var(--ng-highlight);
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--ng-bg0) 92%, transparent),
+    color-mix(in srgb, var(--ng-bg1) 92%, var(--ng-primary)),
+    color-mix(in srgb, var(--ng-bg0) 92%, transparent));
+  box-shadow: 0 0 34px color-mix(in srgb, var(--ng-highlight) 55%, transparent);
+  text-align: center;
+  animation: fxPop 1.25s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.fx-title {
+  font-size: clamp(18px, 3.6vw, 30px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: var(--ng-highlight);
+}
+.fx-sub {
+  margin-top: 2px;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  color: var(--ng-primary);
+}
+@keyframes fxPop {
+  0% { transform: scale(0.5); opacity: 0; }
+  20% { transform: scale(1.06); opacity: 1; }
+  75% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+.app.reduced-motion .fx-banner { animation: none; opacity: 0; }
+
+/* 弹窗 & Toast */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--ng-bg0) 76%, transparent);
+  backdrop-filter: blur(6px);
+}
+.modal-backdrop.open { display: flex; }
+
+.modal-panel {
+  width: 100%;
+  max-width: 440px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ng-bg1) 96%, var(--ng-primary)), var(--ng-bg0));
+  border: 1.5px solid var(--ng-primary);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--ng-primary) 35%, transparent);
+  text-align: center;
+}
+.modal-title {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-highlight);
+  margin: 0 0 6px;
+}
+.modal-sub { font-size: 13px; color: var(--ng-fg2); margin: 0 0 12px; }
+.rules-list {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.62;
+  padding-left: 18px;
+  margin: 10px 0 16px;
+}
+.rules-list li { margin-bottom: 5px; }
+.btn-primary {
+  min-height: 38px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ng-primary);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  color: var(--ng-bg0);
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.toast {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 60;
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-bg1) 96%, transparent);
+  border: 1.5px solid var(--ng-accent);
+  color: var(--ng-fg1);
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 480px) {
+  .app { padding: 4px 6px 6px; gap: 4px; }
+  .room-pill { display: none; }
+  .versus-strip { padding: 4px 6px; gap: 5px; }
+  .p-chip { padding: 2px 6px; gap: 4px; }
+  .p-name { font-size: 11px; }
+  .hud-foot { padding: 4px 8px; font-size: 11px; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="hud-top">
+    <div class="hud-brand">
+      <div class="brand-title">ULTIMATE GRID</div>
+      <div class="room-pill" id="roomPill">SOLO AI</div>
+    </div>
+    <div class="hud-actions">
+      <button class="icon-btn" id="btnSoloRestart" type="button">↻ 重开</button>
+      <button class="icon-btn" id="btnMute" title="音效开关" aria-label="音效开关">🔊</button>
+      <button class="icon-btn" id="btnRules" title="规则说明" aria-label="规则说明">?</button>
+    </div>
+  </header>
+
+  <section class="versus-strip">
+    <div class="p-chip p0 active" id="chipP0">
+      <span class="sym-badge p0">X</span>
+      <span class="p-name" id="nameP0">玩家</span>
+      <span class="p-score" id="scoreP0">0</span>
+    </div>
+    <span class="rule-pill free" id="rulePill">自由落子</span>
+    <div class="p-chip p1" id="chipP1">
+      <span class="p-score" id="scoreP1">0</span>
+      <span class="p-name" id="nameP1">NEON-AI</span>
+      <span class="sym-badge p1">O</span>
+    </div>
+  </section>
+
+  <main class="stage" id="stage">
+    <canvas id="gridCanvas" width="576" height="576"></canvas>
+  </main>
+
+  <footer class="hud-foot">
+    <span class="status-text" id="statusText">轮到 X 先行 · 任意高亮九宫格均可落子</span>
+    <div class="foot-right">
+      <span id="moveMeta">0/81</span>
+      <span class="timer-pill" id="timerPill">25s</span>
+    </div>
+  </footer>
+
+  <div class="fx-layer" id="fxLayer"></div>
+  <div class="toast" id="toast"></div>
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-panel" id="modalPanel"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. 嵌套九宫常量与几何布局（1:1 576×576）
+   *    boards[macro: 0..8][micro: 0..8] = 0(空) | 1(X/Seat0) | 2(O/Seat1)
+   *    macroOwners[0..8] = 0(进行中) | 1(X占领) | 2(O占领) | 3(平局满格)
+   * ========================================================= */
+  var LOGIC_SIZE = 576;
+  var PAD = 18;
+  var BOARD_SIZE = LOGIC_SIZE - PAD * 2; // 540
+  var MACRO_SIZE = BOARD_SIZE / 3;       // 180
+  var MACRO_INSET = 7;
+  var SUB_SIZE = MACRO_SIZE - MACRO_INSET * 2; // 166
+  var CELL_SIZE = SUB_SIZE / 3;          // 55.333
+  var TURN_SECONDS = 25;
+
+  var LINES = [
+    [0, 1, 2], [3, 4, 5], [6, 7, 8],
+    [0, 3, 6], [1, 4, 7], [2, 5, 8],
+    [0, 4, 8], [2, 4, 6]
+  ];
+
+  var REGION_NAMES = [
+    '左上区', '中上区', '右上区',
+    '左中区', '中宫区', '右中区',
+    '左下区', '中下区', '右下区'
+  ];
+
+  // 九宫格位置权重（中宫 > 四角 > 四边）
+  var POS_WEIGHT = [3, 1.5, 3, 1.5, 5, 1.5, 3, 1.5, 3];
+
+  function createEmptyStateBoards() {
+    var arr = [];
+    for (var m = 0; m < 9; m++) {
+      arr.push([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    }
+    return arr;
+  }
+
+  function cloneBoards(boards) {
+    return boards.map(function (b) { return b.slice(); });
+  }
+
+  function checkLineWinner(cells) {
+    for (var i = 0; i < LINES.length; i++) {
+      var a = LINES[i][0], b = LINES[i][1], c = LINES[i][2];
+      var v = cells[a];
+      if ((v === 1 || v === 2) && cells[b] === v && cells[c] === v) {
+        return { winner: v, line: LINES[i] };
+      }
+    }
+    return null;
+  }
+
+  function isSubFull(cells) {
+    for (var i = 0; i < 9; i++) {
+      if (cells[i] === 0) return false;
+    }
+    return true;
+  }
+
+  function isMacroPlayable(owners, boards, macroIdx) {
+    return owners[macroIdx] === 0 && !isSubFull(boards[macroIdx]);
+  }
+
+  function countOwnedMacros(owners) {
+    var c0 = 0, c1 = 0;
+    for (var i = 0; i < 9; i++) {
+      if (owners[i] === 1) c0++;
+      else if (owners[i] === 2) c1++;
+    }
+    return [c0, c1];
+  }
+
+  function getLegalMoves(boards, owners, activeMacro) {
+    var moves = [];
+    if (activeMacro >= 0 && activeMacro < 9 && isMacroPlayable(owners, boards, activeMacro)) {
+      for (var mi = 0; mi < 9; mi++) {
+        if (boards[activeMacro][mi] === 0) moves.push({ macro: activeMacro, micro: mi });
+      }
+      return moves;
+    }
+    for (var ma = 0; ma < 9; ma++) {
+      if (!isMacroPlayable(owners, boards, ma)) continue;
+      for (var mi2 = 0; mi2 < 9; mi2++) {
+        if (boards[ma][mi2] === 0) moves.push({ macro: ma, micro: mi2 });
+      }
+    }
+    return moves;
+  }
+
+  /* =========================================================
+   * 2. Web Audio API 科幻合成音效引擎
+   * ========================================================= */
+  var SFX = (function () {
+    var ctx = null;
+    var localMuted = false;
+
+    function isMuted() { return localMuted || !!settings.muted; }
+    function vol() {
+      var v = typeof settings.volume === 'number' ? settings.volume : 0.7;
+      return Math.max(0, Math.min(1, v));
+    }
+    function ensureCtx() {
+      if (isMuted()) return null;
+      try {
+        if (!ctx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          ctx = new AC();
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(c, freq, start, dur, type, gainVal, endFreq) {
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + dur);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(gainVal * vol(), start + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    }
+
+    return {
+      unlock: function () { ensureCtx(); },
+      toggleLocalMute: function () { localMuted = !localMuted; updateMuteIcon(); },
+      isMuted: isMuted,
+      place: function (seat) {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        var f1 = seat === 0 ? 520 : 380;
+        var f2 = seat === 0 ? 860 : 540;
+        tone(c, f1, t, 0.075, 'triangle', 0.16, f2);
+        tone(c, f2 * 1.25, t + 0.02, 0.06, 'sine', 0.08, f2);
+      },
+      captureMacro: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        // 光束横扫 + 全息和弦
+        tone(c, 220, t, 0.22, 'sawtooth', 0.12, 980);
+        tone(c, 523.25, t + 0.05, 0.2, 'triangle', 0.14);
+        tone(c, 783.99, t + 0.11, 0.24, 'triangle', 0.14);
+      },
+      freeMove: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 660, t, 0.1, 'sine', 0.13, 990);
+        tone(c, 990, t + 0.09, 0.16, 'triangle', 0.14, 1320);
+      },
+      win: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, i) {
+          tone(c, f, t + i * 0.08, 0.26, 'triangle', 0.16);
+        });
+      },
+      lose: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [440, 392, 349.23, 261.63].forEach(function (f, i) {
+          tone(c, f, t + i * 0.11, 0.22, 'sawtooth', 0.11);
+        });
+      }
+    };
+  })();
+
+  /* =========================================================
+   * 3. 超级井字棋策略 AI（评估小盘胜势、避免送自由权、抢中宫）
+   * ========================================================= */
+  function evalSmallBoard(cells, aiStone, oppStone) {
+    var score = 0;
+    for (var i = 0; i < LINES.length; i++) {
+      var a = cells[LINES[i][0]], b = cells[LINES[i][1]], c = cells[LINES[i][2]];
+      var aiCnt = (a === aiStone ? 1 : 0) + (b === aiStone ? 1 : 0) + (c === aiStone ? 1 : 0);
+      var opCnt = (a === oppStone ? 1 : 0) + (b === oppStone ? 1 : 0) + (c === oppStone ? 1 : 0);
+      if (aiCnt > 0 && opCnt > 0) continue;
+      if (aiCnt === 2) score += 9;
+      else if (aiCnt === 1) score += 1.5;
+      else if (opCnt === 2) score -= 10;
+      else if (opCnt === 1) score -= 1.5;
+    }
+    if (cells[4] === aiStone) score += 2.5;
+    else if (cells[4] === oppStone) score -= 2.5;
+    return score;
+  }
+
+  function hasImmediateSmallWin(cells, stone) {
+    for (var i = 0; i < LINES.length; i++) {
+      var a = cells[LINES[i][0]], b = cells[LINES[i][1]], c = cells[LINES[i][2]];
+      var cnt = (a === stone ? 1 : 0) + (b === stone ? 1 : 0) + (c === stone ? 1 : 0);
+      var emp = (a === 0 ? 1 : 0) + (b === 0 ? 1 : 0) + (c === 0 ? 1 : 0);
+      if (cnt === 2 && emp === 1) return true;
+    }
+    return false;
+  }
+
+  function evaluateUltimate(boards, owners, nextActiveMacro, nextToMoveSeat, aiSeat) {
+    var aiStone = aiSeat + 1;
+    var oppStone = (1 - aiSeat) + 1;
+
+    var macroWin = checkLineWinner(owners);
+    if (macroWin) return macroWin.winner === aiStone ? 100000 : -100000;
+
+    var score = 0;
+
+    // 1. 大棋盘占格与大盘双连威胁
+    for (var i = 0; i < 9; i++) {
+      if (owners[i] === aiStone) score += 45 * POS_WEIGHT[i];
+      else if (owners[i] === oppStone) score -= 45 * POS_WEIGHT[i];
+      else if (owners[i] === 0) {
+        score += evalSmallBoard(boards[i], aiStone, oppStone) * (0.9 + POS_WEIGHT[i] * 0.25);
+      }
+    }
+
+    for (var l = 0; l < LINES.length; l++) {
+      var a = owners[LINES[l][0]], b = owners[LINES[l][1]], c = owners[LINES[l][2]];
+      var aiC = (a === aiStone ? 1 : 0) + (b === aiStone ? 1 : 0) + (c === aiStone ? 1 : 0);
+      var opC = (a === oppStone ? 1 : 0) + (b === oppStone ? 1 : 0) + (c === oppStone ? 1 : 0);
+      var openC = (a === 0 ? 1 : 0) + (b === 0 ? 1 : 0) + (c === 0 ? 1 : 0);
+      if (aiC === 2 && openC === 1) score += 160;
+      else if (opC === 2 && openC === 1) score -= 185;
+    }
+
+    // 2. 自由落子权奖惩（极力避免白送对手自由权）
+    if (nextActiveMacro === -1) {
+      score += (nextToMoveSeat === aiSeat) ? 115 : -130;
+    } else if (owners[nextActiveMacro] === 0) {
+      var nextStone = nextToMoveSeat + 1;
+      if (hasImmediateSmallWin(boards[nextActiveMacro], nextStone)) {
+        score += (nextToMoveSeat === aiSeat) ? 65 : -80;
+      }
+    }
+
+    return score;
+  }
+
+  function simulateMove(boards, owners, macro, micro, seat) {
+    var stone = seat + 1;
+    var nb = cloneBoards(boards);
+    var no = owners.slice();
+    nb[macro][micro] = stone;
+
+    var subWin = checkLineWinner(nb[macro]);
+    if (subWin) no[macro] = stone;
+    else if (isSubFull(nb[macro])) no[macro] = 3;
+
+    var nextMacro = isMacroPlayable(no, nb, micro) ? micro : -1;
+    return { boards: nb, owners: no, nextMacro: nextMacro, wonSub: !!subWin };
+  }
+
+  function chooseAiMove(boards, owners, activeMacro, aiSeat) {
+    var moves = getLegalMoves(boards, owners, activeMacro);
+    if (!moves.length) return null;
+
+    var oppSeat = 1 - aiSeat;
+    // 先按启发式粗排，再对前 16 步做 2 层极小极大，保证零卡顿
+    var scored = moves.map(function (m) {
+      var s1 = simulateMove(boards, owners, m.macro, m.micro, aiSeat);
+      var h = evaluateUltimate(s1.boards, s1.owners, s1.nextMacro, oppSeat, aiSeat);
+      if (m.macro === 4) h += 18; // 优先抢夺中央大格
+      if (m.micro === 4 && owners[4] === 0) h -= 6;
+      return { move: m, sim: s1, h: h };
+    });
+    scored.sort(function (a, b) { return b.h - a.h; });
+
+    // 如有一步绝杀直接返回
+    if (scored[0].h >= 90000) return scored[0].move;
+
+    var limit = Math.min(scored.length, 16);
+    var bestMove = scored[0].move;
+    var bestVal = -1e9;
+
+    for (var i = 0; i < limit; i++) {
+      var item = scored[i];
+      var oppMoves = getLegalMoves(item.sim.boards, item.sim.owners, item.sim.nextMacro);
+      var val;
+      if (!oppMoves.length || checkLineWinner(item.sim.owners)) {
+        val = item.h;
+      } else {
+        var oppLimit = Math.min(oppMoves.length, 18);
+        var worst = 1e9;
+        for (var j = 0; j < oppLimit; j++) {
+          var om = oppMoves[j];
+          var s2 = simulateMove(item.sim.boards, item.sim.owners, om.macro, om.micro, oppSeat);
+          var sc2 = evaluateUltimate(s2.boards, s2.owners, s2.nextMacro, aiSeat, aiSeat);
+          if (sc2 < worst) worst = sc2;
+          if (worst < bestVal - 30) break; // Alpha-Beta 剪枝
+        }
+        val = worst;
+      }
+      val += (Math.random() - 0.5) * 4;
+      if (val > bestVal) {
+        bestVal = val;
+        bestMove = item.move;
+      }
+    }
+    return bestMove;
+  }
+
+  /* =========================================================
+   * 4. 状态管理、SDK v2 联机接线与房主权威引擎
+   * ========================================================= */
+  var DEFAULT_SEATS = [
+    { seat: 0, nickname: '玩家', ready: true, online: true, isBot: false },
+    { seat: 1, nickname: 'NEON-AI', ready: true, online: true, isBot: true }
+  ];
+
+  var settings = {
+    muted: false,
+    volume: 0.75,
+    reducedMotion: false,
+    lowFx: false,
+    touch: false,
+    theme: null,
+    player: { nickname: '玩家' }
+  };
+
+  var isMultiplayer = false;
+  var roomClosedReason = '';
+  var roomInfo = {
+    roomCode: '',
+    status: 'playing',
+    roundNo: 1,
+    mySeat: 0,
+    hostSeat: 0,
+    isHost: true,
+    seats: DEFAULT_SEATS.map(function (s) { return Object.assign({}, s); }),
+    snapshot: null
+  };
+
+  var publicState = null;
+  var hoverCell = null; // { macro, micro }
+  var isPaused = false;
+  var rulesModalOpen = false;
+  var soloBootTimer = null;
+  var roundStartTs = Date.now();
+  var lastSeenMoveId = 0;
+
+  // 房主序列与计时器
+  var hostStateSeq = 0;
+  var hostMoveSeq = 0;
+  var hostBotTimer = null;
+  var hostTimeoutTimer = null;
+  var mpInitializedRound = -1;
+  var matchFinishSentRound = 0;
+
+  // 视觉特效队列（激光横扫、全息大符号展开、自由权全盘微闪、涟漪与粒子）
+  var macroSweeps = []; // { macro, owner, startMs, durMs }
+  var freeFlashAlpha = 0;
+  var ripples = [];
+  var particles = [];
+
+  function hasSDK() { return typeof NeonGame !== 'undefined' && NeonGame; }
+  function safeCall(fn) { try { return fn(); } catch (e) { return undefined; } }
+  function isSpectator() { return isMultiplayer && Number(roomInfo.mySeat) < 0; }
+
+  function getSeatObj(seatIdx) {
+    if (Array.isArray(roomInfo.seats)) {
+      for (var i = 0; i < roomInfo.seats.length; i++) {
+        if (Number(roomInfo.seats[i].seat) === seatIdx) return roomInfo.seats[i];
+      }
+    }
+    return DEFAULT_SEATS[seatIdx] || { seat: seatIdx, nickname: seatIdx === 0 ? 'X 先手' : 'O 后手', isBot: false, online: true };
+  }
+
+  function getSeatName(seatIdx) {
+    var s = getSeatObj(seatIdx);
+    return (s.nickname || (seatIdx === 0 ? 'X 玩家' : 'O 玩家')) + (s.isBot && isMultiplayer ? ' [BOT]' : '');
+  }
+
+  function clearHostTimers() {
+    if (hostBotTimer) { clearTimeout(hostBotTimer); hostBotTimer = null; }
+    if (hostTimeoutTimer) { clearTimeout(hostTimeoutTimer); hostTimeoutTimer = null; }
+  }
+
+  async function hostBroadcastAndSave() {
+    if (!roomInfo.isHost || !publicState) return;
+    hostStateSeq += 1;
+    publicState.stateSeq = hostStateSeq;
+    var pubCopy = JSON.parse(JSON.stringify(publicState));
+
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      await safeCall(function () {
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: {} });
+      });
+      await safeCall(function () {
+        return NeonGame.room.broadcast('sync', { publicState: pubCopy });
+      });
+    }
+    applyPublicState(pubCopy);
+    scheduleHostTurn();
+  }
+
+  function hostStartNewRound(roundNo) {
+    if (!roomInfo.isHost) return;
+    clearHostTimers();
+    var rNo = Math.max(1, Number(roundNo || 1));
+    mpInitializedRound = rNo;
+    roundStartTs = Date.now();
+    macroSweeps = [];
+    ripples = [];
+    particles = [];
+    freeFlashAlpha = 0;
+
+    var firstSeat = (rNo - 1) % 2;
+    publicState = {
+      roundNo: rNo,
+      stateSeq: hostStateSeq,
+      phase: 'playing',
+      boards: createEmptyStateBoards(),
+      macroOwners: [0, 0, 0, 0, 0, 0, 0, 0, 0],
+      activeMacro: -1, // -1 表示自由落子权
+      turnSeat: firstSeat,
+      moveCount: 0,
+      turnDeadline: Date.now() + TURN_SECONDS * 1000,
+      lastMove: null,
+      winLine: null,
+      result: null
+    };
+    hostBroadcastAndSave();
+  }
+
+  function hostCommitMove(fromSeat, macro, micro) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'playing') return;
+    if (fromSeat !== publicState.turnSeat) return;
+    var ma = Math.floor(Number(macro)), mi = Math.floor(Number(micro));
+    if (ma < 0 || ma >= 9 || mi < 0 || mi >= 9) return;
+
+    if (publicState.activeMacro >= 0 && ma !== publicState.activeMacro) {
+      hostReject(fromSeat, '请在高亮脉冲框内的 ' + REGION_NAMES[publicState.activeMacro] + ' 落子');
+      return;
+    }
+    if (!isMacroPlayable(publicState.macroOwners, publicState.boards, ma)) {
+      hostReject(fromSeat, '该小棋盘已结束');
+      return;
+    }
+    if (publicState.boards[ma][mi] !== 0) {
+      hostReject(fromSeat, '该格已有棋子');
+      return;
+    }
+
+    clearHostTimers();
+    var stone = fromSeat + 1;
+    publicState.boards[ma][mi] = stone;
+    publicState.moveCount += 1;
+
+    var capturedMacro = -1;
+    var subWin = checkLineWinner(publicState.boards[ma]);
+    if (subWin) {
+      publicState.macroOwners[ma] = stone;
+      capturedMacro = ma;
+    } else if (isSubFull(publicState.boards[ma])) {
+      publicState.macroOwners[ma] = 3; // 该小盘平局锁定
+    }
+
+    // 判定大棋盘是否三连
+    var bigWin = checkLineWinner(publicState.macroOwners);
+    var anyPlayableLeft = false;
+    for (var k = 0; k < 9; k++) {
+      if (isMacroPlayable(publicState.macroOwners, publicState.boards, k)) {
+        anyPlayableLeft = true;
+        break;
+      }
+    }
+
+    var nextMacro = isMacroPlayable(publicState.macroOwners, publicState.boards, mi) ? mi : -1;
+    var triggeredFree = !bigWin && anyPlayableLeft && nextMacro === -1;
+
+    publicState.lastMove = {
+      id: ++hostMoveSeq,
+      seat: fromSeat,
+      macro: ma,
+      micro: mi,
+      capturedMacro: capturedMacro,
+      triggeredFree: triggeredFree
+    };
+
+    if (bigWin) {
+      publicState.winLine = bigWin.line;
+      hostFinishRound(bigWin.winner - 1, '大盘三连');
+      return;
+    }
+
+    if (!anyPlayableLeft) {
+      // 大棋盘无法连三且全部小盘结束 -> 占领大格多者胜
+      var owned = countOwnedMacros(publicState.macroOwners);
+      if (owned[0] > owned[1]) hostFinishRound(0, '占领大格更多 (' + owned[0] + ':' + owned[1] + ')');
+      else if (owned[1] > owned[0]) hostFinishRound(1, '占领大格更多 (' + owned[1] + ':' + owned[0] + ')');
+      else hostFinishRound(-1, '双方占领大格数相同 (' + owned[0] + ':' + owned[1] + ')');
+      return;
+    }
+
+    publicState.activeMacro = nextMacro;
+    publicState.turnSeat = 1 - fromSeat;
+    publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+    hostBroadcastAndSave();
+  }
+
+  function hostFinishRound(winnerSeat, reason) {
+    clearHostTimers();
+    var isDraw = winnerSeat < 0;
+    var owned = countOwnedMacros(publicState.macroOwners);
+    var winScore = Math.max(600, 1800 + owned[Math.max(0, winnerSeat)] * 120 - publicState.moveCount * 10);
+    var scoresMap = {};
+    if (isDraw) {
+      scoresMap['0'] = 500 + owned[0] * 50;
+      scoresMap['1'] = 500 + owned[1] * 50;
+    } else {
+      scoresMap[String(winnerSeat)] = winScore;
+      scoresMap[String(1 - winnerSeat)] = owned[1 - winnerSeat] * 100 + Math.min(200, publicState.moveCount * 4);
+    }
+
+    var summary = isDraw
+      ? ('平局收官 · ' + reason)
+      : (getSeatName(winnerSeat) + '（' + (winnerSeat === 0 ? 'X' : 'O') + '）' + reason + '获胜！');
+
+    publicState.phase = 'finished';
+    publicState.activeMacro = -1;
+    publicState.turnDeadline = 0;
+    publicState.result = {
+      winnerSeat: winnerSeat,
+      winnerSeats: isDraw ? [] : [winnerSeat],
+      reason: reason,
+      scores: scoresMap,
+      summary: summary
+    };
+
+    hostBroadcastAndSave();
+
+    if (isMultiplayer && hasSDK() && NeonGame.room && matchFinishSentRound !== publicState.roundNo) {
+      matchFinishSentRound = publicState.roundNo;
+      safeCall(function () {
+        return NeonGame.room.finishMatch({
+          winnerSeats: isDraw ? [] : [winnerSeat],
+          scores: scoresMap,
+          summary: summary
+        });
+      });
+    } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
+      var soloScore = isDraw ? scoresMap['0'] : (winnerSeat === 0 ? winScore : scoresMap['0']);
+      var dur = Math.max(3000, Date.now() - roundStartTs);
+      setTimeout(function () {
+        if (!isMultiplayer && publicState && publicState.phase === 'finished') {
+          safeCall(function () {
+            NeonGame.gameOver({
+              score: soloScore,
+              mode: 'default',
+              durationMs: dur,
+              summary: summary
+            });
+          });
+        }
+      }, 900);
+    }
+  }
+
+  function hostReject(seat, reason) {
+    if (seat === roomInfo.mySeat) { showToast(reason); return; }
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendTo(seat, 'reject', { reason: reason }); });
+    }
+  }
+
+  function scheduleHostTurn() {
+    clearHostTimers();
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'playing' || isPaused || roomClosedReason) return;
+
+    var turnSeat = publicState.turnSeat;
+    var sObj = getSeatObj(turnSeat);
+    if (sObj && sObj.isBot) {
+      hostBotTimer = setTimeout(function () {
+        if (!publicState || publicState.phase !== 'playing' || publicState.turnSeat !== turnSeat || isPaused) return;
+        var mv = chooseAiMove(publicState.boards, publicState.macroOwners, publicState.activeMacro, turnSeat);
+        if (mv) hostCommitMove(turnSeat, mv.macro, mv.micro);
+      }, 520);
+    } else {
+      var remain = Math.max(1000, (publicState.turnDeadline || (Date.now() + TURN_SECONDS * 1000)) - Date.now());
+      hostTimeoutTimer = setTimeout(function () {
+        if (!publicState || publicState.phase !== 'playing' || publicState.turnSeat !== turnSeat || isPaused) return;
+        var mv = chooseAiMove(publicState.boards, publicState.macroOwners, publicState.activeMacro, turnSeat);
+        if (mv) hostCommitMove(turnSeat, mv.macro, mv.micro);
+      }, remain + 250);
+    }
+  }
+
+  function applyPublicState(nextPub) {
+    if (!nextPub) return;
+    if (publicState && nextPub.roundNo === publicState.roundNo && nextPub.stateSeq < publicState.stateSeq) {
+      return;
+    }
+    var prevPhase = publicState ? publicState.phase : null;
+    publicState = nextPub;
+
+    if (publicState.lastMove && publicState.lastMove.id > lastSeenMoveId) {
+      lastSeenMoveId = publicState.lastMove.id;
+      triggerMoveFx(publicState.lastMove);
+    }
+
+    if (publicState.phase === 'finished' && prevPhase !== 'finished' && publicState.result) {
+      var iWon = !isSpectator() && publicState.result.winnerSeat === roomInfo.mySeat;
+      setTimeout(function () { iWon ? SFX.win() : SFX.lose(); }, 340);
+    }
+
+    renderUi();
+  }
+
+  /* =========================================================
+   * 5. 坐标映射、特效触发与 1:1 嵌套九宫 Canvas 渲染
+   * ========================================================= */
+  var canvas = document.getElementById('gridCanvas');
+  var ctx = canvas.getContext('2d');
+  var stage = document.getElementById('stage');
+
+  function macroRect(macroIdx) {
+    var mc = macroIdx % 3;
+    var mr = Math.floor(macroIdx / 3);
+    return {
+      x: PAD + mc * MACRO_SIZE,
+      y: PAD + mr * MACRO_SIZE,
+      w: MACRO_SIZE,
+      h: MACRO_SIZE,
+      cx: PAD + mc * MACRO_SIZE + MACRO_SIZE * 0.5,
+      cy: PAD + mr * MACRO_SIZE + MACRO_SIZE * 0.5
+    };
+  }
+
+  function cellCenter(macroIdx, microIdx) {
+    var mr = macroRect(macroIdx);
+    var sc = microIdx % 3;
+    var sr = Math.floor(microIdx / 3);
+    return {
+      x: mr.x + MACRO_INSET + sc * CELL_SIZE + CELL_SIZE * 0.5,
+      y: mr.y + MACRO_INSET + sr * CELL_SIZE + CELL_SIZE * 0.5
+    };
+  }
+
+  function triggerMoveFx(mv) {
+    var th = (settings && settings.theme) || {};
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+    var pos = cellCenter(mv.macro, mv.micro);
+    var col = mv.seat === 0 ? (th.primary || '#00F3FF') : (th.accent || '#FF00FF');
+
+    SFX.place(mv.seat);
+    safeCall(function () { NeonGame.haptic(18); });
+    ripples.push({ x: pos.x, y: pos.y, r: 6, maxR: 32, alpha: 0.9, col: col });
+
+    if (mv.capturedMacro >= 0) {
+      SFX.captureMacro();
+      safeCall(function () { NeonGame.haptic(50); });
+      macroSweeps.push({
+        macro: mv.capturedMacro,
+        owner: mv.seat + 1,
+        startMs: performance.now(),
+        durMs: reduced ? 180 : 620
+      });
+      if (!reduced) {
+        var mr = macroRect(mv.capturedMacro);
+        for (var i = 0; i < 18; i++) {
+          var ang = Math.random() * Math.PI * 2;
+          var sp = 55 + Math.random() * 140;
+          particles.push({
+            x: mr.cx, y: mr.cy,
+            vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+            life: 0.52, maxLife: 0.52,
+            col: (i % 3 === 0) ? (th.highlight || '#FCEE0A') : col
+          });
+        }
+      }
+    }
+
+    if (mv.triggeredFree) {
+      SFX.freeMove();
+      freeFlashAlpha = reduced ? 0.14 : 0.36;
+      showFxBanner('FREE MOVE // 自由落子权', '目标九宫已结束 · 可在任意高亮区落子！');
+    }
+  }
+
+  function showFxBanner(title, sub) {
+    var layer = document.getElementById('fxLayer');
+    if (!layer) return;
+    layer.innerHTML =
+      '<div class="fx-banner">' +
+        '<div class="fx-title">' + escapeHtml(title) + '</div>' +
+        '<div class="fx-sub">' + escapeHtml(sub || '') + '</div>' +
+      '</div>';
+  }
+
+  function resizeCanvas() {
+    var rect = stage.getBoundingClientRect();
+    var side = Math.max(240, Math.floor(Math.min(rect.width - 4, rect.height - 4, 576)));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = side + 'px';
+    canvas.style.height = side + 'px';
+    canvas.width = Math.round(LOGIC_SIZE * dpr);
+    canvas.height = Math.round(LOGIC_SIZE * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawSymbol(cx, cy, radius, stone, alpha, lineW, holoScan) {
+    var th = (settings && settings.theme) || {};
+    var col = stone === 1 ? (th.primary || '#00F3FF') : (th.accent || '#FF00FF');
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = lineW;
+    ctx.lineCap = 'round';
+    if (!reduced) {
+      ctx.shadowColor = col;
+      ctx.shadowBlur = lineW > 4 ? 20 : 9;
+    }
+
+    if (stone === 1) {
+      ctx.beginPath();
+      ctx.moveTo(cx - radius, cy - radius);
+      ctx.lineTo(cx + radius, cy + radius);
+      ctx.moveTo(cx + radius, cy - radius);
+      ctx.lineTo(cx - radius, cy + radius);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 全息大符号水平扫描线质感
+    if (holoScan && !reduced) {
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(5, 5, 10, 0.36)';
+      ctx.lineWidth = 2;
+      for (var sy = cy - radius - 4; sy <= cy + radius + 4; sy += 7) {
+        ctx.beginPath();
+        ctx.moveTo(cx - radius - 6, sy);
+        ctx.lineTo(cx + radius + 6, sy);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawScene(nowMs, dt) {
+    var th = (settings && settings.theme) || {};
+    var cBg0 = th.bg0 || '#05050A';
+    var cBg1 = th.bg1 || '#0b101e';
+    var cPri = th.primary || '#00F3FF';
+    var cAcc = th.accent || '#FF00FF';
+    var cHi = th.highlight || '#FCEE0A';
+    var cSuc = th.success || '#00FF9D';
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    ctx.fillStyle = cBg0;
+    ctx.fillRect(0, 0, LOGIC_SIZE, LOGIC_SIZE);
+
+    if (!publicState || !publicState.boards) return;
+
+    var playing = publicState.phase === 'playing';
+    var myTurn = !isSpectator() && playing && publicState.turnSeat === roomInfo.mySeat;
+    var activeM = publicState.activeMacro;
+    var turnCol = publicState.turnSeat === 0 ? cPri : cAcc;
+    var pulse = reduced ? 0.65 : (0.5 + 0.5 * Math.sin(nowMs * 0.0075));
+
+    // 1. 绘制 9 个大格背景、子网格与已落棋子
+    for (var m = 0; m < 9; m++) {
+      var mr = macroRect(m);
+      var owner = publicState.macroOwners[m];
+      var playable = playing && isMacroPlayable(publicState.macroOwners, publicState.boards, m);
+      var isAllowed = playable && (activeM === -1 || activeM === m);
+
+      // 大格底板：可用区明亮，不可落子区压暗
+      ctx.fillStyle = isAllowed ? '#101a32' : (owner ? '#080c17' : '#070a13');
+      ctx.fillRect(mr.x + 2, mr.y + 2, mr.w - 4, mr.h - 4);
+
+      if (isAllowed) {
+        ctx.fillStyle = publicState.turnSeat === 0
+          ? ('rgba(0, 243, 255, ' + (0.04 + pulse * 0.05).toFixed(3) + ')')
+          : ('rgba(255, 0, 255, ' + (0.04 + pulse * 0.05).toFixed(3) + ')');
+        ctx.fillRect(mr.x + 3, mr.y + 3, mr.w - 6, mr.h - 6);
+      }
+
+      // 3×3 小棋盘网格线
+      var sx = mr.x + MACRO_INSET;
+      var sy = mr.y + MACRO_INSET;
+      ctx.strokeStyle = isAllowed ? 'rgba(159, 184, 204, 0.34)' : 'rgba(159, 184, 204, 0.12)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var k = 1; k <= 2; k++) {
+        ctx.moveTo(sx + k * CELL_SIZE, sy + 2);
+        ctx.lineTo(sx + k * CELL_SIZE, sy + SUB_SIZE - 2);
+        ctx.moveTo(sx + 2, sy + k * CELL_SIZE);
+        ctx.lineTo(sx + SUB_SIZE - 2, sy + k * CELL_SIZE);
+      }
+      ctx.stroke();
+
+      // 绘制该大格内 9 个小棋子
+      var subAlpha = owner ? 0.22 : (isAllowed ? 1 : 0.44);
+      for (var mi = 0; mi < 9; mi++) {
+        var st = publicState.boards[m][mi];
+        if (!st) continue;
+        var cp = cellCenter(m, mi);
+        drawSymbol(cp.x, cp.y, CELL_SIZE * 0.28, st, subAlpha, 2.8, false);
+      }
+
+      // 若该大格已被占领 -> 绘制巨大全息发光 X / O
+      if (owner === 1 || owner === 2) {
+        var sweepAnim = null;
+        for (var swi = 0; swi < macroSweeps.length; swi++) {
+          if (macroSweeps[swi].macro === m) { sweepAnim = macroSweeps[swi]; break; }
+        }
+        var holoScale = 1;
+        if (sweepAnim) {
+          var pSw = Math.min(1, (nowMs - sweepAnim.startMs) / sweepAnim.durMs);
+          holoScale = 0.35 + 0.65 * Math.sin(pSw * Math.PI * 0.5);
+        }
+        drawSymbol(mr.cx, mr.cy, MACRO_SIZE * 0.32 * holoScale, owner, 0.92, 8, true);
+      } else if (owner === 3) {
+        // 平局锁定标记
+        ctx.save();
+        ctx.fillStyle = 'rgba(159, 184, 204, 0.35)';
+        ctx.font = '900 18px ' + (th.fontMono || 'monospace');
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('DRAW', mr.cx, mr.cy);
+        ctx.restore();
+      }
+
+      // 脉冲霓虹框标出当前允许落子的小棋盘
+      if (isAllowed) {
+        ctx.save();
+        var borderCol = activeM === -1 ? cHi : turnCol;
+        ctx.strokeStyle = borderCol;
+        ctx.lineWidth = activeM === -1 ? 2.2 : 3.2;
+        ctx.globalAlpha = 0.55 + pulse * 0.45;
+        if (!reduced) {
+          ctx.shadowColor = borderCol;
+          ctx.shadowBlur = 10 + pulse * 8;
+        }
+        ctx.strokeRect(mr.x + 3.5, mr.y + 3.5, mr.w - 7, mr.h - 7);
+        ctx.restore();
+      }
+    }
+
+    // 2. 大棋盘主分隔线
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 243, 255, 0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (var g = 1; g <= 2; g++) {
+      var gp = PAD + g * MACRO_SIZE;
+      ctx.moveTo(gp, PAD); ctx.lineTo(gp, PAD + BOARD_SIZE);
+      ctx.moveTo(PAD, gp); ctx.lineTo(PAD + BOARD_SIZE, gp);
+    }
+    ctx.stroke();
+    ctx.strokeRect(PAD, PAD, BOARD_SIZE, BOARD_SIZE);
+    ctx.restore();
+
+    // 3. 最后一步落子小高亮框
+    if (publicState.lastMove) {
+      var lp = cellCenter(publicState.lastMove.macro, publicState.lastMove.micro);
+      ctx.save();
+      ctx.strokeStyle = cHi;
+      ctx.lineWidth = 1.8;
+      ctx.strokeRect(lp.x - CELL_SIZE * 0.42, lp.y - CELL_SIZE * 0.42, CELL_SIZE * 0.84, CELL_SIZE * 0.84);
+      ctx.restore();
+    }
+
+    // 4. 悬停合法格：半透明棋子预览 + 虚线指引“落这步会把对手送到哪个大格”
+    if (myTurn && hoverCell) {
+      var hm = hoverCell.macro, hmi = hoverCell.micro;
+      var okMacro = isMacroPlayable(publicState.macroOwners, publicState.boards, hm) && (activeM === -1 || activeM === hm);
+      if (okMacro && publicState.boards[hm][hmi] === 0) {
+        var hp = cellCenter(hm, hmi);
+        drawSymbol(hp.x, hp.y, CELL_SIZE * 0.28, roomInfo.mySeat + 1, 0.48, 2.5, false);
+
+        // 预演本步后，对手将被送往的目标大格 hmi 是否仍可玩
+        var sim = simulateMove(publicState.boards, publicState.macroOwners, hm, hmi, roomInfo.mySeat);
+        if (sim.nextMacro >= 0) {
+          var targetMr = macroRect(sim.nextMacro);
+          ctx.save();
+          ctx.strokeStyle = cHi;
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 5]);
+          ctx.globalAlpha = 0.72;
+          // 目标大格虚线预览框
+          ctx.strokeRect(targetMr.x + 6, targetMr.y + 6, targetMr.w - 12, targetMr.h - 12);
+
+          // 若目标大格与当前格不同，绘制微弱虚线指引箭头
+          if (sim.nextMacro !== hm) {
+            ctx.globalAlpha = 0.55;
+            ctx.beginPath();
+            ctx.moveTo(hp.x, hp.y);
+            ctx.lineTo(targetMr.cx, targetMr.cy);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = cHi;
+            ctx.beginPath();
+            ctx.arc(targetMr.cx, targetMr.cy, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 目标大格顶部小标签
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 0.92;
+          ctx.fillStyle = 'rgba(5, 5, 10, 0.86)';
+          ctx.fillRect(targetMr.cx - 44, targetMr.y + 9, 88, 18);
+          ctx.fillStyle = cHi;
+          ctx.font = 'bold 10px ' + (th.fontMono || 'monospace');
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('➔ 对手下步区', targetMr.cx, targetMr.y + 18);
+          ctx.restore();
+        } else {
+          // 目标大格已满或被占 -> 提示将送出自由落子权
+          ctx.save();
+          var warnX = Math.max(76, Math.min(LOGIC_SIZE - 76, hp.x));
+          var warnY = hp.y > 46 ? hp.y - 28 : hp.y + 28;
+          ctx.fillStyle = 'rgba(255, 0, 60, 0.9)';
+          ctx.fillRect(warnX - 56, warnY - 10, 112, 20);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 10px ' + (th.fontMono || 'monospace');
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⚠ 送对手自由权', warnX, warnY);
+          ctx.restore();
+        }
+      }
+    }
+
+    // 5. 小盘被占领时的激光光束横扫特效
+    for (var si = macroSweeps.length - 1; si >= 0; si--) {
+      var sw = macroSweeps[si];
+      var p = (nowMs - sw.startMs) / sw.durMs;
+      if (p >= 1) { macroSweeps.splice(si, 1); continue; }
+      var smr = macroRect(sw.macro);
+      var beamX = smr.x + p * smr.w;
+      var swCol = sw.owner === 1 ? cPri : cAcc;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(smr.x, smr.y, smr.w, smr.h);
+      ctx.clip();
+
+      var bGrad = ctx.createLinearGradient(beamX - 36, smr.y, beamX + 10, smr.y);
+      bGrad.addColorStop(0, 'rgba(0,0,0,0)');
+      bGrad.addColorStop(0.75, swCol);
+      bGrad.addColorStop(1, '#ffffff');
+      ctx.globalAlpha = (1 - p) * 0.85;
+      ctx.fillStyle = bGrad;
+      ctx.fillRect(beamX - 36, smr.y, 46, smr.h);
+      ctx.restore();
+    }
+
+    // 6. 大棋盘三连胜利激光连线
+    if (publicState.winLine && publicState.winLine.length === 3) {
+      var ra = macroRect(publicState.winLine[0]);
+      var rc = macroRect(publicState.winLine[2]);
+      ctx.save();
+      ctx.strokeStyle = cHi;
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      if (!reduced) { ctx.shadowColor = cHi; ctx.shadowBlur = 20; }
+      ctx.beginPath();
+      ctx.moveTo(ra.cx, ra.cy);
+      ctx.lineTo(rc.cx, rc.cy);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. 自由落子权全盘微闪覆盖层
+    if (freeFlashAlpha > 0) {
+      ctx.save();
+      ctx.fillStyle = cHi;
+      ctx.globalAlpha = freeFlashAlpha;
+      ctx.fillRect(PAD, PAD, BOARD_SIZE, BOARD_SIZE);
+      ctx.restore();
+      freeFlashAlpha = Math.max(0, freeFlashAlpha - dt * 0.85);
+    }
+
+    // 8. 涟漪与火花粒子
+    for (var ri = ripples.length - 1; ri >= 0; ri--) {
+      var rp = ripples[ri];
+      rp.r += dt * 76;
+      rp.alpha -= dt * 2.3;
+      if (rp.alpha <= 0 || rp.r >= rp.maxR) { ripples.splice(ri, 1); continue; }
+      ctx.save();
+      ctx.strokeStyle = rp.col;
+      ctx.globalAlpha = Math.max(0, rp.alpha);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (var pi = particles.length - 1; pi >= 0; pi--) {
+      var pt = particles[pi];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) { particles.splice(pi, 1); continue; }
+      ctx.save();
+      ctx.fillStyle = pt.col;
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+      ctx.restore();
+    }
+  }
+
+  /* =========================================================
+   * 6. DOM HUD 与弹窗渲染
+   * ========================================================= */
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function updateMuteIcon() {
+    var btn = document.getElementById('btnMute');
+    if (btn) btn.textContent = SFX.isMuted() ? '🔇' : '🔊';
+  }
+
+  function renderUi() {
+    var pill = document.getElementById('roomPill');
+    var btnRestart = document.getElementById('btnSoloRestart');
+    var chipP0 = document.getElementById('chipP0');
+    var chipP1 = document.getElementById('chipP1');
+    var nameP0 = document.getElementById('nameP0');
+    var nameP1 = document.getElementById('nameP1');
+    var scoreP0 = document.getElementById('scoreP0');
+    var scoreP1 = document.getElementById('scoreP1');
+    var rulePill = document.getElementById('rulePill');
+    var statusText = document.getElementById('statusText');
+    var moveMeta = document.getElementById('moveMeta');
+
+    if (pill) {
+      if (isMultiplayer && roomInfo.roomCode) {
+        pill.className = 'room-pill mp';
+        pill.textContent = 'ROOM ' + roomInfo.roomCode + ' · R' + (publicState ? publicState.roundNo : 1);
+      } else {
+        pill.className = 'room-pill';
+        pill.textContent = 'SOLO AI · R' + (publicState ? publicState.roundNo : 1);
+      }
+    }
+    if (btnRestart) btnRestart.style.display = isMultiplayer ? 'none' : '';
+
+    if (nameP0) nameP0.textContent = getSeatName(0);
+    if (nameP1) nameP1.textContent = getSeatName(1);
+
+    var owned = publicState && publicState.macroOwners ? countOwnedMacros(publicState.macroOwners) : [0, 0];
+    if (scoreP0) scoreP0.textContent = String(owned[0]);
+    if (scoreP1) scoreP1.textContent = String(owned[1]);
+
+    var playing = publicState && publicState.phase === 'playing';
+    if (chipP0) chipP0.classList.toggle('active', playing && publicState.turnSeat === 0);
+    if (chipP1) chipP1.classList.toggle('active', playing && publicState.turnSeat === 1);
+    if (moveMeta) moveMeta.textContent = (publicState ? publicState.moveCount : 0) + '/81';
+
+    if (rulePill && publicState) {
+      if (!playing) {
+        rulePill.className = 'rule-pill';
+        rulePill.textContent = '对局结束';
+      } else if (publicState.activeMacro === -1) {
+        rulePill.className = 'rule-pill free';
+        rulePill.textContent = '✦ 自由落子';
+      } else {
+        rulePill.className = 'rule-pill';
+        rulePill.textContent = '锁定 ' + REGION_NAMES[publicState.activeMacro];
+      }
+    }
+
+    if (statusText) {
+      if (roomClosedReason) {
+        statusText.textContent = '联机房间已关闭';
+      } else if (!publicState) {
+        statusText.textContent = isMultiplayer ? '等待房主开始对局...' : '初始化嵌套九宫中...';
+      } else if (publicState.phase === 'finished' && publicState.result) {
+        statusText.textContent = publicState.result.summary;
+      } else if (isSpectator()) {
+        statusText.textContent = '观战中 · 轮到 ' + getSeatName(publicState.turnSeat);
+      } else if (publicState.turnSeat === roomInfo.mySeat) {
+        var sym = roomInfo.mySeat === 0 ? 'X' : 'O';
+        statusText.textContent = publicState.activeMacro === -1
+          ? ('轮到你（' + sym + '）· ✦ 自由落子权！任意未结束九宫均可落子')
+          : ('轮到你（' + sym + '）· 请在脉冲高亮的【' + REGION_NAMES[publicState.activeMacro] + '】落子');
+      } else {
+        statusText.textContent = '等待 ' + getSeatName(publicState.turnSeat) + ' 思考落子...';
+      }
+    }
+
+    renderModals();
+  }
+
+  function renderModals() {
+    var backdrop = document.getElementById('modalBackdrop');
+    var panel = document.getElementById('modalPanel');
+    if (!backdrop || !panel) return;
+
+    if (rulesModalOpen) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">ULTIMATE GRID · 嵌套九宫</h2>' +
+        '<p class="modal-sub">超级井字棋 · 固定 2 人联机 / 策略 AI</p>' +
+        '<ul class="rules-list">' +
+          '<li><b>连锁落子规则</b>：你在小棋盘的哪个相对位置（如右上角）落子，<b>对手下一步就必须去大棋盘对应位置（右上区）的小棋盘落子</b>！</li>' +
+          '<li><b>自由落子权</b>：如果目标小棋盘已经分出胜负或填满，对手将获得「✦ 自由落子权」，可在任意未结束的小棋盘落子。</li>' +
+          '<li><b>占格与获胜</b>：在小棋盘连成 3 子即占领该大格（投射全息大 X / O）；率先在大棋盘连成 3 格获胜，若无法连三则占格多者胜。</li>' +
+          '<li><b>新手指引</b>：悬停任意合法空位时，虚线会直接标出「这步会把对手送到哪个大格」！</li>' +
+        '</ul>' +
+        '<button class="btn-primary" data-modal="close-rules" type="button">开始博弈</button>';
+      return;
+    }
+
+    if (roomClosedReason) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">房间已关闭</h2><p class="modal-sub">' + escapeHtml(roomClosedReason) + '</p>';
+      return;
+    }
+
+    if (isPaused) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">PAUSED // 已暂停</h2><p class="modal-sub">九宫矩阵已暂停，恢复后将继续对局。</p>';
+      return;
+    }
+
+    if (isMultiplayer && !publicState) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">联机大厅 · 等待开局</h2>' +
+        '<p class="modal-sub">房间号：' + escapeHtml(roomInfo.roomCode || '---') + '（固定 2 人局，支持 Bot 补位）</p>' +
+        '<p class="modal-sub">' + (roomInfo.isHost ? '请在大厅点击「开始游戏」进入对局' : '等待房主开始游戏...') + '</p>';
+      return;
+    }
+
+    if (publicState && publicState.phase === 'finished' && publicState.result) {
+      var r = publicState.result;
+      var isDraw = r.winnerSeat < 0;
+      var iWon = !isDraw && !isSpectator() && r.winnerSeat === roomInfo.mySeat;
+      var col = isDraw ? 'var(--ng-primary)' : (iWon ? 'var(--ng-success)' : 'var(--ng-accent)');
+      var title = isDraw ? 'DRAW // 九宫平局' : (isSpectator() ? (escapeHtml(getSeatName(r.winnerSeat)) + ' 获胜') : (iWon ? 'VICTORY // 矩阵称霸' : 'DEFEAT // 矩阵失守'));
+      var rematchBtn = !isMultiplayer
+        ? '<button class="btn-primary" data-modal="solo-rematch" type="button">换先再来一局</button>'
+        : '<span style="font-size:12px;color:var(--ng-fg2)">' + (roomInfo.isHost ? '可在宿主结算栏点击「再来一局」自动换先' : '等待房主开启下一局...') + '</span>';
+
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title" style="color:' + col + '">' + title + '</h2>' +
+        '<p class="modal-sub">' + escapeHtml(r.summary) + '</p>' +
+        rematchBtn;
+      return;
+    }
+
+    backdrop.classList.remove('open');
+  }
+
+  /* =========================================================
+   * 7. 棋盘指针映射与主循环
+   * ========================================================= */
+  function eventToCell(ev) {
+    var rect = canvas.getBoundingClientRect();
+    var lx = ((ev.clientX - rect.left) / Math.max(1, rect.width)) * LOGIC_SIZE;
+    var ly = ((ev.clientY - rect.top) / Math.max(1, rect.height)) * LOGIC_SIZE;
+    if (lx < PAD || lx >= PAD + BOARD_SIZE || ly < PAD || ly >= PAD + BOARD_SIZE) return null;
+
+    var mc = Math.floor((lx - PAD) / MACRO_SIZE);
+    var mr = Math.floor((ly - PAD) / MACRO_SIZE);
+    var macro = mr * 3 + mc;
+
+    var localX = (lx - PAD) - mc * MACRO_SIZE - MACRO_INSET;
+    var localY = (ly - PAD) - mr * MACRO_SIZE - MACRO_INSET;
+    if (localX < 0 || localX >= SUB_SIZE || localY < 0 || localY >= SUB_SIZE) return null;
+
+    var sc = Math.floor(localX / CELL_SIZE);
+    var sr = Math.floor(localY / CELL_SIZE);
+    return { macro: macro, micro: sr * 3 + sc };
+  }
+
+  function setupInteractions() {
+    canvas.addEventListener('pointermove', function (e) { hoverCell = eventToCell(e); });
+    canvas.addEventListener('pointerleave', function () { hoverCell = null; });
+    canvas.addEventListener('pointerdown', function (e) {
+      SFX.unlock();
+      if (isPaused || roomClosedReason || isSpectator() || !publicState || publicState.phase !== 'playing') return;
+      if (publicState.turnSeat !== roomInfo.mySeat) return;
+      var cell = eventToCell(e);
+      if (!cell) return;
+
+      if (publicState.activeMacro >= 0 && cell.macro !== publicState.activeMacro) {
+        showToast('请在高亮脉冲框内的【' + REGION_NAMES[publicState.activeMacro] + '】落子');
+        return;
+      }
+      if (!isMacroPlayable(publicState.macroOwners, publicState.boards, cell.macro)) {
+        showToast('该小棋盘已分胜负，请选择其他高亮区域');
+        return;
+      }
+      if (publicState.boards[cell.macro][cell.micro] !== 0) return;
+
+      if (roomInfo.isHost) {
+        hostCommitMove(roomInfo.mySeat, cell.macro, cell.micro);
+      } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+        safeCall(function () { return NeonGame.room.sendToHost('move', { macro: cell.macro, micro: cell.micro }); });
+      }
+    });
+
+    document.getElementById('btnSoloRestart').addEventListener('click', function () {
+      if (!isMultiplayer) {
+        SFX.unlock();
+        hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+      }
+    });
+    document.getElementById('btnMute').addEventListener('click', function () { SFX.toggleLocalMute(); });
+    document.getElementById('btnRules').addEventListener('click', function () {
+      SFX.unlock();
+      rulesModalOpen = !rulesModalOpen;
+      renderModals();
+    });
+
+    document.getElementById('modalPanel').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-modal]');
+      if (!btn) return;
+      SFX.unlock();
+      var act = btn.getAttribute('data-modal');
+      if (act === 'close-rules') { rulesModalOpen = false; renderModals(); }
+      else if (act === 'solo-rematch' && !isMultiplayer) { hostStartNewRound((publicState ? publicState.roundNo : 1) + 1); }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+  }
+
+  var lastTs = 0;
+  function mainLoop(ts) {
+    var dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    drawScene(ts, dt);
+
+    var pill = document.getElementById('timerPill');
+    if (pill) {
+      if (publicState && publicState.phase === 'playing' && !isPaused) {
+        var sec = Math.ceil(Math.max(0, (publicState.turnDeadline || Date.now()) - Date.now()) / 1000);
+        pill.textContent = sec + 's';
+        pill.classList.toggle('urgent', sec <= 6);
+      } else {
+        pill.textContent = '--s';
+        pill.classList.remove('urgent');
+      }
+    }
+    requestAnimationFrame(mainLoop);
+  }
+
+  /* =========================================================
+   * 8. SDK v1 + v2 生命周期与联机接线
+   * ========================================================= */
+  function applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    settings = Object.assign({}, settings, s);
+    if (s.player && s.player.nickname && !isMultiplayer && roomInfo.seats[0]) {
+      roomInfo.seats[0].nickname = s.player.nickname;
+    }
+    if (s.theme && typeof s.theme === 'object') {
+      var root = document.documentElement.style;
+      var map = {
+        primary: '--ng-primary', accent: '--ng-accent', highlight: '--ng-highlight',
+        danger: '--ng-danger', success: '--ng-success', private: '--ng-private',
+        bg0: '--ng-bg0', bg1: '--ng-bg1', fg1: '--ng-fg1', fg2: '--ng-fg2',
+        fontDisplay: '--ng-font-display', fontMono: '--ng-font-mono'
+      };
+      Object.keys(map).forEach(function (k) {
+        if (s.theme[k]) root.setProperty(map[k], s.theme[k]);
+      });
+    }
+    var app = document.getElementById('app');
+    if (app) {
+      app.classList.toggle('reduced-motion', !!settings.reducedMotion);
+      app.classList.toggle('low-fx', !!settings.lowFx);
+    }
+    updateMuteIcon();
+    renderUi();
+  }
+
+  function enterSoloMode() {
+    if (isMultiplayer) return;
+    roomInfo = {
+      roomCode: '',
+      status: 'playing',
+      roundNo: 1,
+      mySeat: 0,
+      hostSeat: 0,
+      isHost: true,
+      seats: DEFAULT_SEATS.map(function (s) { return Object.assign({}, s); }),
+      snapshot: null
+    };
+    if (settings.player && settings.player.nickname) {
+      roomInfo.seats[0].nickname = settings.player.nickname;
+    }
+    hostStartNewRound(1);
+  }
+
+  function syncRoomInfo(info) {
+    if (!info || !info.roomCode) return;
+    if (soloBootTimer) { clearTimeout(soloBootTimer); soloBootTimer = null; }
+
+    var switching = !isMultiplayer;
+    isMultiplayer = true;
+    roomClosedReason = '';
+
+    if (switching) {
+      clearHostTimers();
+      publicState = null;
+      macroSweeps = [];
+      hostStateSeq = 0;
+      lastSeenMoveId = 0;
+      mpInitializedRound = -1;
+    }
+
+    roomInfo = Object.assign({}, roomInfo, info);
+
+    var snap = info.snapshot || null;
+    var snapPub = snap && snap.publicState ? snap.publicState : null;
+
+    if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
+        hostStateSeq = Number(snapPub.stateSeq || 0);
+      }
+      applyPublicState(snapPub);
+      if (roomInfo.isHost) scheduleHostTurn();
+      return;
+    }
+
+    if (info.status === 'playing' && info.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+      hostStartNewRound(info.roundNo || 1);
+      return;
+    }
+
+    renderUi();
+  }
+
+  function initSDK() {
+    if (hasSDK()) {
+      if (NeonGame.settings) applySettings(NeonGame.settings);
+
+      safeCall(function () { NeonGame.on('settings', applySettings); });
+      safeCall(function () { NeonGame.on('pause', function () { isPaused = true; clearHostTimers(); renderModals(); }); });
+      safeCall(function () { NeonGame.on('resume', function () { isPaused = false; renderModals(); if (roomInfo.isHost) scheduleHostTurn(); }); });
+      safeCall(function () {
+        NeonGame.on('restart', function () {
+          isPaused = false;
+          rulesModalOpen = false;
+          if (!isMultiplayer) hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+        });
+      });
+
+      if (NeonGame.room) {
+        safeCall(function () { NeonGame.room.on('state', syncRoomInfo); });
+        safeCall(function () {
+          NeonGame.room.on('start', function (info) {
+            clearHostTimers();
+            publicState = null; macroSweeps = []; hostStateSeq = 0; lastSeenMoveId = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('rematch', function (info) {
+            clearHostTimers();
+            publicState = null; macroSweeps = []; hostStateSeq = 0; lastSeenMoveId = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('event', function (evt) {
+            if (!evt) return;
+            var type = evt.type, data = evt.data || {};
+            if (type === 'sync' && data.publicState) {
+              applyPublicState(data.publicState);
+            } else if (type === 'move' && roomInfo.isHost) {
+              hostCommitMove(Number(evt.fromSeat), Number(data.macro), Number(data.micro));
+            } else if (type === 'reject' && data.reason) {
+              showToast(data.reason);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('closed', function (p) {
+            clearHostTimers();
+            roomClosedReason = (p && p.reason) ? ('房间已关闭（' + p.reason + '）') : '联机房间已关闭';
+            renderUi();
+          });
+        });
+      }
+
+      safeCall(function () {
+        NeonGame.ready({ title: 'ULTIMATE GRID // 嵌套九宫', version: '1.0.0' });
+      });
+
+      if (NeonGame.room && NeonGame.room.isMultiplayer && NeonGame.room.info) {
+        syncRoomInfo(NeonGame.room.info);
+      } else if (NeonGame.isStandalone) {
+        enterSoloMode();
+      } else {
+        soloBootTimer = setTimeout(function () {
+          soloBootTimer = null;
+          if (!isMultiplayer && !publicState) enterSoloMode();
+        }, 180);
+      }
+    } else {
+      enterSoloMode();
+    }
+  }
+
+  resizeCanvas();
+  setupInteractions();
+  initSDK();
+  requestAnimationFrame(mainLoop);
+})();
+</script>
+</body>
+</html>

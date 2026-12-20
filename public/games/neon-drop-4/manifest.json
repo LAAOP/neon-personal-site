@@ -1,0 +1,46 @@
+{
+  "slug": "neon-drop-4",
+  "title": "NEON DROP 4 // 重力四连",
+  "summary": "7×6 镂空赛博机台重力四子棋：支持真实重力加速与弹性回弹动画、四连电流连线、单局/3局2胜切换及 4 层 Minimax 智能 AI。",
+  "description_md": "## NEON DROP 4 // 重力四连\n\n7×6 镂空赛博机台重力四子棋（Connect 4）。\n\n- **物理落子手感**：真实重力加速下落、底部弹性回弹与四连高能电流贯穿特效；\n- **赛制切换**：支持单局制与 3 局 2 胜制，每盘自动交换先手；\n- **智能 AI**：内置 4 层 Minimax 攻防搜索，兼顾即时杀棋与双活三防守；\n- **计分规则**：横/竖/斜连成 4 子获胜，胜者评分 = 1600 - 总手数×18 +（3 局 2 胜 +400，保底 600 分），平局各 500 分。",
+  "genre": "strategy",
+  "tags": [
+    "四子棋",
+    "棋类",
+    "双人",
+    "联机",
+    "策略"
+  ],
+  "controls": [
+    {
+      "keys": "鼠标悬停 / 触屏点击列",
+      "desc": "预览落点虚影并投下霓虹能量盘"
+    },
+    {
+      "keys": "← / → + Space / Enter",
+      "desc": "键盘选列并快速投子"
+    },
+    {
+      "keys": "顶部赛制切换",
+      "desc": "在单局制与 3 局 2 胜间切换"
+    }
+  ],
+  "aspect": "4:3",
+  "supports_touch": true,
+  "players": "1-2",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 2,
+  "recommended_players": 2,
+  "fixed_players": 1,
+  "allow_bot_fill": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": false,
+  "sort_order": 50,
+  "ai_credit": "NEON ARCADE"
+}

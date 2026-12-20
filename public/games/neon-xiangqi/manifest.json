@@ -1,0 +1,46 @@
+{
+  "slug": "neon-xiangqi",
+  "title": "NEON XIANGQI // 霓虹楚汉",
+  "summary": "暗黑电路板风格标准 9×10 中国象棋，自动翻转己方视角至底部，完整校验棋规与将军/绝杀/困毙，支持悔棋/求和/认输与 Alpha-Beta 象棋 AI。",
+  "description_md": "## NEON XIANGQI // 霓虹楚汉\n\n暗黑电路板赛博美学的标准 9×10 中国象棋。\n\n- **完整棋规校验**：支持蹩马腿、塞象眼、将帅照面、自陷将军拦截及绝杀/困毙判定；\n- **自动翻转视角**：Seat 0 执红先手、Seat 1 执黑后手，双方客户端自动将己方阵营旋转至底部；\n- **实战交互**：支持合法落点高亮、每步 60 秒倒计时、悔棋、求和与认输，内置 Alpha-Beta 剪枝象棋 AI；\n- **计分规则**：胜者评分 = 2000 - 总步数×12（保底 600 分），协议和棋双方各得 500 分。",
+  "genre": "strategy",
+  "tags": [
+    "象棋",
+    "棋类",
+    "双人",
+    "联机",
+    "策略"
+  ],
+  "controls": [
+    {
+      "keys": "点击己方棋子",
+      "desc": "高亮该棋子全部合法走法落点"
+    },
+    {
+      "keys": "点击目标交叉点",
+      "desc": "执行走子或吃子操作"
+    },
+    {
+      "keys": "悔棋 / 求和 / 认输",
+      "desc": "右侧面板发起对局协商或认负"
+    }
+  ],
+  "aspect": "4:3",
+  "supports_touch": true,
+  "players": "1-2",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 2,
+  "recommended_players": 2,
+  "fixed_players": 1,
+  "allow_bot_fill": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 40,
+  "ai_credit": "NEON ARCADE"
+}

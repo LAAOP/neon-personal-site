@@ -1,0 +1,46 @@
+{
+  "slug": "clap-eat",
+  "title": "CLAP & EAT // 霓虹拍手大作战",
+  "summary": "2–5 人快节奏心理博弈派对游戏（原《你吃我吃》霓虹联机版）：6.5 秒暗选指人或摆出正/负物品，两拍同步揭晓，被指到者吃下全场所有物品，初始 3 心，率先 5 心或最后幸存获胜！",
+  "description_md": "## CLAP & EAT // 霓虹拍手大作战\n\n2–5 人同步心理博弈派对游戏（经典《你吃我吃》霓虹联机版）。\n\n- **6.5 秒加密暗选**：每回合选择「指向某位玩家（含自己）」或「摆出正/负物品（蛋糕/人参/仙丹 +1♥，石头/便便/炸弹 −1♥）」，选择过程隐私隔离；\n- **两拍揭晓吃大锅饭**：两声拍手后全员同时亮牌，被指到者吃下全场本回合摆出的全部物品！\n- **胜负条件**：初始 3 心，0 心出局，率先集满 5 心（多人同满并列胜）或成为最后幸存者获胜；\n- **灵活人数**：支持 2–5 人联机开房与 Bot 补位，单机顶部支持一键切换 2–5 人对局。",
+  "genre": "casual",
+  "tags": [
+    "派对",
+    "博弈",
+    "多人",
+    "联机",
+    "休闲"
+  ],
+  "controls": [
+    {
+      "keys": "点击「指向玩家」",
+      "desc": "选择让对手或自己吃下本回合全场物品"
+    },
+    {
+      "keys": "点击正 / 负物品",
+      "desc": "暗摆 +1♥ 补品或 −1♥ 陷阱并加密锁定"
+    },
+    {
+      "keys": "单机顶部人数切换",
+      "desc": "快速切换 2–5 人本地 AI 对局"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-5",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 5,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 65,
+  "ai_credit": "NEON ARCADE"
+}

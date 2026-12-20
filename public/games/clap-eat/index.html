@@ -1,0 +1,2351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CLAP &amp; EAT // 霓虹拍手大作战</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+:root {
+  --ng-primary: #00F3FF;
+  --ng-accent: #FF00FF;
+  --ng-highlight: #FCEE0A;
+  --ng-danger: #FF003C;
+  --ng-success: #00FF9D;
+  --ng-private: #B26BFF;
+  --ng-bg0: #05050A;
+  --ng-bg1: #0b101e;
+  --ng-fg1: #E2F1F8;
+  --ng-fg2: #9fb8cc;
+  --ng-font-display: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --ng-font-mono: 'Consolas', 'Courier New', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ng-bg0);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ng-bg0);
+}
+
+#bgCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes shakeHit {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-5px, 3px); }
+  40% { transform: translate(5px, -3px); }
+  60% { transform: translate(-3px, -2px); }
+  80% { transform: translate(3px, 2px); }
+}
+.app.shake { animation: shakeHit 0.34s cubic-bezier(.36, .07, .19, .97); }
+.app.reduced-motion.shake,
+.app.low-fx.shake { animation: none; }
+
+/* 顶部 HUD */
+.hud-top {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 14px;
+  min-height: 46px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ng-bg1) 95%, transparent), color-mix(in srgb, var(--ng-bg0) 74%, transparent));
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 34%, transparent);
+  backdrop-filter: blur(6px);
+  flex-shrink: 0;
+}
+
+.hud-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  background: color-mix(in srgb, var(--ng-highlight) 20%, var(--ng-bg1));
+  border: 1.5px solid var(--ng-highlight);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ng-highlight) 35%, transparent);
+  flex-shrink: 0;
+}
+
+.brand-title {
+  font-size: clamp(13px, 1.55vw, 17px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-primary);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--ng-primary) 55%, transparent);
+  white-space: nowrap;
+}
+
+.room-pill {
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 48%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 12%, var(--ng-bg1));
+  color: var(--ng-fg1);
+  white-space: nowrap;
+}
+.room-pill.mp {
+  border-color: color-mix(in srgb, var(--ng-success) 72%, transparent);
+  color: var(--ng-success);
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.solo-select {
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 45%, transparent);
+  background: var(--ng-bg1);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.icon-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+}
+.icon-btn:hover {
+  border-color: var(--ng-primary);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ng-primary) 42%, transparent);
+}
+.icon-btn:active { transform: scale(0.94); }
+
+/* 主内容区：16:9 紧凑双栏/上下布局 */
+.main-wrap {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.48fr) minmax(240px, 0.78fr);
+  grid-template-rows: auto auto 1fr;
+  gap: 8px;
+  padding: 8px 12px 10px;
+}
+
+.panel {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 30%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--ng-bg0) 75%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+/* 阶段横幅与拍手节拍器 */
+.phase-card {
+  grid-column: 1 / 2;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-color: color-mix(in srgb, var(--ng-primary) 46%, transparent);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.phase-card.clap {
+  border-color: var(--ng-highlight);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--ng-highlight) 35%, transparent);
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--ng-highlight) 16%, var(--ng-bg1)),
+    color-mix(in srgb, var(--ng-accent) 14%, var(--ng-bg1)));
+}
+.phase-card.finished {
+  border-color: var(--ng-success);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--ng-success) 32%, transparent);
+}
+
+.phase-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.phase-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.phase-icon {
+  font-size: 34px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.phase-card.clap .phase-icon {
+  animation: clapPulse 0.48s infinite;
+}
+.app.reduced-motion .phase-card.clap .phase-icon { animation: none; }
+@keyframes clapPulse {
+  0%, 100% { transform: scale(1) rotate(-8deg); }
+  50% { transform: scale(1.24) rotate(8deg); }
+}
+
+.phase-kicker {
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ng-primary);
+}
+.phase-title {
+  font-size: clamp(17px, 2.2vw, 24px);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  color: var(--ng-fg1);
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phase-sub {
+  font-size: 12px;
+  color: var(--ng-fg2);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clock-box {
+  min-width: 62px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ng-primary);
+  background: color-mix(in srgb, var(--ng-bg0) 85%, transparent);
+  text-align: center;
+  flex-shrink: 0;
+}
+.clock-box.urgent {
+  border-color: var(--ng-danger);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-danger) 55%, transparent);
+}
+.clock-box b {
+  display: block;
+  font-family: var(--ng-font-mono);
+  font-size: 24px;
+  line-height: 1;
+  color: var(--ng-highlight);
+}
+.clock-box.urgent b { color: var(--ng-danger); }
+.clock-box small {
+  font-size: 10px;
+  color: var(--ng-fg2);
+  font-weight: 700;
+}
+
+.beat-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.beat-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--ng-highlight) 55%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 84%, transparent);
+  color: var(--ng-fg2);
+  font-family: var(--ng-font-mono);
+  font-size: 16px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  transition: transform 0.12s, background 0.12s, box-shadow 0.12s;
+}
+.beat-dot.active {
+  background: var(--ng-highlight);
+  border-color: #ffffff;
+  color: var(--ng-bg0);
+  transform: scale(1.18);
+  box-shadow: 0 0 20px var(--ng-highlight);
+}
+.beat-dot.done {
+  background: color-mix(in srgb, var(--ng-success) 30%, var(--ng-bg0));
+  border-color: var(--ng-success);
+  color: var(--ng-success);
+}
+
+.timer-track {
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-bg0) 86%, transparent);
+  overflow: hidden;
+}
+.timer-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--ng-primary), var(--ng-accent));
+  transition: width 0.07s linear;
+}
+.timer-fill.urgent {
+  background: linear-gradient(90deg, var(--ng-danger), var(--ng-highlight));
+}
+
+/* 玩家席位网格（2-5 人自适应） */
+.players-panel {
+  grid-column: 1 / 2;
+  padding: 8px;
+}
+
+.players-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--count, 4), minmax(0, 1fr));
+  gap: 7px;
+}
+
+.player-card {
+  position: relative;
+  padding: 7px 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ng-bg0) 76%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ng-fg2) 24%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+}
+.player-card.you {
+  border-color: var(--ng-primary);
+  background: color-mix(in srgb, var(--ng-primary) 10%, var(--ng-bg0));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-primary) 26%, transparent);
+}
+.player-card.locked {
+  border-color: color-mix(in srgb, var(--ng-success) 68%, transparent);
+}
+.player-card.eliminated {
+  opacity: 0.45;
+  filter: grayscale(0.8);
+}
+.player-card.eliminated.health-changing {
+  opacity: 1;
+  filter: none;
+}
+.player-card.winner {
+  border-color: var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-highlight) 14%, var(--ng-bg0));
+  box-shadow: 0 0 20px color-mix(in srgb, var(--ng-highlight) 48%, transparent);
+}
+
+.p-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  color: var(--ng-fg2);
+  min-height: 14px;
+}
+.p-tag {
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 800;
+}
+.p-tag.me { color: var(--ng-primary); background: color-mix(in srgb, var(--ng-primary) 18%, transparent); }
+.p-tag.bot { color: var(--ng-private); background: color-mix(in srgb, var(--ng-private) 20%, transparent); }
+.p-tag.dead { color: var(--ng-danger); }
+
+.p-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 45%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 92%, transparent);
+}
+
+.p-last {
+  width: 100%;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ng-bg1) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 18%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.p-last small {
+  font-size: 9px;
+  color: var(--ng-fg2);
+  line-height: 1;
+}
+.p-last-val {
+  font-size: 16px;
+  line-height: 1.1;
+  min-height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.p-last-val.txt {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ng-fg2);
+}
+
+.p-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ng-fg1);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.p-health {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.hearts {
+  display: inline-flex;
+  gap: 1px;
+  font-size: 14px;
+  line-height: 1;
+}
+.hearts .filled {
+  color: var(--ng-danger);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--ng-danger) 75%, transparent);
+}
+.hearts .empty {
+  color: color-mix(in srgb, var(--ng-fg2) 26%, transparent);
+}
+.hearts .heart-gain {
+  animation: heartGain 0.95s ease-in-out;
+}
+.hearts .heart-loss {
+  animation: heartLoss 0.95s ease-in-out;
+}
+.app.reduced-motion .hearts .heart-gain,
+.app.reduced-motion .hearts .heart-loss { animation: none; }
+
+@keyframes heartGain {
+  0%, 50% { color: var(--ng-success); text-shadow: 0 0 12px var(--ng-success); transform: scale(1.25); }
+  25%, 75% { opacity: 0.4; }
+  100% { color: var(--ng-danger); transform: scale(1); }
+}
+@keyframes heartLoss {
+  0%, 50% { color: var(--ng-highlight); text-shadow: 0 0 12px var(--ng-danger); transform: scale(1.2); }
+  25%, 75% { opacity: 0.3; }
+  100% { color: color-mix(in srgb, var(--ng-fg2) 26%, transparent); transform: scale(1); }
+}
+
+.hp-delta {
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  min-width: 18px;
+  text-align: left;
+}
+.hp-delta.gain { color: var(--ng-success); }
+.hp-delta.loss { color: var(--ng-danger); }
+.hp-delta.zero { color: var(--ng-fg2); }
+
+.p-status {
+  font-size: 10px;
+  font-weight: 800;
+  font-family: var(--ng-font-mono);
+  color: var(--ng-fg2);
+}
+.player-card.locked .p-status { color: var(--ng-success); }
+
+/* 底部动作选择面板 */
+.action-panel {
+  grid-column: 1 / 2;
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 7px;
+  min-height: 0;
+}
+
+.action-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.action-head-left h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--ng-primary);
+}
+.action-head-left p {
+  margin: 1px 0 0;
+  font-size: 11px;
+  color: var(--ng-fg2);
+}
+
+.locked-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  border: 1.5px solid var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-highlight) 16%, var(--ng-bg0));
+  color: var(--ng-highlight);
+  white-space: nowrap;
+}
+
+.move-section-label {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ng-fg2);
+  margin: 2px 0 4px;
+  letter-spacing: 0.06em;
+}
+
+.point-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--point-count, 4), minmax(0, 1fr));
+  gap: 6px;
+}
+
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.move-btn {
+  position: relative;
+  border-radius: 9px;
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 82%, transparent);
+  color: var(--ng-fg1);
+  padding: 6px 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  transition: transform 0.1s, border-color 0.14s, box-shadow 0.14s, background 0.14s, opacity 0.15s;
+}
+.move-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--ng-highlight);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-highlight) 38%, transparent);
+}
+.move-btn:active:not(:disabled) { transform: scale(0.95); }
+.move-btn:disabled { opacity: 0.36; cursor: not-allowed; }
+
+.move-btn.point-btn {
+  min-height: 46px;
+}
+.point-verb {
+  font-size: 10px;
+  color: var(--ng-fg2);
+  font-weight: 700;
+}
+.point-target {
+  font-size: 12px;
+  font-weight: 900;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.move-btn.item-btn {
+  min-height: 68px;
+  padding-top: 15px;
+}
+.move-btn.item-btn.good {
+  border-color: color-mix(in srgb, var(--ng-success) 55%, transparent);
+  background: color-mix(in srgb, var(--ng-success) 10%, var(--ng-bg0));
+}
+.move-btn.item-btn.bad {
+  border-color: color-mix(in srgb, var(--ng-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--ng-danger) 10%, var(--ng-bg0));
+}
+.item-delta {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  font-weight: 900;
+}
+.move-btn.item-btn.good .item-delta { color: var(--ng-success); }
+.move-btn.item-btn.bad .item-delta { color: var(--ng-danger); }
+.item-emoji { font-size: 24px; line-height: 1; }
+.item-name { font-size: 11px; font-weight: 800; }
+
+.move-btn.chosen {
+  border-color: var(--ng-highlight) !important;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ng-highlight) 58%, transparent);
+  opacity: 1 !important;
+}
+
+/* 右侧实时战报面板 */
+.log-panel {
+  grid-column: 2 / 3;
+  grid-row: 1 / 4;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 26%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 52%, transparent);
+}
+.log-head h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ng-primary);
+  letter-spacing: 0.06em;
+}
+.log-count {
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-private) 22%, transparent);
+  color: var(--ng-fg1);
+  border: 1px solid color-mix(in srgb, var(--ng-private) 52%, transparent);
+}
+
+.log-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.log-empty {
+  margin: auto;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ng-fg2);
+  padding: 12px;
+}
+
+.report-card {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ng-bg0) 76%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent);
+  font-size: 11px;
+  animation: fadeSlide 0.2s ease-out;
+}
+@keyframes fadeSlide {
+  from { opacity: 0.4; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+.round-badge {
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-primary) 16%, transparent);
+  color: var(--ng-primary);
+}
+.net-val {
+  font-family: var(--ng-font-mono);
+  font-weight: 900;
+  font-size: 12px;
+}
+.net-val.pos { color: var(--ng-success); }
+.net-val.neg { color: var(--ng-danger); }
+
+.report-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.rm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  font-size: 10px;
+}
+.rm-chip b { color: var(--ng-primary); }
+
+.report-summary {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed color-mix(in srgb, var(--ng-fg2) 20%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--ng-fg2);
+  line-height: 1.4;
+}
+.pos-txt { color: var(--ng-success); font-weight: 800; }
+.neg-txt { color: var(--ng-danger); font-weight: 800; }
+.report-win {
+  margin-top: 4px;
+  color: var(--ng-highlight);
+  font-weight: 900;
+}
+
+/* 按钮与弹窗 */
+.btn-primary {
+  min-height: 38px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ng-primary);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  color: var(--ng-bg0);
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--ng-bg0) 76%, transparent);
+  backdrop-filter: blur(6px);
+}
+.modal-backdrop.open { display: flex; }
+
+.modal-panel {
+  width: 100%;
+  max-width: 470px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ng-bg1) 96%, var(--ng-primary)), var(--ng-bg0));
+  border: 1.5px solid var(--ng-primary);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--ng-primary) 35%, transparent);
+  text-align: center;
+}
+.modal-title {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-highlight);
+  margin: 0 0 6px;
+}
+.modal-sub { font-size: 13px; color: var(--ng-fg2); margin: 0 0 12px; }
+.rules-list {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.62;
+  padding-left: 18px;
+  margin: 10px 0 16px;
+}
+.rules-list li { margin-bottom: 6px; }
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 16px;
+  font-size: 13px;
+}
+.score-table th, .score-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent);
+  text-align: left;
+}
+.score-table th { color: var(--ng-fg2); font-size: 11px; }
+.score-table td:last-child, .score-table th:last-child {
+  text-align: right;
+  font-family: var(--ng-font-mono);
+  font-weight: 900;
+  color: var(--ng-highlight);
+}
+
+.toast {
+  position: fixed;
+  top: 54px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 60;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-bg1) 96%, transparent);
+  border: 1.5px solid var(--ng-accent);
+  color: var(--ng-fg1);
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 780px) {
+  .main-wrap {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto minmax(90px, 1fr);
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .log-panel {
+    grid-column: 1 / 2;
+    grid-row: 4 / 5;
+  }
+  .room-pill { display: none; }
+  .item-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .move-btn.item-btn { min-height: 54px; padding-top: 12px; }
+  .item-emoji { font-size: 20px; }
+  .p-avatar { width: 30px; height: 30px; font-size: 17px; }
+  .hearts { font-size: 11px; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <canvas id="bgCanvas"></canvas>
+
+  <header class="hud-top">
+    <div class="hud-brand">
+      <span class="brand-icon">👏</span>
+      <div class="brand-title">CLAP &amp; EAT // 你吃我吃</div>
+      <div class="room-pill" id="roomPill">单机 4人</div>
+    </div>
+
+    <div class="hud-actions">
+      <select class="solo-select" id="soloCountSelect" title="单机人数">
+        <option value="2">2人</option>
+        <option value="3">3人</option>
+        <option value="4" selected>4人</option>
+        <option value="5">5人</option>
+      </select>
+      <button class="icon-btn" id="btnSoloRestart" type="button">↻ 重开</button>
+      <button class="icon-btn" id="btnMute" title="音效开关" aria-label="音效开关">🔊</button>
+      <button class="icon-btn" id="btnRules" title="游戏规则" aria-label="游戏规则">?</button>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- 1. 阶段与拍手节拍器 -->
+    <section class="panel phase-card" id="phaseCard">
+      <div class="phase-row">
+        <div class="phase-main">
+          <span class="phase-icon" id="phaseIcon">✊</span>
+          <div style="min-width:0;flex:1">
+            <div class="phase-kicker" id="phaseKicker">第 1 回合 · 存活 4/4</div>
+            <div class="phase-title" id="phaseTitle">现在出招！</div>
+            <div class="phase-sub" id="phaseSub">0/4 位已出招 · 点选一个招式立即锁定</div>
+          </div>
+        </div>
+        <div id="phaseRightWidget"></div>
+      </div>
+      <div class="timer-track" id="timerTrack"><div class="timer-fill" id="timerFill"></div></div>
+    </section>
+
+    <!-- 2. 玩家席位卡片（2-5 人） -->
+    <section class="panel players-panel">
+      <div class="players-grid" id="playersGrid"></div>
+    </section>
+
+    <!-- 3. 底部动作面板 -->
+    <section class="panel action-panel" id="actionPanel"></section>
+
+    <!-- 4. 右侧实时战报 -->
+    <aside class="panel log-panel">
+      <div class="log-head">
+        <h2>💬 实时战报</h2>
+        <span class="log-count" id="logCount">0 条</span>
+      </div>
+      <div class="log-scroll" id="logScroll"></div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-panel" id="modalPanel"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. 核心常量：6 种物品、5 种头像、回合与拍手节拍时间
+   * ========================================================= */
+  var ITEMS = [
+    { id: 'cake',    name: '蛋糕', emoji: '🍰', delta: 1 },
+    { id: 'ginseng', name: '人参', emoji: '🌿', delta: 1 },
+    { id: 'elixir',  name: '仙丹', emoji: '🔮', delta: 1 },
+    { id: 'rock',    name: '石头', emoji: '🪨', delta: -1 },
+    { id: 'poop',    name: '便便', emoji: '💩', delta: -1 },
+    { id: 'bomb',    name: '炸弹', emoji: '💣', delta: -1 }
+  ];
+  var AVATARS = ['🐯', '🐸', '🐰', '🐼', '🦊'];
+  var BOT_NAMES = ['BOT-虎', 'BOT-蛙', 'BOT-兔', 'BOT-熊', 'BOT-狐'];
+
+  var CHOOSE_MS = 6500;
+  var CLAP_LEAD_MS = 350;
+  var BEAT_MS = 500;
+  var CLAP_TOTAL_MS = CLAP_LEAD_MS + BEAT_MS * 2; // 1350ms
+
+  function getItem(id) {
+    for (var i = 0; i < ITEMS.length; i++) {
+      if (ITEMS[i].id === id) return ITEMS[i];
+    }
+    return null;
+  }
+
+  function clampHp(v) {
+    return Math.max(0, Math.min(5, v));
+  }
+
+  /* =========================================================
+   * 2. 背景赛博脉冲网格 Canvas（双主题同步 + 支持站长截封面）
+   * ========================================================= */
+  var bgCanvas = document.getElementById('bgCanvas');
+  var bgCtx = bgCanvas ? bgCanvas.getContext('2d') : null;
+  var beatPulseRings = [];
+  var bgTime = 0;
+
+  function resizeBgCanvas() {
+    if (!bgCanvas || !bgCtx) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    bgCanvas.width = Math.round(Math.max(320, window.innerWidth) * dpr);
+    bgCanvas.height = Math.round(Math.max(180, window.innerHeight) * dpr);
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function spawnBeatPulse(beatIdx) {
+    if (settings.reducedMotion || settings.lowFx) return;
+    beatPulseRings.push({
+      r: 30,
+      maxR: Math.max(window.innerWidth, window.innerHeight) * 0.65,
+      alpha: 0.72,
+      beat: beatIdx
+    });
+  }
+
+  function drawBg(dt) {
+    if (!bgCanvas || !bgCtx) return;
+    var w = window.innerWidth;
+    var h = window.innerHeight;
+    var th = (settings && settings.theme) || {};
+    var cBg0 = th.bg0 || '#05050A';
+    var cBg1 = th.bg1 || '#0b101e';
+    var cPri = th.primary || '#00F3FF';
+    var cAcc = th.accent || '#FF00FF';
+    var cHi = th.highlight || '#FCEE0A';
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    bgTime += reduced ? 0 : dt;
+
+    var grad = bgCtx.createRadialGradient(w * 0.42, h * 0.46, 20, w * 0.42, h * 0.46, Math.max(w, h) * 0.78);
+    grad.addColorStop(0, cBg1);
+    grad.addColorStop(1, cBg0);
+    bgCtx.fillStyle = grad;
+    bgCtx.fillRect(0, 0, w, h);
+
+    // 赛博网格线
+    bgCtx.save();
+    bgCtx.strokeStyle = cPri;
+    bgCtx.globalAlpha = reduced ? 0.05 : 0.09;
+    bgCtx.lineWidth = 1;
+    var step = 46;
+    var shift = (bgTime * 14) % step;
+    bgCtx.beginPath();
+    for (var x = 0; x <= w; x += step) { bgCtx.moveTo(x, 0); bgCtx.lineTo(x, h); }
+    for (var y = -step + shift; y <= h; y += step) { bgCtx.moveTo(0, y); bgCtx.lineTo(w, y); }
+    bgCtx.stroke();
+    bgCtx.restore();
+
+    // 拍手节拍扩散光环
+    for (var i = beatPulseRings.length - 1; i >= 0; i--) {
+      var ring = beatPulseRings[i];
+      ring.r += dt * 720;
+      ring.alpha -= dt * 1.45;
+      if (ring.alpha <= 0 || ring.r >= ring.maxR) {
+        beatPulseRings.splice(i, 1);
+        continue;
+      }
+      bgCtx.save();
+      bgCtx.strokeStyle = ring.beat === 2 ? cHi : cAcc;
+      bgCtx.globalAlpha = Math.max(0, ring.alpha);
+      bgCtx.lineWidth = 3;
+      bgCtx.beginPath();
+      bgCtx.arc(w * 0.42, h * 0.46, ring.r, 0, Math.PI * 2);
+      bgCtx.stroke();
+      bgCtx.restore();
+    }
+  }
+
+  /* =========================================================
+   * 3. Web Audio API 合成音效（原版清脆拍手 + 赛博反馈音）
+   * ========================================================= */
+  var SFX = (function () {
+    var ctx = null;
+    var localMuted = false;
+
+    function isMuted() { return localMuted || !!settings.muted; }
+    function vol() {
+      var v = typeof settings.volume === 'number' ? settings.volume : 0.7;
+      return Math.max(0, Math.min(1, v));
+    }
+    function ensureCtx() {
+      if (isMuted()) return null;
+      try {
+        if (!ctx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          ctx = new AC();
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(c, freq, start, dur, type, gainVal, endFreq) {
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + dur);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(gainVal * vol(), start + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    }
+
+    return {
+      unlock: function () { ensureCtx(); },
+      toggleLocalMute: function () { localMuted = !localMuted; updateMuteIcon(); },
+      isMuted: isMuted,
+      clap: function (beatNum) {
+        var c = ensureCtx(); if (!c) return;
+        var dur = 0.11;
+        var len = Math.round(c.sampleRate * dur);
+        var buf = c.createBuffer(1, len, c.sampleRate);
+        var ch = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) {
+          ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.024));
+        }
+        var src = c.createBufferSource();
+        src.buffer = buf;
+        var flt = c.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.value = beatNum === 2 ? 1780 : 1520;
+        flt.Q.value = 0.65;
+        var g = c.createGain();
+        g.gain.value = 0.42 * vol();
+        src.connect(flt);
+        flt.connect(g);
+        g.connect(c.destination);
+        src.start();
+      },
+      lock: function () {
+        var c = ensureCtx(); if (!c) return;
+        tone(c, 620, c.currentTime, 0.07, 'triangle', 0.14, 920);
+      },
+      gain: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 587, t, 0.1, 'triangle', 0.15);
+        tone(c, 880, t + 0.07, 0.15, 'sine', 0.15);
+      },
+      loss: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 260, t, 0.16, 'sawtooth', 0.14, 110);
+      },
+      win: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach(function (f, i) {
+          tone(c, f, t + i * 0.08, 0.25, 'triangle', 0.16);
+        });
+      },
+      lose: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [440, 392, 349.23, 261.63].forEach(function (f, i) {
+          tone(c, f, t + i * 0.11, 0.22, 'sawtooth', 0.11);
+        });
+      }
+    };
+  })();
+
+  /* =========================================================
+   * 4. 原版心理博弈 BOT AI（仅依据公开血量、历史战报与随机扰动）
+   * ========================================================= */
+  function botDecideAction(pub, botSeat) {
+    var alive = pub.players.filter(function (p) { return p.hp > 0; });
+    var me = alive.find(function (p) { return p.seat === botSeat; });
+    var others = alive.filter(function (p) { return p.seat !== botSeat; });
+    if (!me || !others.length) return { kind: 'point', target: botSeat };
+
+    function pick(arr) {
+      return arr[Math.min(arr.length - 1, Math.floor(Math.random() * arr.length))];
+    }
+
+    var lastReport = pub.history.length ? pub.history[pub.history.length - 1] : null;
+    var lastTotal = lastReport ? lastReport.total : 0;
+    var roll = Math.random();
+    var anyOppAt4 = others.some(function (p) { return p.hp === 4; });
+
+    // 12% 纯随机出招制造博弈不确定性
+    if (roll < 0.12) {
+      var allPool = [{ kind: 'point', target: botSeat }];
+      others.forEach(function (p) { allPool.push({ kind: 'point', target: p.seat }); });
+      ITEMS.forEach(function (it) { allPool.push({ kind: 'item', item: it.id }); });
+      return pick(allPool);
+    }
+
+    // 上轮物品为正且自己残血或 4 心听牌，大概率指自己吃
+    if (lastTotal >= 0 && (me.hp <= 2 || me.hp === 4) && roll < 0.55) {
+      return { kind: 'point', target: botSeat };
+    }
+
+    // 上轮物品为负，优先指血量最高对手
+    if (lastTotal < 0 && roll < 0.44) {
+      var sorted = others.slice().sort(function (a, b) { return b.hp - a.hp; });
+      return { kind: 'point', target: Math.random() < 0.75 ? sorted[0].seat : pick(others).seat };
+    }
+
+    if (roll < 0.5) {
+      return { kind: 'point', target: Math.random() < 0.6 ? botSeat : pick(others).seat };
+    }
+
+    // 摆出正面或负面物品
+    var wasTargeted = false;
+    if (lastReport && Array.isArray(lastReport.moves)) {
+      var mObj = lastReport.moves.find(function (m) { return m.seat === botSeat; });
+      if (mObj && mObj.targeted) wasTargeted = true;
+    }
+    var goodProb = me.hp === 4 ? 0.68 : (anyOppAt4 ? 0.23 : ((wasTargeted || me.hp <= 2) ? 0.66 : 0.48));
+    var wantDelta = Math.random() < goodProb ? 1 : -1;
+    var candidates = ITEMS.filter(function (it) { return it.delta === wantDelta; });
+    return { kind: 'item', item: pick(candidates).id };
+  }
+
+  /* =========================================================
+   * 5. 状态管理、SDK v2 联机接线与房主权威引擎
+   * ========================================================= */
+  var settings = {
+    muted: false,
+    volume: 0.75,
+    reducedMotion: false,
+    lowFx: false,
+    touch: false,
+    theme: null,
+    player: { nickname: '玩家' }
+  };
+
+  var soloPlayerCount = 4;
+  var isMultiplayer = false;
+  var roomClosedReason = '';
+  var roomInfo = {
+    roomCode: '',
+    status: 'playing',
+    roundNo: 1,
+    mySeat: 0,
+    hostSeat: 0,
+    isHost: true,
+    seats: [],
+    snapshot: null
+  };
+
+  var publicState = null;
+  var myAction = null; // 仅己方可见的本回合已选动作
+  var clockOffsetMs = 0; // 客户端与房主时钟校准差值
+  var isPaused = false;
+  var rulesModalOpen = false;
+  var soloBootTimer = null;
+  var roundStartTs = Date.now();
+  var lastBeatPlayedKey = '';
+  var activeChangeKey = null;
+  var changeHighlightTimer = null;
+
+  // 房主私密状态（绝不进入 publicState 或 broadcast）
+  var hostActions = {}; // seat -> action
+  var hostBotDue = {};  // seat -> timestamp
+  var hostStateSeq = 0;
+  var hostTicker = null;
+  var mpInitializedRound = -1;
+  var matchFinishSentRound = 0;
+
+  function hasSDK() { return typeof NeonGame !== 'undefined' && NeonGame; }
+  function safeCall(fn) { try { return fn(); } catch (e) { return undefined; } }
+  function isSpectator() { return isMultiplayer && Number(roomInfo.mySeat) < 0; }
+  function syncedNow() { return Date.now() + clockOffsetMs; }
+
+  function buildSoloSeats(count) {
+    var list = [{
+      seat: 0,
+      nickname: (settings.player && settings.player.nickname) || '你',
+      ready: true, online: true, isBot: false
+    }];
+    for (var i = 1; i < count; i++) {
+      list.push({
+        seat: i,
+        nickname: BOT_NAMES[i] || ('BOT-' + i),
+        ready: true, online: true, isBot: true
+      });
+    }
+    return list;
+  }
+
+  function clearHostTicker() {
+    if (hostTicker) { clearInterval(hostTicker); hostTicker = null; }
+  }
+
+  function getSeatObj(seatId) {
+    var list = roomInfo.seats || [];
+    for (var i = 0; i < list.length; i++) {
+      if (Number(list[i].seat) === seatId) return list[i];
+    }
+    return { seat: seatId, nickname: '玩家 #' + (seatId + 1), isBot: false, online: true };
+  }
+
+  function getPlayerName(seatId) {
+    if (publicState && Array.isArray(publicState.players)) {
+      var p = publicState.players.find(function (x) { return x.seat === seatId; });
+      if (p) return p.name;
+    }
+    return getSeatObj(seatId).nickname || ('玩家 ' + (seatId + 1));
+  }
+
+  function formatActionText(act, players, selfSeat) {
+    if (!act || act.kind === 'pass') return '不出';
+    if (act.kind === 'item') {
+      var it = getItem(act.item);
+      return it ? (it.emoji + ' ' + it.name) : act.item;
+    }
+    if (act.kind === 'point') {
+      if (act.target === selfSeat) return '👆 指向自己';
+      var tObj = (players || []).find(function (p) { return p.seat === act.target; });
+      return '👉 指向 ' + (tObj ? tObj.name : ('玩家 ' + (act.target + 1)));
+    }
+    return '不出';
+  }
+
+  async function hostBroadcastAndSave() {
+    if (!roomInfo.isHost || !publicState) return;
+    hostStateSeq += 1;
+    publicState.stateSeq = hostStateSeq;
+    publicState.serverNow = Date.now();
+
+    // 同步各玩家是否已锁招（不暴露具体招式！）
+    publicState.players.forEach(function (p) {
+      p.locked = !!hostActions[p.seat];
+    });
+
+    var pubCopy = JSON.parse(JSON.stringify(publicState));
+    var privMap = {};
+    publicState.players.forEach(function (p) {
+      privMap[String(p.seat)] = {
+        round: publicState.round,
+        myAction: hostActions[p.seat] || null
+      };
+    });
+
+    if (!isSpectator() && roomInfo.mySeat >= 0) {
+      myAction = hostActions[roomInfo.mySeat] || null;
+    }
+
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      await safeCall(function () {
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap });
+      });
+      await safeCall(function () {
+        return NeonGame.room.broadcast('sync', { publicState: pubCopy });
+      });
+    }
+
+    applyPublicState(pubCopy);
+  }
+
+  function hostBeginChooseRound(now) {
+    publicState.phase = 'choose';
+    publicState.round += 1;
+    publicState.deadline = now + CHOOSE_MS;
+    publicState.clapAt = 0;
+    publicState.clapEnd = 0;
+    hostActions = {};
+    hostBotDue = {};
+    myAction = null;
+
+    publicState.players.forEach(function (p) {
+      p.locked = false;
+      if (p.hp > 0 && p.isBot) {
+        hostBotDue[p.seat] = now + 450 + Math.floor(Math.random() * 1150);
+      }
+    });
+  }
+
+  function hostStartMatch(roundNo) {
+    if (!roomInfo.isHost) return;
+    clearHostTicker();
+    var rNo = Math.max(1, Number(roundNo || 1));
+    mpInitializedRound = rNo;
+    roundStartTs = Date.now();
+    lastBeatPlayedKey = '';
+    activeChangeKey = null;
+
+    var rawSeats = (roomInfo.seats || []).slice().sort(function (a, b) { return Number(a.seat) - Number(b.seat); });
+    if (rawSeats.length < 2) rawSeats = buildSoloSeats(2);
+    if (rawSeats.length > 5) rawSeats = rawSeats.slice(0, 5);
+
+    var players = rawSeats.map(function (s, idx) {
+      return {
+        seat: Number(s.seat),
+        name: s.nickname || ('玩家 ' + (Number(s.seat) + 1)),
+        avatar: idx % AVATARS.length,
+        hp: 3,
+        isBot: !!s.isBot,
+        locked: false
+      };
+    });
+
+    publicState = {
+      roundNo: rNo,
+      stateSeq: hostStateSeq,
+      phase: 'choose',
+      round: 0,
+      deadline: 0,
+      clapAt: 0,
+      clapEnd: 0,
+      serverNow: Date.now(),
+      players: players,
+      history: [],
+      winners: [],
+      reason: ''
+    };
+
+    hostBeginChooseRound(Date.now());
+    hostBroadcastAndSave();
+
+    hostTicker = setInterval(function () {
+      if (!roomInfo.isHost || !publicState || isPaused || roomClosedReason) return;
+      if (hostStepEngine(Date.now())) {
+        hostBroadcastAndSave();
+      }
+    }, 65);
+  }
+
+  function hostCheckWin() {
+    var alive = publicState.players.filter(function (p) { return p.hp > 0; });
+    var fiveHp = alive.filter(function (p) { return p.hp >= 5; });
+    if (fiveHp.length > 0) {
+      publicState.winners = fiveHp.map(function (p) { return p.seat; });
+      publicState.reason = fiveHp.length > 1 ? '同时集满 5 心，并列获胜！' : '成功集满 5 心！';
+      return true;
+    }
+    if (alive.length <= 1) {
+      publicState.winners = alive.map(function (p) { return p.seat; });
+      publicState.reason = alive.length === 1 ? '最后一位幸存玩家！' : '全员出局，本局平局。';
+      return true;
+    }
+    return false;
+  }
+
+  function hostResolveRound(now) {
+    var alive = publicState.players.filter(function (p) { return p.hp > 0; });
+    var itemsPlayed = [];
+    alive.forEach(function (p) {
+      var act = hostActions[p.seat];
+      if (act && act.kind === 'item') itemsPlayed.push(act.item);
+    });
+
+    var totalDelta = itemsPlayed.reduce(function (sum, itemId) {
+      var it = getItem(itemId);
+      return sum + (it ? it.delta : 0);
+    }, 0);
+
+    var moves = alive.map(function (p) {
+      var pointsBy = alive.filter(function (other) {
+        var oa = hostActions[other.seat];
+        return oa && oa.kind === 'point' && oa.target === p.seat;
+      }).map(function (other) { return other.name; });
+
+      var targeted = pointsBy.length > 0;
+      var before = p.hp;
+      var after = clampHp(before + (targeted ? totalDelta : 0));
+      return {
+        seat: p.seat,
+        name: p.name,
+        action: hostActions[p.seat] || { kind: 'pass' },
+        targeted: targeted,
+        pointsBy: pointsBy,
+        before: before,
+        after: after,
+        delta: targeted ? (after - before) : 0
+      };
+    });
+
+    moves.forEach(function (m) {
+      var pObj = publicState.players.find(function (x) { return x.seat === m.seat; });
+      if (pObj) pObj.hp = m.after;
+    });
+
+    var finished = hostCheckWin();
+    publicState.history.push({
+      round: publicState.round,
+      items: itemsPlayed,
+      total: totalDelta,
+      moves: moves,
+      winnerSeats: publicState.winners.slice(),
+      reason: publicState.reason
+    });
+    if (publicState.history.length > 30) publicState.history.shift();
+
+    if (finished) {
+      publicState.phase = 'finished';
+      publicState.deadline = 0;
+      publicState.clapAt = 0;
+      publicState.clapEnd = 0;
+      clearHostTicker();
+      hostNotifyMatchFinish();
+    } else {
+      hostBeginChooseRound(now);
+    }
+  }
+
+  function hostStepEngine(now) {
+    if (publicState.phase === 'choose') {
+      var changed = false;
+      var alive = publicState.players.filter(function (p) { return p.hp > 0; });
+      for (var i = 0; i < alive.length; i++) {
+        var p = alive[i];
+        if (p.isBot && !hostActions[p.seat]) {
+          var due = Math.min(publicState.deadline, hostBotDue[p.seat] || publicState.deadline);
+          if (now >= due) {
+            hostActions[p.seat] = botDecideAction(publicState, p.seat);
+            changed = true;
+          }
+        }
+      }
+      var allLocked = alive.every(function (p) { return !!hostActions[p.seat]; });
+      if (now >= publicState.deadline || allLocked) {
+        publicState.phase = 'clap';
+        publicState.clapAt = now + CLAP_LEAD_MS;
+        publicState.clapEnd = publicState.clapAt + BEAT_MS * 2;
+        return true;
+      }
+      return changed;
+    }
+
+    if (publicState.phase === 'clap' && now >= publicState.clapEnd) {
+      hostResolveRound(now);
+      return true;
+    }
+    return false;
+  }
+
+  function hostHandlePlayerAction(fromSeat, data) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'choose') return;
+    if (!data || Number(data.round) !== publicState.round) {
+      hostReject(fromSeat, '本回合已切换，请等待下一回合');
+      return;
+    }
+    var now = Date.now();
+    if (now >= publicState.deadline) {
+      hostReject(fromSeat, '本回合时间已到');
+      return;
+    }
+    var pObj = publicState.players.find(function (p) { return p.seat === fromSeat; });
+    if (!pObj || pObj.hp <= 0 || pObj.isBot) return;
+    if (hostActions[fromSeat]) {
+      hostReject(fromSeat, '本回合招式已锁定');
+      return;
+    }
+
+    var act = data.action;
+    if (!act || typeof act !== 'object') return;
+    var cleanAct = null;
+
+    if (act.kind === 'point') {
+      var tSeat = Number(act.target);
+      var targetObj = publicState.players.find(function (p) { return p.seat === tSeat && p.hp > 0; });
+      if (!targetObj) { hostReject(fromSeat, '目标玩家已出局'); return; }
+      cleanAct = { kind: 'point', target: tSeat };
+    } else if (act.kind === 'item') {
+      if (!getItem(act.item)) { hostReject(fromSeat, '无效物品'); return; }
+      cleanAct = { kind: 'item', item: act.item };
+    } else {
+      return;
+    }
+
+    hostActions[fromSeat] = cleanAct;
+    if (isMultiplayer && hasSDK() && NeonGame.room && fromSeat !== roomInfo.mySeat) {
+      safeCall(function () {
+        return NeonGame.room.sendTo(fromSeat, 'ack_action', { round: publicState.round, action: cleanAct });
+      });
+    }
+
+    hostStepEngine(now);
+    hostBroadcastAndSave();
+  }
+
+  function hostNotifyMatchFinish() {
+    var winners = publicState.winners || [];
+    var scoresMap = {};
+    publicState.players.forEach(function (p) {
+      var isW = winners.indexOf(p.seat) >= 0;
+      scoresMap[String(p.seat)] = (isW ? 500 : 0) + p.hp * 100;
+    });
+
+    var winNames = winners.map(getPlayerName).join('、');
+    var summary = winners.length
+      ? (winNames + ' 获胜！' + publicState.reason + '（共 ' + publicState.round + ' 回合）')
+      : ('全员出局，本局平局（共 ' + publicState.round + ' 回合）');
+
+    if (isMultiplayer && hasSDK() && NeonGame.room && matchFinishSentRound !== publicState.roundNo) {
+      matchFinishSentRound = publicState.roundNo;
+      safeCall(function () {
+        return NeonGame.room.finishMatch({
+          winnerSeats: winners,
+          scores: scoresMap,
+          summary: summary
+        });
+      });
+    } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
+      var myP = publicState.players.find(function (p) { return p.seat === 0; });
+      var iWon = winners.indexOf(0) >= 0;
+      var soloScore = (iWon ? 1000 : 0) + (myP ? myP.hp * 120 : 0) + Math.min(300, publicState.round * 25);
+      var dur = Math.max(3000, Date.now() - roundStartTs);
+      setTimeout(function () {
+        if (!isMultiplayer && publicState && publicState.phase === 'finished') {
+          safeCall(function () {
+            NeonGame.gameOver({
+              score: soloScore,
+              mode: 'default',
+              durationMs: dur,
+              summary: summary
+            });
+          });
+        }
+      }, 950);
+    }
+  }
+
+  function hostReject(seat, reason) {
+    if (seat === roomInfo.mySeat) { showToast(reason); return; }
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendTo(seat, 'reject', { reason: reason }); });
+    }
+  }
+
+  function submitMyAction(action) {
+    SFX.unlock();
+    if (isPaused || roomClosedReason || isSpectator() || !publicState || publicState.phase !== 'choose') return;
+    if (myAction) return;
+    var me = publicState.players.find(function (p) { return p.seat === roomInfo.mySeat; });
+    if (!me || me.hp <= 0 || me.locked) return;
+    if (syncedNow() >= publicState.deadline) return;
+
+    myAction = action;
+    SFX.lock();
+    safeCall(function () { NeonGame.haptic(18); });
+    renderAll();
+
+    if (roomInfo.isHost) {
+      hostHandlePlayerAction(roomInfo.mySeat, { round: publicState.round, action: action });
+    } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () {
+        return NeonGame.room.sendToHost('action', { round: publicState.round, action: action });
+      });
+    }
+  }
+
+  function applyPublicState(nextPub) {
+    if (!nextPub) return;
+    if (publicState && nextPub.roundNo === publicState.roundNo && nextPub.stateSeq < publicState.stateSeq) {
+      return;
+    }
+
+    var prevHistLen = publicState && Array.isArray(publicState.history) ? publicState.history.length : 0;
+    var prevRound = publicState ? publicState.round : 0;
+    var prevPhase = publicState ? publicState.phase : '';
+
+    if (typeof nextPub.serverNow === 'number') {
+      clockOffsetMs = nextPub.serverNow - Date.now();
+    }
+    if (nextPub.round !== prevRound) {
+      myAction = null;
+    }
+
+    publicState = nextPub;
+
+    // 检测到新回合结算战报 -> 触发血量变化闪烁与音效
+    if (publicState.history.length > prevHistLen) {
+      var latest = publicState.history[publicState.history.length - 1];
+      activeChangeKey = publicState.roundNo + ':' + latest.round;
+      if (changeHighlightTimer) clearTimeout(changeHighlightTimer);
+      changeHighlightTimer = setTimeout(function () {
+        activeChangeKey = null;
+        renderPlayers();
+      }, 1050);
+
+      if (!isSpectator()) {
+        var myMove = latest.moves.find(function (m) { return m.seat === roomInfo.mySeat; });
+        if (myMove && myMove.delta > 0) {
+          SFX.gain();
+        } else if (myMove && myMove.delta < 0) {
+          SFX.loss();
+          safeCall(function () { NeonGame.haptic(45); });
+          if (!settings.reducedMotion && !settings.lowFx) {
+            var app = document.getElementById('app');
+            app.classList.remove('shake');
+            void app.offsetWidth;
+            app.classList.add('shake');
+          }
+        }
+      }
+    }
+
+    if (publicState.phase === 'finished' && prevPhase !== 'finished') {
+      var iWon = !isSpectator() && (publicState.winners || []).indexOf(roomInfo.mySeat) >= 0;
+      setTimeout(function () { iWon ? SFX.win() : SFX.lose(); }, 260);
+    }
+
+    renderAll();
+  }
+
+  /* =========================================================
+   * 6. 界面渲染（玩家卡、动作面板、实时战报与弹窗）
+   * ========================================================= */
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function updateMuteIcon() {
+    var btn = document.getElementById('btnMute');
+    if (btn) btn.textContent = SFX.isMuted() ? '🔇' : '🔊';
+  }
+
+  function getLastActionBadge(lastReport, seatId, avatarMap) {
+    if (!lastReport || !Array.isArray(lastReport.moves)) {
+      return { text: '—', isTxt: true, title: '上轮无记录' };
+    }
+    var m = lastReport.moves.find(function (x) { return x.seat === seatId; });
+    if (!m || !m.action || m.action.kind === 'pass') {
+      return { text: '不出', isTxt: true, title: '上轮：不出' };
+    }
+    if (m.action.kind === 'item') {
+      var it = getItem(m.action.item);
+      return { text: it ? it.emoji : '?', isTxt: false, title: '上轮：' + (it ? it.name : m.action.item) };
+    }
+    if (m.action.kind === 'point') {
+      if (m.action.target === seatId) return { text: '👆', isTxt: false, title: '上轮：指向自己' };
+      var avIdx = avatarMap[m.action.target];
+      return { text: '👉' + (AVATARS[avIdx] || '👤'), isTxt: false, title: '上轮：指向 ' + getPlayerName(m.action.target) };
+    }
+    return { text: '—', isTxt: true, title: '上轮无记录' };
+  }
+
+  function renderHudTop() {
+    var pill = document.getElementById('roomPill');
+    var soloSel = document.getElementById('soloCountSelect');
+    var btnRestart = document.getElementById('btnSoloRestart');
+
+    if (soloSel) soloSel.style.display = isMultiplayer ? 'none' : '';
+    if (btnRestart) btnRestart.style.display = isMultiplayer ? 'none' : '';
+
+    if (pill) {
+      var cnt = publicState ? publicState.players.length : soloPlayerCount;
+      if (isMultiplayer && roomInfo.roomCode) {
+        pill.className = 'room-pill mp';
+        pill.textContent = 'ROOM ' + roomInfo.roomCode + ' · ' + cnt + '人';
+      } else {
+        pill.className = 'room-pill';
+        pill.textContent = '单机 · ' + cnt + '人';
+      }
+    }
+  }
+
+  function renderPhaseCard() {
+    var card = document.getElementById('phaseCard');
+    var icon = document.getElementById('phaseIcon');
+    var kicker = document.getElementById('phaseKicker');
+    var title = document.getElementById('phaseTitle');
+    var sub = document.getElementById('phaseSub');
+    var right = document.getElementById('phaseRightWidget');
+    var track = document.getElementById('timerTrack');
+    if (!card || !publicState) return;
+
+    var alive = publicState.players.filter(function (p) { return p.hp > 0; });
+    var lockedCnt = alive.filter(function (p) { return p.locked; }).length;
+    var me = !isSpectator() ? publicState.players.find(function (p) { return p.seat === roomInfo.mySeat; }) : null;
+    var now = syncedNow();
+    var beat = (publicState.phase === 'clap' && now >= publicState.clapAt)
+      ? Math.min(2, 1 + Math.floor((now - publicState.clapAt) / BEAT_MS))
+      : 0;
+
+    card.className = 'panel phase-card ' + publicState.phase;
+    kicker.textContent = '第 ' + publicState.round + ' 回合 · 存活 ' + alive.length + '/' + publicState.players.length;
+
+    if (publicState.phase === 'finished') {
+      var winNames = (publicState.winners || []).map(getPlayerName).join('、');
+      icon.textContent = '🏆';
+      title.textContent = winNames ? (winNames + ' 获胜！') : '本局平局';
+      sub.textContent = publicState.reason || '对局结束';
+      right.innerHTML = '';
+      if (track) track.style.visibility = 'hidden';
+    } else if (publicState.phase === 'clap') {
+      icon.textContent = '👏';
+      title.textContent = beat ? ('拍手！第 ' + beat + ' 拍') : '准备拍手！';
+      sub.textContent = '两拍结束立刻揭晓所有人招式并结算血量';
+      right.innerHTML =
+        '<div class="beat-dots">' +
+          '<span class="beat-dot' + (beat === 1 ? ' active' : (beat > 1 ? ' done' : '')) + '">1</span>' +
+          '<span class="beat-dot' + (beat === 2 ? ' active' : '') + '">2</span>' +
+        '</div>';
+      if (track) track.style.visibility = 'hidden';
+    } else {
+      icon.textContent = '✊';
+      if (isSpectator() || (me && me.hp <= 0)) {
+        title.textContent = '观战中';
+        sub.textContent = lockedCnt + '/' + alive.length + ' 位存活玩家已锁定招式';
+      } else if (me && (me.locked || myAction)) {
+        title.textContent = '已锁招 · 等待揭晓';
+        sub.textContent = lockedCnt + '/' + alive.length + ' 位已出招 · 其余玩家看不到你的选择';
+      } else {
+        title.textContent = '现在出招！';
+        sub.textContent = lockedCnt + '/' + alive.length + ' 位已出招 · 6.5 秒内点选即锁定';
+      }
+      var remSec = Math.max(0, Math.ceil((publicState.deadline - now) / 1000));
+      right.innerHTML =
+        '<div class="clock-box' + (remSec <= 2 ? ' urgent' : '') + '" id="clockBox">' +
+          '<b id="clockNum">' + remSec + '</b><small>剩余秒</small>' +
+        '</div>';
+      if (track) track.style.visibility = 'visible';
+    }
+  }
+
+  function renderPlayers() {
+    var grid = document.getElementById('playersGrid');
+    if (!grid || !publicState) return;
+
+    var players = publicState.players || [];
+    grid.style.setProperty('--count', String(players.length));
+
+    var avatarMap = {};
+    players.forEach(function (p) { avatarMap[p.seat] = p.avatar; });
+
+    var lastReport = publicState.history.length ? publicState.history[publicState.history.length - 1] : null;
+    var latestKey = lastReport ? (publicState.roundNo + ':' + lastReport.round) : null;
+    var showChange = latestKey !== null && activeChangeKey === latestKey;
+
+    grid.innerHTML = players.map(function (p) {
+      var isMe = !isSpectator() && p.seat === roomInfo.mySeat;
+      var isWin = (publicState.winners || []).indexOf(p.seat) >= 0;
+      var lastBadge = getLastActionBadge(lastReport, p.seat, avatarMap);
+
+      var mChange = (showChange && lastReport)
+        ? lastReport.moves.find(function (m) { return m.seat === p.seat; })
+        : null;
+      var delta = mChange ? (mChange.after - mChange.before) : 0;
+      var lo = mChange ? Math.min(mChange.before, mChange.after) : -1;
+      var hi = mChange ? Math.max(mChange.before, mChange.after) : -1;
+
+      var heartsHtml = '';
+      for (var i = 0; i < 5; i++) {
+        var cls = i < p.hp ? 'filled' : 'empty';
+        if (mChange && delta !== 0 && i >= lo && i < hi) {
+          cls += delta > 0 ? ' heart-gain' : ' heart-loss';
+        }
+        heartsHtml += '<span class="' + cls + '">♥</span>';
+      }
+
+      var deltaHtml = mChange
+        ? ('<span class="hp-delta ' + (delta > 0 ? 'gain' : (delta < 0 ? 'loss' : 'zero')) + '">' + (delta > 0 ? ('+' + delta) : (delta < 0 ? ('−' + Math.abs(delta)) : '0')) + '</span>')
+        : '<span class="hp-delta"></span>';
+
+      var tagHtml = isMe
+        ? '<span class="p-tag me">你</span>'
+        : (p.isBot ? '<span class="p-tag bot">BOT</span>' : '<span class="p-tag">真人</span>');
+      var rightTag = isWin ? '🏆' : (p.hp <= 0 ? '<span class="p-tag dead">出局</span>' : '');
+      var statusTxt = p.hp <= 0 ? '观战' : (publicState.phase === 'finished' ? '结束' : (publicState.phase === 'clap' ? '拍手中' : (p.locked ? '✓ 已出招' : '等出招')));
+
+      var cardCls = 'player-card' +
+        (isMe ? ' you' : '') +
+        (p.locked && publicState.phase === 'choose' ? ' locked' : '') +
+        (p.hp <= 0 ? ' eliminated' : '') +
+        (mChange && delta !== 0 ? ' health-changing' : '') +
+        (isWin ? ' winner' : '');
+
+      return '<div class="' + cardCls + '">' +
+        '<div class="p-top">' + tagHtml + '<span>' + rightTag + '</span></div>' +
+        '<div class="p-avatar">' + (AVATARS[p.avatar] || '🤖') + '</div>' +
+        '<div class="p-last" title="' + escapeHtml(lastBadge.title) + '">' +
+          '<small>上轮</small>' +
+          '<span class="p-last-val' + (lastBadge.isTxt ? ' txt' : '') + '">' + escapeHtml(lastBadge.text) + '</span>' +
+        '</div>' +
+        '<div class="p-name">' + escapeHtml(p.name) + '</div>' +
+        '<div class="p-health"><span class="hearts">' + heartsHtml + '</span>' + deltaHtml + '</div>' +
+        '<div class="p-status">' + statusTxt + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderActionPanel() {
+    var panel = document.getElementById('actionPanel');
+    if (!panel || !publicState) return;
+
+    if (publicState.phase === 'finished') {
+      var rematchHtml = !isMultiplayer
+        ? '<button class="btn-primary" id="btnInlineRematch" type="button">再来一局 👏</button>'
+        : '<span style="font-size:12px;color:var(--ng-fg2)">' + (roomInfo.isHost ? '可在宿主结算栏点击「再来一局」' : '等待房主开启下一局...') + '</span>';
+      panel.innerHTML =
+        '<div class="action-head">' +
+          '<div class="action-head-left"><h2>本局结算完成</h2><p>' + escapeHtml(publicState.reason) + '</p></div>' +
+          rematchHtml +
+        '</div>';
+      return;
+    }
+
+    var me = !isSpectator() ? publicState.players.find(function (p) { return p.seat === roomInfo.mySeat; }) : null;
+    var canAct = !isPaused && !roomClosedReason && !isSpectator() &&
+      publicState.phase === 'choose' &&
+      me && me.hp > 0 && !me.locked && !myAction &&
+      syncedNow() < publicState.deadline;
+
+    var headTitle = (isSpectator() || (me && me.hp <= 0)) ? '观战中' : '⚡ 点击招式立即出招';
+    var headSub = publicState.phase === 'clap'
+      ? '拍手中，两拍后自动结算并进入下一回合'
+      : ((me && (me.locked || myAction)) ? '本回合招式已加密锁定，等待揭晓' : '无需确认，超时自动视为“不出”');
+
+    var lockedPill = myAction
+      ? ('<span class="locked-pill">🔒 ' + escapeHtml(formatActionText(myAction, publicState.players, roomInfo.mySeat)) + '</span>')
+      : '';
+
+    var players = publicState.players || [];
+    var pointBtns = players.map(function (p) {
+      var isSelf = !isSpectator() && p.seat === roomInfo.mySeat;
+      var chosen = myAction && myAction.kind === 'point' && myAction.target === p.seat;
+      var dis = !canAct || p.hp <= 0;
+      return '<button class="move-btn point-btn' + (chosen ? ' chosen' : '') + '" data-point="' + p.seat + '" type="button"' + (dis ? ' disabled' : '') + '>' +
+        '<span class="point-verb">' + (isSelf ? '👆 指向' : '👉 指向') + '</span>' +
+        '<span class="point-target">' + (isSelf ? '自己' : escapeHtml(p.name)) + '</span>' +
+      '</button>';
+    }).join('');
+
+    var itemBtns = ITEMS.map(function (it) {
+      var chosen = myAction && myAction.kind === 'item' && myAction.item === it.id;
+      var cls = 'move-btn item-btn ' + (it.delta > 0 ? 'good' : 'bad') + (chosen ? ' chosen' : '');
+      return '<button class="' + cls + '" data-item="' + it.id + '" type="button"' + (!canAct ? ' disabled' : '') + '>' +
+        '<span class="item-delta">' + (it.delta > 0 ? '+1' : '−1') + '♥</span>' +
+        '<span class="item-emoji">' + it.emoji + '</span>' +
+        '<span class="item-name">' + it.name + '</span>' +
+      '</button>';
+    }).join('');
+
+    panel.innerHTML =
+      '<div class="action-head">' +
+        '<div class="action-head-left"><h2>' + headTitle + '</h2><p>' + headSub + '</p></div>' +
+        lockedPill +
+      '</div>' +
+      '<div>' +
+        '<div class="move-section-label">指向玩家（被指到者吃下本轮所有物品）</div>' +
+        '<div class="point-grid" style="--point-count:' + players.length + '">' + pointBtns + '</div>' +
+      '</div>' +
+      '<div>' +
+        '<div class="move-section-label">摆出物品（正物品 +1♥ · 负物品 −1♥，全场累加）</div>' +
+        '<div class="item-grid">' + itemBtns + '</div>' +
+      '</div>';
+  }
+
+  function renderBattleLog() {
+    var scroll = document.getElementById('logScroll');
+    var countEl = document.getElementById('logCount');
+    if (!scroll || !publicState) return;
+
+    var hist = publicState.history || [];
+    if (countEl) countEl.textContent = hist.length + ' 条';
+
+    if (!hist.length) {
+      scroll.innerHTML = '<div class="log-empty">第一轮拍手结束后，所有人的暗招与血量结算战报将实时滚动显示在这里。</div>';
+      return;
+    }
+
+    scroll.innerHTML = hist.map(function (r) {
+      var netCls = r.total > 0 ? 'pos' : (r.total < 0 ? 'neg' : '');
+      var netTxt = r.items.length ? ((r.total > 0 ? '+' : '') + r.total + ' ♥') : '0 ♥';
+      var movesHtml = r.moves.map(function (m) {
+        return '<span class="rm-chip"><b>' + escapeHtml(m.name) + '</b> ' + escapeHtml(formatActionText(m.action, publicState.players, m.seat)) + '</span>';
+      }).join('');
+
+      var itemSummary = r.items.length
+        ? ('<span>物品：' + r.items.map(function (id) { var it = getItem(id); return it ? it.emoji : ''; }).join(' ') + '（合计 ' + (r.total > 0 ? '+' : '') + r.total + ' 心）</span>')
+        : '<span>本轮无人摆出物品</span>';
+
+      var targeted = r.moves.filter(function (m) { return m.targeted; });
+      var eatSummary = targeted.length
+        ? targeted.map(function (m) {
+            var cls = m.after > m.before ? 'pos-txt' : (m.after < m.before ? 'neg-txt' : '');
+            return '<span class="' + cls + '">' + escapeHtml(m.name) + ' 被指到：' + m.before + ' → ' + m.after + ' ♥' + (m.after === 0 ? '（出局）' : '') + '</span>';
+          }).join('')
+        : '<span>没人被指到，血量不变</span>';
+
+      var winLine = r.reason ? ('<div class="report-win">🏆 ' + escapeHtml(r.reason) + '</div>') : '';
+
+      return '<article class="report-card">' +
+        '<div class="report-head"><span class="round-badge">第 ' + r.round + ' 回合</span><span class="net-val ' + netCls + '">' + netTxt + '</span></div>' +
+        '<div class="report-moves">' + movesHtml + '</div>' +
+        '<div class="report-summary">' + itemSummary + eatSummary + '</div>' +
+        winLine +
+      '</article>';
+    }).join('');
+
+    scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  function renderModals() {
+    var backdrop = document.getElementById('modalBackdrop');
+    var panel = document.getElementById('modalPanel');
+    if (!backdrop || !panel) return;
+
+    if (rulesModalOpen) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">你吃我吃 · 拍手大作战</h2>' +
+        '<p class="modal-sub">2–5 人心理博弈派对游戏 · 初始 3 心 · 5 心获胜 · 0 心出局</p>' +
+        '<ul class="rules-list">' +
+          '<li><b>6.5 秒暗选出招</b>：每回合在「指向任意玩家（含自己）」或「摆出正/负物品」中选 1 项立即锁定，揭晓前彼此保密；超时视为不出。</li>' +
+          '<li><b>两拍同步揭晓</b>：全员锁招或时间到后响起两声拍手，拍完立刻公开所有人动作并结算。</li>' +
+          '<li><b>被指到就全吃</b>：所有摆出的物品数值相加（蛋糕/人参/仙丹 +1♥，石头/便便/炸弹 −1♥），<b>被任意人指到者吃下总和</b>（被多人指也只吃一次）；没人被指则无人吃。</li>' +
+          '<li><b>5 心封神</b>：率先集满 5 心（多人同时满 5 心并列胜）或成为最后幸存者即获胜！</li>' +
+        '</ul>' +
+        '<button class="btn-primary" data-modal="close-rules" type="button">明白了，开吃！</button>';
+      return;
+    }
+
+    if (roomClosedReason) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">房间已关闭</h2><p class="modal-sub">' + escapeHtml(roomClosedReason) + '</p>';
+      return;
+    }
+
+    if (isPaused) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">PAUSED // 已暂停</h2><p class="modal-sub">拍手节拍已暂停，恢复后将继续对局。</p>';
+      return;
+    }
+
+    if (isMultiplayer && !publicState) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">联机大厅 · 等待开局</h2>' +
+        '<p class="modal-sub">房间号：' + escapeHtml(roomInfo.roomCode || '---') + '（支持 2–5 人与 Bot 补位）</p>' +
+        '<p class="modal-sub">' + (roomInfo.isHost ? '请在大厅点击「开始游戏」进入拍手大作战' : '等待房主开始游戏...') + '</p>';
+      return;
+    }
+
+    backdrop.classList.remove('open');
+  }
+
+  function renderAll() {
+    renderHudTop();
+    renderPhaseCard();
+    renderPlayers();
+    renderActionPanel();
+    renderBattleLog();
+    renderModals();
+  }
+
+  /* =========================================================
+   * 7. 实时节拍与倒计时主循环
+   * ========================================================= */
+  var lastFrameTs = 0;
+  function mainLoop(ts) {
+    var dt = lastFrameTs ? Math.min(0.1, (ts - lastFrameTs) / 1000) : 0.016;
+    lastFrameTs = ts;
+    drawBg(dt);
+
+    if (publicState && !isPaused) {
+      var now = syncedNow();
+      if (publicState.phase === 'choose') {
+        var remMs = Math.max(0, publicState.deadline - now);
+        var pct = Math.max(0, Math.min(100, (remMs / CHOOSE_MS) * 100));
+        var sec = Math.ceil(remMs / 1000);
+        var fill = document.getElementById('timerFill');
+        var num = document.getElementById('clockNum');
+        var box = document.getElementById('clockBox');
+        if (fill) {
+          fill.style.width = pct.toFixed(1) + '%';
+          fill.classList.toggle('urgent', sec <= 2);
+        }
+        if (num) num.textContent = String(sec);
+        if (box) box.classList.toggle('urgent', sec <= 2);
+      } else if (publicState.phase === 'clap') {
+        var beat = now >= publicState.clapAt ? Math.min(2, 1 + Math.floor((now - publicState.clapAt) / BEAT_MS)) : 0;
+        if (beat > 0) {
+          var bKey = publicState.roundNo + ':' + publicState.round + ':' + beat;
+          if (bKey !== lastBeatPlayedKey) {
+            lastBeatPlayedKey = bKey;
+            SFX.clap(beat);
+            spawnBeatPulse(beat);
+            safeCall(function () { NeonGame.haptic(25); });
+            renderPhaseCard();
+          }
+        }
+      }
+    }
+
+    requestAnimationFrame(mainLoop);
+  }
+
+  /* =========================================================
+   * 8. 交互事件绑定
+   * ========================================================= */
+  function setupInteractions() {
+    document.getElementById('actionPanel').addEventListener('click', function (e) {
+      var rematch = e.target.closest('#btnInlineRematch');
+      if (rematch && !isMultiplayer) {
+        SFX.unlock();
+        hostStartMatch((publicState ? publicState.roundNo : 1) + 1);
+        return;
+      }
+
+      var ptBtn = e.target.closest('[data-point]');
+      if (ptBtn && !ptBtn.disabled) {
+        submitMyAction({ kind: 'point', target: Number(ptBtn.getAttribute('data-point')) });
+        return;
+      }
+
+      var itBtn = e.target.closest('[data-item]');
+      if (itBtn && !itBtn.disabled) {
+        submitMyAction({ kind: 'item', item: itBtn.getAttribute('data-item') });
+      }
+    });
+
+    document.getElementById('soloCountSelect').addEventListener('change', function (e) {
+      if (isMultiplayer) return;
+      soloPlayerCount = Math.min(5, Math.max(2, Number(e.target.value) || 4));
+      enterSoloMode();
+    });
+
+    document.getElementById('btnSoloRestart').addEventListener('click', function () {
+      if (!isMultiplayer) {
+        SFX.unlock();
+        hostStartMatch((publicState ? publicState.roundNo : 1) + 1);
+      }
+    });
+
+    document.getElementById('btnMute').addEventListener('click', function () { SFX.toggleLocalMute(); });
+    document.getElementById('btnRules').addEventListener('click', function () {
+      SFX.unlock();
+      rulesModalOpen = !rulesModalOpen;
+      renderModals();
+    });
+
+    document.getElementById('modalPanel').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-modal="close-rules"]');
+      if (btn) {
+        SFX.unlock();
+        rulesModalOpen = false;
+        renderModals();
+      }
+    });
+
+    window.addEventListener('resize', resizeBgCanvas);
+  }
+
+  /* =========================================================
+   * 9. SDK v1 + v2 生命周期初始化
+   * ========================================================= */
+  function applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    settings = Object.assign({}, settings, s);
+    if (s.player && s.player.nickname && !isMultiplayer && roomInfo.seats[0]) {
+      roomInfo.seats[0].nickname = s.player.nickname;
+      if (publicState && publicState.players && publicState.players[0]) {
+        publicState.players[0].name = s.player.nickname;
+      }
+    }
+    if (s.theme && typeof s.theme === 'object') {
+      var root = document.documentElement.style;
+      var map = {
+        primary: '--ng-primary', accent: '--ng-accent', highlight: '--ng-highlight',
+        danger: '--ng-danger', success: '--ng-success', private: '--ng-private',
+        bg0: '--ng-bg0', bg1: '--ng-bg1', fg1: '--ng-fg1', fg2: '--ng-fg2',
+        fontDisplay: '--ng-font-display', fontMono: '--ng-font-mono'
+      };
+      Object.keys(map).forEach(function (k) {
+        if (s.theme[k]) root.setProperty(map[k], s.theme[k]);
+      });
+    }
+    var app = document.getElementById('app');
+    if (app) {
+      app.classList.toggle('reduced-motion', !!settings.reducedMotion);
+      app.classList.toggle('low-fx', !!settings.lowFx);
+    }
+    updateMuteIcon();
+    if (publicState) renderAll();
+  }
+
+  function enterSoloMode() {
+    if (isMultiplayer) return;
+    roomInfo = {
+      roomCode: '',
+      status: 'playing',
+      roundNo: 1,
+      mySeat: 0,
+      hostSeat: 0,
+      isHost: true,
+      seats: buildSoloSeats(soloPlayerCount),
+      snapshot: null
+    };
+    hostStartMatch(1);
+  }
+
+  function syncRoomInfo(info) {
+    if (!info || !info.roomCode) return;
+    if (soloBootTimer) { clearTimeout(soloBootTimer); soloBootTimer = null; }
+
+    var switching = !isMultiplayer;
+    isMultiplayer = true;
+    roomClosedReason = '';
+
+    if (switching) {
+      clearHostTicker();
+      publicState = null;
+      myAction = null;
+      hostActions = {};
+      hostStateSeq = 0;
+      mpInitializedRound = -1;
+    }
+
+    roomInfo = Object.assign({}, roomInfo, info);
+
+    var snap = info.snapshot || null;
+    var snapPub = snap && snap.publicState ? snap.publicState : null;
+    var snapPriv = snap && snap.privateState ? snap.privateState : null;
+
+    if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
+        hostStateSeq = Number(snapPub.stateSeq || 0);
+      }
+      if (snapPriv && snapPriv.round === snapPub.round && snapPriv.myAction) {
+        myAction = snapPriv.myAction;
+        if (roomInfo.isHost && roomInfo.mySeat >= 0) {
+          hostActions[roomInfo.mySeat] = myAction;
+        }
+      }
+      applyPublicState(snapPub);
+      if (roomInfo.isHost && snapPub.phase !== 'finished' && !hostTicker) {
+        hostTicker = setInterval(function () {
+          if (!roomInfo.isHost || !publicState || isPaused || roomClosedReason) return;
+          if (hostStepEngine(Date.now())) hostBroadcastAndSave();
+        }, 65);
+      }
+      return;
+    }
+
+    if (info.status === 'playing' && info.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+      hostStartMatch(info.roundNo || 1);
+      return;
+    }
+
+    renderAll();
+  }
+
+  function initSDK() {
+    if (hasSDK()) {
+      if (NeonGame.settings) applySettings(NeonGame.settings);
+
+      safeCall(function () { NeonGame.on('settings', applySettings); });
+      safeCall(function () { NeonGame.on('pause', function () { isPaused = true; renderModals(); }); });
+      safeCall(function () { NeonGame.on('resume', function () { isPaused = false; renderModals(); }); });
+      safeCall(function () {
+        NeonGame.on('restart', function () {
+          isPaused = false;
+          rulesModalOpen = false;
+          if (!isMultiplayer) hostStartMatch((publicState ? publicState.roundNo : 1) + 1);
+        });
+      });
+
+      if (NeonGame.room) {
+        safeCall(function () { NeonGame.room.on('state', syncRoomInfo); });
+        safeCall(function () {
+          NeonGame.room.on('start', function (info) {
+            clearHostTicker();
+            publicState = null; myAction = null; hostActions = {};
+            hostStateSeq = 0; matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartMatch(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('rematch', function (info) {
+            clearHostTicker();
+            publicState = null; myAction = null; hostActions = {};
+            hostStateSeq = 0; matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartMatch(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('event', function (evt) {
+            if (!evt) return;
+            var type = evt.type, data = evt.data || {};
+            if (type === 'sync' && data.publicState) {
+              applyPublicState(data.publicState);
+            } else if (type === 'ack_action' && data.action && publicState && data.round === publicState.round) {
+              myAction = data.action;
+              renderActionPanel();
+            } else if (type === 'action' && roomInfo.isHost) {
+              hostHandlePlayerAction(Number(evt.fromSeat), data);
+            } else if (type === 'reject' && data.reason) {
+              showToast(data.reason);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('closed', function (p) {
+            clearHostTicker();
+            roomClosedReason = (p && p.reason) ? ('房间已关闭（' + p.reason + '）') : '联机房间已关闭';
+            renderAll();
+          });
+        });
+      }
+
+      safeCall(function () {
+        NeonGame.ready({ title: 'CLAP & EAT // 霓虹拍手大作战', version: '1.0.0' });
+      });
+
+      if (NeonGame.room && NeonGame.room.isMultiplayer && NeonGame.room.info) {
+        syncRoomInfo(NeonGame.room.info);
+      } else if (NeonGame.isStandalone) {
+        enterSoloMode();
+      } else {
+        soloBootTimer = setTimeout(function () {
+          soloBootTimer = null;
+          if (!isMultiplayer && !publicState) enterSoloMode();
+        }, 180);
+      }
+    } else {
+      enterSoloMode();
+    }
+  }
+
+  resizeBgCanvas();
+  setupInteractions();
+  initSDK();
+  requestAnimationFrame(mainLoop);
+})();
+</script>
+</body>
+</html>

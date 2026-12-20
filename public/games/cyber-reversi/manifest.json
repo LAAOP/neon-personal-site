@@ -1,0 +1,42 @@
+{
+  "slug": "cyber-reversi",
+  "title": "CYBER REVERSI // 矩阵翻转",
+  "summary": "标准 8×8 霓虹黑白棋（Othello）：合法落点实时提示、被夹击棋子多米诺式 3D 逐波翻转并伴随递增音高合成音，内置权重矩阵+行动力 AI。",
+  "description_md": "## CYBER REVERSI // 矩阵翻转\n\n标准 8×8 霓虹黑白棋（Othello / Reversi）。\n\n- **多米诺 3D 逐波翻转**：落子后被夹击棋子依次翻转并触发递增音高赛博合成音效；\n- **直观战术辅助**：棋盘实时标记所有合法落点，悬停可预览预计翻转子数，无子可下自动 PASS；\n- **强力位置 AI**：结合棋盘角位权重矩阵与行动力启发式搜索；\n- **计分规则**：棋盘满 64 格或双方无合法落点时结算，最终得分等于己方棋盘占据的棋子数（0–64）。",
+  "genre": "strategy",
+  "tags": [
+    "黑白棋",
+    "棋类",
+    "双人",
+    "联机",
+    "策略"
+  ],
+  "controls": [
+    {
+      "keys": "悬停发光圆点",
+      "desc": "预览落子后可夹击翻转的对手棋子数"
+    },
+    {
+      "keys": "点击 / 触屏落子",
+      "desc": "在合法落点放置己方霓虹棋子"
+    }
+  ],
+  "aspect": "1:1",
+  "supports_touch": true,
+  "players": "1-2",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 2,
+  "recommended_players": 2,
+  "fixed_players": 1,
+  "allow_bot_fill": 1,
+  "score_label": "棋子数",
+  "score_order": "desc",
+  "score_max": 64,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": false,
+  "sort_order": 45,
+  "ai_credit": "NEON ARCADE"
+}

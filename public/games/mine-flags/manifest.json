@@ -1,0 +1,42 @@
+{
+  "slug": "mine-flags",
+  "title": "MINE FLAGS // 爆破抢旗",
+  "summary": "反转排雷双人对战：共享 16×16 雷区埋藏 51 颗逻辑炸弹，主动挖雷插旗可无限连击，率先抢满 26 颗获胜，附带每局 1 次 5×5 脉冲探测技能与防透视雷图隔离。",
+  "description_md": "## MINE FLAGS // 爆破抢旗\n\n经典的 MSN 反转排雷双人对战霓虹重构版！\n\n- **主动抢雷连击**：共享 16×16 雷区埋藏 51 颗逻辑炸弹，挖中地雷立即插己方旗 +1 分并奖励连击继续操作，挖到数字安全区则移交回合；\n- **5×5 脉冲探测**：每名玩家每局拥有 1 次声呐探测技能，可扫描任意 5×5 区域内剩余未挖地雷总数；\n- **防透视雷图隔离**：真实雷图仅存于房主内存与隔离存档，客户端绝不接收未翻开雷位；\n- **计分规则**：率先抢到 26 颗地雷获胜，单机胜利评分 = 1000 + 净胜旗数×40。",
+  "genre": "puzzle",
+  "tags": [
+    "扫雷",
+    "对战",
+    "双人",
+    "联机",
+    "益智"
+  ],
+  "controls": [
+    {
+      "keys": "点击未翻开格子",
+      "desc": "抢挖逻辑炸弹（挖中插旗并连击）"
+    },
+    {
+      "keys": "📡 5×5 探测按钮",
+      "desc": "消耗每局 1 次脉冲扫描查看区域余雷数"
+    }
+  ],
+  "aspect": "4:3",
+  "supports_touch": true,
+  "players": "1-2",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 2,
+  "recommended_players": 2,
+  "fixed_players": 1,
+  "allow_bot_fill": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 55,
+  "ai_credit": "NEON ARCADE"
+}
