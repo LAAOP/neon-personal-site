@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NEON MOLE // 潜伏者协议</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+:root {
+  --ng-primary: #00F3FF;
+  --ng-accent: #FF00FF;
+  --ng-highlight: #FCEE0A;
+  --ng-danger: #FF003C;
+  --ng-success: #00FF9D;
+  --ng-private: #B26BFF;
+  --ng-bg0: #05050A;
+  --ng-bg1: #0b101e;
+  --ng-fg1: #E2F1F8;
+  --ng-fg2: #9fb8cc;
+  --ng-font-display: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --ng-font-mono: 'Consolas', 'Courier New', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ng-bg0);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ng-bg0);
+}
+
+#fxCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 25;
+}
+
+#bgCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes shakeHit {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-5px, 3px); }
+  40% { transform: translate(5px, -3px); }
+  60% { transform: translate(-4px, -2px); }
+  80% { transform: translate(4px, 2px); }
+}
+.app.shake { animation: shakeHit 0.38s cubic-bezier(.36, .07, .19, .97); }
+.app.reduced-motion.shake,
+.app.low-fx.shake { animation: none; }
+
+/* 顶部 HUD */
+.hud-top {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 14px;
+  min-height: 48px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ng-bg1) 96%, transparent), color-mix(in srgb, var(--ng-bg0) 76%, transparent));
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 34%, transparent);
+  flex-shrink: 0;
+}
+
+.hud-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-title {
+  font-size: clamp(13px, 1.55vw, 17px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-primary);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--ng-primary) 55%, transparent);
+  white-space: nowrap;
+}
+
+.mode-pill {
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 48%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 12%, var(--ng-bg1));
+  color: var(--ng-fg1);
+  white-space: nowrap;
+}
+.mode-pill.mp {
+  border-color: color-mix(in srgb, var(--ng-success) 72%, transparent);
+  color: var(--ng-success);
+}
+
+.phase-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.phase-pill {
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-bg1) 92%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ng-highlight) 50%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.phase-pill.vote {
+  color: var(--ng-danger);
+  border-color: var(--ng-danger);
+  background: color-mix(in srgb, var(--ng-danger) 14%, var(--ng-bg1));
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ng-danger) 40%, transparent);
+}
+.phase-pill.speak {
+  color: var(--ng-primary);
+  border-color: color-mix(in srgb, var(--ng-primary) 60%, transparent);
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.timer-chip {
+  min-width: 58px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-family: var(--ng-font-mono);
+  font-size: 13px;
+  font-weight: 900;
+  text-align: center;
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 52%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 86%, transparent);
+  color: var(--ng-primary);
+}
+.timer-chip.urgent {
+  border-color: var(--ng-danger);
+  color: var(--ng-danger);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-danger) 60%, transparent);
+}
+
+.icon-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s, border-color 0.15s, box-shadow 0.15s;
+}
+.icon-btn:hover {
+  border-color: var(--ng-primary);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ng-primary) 42%, transparent);
+}
+.icon-btn:active { transform: scale(0.94); }
+
+/* 主工作区：左侧 3-6 人席位卡网格 + 右侧加密身份卡与发言流 */
+.workspace {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(270px, 0.92fr);
+  gap: 10px;
+  padding: 8px 12px 10px;
+}
+
+/* 左侧玩家席位网格 */
+.seats-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+
+.seats-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 9px;
+}
+.seats-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.seat-card {
+  position: relative;
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ng-fg2) 26%, transparent);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.16s, opacity 0.2s;
+}
+
+.seat-card.is-me {
+  border-color: color-mix(in srgb, var(--ng-primary) 65%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 8%, var(--ng-bg1));
+}
+.seat-card.speaking {
+  border-color: var(--ng-highlight);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--ng-highlight) 46%, transparent);
+}
+.seat-card.votable {
+  cursor: pointer;
+  border-color: color-mix(in srgb, var(--ng-danger) 68%, transparent);
+}
+.seat-card.votable:hover {
+  transform: translateY(-2px);
+  border-color: var(--ng-danger);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--ng-danger) 55%, transparent);
+}
+.seat-card.voted-by-me {
+  border-color: var(--ng-accent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--ng-accent) 60%, transparent);
+}
+
+/* 出局信号中断故障态 */
+.seat-card.eliminated {
+  opacity: 0.68;
+  border-color: color-mix(in srgb, var(--ng-danger) 42%, transparent);
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--ng-bg0) 92%, var(--ng-danger)) 0 8px,
+    color-mix(in srgb, var(--ng-bg1) 90%, transparent) 8px 16px
+  );
+}
+.seat-card.glitch-out {
+  animation: glitchOut 0.55s steps(3, end);
+}
+.app.reduced-motion .seat-card.glitch-out { animation: none; }
+@keyframes glitchOut {
+  0% { transform: translate(0, 0) skewX(0deg); filter: hue-rotate(0deg); }
+  25% { transform: translate(-6px, 2px) skewX(8deg); filter: hue-rotate(90deg) contrast(1.8); }
+  50% { transform: translate(6px, -2px) skewX(-8deg); filter: hue-rotate(-60deg); }
+  75% { transform: translate(-3px, 1px) skewX(4deg); }
+  100% { transform: translate(0, 0) skewX(0deg); filter: none; }
+}
+
+.seat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.seat-id-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.seat-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--ng-font-mono);
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ng-bg0);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-accent));
+}
+.seat-card.eliminated .seat-num {
+  background: color-mix(in srgb, var(--ng-danger) 45%, var(--ng-bg0));
+  color: var(--ng-fg2);
+}
+
+.seat-name-wrap {
+  min-width: 0;
+}
+.seat-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ng-fg1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seat-sub {
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  color: var(--ng-fg2);
+}
+
+.seat-badges {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.badge {
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.badge.speak {
+  background: color-mix(in srgb, var(--ng-highlight) 22%, transparent);
+  color: var(--ng-highlight);
+  border: 1px solid var(--ng-highlight);
+}
+.badge.voted {
+  background: color-mix(in srgb, var(--ng-success) 20%, transparent);
+  color: var(--ng-success);
+  border: 1px solid var(--ng-success);
+}
+.badge.mole {
+  background: color-mix(in srgb, var(--ng-danger) 24%, transparent);
+  color: var(--ng-danger);
+  border: 1px solid var(--ng-danger);
+}
+.badge.civ {
+  background: color-mix(in srgb, var(--ng-primary) 20%, transparent);
+  color: var(--ng-primary);
+  border: 1px solid var(--ng-primary);
+}
+.badge.votes-cnt {
+  background: var(--ng-danger);
+  color: #fff;
+}
+
+.speech-bubble {
+  flex: 1;
+  min-height: 36px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ng-bg0) 76%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 18%, transparent);
+  font-size: 12px;
+  line-height: 1.42;
+  color: var(--ng-fg1);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  word-break: break-word;
+}
+.speech-bubble.empty {
+  color: color-mix(in srgb, var(--ng-fg2) 58%, transparent);
+  font-style: italic;
+}
+
+.seat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.vote-action-tag {
+  font-size: 11px;
+  font-weight: 800;
+  font-family: var(--ng-font-mono);
+  color: var(--ng-danger);
+}
+.vote-action-tag.locked {
+  color: var(--ng-accent);
+}
+.signal-lost-tag {
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-danger);
+}
+
+/* 右侧栏：加密身份卡 + 发言记录流 + 输入框 */
+.side-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+}
+
+/* 加密身份卡（按住/点击扫描线解密） */
+.secret-card {
+  position: relative;
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1.5px solid color-mix(in srgb, var(--ng-private) 65%, transparent);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ng-private) 16%, var(--ng-bg1)),
+    color-mix(in srgb, var(--ng-bg0) 90%, var(--ng-primary)));
+  box-shadow: 0 0 20px color-mix(in srgb, var(--ng-private) 22%, transparent);
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.secret-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  top: -6px;
+  background: linear-gradient(90deg, transparent, var(--ng-primary), var(--ng-highlight), transparent);
+  box-shadow: 0 0 14px var(--ng-primary);
+  opacity: 0;
+  pointer-events: none;
+}
+.secret-card.revealed::after {
+  opacity: 1;
+  animation: scanLine 1.1s linear infinite;
+}
+.app.reduced-motion .secret-card.revealed::after { animation: none; opacity: 0; }
+@keyframes scanLine {
+  0% { top: 0%; }
+  100% { top: 100%; }
+}
+
+.secret-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  color: var(--ng-private);
+  font-weight: 800;
+}
+
+.secret-body {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ng-bg0) 82%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--ng-private) 55%, transparent);
+  text-align: center;
+}
+
+.secret-word {
+  font-size: clamp(20px, 2.4vw, 26px);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: var(--ng-highlight);
+  text-shadow: 0 0 16px color-mix(in srgb, var(--ng-highlight) 50%, transparent);
+  transition: filter 0.16s;
+}
+.secret-word.masked {
+  color: var(--ng-fg2);
+  letter-spacing: 0.22em;
+  text-shadow: none;
+  filter: blur(4px);
+}
+
+.secret-tip {
+  margin-top: 5px;
+  font-size: 11px;
+  color: var(--ng-fg2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.mini-btn {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 50%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  color: var(--ng-primary);
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mini-btn:hover { background: color-mix(in srgb, var(--ng-primary) 18%, var(--ng-bg1)); }
+
+/* 发言记录与输入框 */
+.feed-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 30%, transparent);
+  overflow: hidden;
+}
+
+.feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-primary);
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-fg2) 20%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 48%, transparent);
+}
+
+.feed-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.feed-item {
+  padding: 6px 9px;
+  border-radius: 8px;
+  line-height: 1.45;
+  background: color-mix(in srgb, var(--ng-bg0) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 16%, transparent);
+  word-break: break-word;
+}
+.feed-item.sys {
+  color: var(--ng-primary);
+  border-color: color-mix(in srgb, var(--ng-primary) 34%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 10%, var(--ng-bg0));
+  font-weight: 700;
+}
+.feed-item.alert {
+  color: var(--ng-highlight);
+  border-color: color-mix(in srgb, var(--ng-danger) 60%, transparent);
+  background: color-mix(in srgb, var(--ng-danger) 16%, var(--ng-bg0));
+  font-weight: 800;
+}
+.feed-sender {
+  font-weight: 800;
+  color: var(--ng-accent);
+  margin-right: 5px;
+}
+
+.input-row {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--ng-fg2) 20%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 68%, transparent);
+}
+
+.desc-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 46%, transparent);
+  background: var(--ng-bg1);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+  font-size: 13px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.desc-input:focus {
+  border-color: var(--ng-primary);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--ng-primary) 36%, transparent);
+}
+.desc-input:disabled { opacity: 0.42; cursor: not-allowed; }
+
+.send-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1.5px solid var(--ng-primary);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  color: var(--ng-bg0);
+  font-weight: 900;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* 弹窗 & Toast */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, var(--ng-bg0) 78%, transparent);
+  backdrop-filter: blur(6px);
+}
+.modal-backdrop.open { display: flex; }
+
+.modal-panel {
+  width: 100%;
+  max-width: 500px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 20px 22px;
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ng-bg1) 96%, var(--ng-primary)), var(--ng-bg0));
+  border: 1.5px solid var(--ng-primary);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--ng-primary) 35%, transparent);
+  text-align: center;
+}
+.modal-title {
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-highlight);
+  margin: 0 0 6px;
+}
+.modal-sub { font-size: 13px; color: var(--ng-fg2); margin: 0 0 12px; }
+.rules-list {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.62;
+  padding-left: 18px;
+  margin: 10px 0 16px;
+}
+.rules-list li { margin-bottom: 6px; }
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0 16px;
+  font-size: 13px;
+}
+.score-table th, .score-table td {
+  padding: 7px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent);
+  text-align: left;
+}
+.score-table th { color: var(--ng-fg2); font-size: 11px; }
+.score-table td:last-child, .score-table th:last-child {
+  text-align: right;
+  font-family: var(--ng-font-mono);
+  font-weight: 800;
+}
+
+.btn-primary {
+  min-height: 38px;
+  padding: 0 20px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ng-primary);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  color: var(--ng-bg0);
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.toast {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 60;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-bg1) 96%, transparent);
+  border: 1.5px solid var(--ng-danger);
+  color: var(--ng-fg1);
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 820px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1.1fr) minmax(200px, 1fr);
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .mode-pill { display: none; }
+  .seats-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <canvas id="bgCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+
+  <header class="hud-top">
+    <div class="hud-left">
+      <div class="brand-title">NEON MOLE</div>
+      <div class="mode-pill" id="modePill">单人演练 &amp; 词库测试</div>
+    </div>
+
+    <div class="phase-center">
+      <div class="phase-pill speak" id="phasePill">第 1 轮 · 轮流描述阶段</div>
+    </div>
+
+    <div class="hud-right">
+      <div class="timer-chip" id="timerChip">30s</div>
+      <button class="icon-btn" id="btnSoloDrawWord" type="button" title="随机抽取新词对">🎲 换词</button>
+      <button class="icon-btn" id="btnSoloRestart" type="button" title="重开演练">↻</button>
+      <button class="icon-btn" id="btnMute" title="音效开关" aria-label="音效开关">🔊</button>
+      <button class="icon-btn" id="btnRules" title="游戏规则" aria-label="游戏规则">?</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="seats-panel">
+      <div class="seats-grid" id="seatsGrid"></div>
+    </section>
+
+    <aside class="side-column">
+      <div class="secret-card" id="secretCard" title="按住或点击切换查看你的加密词条">
+        <div class="secret-head">
+          <span id="secretCardTitle">🔒 加密身份卡 · 按住防窥解密</span>
+          <div style="display:flex;gap:5px">
+            <button class="mini-btn" id="btnToggleLock" type="button">点击解密</button>
+            <button class="mini-btn" id="btnSoloPeekPair" type="button" style="display:none">查看词对</button>
+          </div>
+        </div>
+        <div class="secret-body">
+          <div class="secret-word masked" id="secretWordDisplay">██████</div>
+        </div>
+        <div class="secret-tip">
+          <span id="secretCatHint">分类：加密中</span>
+          <span id="moleCountHint">卧底：1 人</span>
+        </div>
+      </div>
+
+      <div class="feed-card">
+        <div class="feed-head">
+          <span>神经审讯记录流</span>
+          <span id="roundLabel">ROUND 1</span>
+        </div>
+        <div class="feed-list" id="feedList"></div>
+        <div class="input-row">
+          <input class="desc-input" id="descInput" type="text" maxlength="40" placeholder="输入 1 句描述（禁止包含原词）..." autocomplete="off" />
+          <button class="send-btn" id="btnSendDesc" type="button">发送描述</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast"></div>
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-panel" id="modalPanel"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. 内置 128 组高质量中文相似词对（日常 / 美食 / 科技 / 赛博）
+   * ========================================================= */
+  var RAW_PAIRS = [
+    // 日常生活 (36)
+    '牙刷|牙膏|日常', '雨伞|雨衣|日常', '眼镜|隐形眼镜|日常', '手表|怀表|日常',
+    '耳机|音箱|日常', '沙发|躺椅|日常', '枕头|抱枕|日常', '被子|毛毯|日常',
+    '自行车|电动车|日常', '公交车|地铁|日常', '出租车|网约车|日常', '高铁|飞机|日常',
+    '电影院|剧院|日常', '图书馆|书店|日常', '超市|便利店|日常', '公园|游乐园|日常',
+    '吉他|尤克里里|日常', '钢琴|电子琴|日常', '篮球|排球|日常', '羽毛球|网球|日常',
+    '滑板|轮滑|日常', '跑步机|动感单车|日常', '游泳|潜水|日常', '露营|野餐|日常',
+    '口红|唇膏|日常', '香水|花露水|日常', '洗发水|沐浴露|日常', '吹风机|卷发棒|日常',
+    '冰箱|冰柜|日常', '空调|电风扇|日常', '微波炉|烤箱|日常', '扫把|吸尘器|日常',
+    '剪刀|美工刀|日常', '笔记本|日记本|日常', '铅笔|圆珠笔|日常', '闹钟|秒表|日常',
+    // 美食饮品 (32)
+    '奶茶|果茶|美食', '咖啡|可可|美食', '可乐|雪碧|美食', '啤酒|白酒|美食',
+    '火锅|麻辣烫|美食', '烧烤|铁板烧|美食', '饺子|馄饨|美食', '包子|馒头|美食',
+    '油条|麻花|美食', '豆浆|牛奶|美食', '拉面|米线|美食', '炒饭|盖浇饭|美食',
+    '汉堡|三明治|美食', '披萨|煎饼|美食', '薯条|薯片|美食', '炸鸡|烤鸭|美食',
+    '寿司|饭团|美食', '牛排|猪排|美食', '蛋糕|蛋挞|美食', '冰淇淋|冰沙|美食',
+    '巧克力|太妃糖|美食', '爆米花|棉花糖|美食', '西瓜|哈密瓜|美食', '草莓|蓝莓|美食',
+    '苹果|梨子|美食', '橘子|柚子|美食', '芒果|菠萝|美食', '花生|瓜子|美食',
+    '番茄酱|辣椒酱|美食', '酸奶|布丁|美食', '汤圆|粽子|美食', '月饼|蛋黄酥|美食',
+    // 科技数码 (30)
+    '手机|平板电脑|科技', '笔记本电脑|台式机|科技', '键盘|打字机|科技', '鼠标|触控板|科技',
+    '充电宝|充电器|科技', 'U盘|移动硬盘|科技', '路由器|交换机|科技', '蓝牙|Wi-Fi|科技',
+    '二维码|条形码|科技', '指纹识别|人脸识别|科技', '投影仪|电视机|科技', '无人机|遥控飞机|科技',
+    '照相机|摄像机|科技', '卫星|空间站|科技', '火箭|航天飞机|科技', '望远镜|显微镜|科技',
+    '雷达|声呐|科技', '指南针|GPS导航|科技', '太阳能|风力发电|科技', '机器人|机械臂|科技',
+    '3D打印|激光雕刻|科技', '芯片|主板|科技', '浏览器|搜索引擎|科技', '云盘|本地硬盘|科技',
+    '微信|QQ|科技', '短视频|直播|科技', '蓝牙耳机|降噪耳机|科技', '智能手表|运动手环|科技',
+    '电子书|纸质书|科技', '电动车|混动车|科技',
+    // 赛博科幻 (30)
+    '黑客|程序员|赛博', '防火墙|杀毒软件|赛博', '电脑病毒|木马程序|赛博', '人工智能|神经网络|赛博',
+    '虚拟现实|增强现实|赛博', '脑机接口|全息头盔|赛博', '义体|外骨骼|赛博', '赛博格|仿生人|赛博',
+    '全息投影|裸眼3D|赛博', '量子计算|超级计算机|赛博', '时光机|传送门|赛博', '虫洞|黑洞|赛博',
+    '光剑|激光枪|赛博', '能量护盾|隐形斗篷|赛博', '机甲|变形金刚|赛博', '纳米机器人|微型无人机|赛博',
+    '克隆人|双胞胎|赛博', '悬浮滑板|飞行汽车|赛博', '太空电梯|星际战舰|赛博', '火星基地|月球基地|赛博',
+    '加密货币|电子钱包|赛博', '元宇宙|网络游戏|赛博', '霓虹灯|激光束|赛博', '终端机|服务器|赛博',
+    '源代码|机器码|赛博', '电磁脉冲|核弹|赛博', '记忆芯片|大脑皮层|赛博', '数据流|电流|赛博',
+    '反乌托邦|末日废土|赛博', '数字永生|冷冻休眠|赛博'
+  ];
+
+  var WORD_PAIRS = RAW_PAIRS.map(function (line) {
+    var p = line.split('|');
+    return { a: p[0], b: p[1], cat: p[2] || '综合' };
+  });
+
+  var SPEAK_SECONDS = 30;
+  var VOTE_SECONDS = 20;
+  var REVEAL_MS = 3800;
+
+  // 单机演练模式的模拟描述模板
+  var SOLO_MOCK_DESC = [
+    '这个东西在生活中出现频率挺高的。',
+    '我平时偶尔会接触到，质感很有辨识度。',
+    '和某样常见事物很像，但核心用途略有区别。',
+    '仔细想想，它通常出现在特定场景里。',
+    '大家对它的印象应该都很鲜明，不算冷门。'
+  ];
+
+  /* =========================================================
+   * 2. Web Audio API 合成音效（打字 / 解密 / 投票 / 激光 / 故障 / 滴答）
+   * ========================================================= */
+  var SFX = (function () {
+    var ctx = null;
+    var localMuted = false;
+
+    function isMuted() { return localMuted || !!settings.muted; }
+    function vol() {
+      var v = typeof settings.volume === 'number' ? settings.volume : 0.7;
+      return Math.max(0, Math.min(1, v));
+    }
+    function ensureCtx() {
+      if (isMuted()) return null;
+      try {
+        if (!ctx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          ctx = new AC();
+        }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(c, freq, start, dur, type, gainVal, endFreq) {
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + dur);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(gainVal * vol(), start + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    }
+    function noise(c, start, dur, gainVal, freq) {
+      var len = Math.max(1, Math.floor(c.sampleRate * dur));
+      var buf = c.createBuffer(1, len, c.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var src = c.createBufferSource();
+      src.buffer = buf;
+      var flt = c.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(freq || 1200, start);
+      var g = c.createGain();
+      g.gain.setValueAtTime(gainVal * vol(), start);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      src.connect(flt);
+      flt.connect(g);
+      g.connect(c.destination);
+      src.start(start);
+      src.stop(start + dur + 0.02);
+    }
+
+    return {
+      unlock: function () { ensureCtx(); },
+      toggle: function () { localMuted = !localMuted; updateMuteIcon(); },
+      isMuted: isMuted,
+      typeKey: function () {
+        var c = ensureCtx(); if (!c) return;
+        tone(c, 920 + Math.random() * 240, c.currentTime, 0.025, 'square', 0.045, 620);
+      },
+      decrypt: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 420, t, 0.14, 'sine', 0.1, 1180);
+      },
+      speakSubmit: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 540, t, 0.08, 'triangle', 0.14, 780);
+      },
+      voteLock: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 680, t, 0.07, 'square', 0.1, 460);
+        tone(c, 960, t + 0.06, 0.09, 'triangle', 0.12);
+      },
+      laserReveal: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 1380, t, 0.24, 'sawtooth', 0.12, 260);
+      },
+      glitchOut: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        noise(c, t, 0.36, 0.26, 750);
+        tone(c, 240, t, 0.18, 'sawtooth', 0.2, 52);
+        tone(c, 180, t + 0.14, 0.22, 'square', 0.14, 38);
+      },
+      tick: function (urgent) {
+        var c = ensureCtx(); if (!c) return;
+        tone(c, urgent ? 960 : 660, c.currentTime, 0.05, 'sine', urgent ? 0.1 : 0.06);
+      },
+      win: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+          tone(c, f, t + i * 0.085, 0.26, 'triangle', 0.15);
+        });
+      }
+    };
+  })();
+
+  /* =========================================================
+   * 3. 背景网格 Canvas 与 投票激光锁定连线特效 Canvas
+   * ========================================================= */
+  var bgCanvas = document.getElementById('bgCanvas');
+  var bgCtx = bgCanvas.getContext('2d');
+  var fxCanvas = document.getElementById('fxCanvas');
+  var fxCtx = fxCanvas.getContext('2d');
+  var bgTime = 0;
+  var activeLasers = []; // { x1, y1, x2, y2, startMs, durMs }
+  var sparks = [];
+
+  function resizeCanvases() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = Math.max(320, window.innerWidth);
+    var h = Math.max(180, window.innerHeight);
+    bgCanvas.width = Math.round(w * dpr);
+    bgCanvas.height = Math.round(h * dpr);
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    fxCanvas.width = Math.round(w * dpr);
+    fxCanvas.height = Math.round(h * dpr);
+    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function triggerVoteLasers(voteLinks) {
+    if (!Array.isArray(voteLinks) || !voteLinks.length) return;
+    var now = performance.now();
+    activeLasers = [];
+    for (var i = 0; i < voteLinks.length; i++) {
+      var lk = voteLinks[i];
+      var fromEl = document.querySelector('[data-seat-card="' + lk.from + '"]');
+      var toEl = document.querySelector('[data-seat-card="' + lk.to + '"]');
+      if (!fromEl || !toEl) continue;
+      var fr = fromEl.getBoundingClientRect();
+      var tr = toEl.getBoundingClientRect();
+      activeLasers.push({
+        x1: fr.left + fr.width * 0.5,
+        y1: fr.top + fr.height * 0.5,
+        x2: tr.left + tr.width * 0.5,
+        y2: tr.top + tr.height * 0.5,
+        startMs: now + i * 90,
+        durMs: 2600
+      });
+    }
+    if (activeLasers.length) SFX.laserReveal();
+  }
+
+  function drawCanvases(nowMs, dt) {
+    var w = window.innerWidth, h = window.innerHeight;
+    var th = (settings && settings.theme) || {};
+    var cBg0 = th.bg0 || '#05050A';
+    var cBg1 = th.bg1 || '#0b101e';
+    var cPri = th.primary || '#00F3FF';
+    var cDan = th.danger || '#FF003C';
+    var cHi = th.highlight || '#FCEE0A';
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    bgTime += reduced ? 0 : dt;
+
+    var grad = bgCtx.createRadialGradient(w * 0.4, h * 0.5, 24, w * 0.4, h * 0.5, Math.max(w, h) * 0.78);
+    grad.addColorStop(0, cBg1);
+    grad.addColorStop(1, cBg0);
+    bgCtx.fillStyle = grad;
+    bgCtx.fillRect(0, 0, w, h);
+
+    bgCtx.save();
+    bgCtx.strokeStyle = cPri;
+    bgCtx.globalAlpha = reduced ? 0.05 : 0.09;
+    bgCtx.lineWidth = 1;
+    var step = 48;
+    var shift = (bgTime * 12) % step;
+    bgCtx.beginPath();
+    for (var x = 0; x <= w; x += step) { bgCtx.moveTo(x, 0); bgCtx.lineTo(x, h); }
+    for (var y = -step + shift; y <= h; y += step) { bgCtx.moveTo(0, y); bgCtx.lineTo(w, y); }
+    bgCtx.stroke();
+    bgCtx.restore();
+
+    // 绘制顶层激光锁定连线与粒子
+    fxCtx.clearRect(0, 0, w, h);
+    for (var i = activeLasers.length - 1; i >= 0; i--) {
+      var l = activeLasers[i];
+      if (nowMs < l.startMs) continue;
+      var elapsed = nowMs - l.startMs;
+      if (elapsed >= l.durMs) { activeLasers.splice(i, 1); continue; }
+
+      var travel = Math.min(1, elapsed / 240);
+      var fade = elapsed > l.durMs - 650 ? (l.durMs - elapsed) / 650 : 1;
+      var cx = l.x1 + (l.x2 - l.x1) * travel;
+      var cy = l.y1 + (l.y2 - l.y1) * travel;
+
+      fxCtx.save();
+      fxCtx.globalAlpha = Math.max(0, fade * 0.88);
+      if (!reduced) { fxCtx.shadowColor = cDan; fxCtx.shadowBlur = 14; }
+      fxCtx.strokeStyle = cDan;
+      fxCtx.lineWidth = 3;
+      fxCtx.beginPath();
+      fxCtx.moveTo(l.x1, l.y1);
+      fxCtx.lineTo(cx, cy);
+      fxCtx.stroke();
+
+      fxCtx.strokeStyle = cHi;
+      fxCtx.lineWidth = 1.2;
+      fxCtx.stroke();
+
+      // 终点锁定准星环
+      if (travel >= 1) {
+        fxCtx.strokeStyle = cDan;
+        fxCtx.lineWidth = 2;
+        fxCtx.beginPath();
+        fxCtx.arc(l.x2, l.y2, 16 + Math.sin(nowMs * 0.015) * 3, 0, Math.PI * 2);
+        fxCtx.stroke();
+      }
+      fxCtx.restore();
+    }
+
+    for (var si = sparks.length - 1; si >= 0; si--) {
+      var sp = sparks[si];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.life -= dt;
+      if (sp.life <= 0) { sparks.splice(si, 1); continue; }
+      fxCtx.save();
+      fxCtx.fillStyle = sp.col;
+      fxCtx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
+      fxCtx.fillRect(sp.x - 2, sp.y - 2, 4, 4);
+      fxCtx.restore();
+    }
+  }
+
+  /* =========================================================
+   * 4. 状态管理、SDK v2 联机接线与房主权威引擎
+   * ========================================================= */
+  var settings = {
+    muted: false,
+    volume: 0.75,
+    reducedMotion: false,
+    lowFx: false,
+    touch: false,
+    theme: null,
+    player: { nickname: '特工' }
+  };
+
+  var isMultiplayer = false;
+  var roomClosedReason = '';
+  var roomInfo = {
+    roomCode: '',
+    status: 'playing',
+    roundNo: 1,
+    mySeat: 0,
+    hostSeat: 0,
+    isHost: true,
+    seats: [],
+    snapshot: null
+  };
+
+  var publicState = null;
+  var mySecret = null; // 仅己方可见：{ word, cat, myVote }
+  var myLockedReveal = false;
+  var holdingReveal = false;
+  var isPaused = false;
+  var rulesModalOpen = false;
+  var soloPeekPairOpen = false;
+  var soloBootTimer = null;
+  var lastTickSec = -1;
+  var lastRevealId = 0;
+  var glitchSeatId = -1;
+
+  // 房主绝对私有状态（绝不写入 publicState！）
+  var hostWordPair = null; // { civWord, moleWord, cat }
+  var hostSecretWords = {}; // seat -> word
+  var hostRoles = {};       // seat -> 'civilian' | 'mole'
+  var hostVotes = {};       // voterSeat -> targetSeat
+  var hostStateSeq = 0;
+  var hostRevealSeq = 0;
+  var hostPhaseTimer = null;
+  var hostSoloSimTimer = null;
+  var mpInitializedRound = -1;
+  var matchFinishSentRound = 0;
+
+  function hasSDK() { return typeof NeonGame !== 'undefined' && NeonGame; }
+  function safeCall(fn) { try { return fn(); } catch (e) { return undefined; } }
+  function isSpectator() { return isMultiplayer && Number(roomInfo.mySeat) < 0; }
+
+  function clearHostTimers() {
+    if (hostPhaseTimer) { clearTimeout(hostPhaseTimer); hostPhaseTimer = null; }
+    if (hostSoloSimTimer) { clearTimeout(hostSoloSimTimer); hostSoloSimTimer = null; }
+  }
+
+  function getSeatName(seatId) {
+    if (publicState && Array.isArray(publicState.players)) {
+      var p = publicState.players.find(function (x) { return x.seat === seatId; });
+      if (p) return p.name;
+    }
+    var list = roomInfo.seats || [];
+    for (var i = 0; i < list.length; i++) {
+      if (Number(list[i].seat) === seatId) return list[i].nickname || ('特工 #' + (seatId + 1));
+    }
+    return '特工 #' + (seatId + 1);
+  }
+
+  function pickRandomWordPair() {
+    var raw = WORD_PAIRS[Math.floor(Math.random() * WORD_PAIRS.length)];
+    var swap = Math.random() < 0.5;
+    return {
+      civWord: swap ? raw.b : raw.a,
+      moleWord: swap ? raw.a : raw.b,
+      cat: raw.cat
+    };
+  }
+
+  function buildPrivateStatesMap() {
+    var priv = {};
+    if (!publicState) return priv;
+    publicState.players.forEach(function (p) {
+      priv[String(p.seat)] = {
+        word: hostSecretWords[p.seat] || '',
+        cat: hostWordPair ? hostWordPair.cat : '',
+        voteRound: publicState.round,
+        myVote: hostVotes[p.seat] !== undefined ? hostVotes[p.seat] : null
+      };
+    });
+    return priv;
+  }
+
+  async function hostBroadcastAndSave(sendSecrets) {
+    if (!roomInfo.isHost || !publicState) return;
+    hostStateSeq += 1;
+    publicState.stateSeq = hostStateSeq;
+
+    var pubCopy = JSON.parse(JSON.stringify(publicState));
+    var privMap = buildPrivateStatesMap();
+
+    if (!isSpectator() && privMap[String(roomInfo.mySeat)]) {
+      mySecret = privMap[String(roomInfo.mySeat)];
+    }
+
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      await safeCall(function () {
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap });
+      });
+      if (sendSecrets) {
+        for (var i = 0; i < publicState.players.length; i++) {
+          var s = publicState.players[i].seat;
+          if (s !== roomInfo.mySeat) {
+            await safeCall(function () {
+              return NeonGame.room.sendTo(s, 'secret', privMap[String(s)]);
+            });
+          }
+        }
+      }
+      await safeCall(function () {
+        return NeonGame.room.broadcast('sync', { publicState: pubCopy });
+      });
+    }
+
+    applyPublicState(pubCopy);
+    hostScheduleNextStep();
+  }
+
+  function hostStartNewRound(roundNo) {
+    if (!roomInfo.isHost) return;
+    clearHostTimers();
+    var rNo = Math.max(1, Number(roundNo || 1));
+    mpInitializedRound = rNo;
+    myLockedReveal = false;
+    holdingReveal = false;
+    soloPeekPairOpen = false;
+    activeLasers = [];
+    glitchSeatId = -1;
+
+    var rawSeats = (roomInfo.seats || []).slice().sort(function (a, b) { return Number(a.seat) - Number(b.seat); });
+    if (rawSeats.length < 3) {
+      rawSeats = [
+        { seat: 0, nickname: (settings.player && settings.player.nickname) || '特工 01', isMock: false },
+        { seat: 1, nickname: '演练体-α', isMock: true },
+        { seat: 2, nickname: '演练体-β', isMock: true },
+        { seat: 3, nickname: '演练体-Ω', isMock: true }
+      ];
+    }
+    if (rawSeats.length > 6) rawSeats = rawSeats.slice(0, 6);
+
+    var n = rawSeats.length;
+    var moleTotal = n >= 6 ? 2 : 1; // 3-5人 1 卧底，6人 2 卧底
+    hostWordPair = pickRandomWordPair();
+    hostSecretWords = {};
+    hostRoles = {};
+    hostVotes = {};
+
+    // 随机分配卧底座位
+    var seatIds = rawSeats.map(function (s) { return Number(s.seat); });
+    var shuffled = seatIds.slice();
+    for (var i = shuffled.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = tmp;
+    }
+    var moleSet = {};
+    for (var m = 0; m < moleTotal; m++) moleSet[shuffled[m]] = true;
+
+    var players = rawSeats.map(function (s) {
+      var sid = Number(s.seat);
+      var isMole = !!moleSet[sid];
+      hostRoles[sid] = isMole ? 'mole' : 'civilian';
+      hostSecretWords[sid] = isMole ? hostWordPair.moleWord : hostWordPair.civWord;
+      return {
+        seat: sid,
+        name: s.nickname || ('特工 #' + (sid + 1)),
+        alive: true,
+        isMock: !!s.isMock,
+        lastSpeech: '',
+        voted: false,
+        revealedRole: null // 出局或终局才公开
+      };
+    });
+
+    publicState = {
+      roundNo: rNo,
+      stateSeq: hostStateSeq,
+      phase: 'speak', // 'speak' | 'vote' | 'reveal' | 'finished'
+      round: 1,
+      moleTotal: moleTotal,
+      cat: hostWordPair.cat,
+      players: players,
+      speakOrder: seatIds.slice(),
+      speakIdx: 0,
+      speakerSeat: seatIds[0],
+      deadline: Date.now() + SPEAK_SECONDS * 1000,
+      feed: [{
+        type: 'sys',
+        sender: '',
+        text: '🔐 协议已分发！本局共 ' + n + ' 人（潜伏卧底 ' + moleTotal + ' 名），请按住右侧身份卡查看加密词条。'
+      }],
+      lastReveal: null,
+      result: null
+    };
+
+    hostBroadcastAndSave(true);
+  }
+
+  function hostPushFeed(type, senderName, text) {
+    publicState.feed.push({ type: type, sender: senderName || '', text: text });
+    if (publicState.feed.length > 70) publicState.feed.shift();
+  }
+
+  function hostAdvanceSpeaker() {
+    var order = publicState.speakOrder;
+    var nextIdx = publicState.speakIdx + 1;
+    while (nextIdx < order.length) {
+      var p = publicState.players.find(function (x) { return x.seat === order[nextIdx]; });
+      if (p && p.alive) break;
+      nextIdx++;
+    }
+
+    if (nextIdx >= order.length) {
+      // 所有存活玩家描述完毕 -> 进入 20 秒全员暗投阶段
+      hostVotes = {};
+      publicState.players.forEach(function (p) { p.voted = false; });
+      publicState.phase = 'vote';
+      publicState.speakerSeat = -1;
+      publicState.deadline = Date.now() + VOTE_SECONDS * 1000;
+      hostPushFeed('alert', '', '⚡ 第 ' + publicState.round + ' 轮描述结束！进入 20 秒全员暗投，请点击左侧可疑玩家席位卡投票！');
+      hostBroadcastAndSave(false);
+    } else {
+      publicState.speakIdx = nextIdx;
+      publicState.speakerSeat = order[nextIdx];
+      publicState.deadline = Date.now() + SPEAK_SECONDS * 1000;
+      hostBroadcastAndSave(false);
+    }
+  }
+
+  function containsSecretWord(text, secretWord) {
+    if (!secretWord) return false;
+    var cleanText = String(text || '').replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+    var cleanWord = String(secretWord).replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase();
+    if (!cleanWord) return false;
+    return cleanText.indexOf(cleanWord) >= 0;
+  }
+
+  function hostHandleSpeech(fromSeat, rawText) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'speak') return;
+    if (fromSeat !== publicState.speakerSeat) {
+      hostReject(fromSeat, '尚未轮到你发言');
+      return;
+    }
+    var text = String(rawText || '').trim().slice(0, 40);
+    if (!text) return;
+
+    // 防剧透校验：拦截包含自己原词字样的发言
+    var myWord = hostSecretWords[fromSeat] || '';
+    if (containsSecretWord(text, myWord)) {
+      hostReject(fromSeat, '⚠ 发言包含己方原词，已被防剧透协议拦截！请换一种隐晦描述。');
+      return;
+    }
+
+    clearHostTimers();
+    var p = publicState.players.find(function (x) { return x.seat === fromSeat; });
+    if (p) p.lastSpeech = text;
+    hostPushFeed('speech', getSeatName(fromSeat) + ' [#' + (fromSeat + 1) + ']', text);
+    hostAdvanceSpeaker();
+  }
+
+  function hostHandleVote(fromSeat, targetSeat) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'vote') return;
+    var voter = publicState.players.find(function (x) { return x.seat === fromSeat && x.alive; });
+    var target = publicState.players.find(function (x) { return x.seat === targetSeat && x.alive; });
+    if (!voter || !target) return;
+    if (hostVotes[fromSeat] !== undefined) return;
+
+    hostVotes[fromSeat] = targetSeat;
+    voter.voted = true;
+
+    if (isMultiplayer && hasSDK() && NeonGame.room && fromSeat !== roomInfo.mySeat) {
+      safeCall(function () {
+        return NeonGame.room.sendTo(fromSeat, 'secret', buildPrivateStatesMap()[String(fromSeat)]);
+      });
+    }
+
+    var alivePlayers = publicState.players.filter(function (p) { return p.alive; });
+    var allVoted = alivePlayers.every(function (p) { return hostVotes[p.seat] !== undefined; });
+    if (allVoted) {
+      clearHostTimers();
+      hostResolveVotes();
+    } else {
+      hostBroadcastAndSave(false);
+    }
+  }
+
+  function hostResolveVotes() {
+    var tally = {};
+    var links = [];
+    Object.keys(hostVotes).forEach(function (vStr) {
+      var from = Number(vStr), to = Number(hostVotes[vStr]);
+      tally[to] = (tally[to] || 0) + 1;
+      links.push({ from: from, to: to });
+    });
+
+    var maxVotes = 0;
+    var topSeats = [];
+    Object.keys(tally).forEach(function (tStr) {
+      var cnt = tally[tStr];
+      if (cnt > maxVotes) { maxVotes = cnt; topSeats = [Number(tStr)]; }
+      else if (cnt === maxVotes) topSeats.push(Number(tStr));
+    });
+
+    var eliminatedSeat = -1;
+    var eliminatedRole = null;
+    if (topSeats.length === 1 && maxVotes > 0) {
+      eliminatedSeat = topSeats[0];
+      var target = publicState.players.find(function (p) { return p.seat === eliminatedSeat; });
+      if (target) {
+        target.alive = false;
+        target.revealedRole = hostRoles[eliminatedSeat];
+        eliminatedRole = target.revealedRole;
+      }
+      hostPushFeed(
+        'alert', '',
+        '🎯 投票锁定：' + getSeatName(eliminatedSeat) + ' 以 ' + maxVotes + ' 票出局！身份公开：【' + (eliminatedRole === 'mole' ? '潜伏卧底' : '平民') + '】'
+      );
+    } else {
+      hostPushFeed('sys', '', '⚖ 投票平票或无人投票，本轮无人出局，进入下一轮深度描述！');
+    }
+
+    publicState.phase = 'reveal';
+    publicState.deadline = Date.now() + REVEAL_MS;
+    publicState.lastReveal = {
+      id: ++hostRevealSeq,
+      links: links,
+      tally: tally,
+      eliminatedSeat: eliminatedSeat,
+      eliminatedRole: eliminatedRole
+    };
+
+    hostBroadcastAndSave(false);
+
+    hostPhaseTimer = setTimeout(function () {
+      if (!publicState || publicState.phase !== 'reveal') return;
+      hostCheckWinOrNextRound();
+    }, REVEAL_MS);
+  }
+
+  function hostCheckWinOrNextRound() {
+    var alive = publicState.players.filter(function (p) { return p.alive; });
+    var aliveMoles = alive.filter(function (p) { return hostRoles[p.seat] === 'mole'; });
+
+    if (aliveMoles.length === 0) {
+      hostFinishMatch('civilian');
+      return;
+    }
+    // 卧底存活至剩余人数 <= 卧底数 * 2 -> 卧底反杀获胜
+    if (alive.length <= aliveMoles.length * 2) {
+      hostFinishMatch('mole');
+      return;
+    }
+
+    // 进入下一轮描述
+    var nextOrder = alive.map(function (p) { return p.seat; });
+    publicState.round += 1;
+    publicState.phase = 'speak';
+    publicState.speakOrder = nextOrder;
+    publicState.speakIdx = 0;
+    publicState.speakerSeat = nextOrder[0];
+    publicState.deadline = Date.now() + SPEAK_SECONDS * 1000;
+    publicState.players.forEach(function (p) { p.voted = false; });
+    hostVotes = {};
+
+    hostPushFeed('sys', '', '▶ 第 ' + publicState.round + ' 轮描述开始，轮到 ' + getSeatName(nextOrder[0]) + ' 发言');
+    hostBroadcastAndSave(false);
+  }
+
+  function hostFinishMatch(winnerSide) {
+    clearHostTimers();
+    var winnerSeats = [];
+    var scoresMap = {};
+    var rows = [];
+
+    publicState.players.forEach(function (p) {
+      var role = hostRoles[p.seat] || 'civilian';
+      p.revealedRole = role;
+      var won = (role === winnerSide);
+      if (won) winnerSeats.push(p.seat);
+      var sc = (won ? 500 : 100) + (p.alive ? 200 : 0);
+      scoresMap[String(p.seat)] = sc;
+      rows.push({
+        seat: p.seat,
+        name: p.name,
+        role: role,
+        word: hostSecretWords[p.seat] || '',
+        alive: p.alive,
+        score: sc
+      });
+    });
+
+    var summary = (winnerSide === 'civilian' ? '平民阵营胜利！所有卧底已被清除' : '卧底反杀成功！潜伏者接管了协议') +
+      '（平民词：' + hostWordPair.civWord + ' / 卧底词：' + hostWordPair.moleWord + '）';
+
+    publicState.phase = 'finished';
+    publicState.deadline = 0;
+    publicState.result = {
+      winnerSide: winnerSide,
+      winnerSeats: winnerSeats,
+      civWord: hostWordPair.civWord,
+      moleWord: hostWordPair.moleWord,
+      rows: rows,
+      summary: summary
+    };
+
+    hostPushFeed('alert', '', '🏆 ' + summary);
+    hostBroadcastAndSave(false);
+
+    if (isMultiplayer && hasSDK() && NeonGame.room && matchFinishSentRound !== publicState.roundNo) {
+      matchFinishSentRound = publicState.roundNo;
+      safeCall(function () {
+        return NeonGame.room.finishMatch({
+          winnerSeats: winnerSeats,
+          scores: scoresMap,
+          summary: summary
+        });
+      });
+    }
+  }
+
+  function hostScheduleNextStep() {
+    clearHostTimers();
+    if (!roomInfo.isHost || !publicState || isPaused || roomClosedReason) return;
+
+    if (publicState.phase === 'speak') {
+      var speaker = publicState.players.find(function (p) { return p.seat === publicState.speakerSeat; });
+      if (speaker && speaker.isMock) {
+        // 单机演练席位自动模拟描述
+        hostSoloSimTimer = setTimeout(function () {
+          if (!publicState || publicState.phase !== 'speak' || publicState.speakerSeat !== speaker.seat) return;
+          var line = SOLO_MOCK_DESC[(publicState.round + speaker.seat) % SOLO_MOCK_DESC.length];
+          hostHandleSpeech(speaker.seat, line);
+        }, 900);
+        return;
+      }
+      var rem = Math.max(1000, (publicState.deadline || Date.now() + SPEAK_SECONDS * 1000) - Date.now());
+      hostPhaseTimer = setTimeout(function () {
+        if (!publicState || publicState.phase !== 'speak' || publicState.speakerSeat !== (speaker && speaker.seat)) return;
+        hostPushFeed('sys', '', '⏱ ' + getSeatName(publicState.speakerSeat) + ' 发言超时，跳过描述');
+        hostAdvanceSpeaker();
+      }, rem + 250);
+    } else if (publicState.phase === 'vote') {
+      // 单机演练席位自动模拟暗投
+      if (!isMultiplayer) {
+        var mocks = publicState.players.filter(function (p) { return p.alive && p.isMock && hostVotes[p.seat] === undefined; });
+        if (mocks.length > 0) {
+          hostSoloSimTimer = setTimeout(function () {
+            if (!publicState || publicState.phase !== 'vote') return;
+            var alive = publicState.players.filter(function (p) { return p.alive; });
+            var m = mocks[0];
+            var targets = alive.filter(function (p) { return p.seat !== m.seat; });
+            var pick = targets[Math.floor(Math.random() * targets.length)] || alive[0];
+            hostHandleVote(m.seat, pick.seat);
+          }, 650);
+        }
+      }
+      var remV = Math.max(1000, (publicState.deadline || Date.now() + VOTE_SECONDS * 1000) - Date.now());
+      hostPhaseTimer = setTimeout(function () {
+        if (!publicState || publicState.phase !== 'vote') return;
+        hostResolveVotes();
+      }, remV + 250);
+    }
+  }
+
+  function hostReject(seat, reason) {
+    if (seat === roomInfo.mySeat) { showToast(reason); return; }
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendTo(seat, 'reject', { reason: reason }); });
+    }
+  }
+
+  function applyPublicState(nextPub) {
+    if (!nextPub) return;
+    if (publicState && nextPub.roundNo === publicState.roundNo && nextPub.stateSeq < publicState.stateSeq) {
+      return;
+    }
+    var prevPhase = publicState ? publicState.phase : '';
+    publicState = nextPub;
+
+    if (publicState.lastReveal && publicState.lastReveal.id > lastRevealId) {
+      lastRevealId = publicState.lastReveal.id;
+      var rev = publicState.lastReveal;
+      glitchSeatId = rev.eliminatedSeat;
+      setTimeout(function () {
+        triggerVoteLasers(rev.links);
+        if (rev.eliminatedSeat >= 0) {
+          setTimeout(function () {
+            SFX.glitchOut();
+            safeCall(function () { NeonGame.haptic(65); });
+            var app = document.getElementById('app');
+            if (app && !settings.reducedMotion && !settings.lowFx) {
+              app.classList.remove('shake');
+              void app.offsetWidth;
+              app.classList.add('shake');
+            }
+          }, 360);
+        }
+      }, 60);
+    }
+
+    if (publicState.phase === 'finished' && prevPhase !== 'finished') {
+      setTimeout(function () { SFX.win(); }, 300);
+    }
+
+    renderAll();
+  }
+
+  /* =========================================================
+   * 5. 界面渲染
+   * ========================================================= */
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2400);
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function updateMuteIcon() {
+    var btn = document.getElementById('btnMute');
+    if (btn) btn.textContent = SFX.isMuted() ? '🔇' : '🔊';
+  }
+
+  function renderHud() {
+    var modePill = document.getElementById('modePill');
+    var phasePill = document.getElementById('phasePill');
+    var btnDrawWord = document.getElementById('btnSoloDrawWord');
+    var btnRestart = document.getElementById('btnSoloRestart');
+    var roundLabel = document.getElementById('roundLabel');
+
+    if (btnDrawWord) btnDrawWord.style.display = isMultiplayer ? 'none' : '';
+    if (btnRestart) btnRestart.style.display = isMultiplayer ? 'none' : '';
+
+    if (modePill) {
+      if (isMultiplayer && roomInfo.roomCode) {
+        modePill.className = 'mode-pill mp';
+        modePill.textContent = 'ROOM ' + roomInfo.roomCode + ' · ' + (publicState ? publicState.players.length : 0) + '人';
+      } else {
+        modePill.className = 'mode-pill';
+        modePill.textContent = '单人演练 & 词库测试';
+      }
+    }
+
+    if (publicState && roundLabel) {
+      roundLabel.textContent = 'ROUND ' + publicState.round;
+    }
+
+    if (phasePill) {
+      phasePill.className = 'phase-pill';
+      if (roomClosedReason) {
+        phasePill.textContent = '联机房间已关闭';
+      } else if (!publicState) {
+        phasePill.textContent = isMultiplayer ? '等待房主开始对局...' : '初始化潜伏者协议...';
+      } else if (publicState.phase === 'speak') {
+        phasePill.classList.add('speak');
+        var who = (!isSpectator() && publicState.speakerSeat === roomInfo.mySeat) ? '你' : getSeatName(publicState.speakerSeat);
+        phasePill.textContent = '第 ' + publicState.round + ' 轮 · 轮流描述（当前：' + who + '）';
+      } else if (publicState.phase === 'vote') {
+        phasePill.classList.add('vote');
+        phasePill.textContent = '第 ' + publicState.round + ' 轮 · 全员暗投阶段（点击左侧席位卡投票）';
+      } else if (publicState.phase === 'reveal') {
+        phasePill.classList.add('vote');
+        phasePill.textContent = '投票揭晓 · 激光锁定结算中...';
+      } else if (publicState.phase === 'finished' && publicState.result) {
+        phasePill.textContent = publicState.result.winnerSide === 'civilian' ? '平民阵营胜利！' : '卧底阵营反杀获胜！';
+      }
+    }
+  }
+
+  function renderSeats() {
+    var grid = document.getElementById('seatsGrid');
+    if (!grid || !publicState) return;
+
+    var players = publicState.players || [];
+    grid.className = 'seats-grid' + (players.length >= 5 ? ' cols-3' : '');
+
+    var me = !isSpectator() ? players.find(function (p) { return p.seat === roomInfo.mySeat; }) : null;
+    var myVoteTarget = (mySecret && mySecret.voteRound === publicState.round && mySecret.myVote !== null && mySecret.myVote !== undefined)
+      ? Number(mySecret.myVote) : -1;
+    var canIVote = !isPaused && !roomClosedReason && !isSpectator() &&
+      publicState.phase === 'vote' && me && me.alive && !me.voted && myVoteTarget < 0;
+
+    var tally = (publicState.phase === 'reveal' && publicState.lastReveal && publicState.lastReveal.tally)
+      ? publicState.lastReveal.tally : {};
+
+    grid.innerHTML = players.map(function (p) {
+      var isMe = !isSpectator() && p.seat === roomInfo.mySeat;
+      var isSpeaking = publicState.phase === 'speak' && publicState.speakerSeat === p.seat;
+      var votable = canIVote && p.alive && !isMe;
+      var votedByMe = publicState.phase === 'vote' && myVoteTarget === p.seat;
+      var isGlitch = publicState.phase === 'reveal' && glitchSeatId === p.seat;
+
+      var cls = 'seat-card' +
+        (isMe ? ' is-me' : '') +
+        (isSpeaking ? ' speaking' : '') +
+        (votable ? ' votable' : '') +
+        (votedByMe ? ' voted-by-me' : '') +
+        (!p.alive ? ' eliminated' : '') +
+        (isGlitch ? ' glitch-out' : '');
+
+      var badges = '';
+      if (isSpeaking) badges += '<span class="badge speak">发言中</span>';
+      if (publicState.phase === 'vote' && p.voted && p.alive) badges += '<span class="badge voted">✓ 已投</span>';
+      if (tally[p.seat]) badges += '<span class="badge votes-cnt">' + tally[p.seat] + ' 票</span>';
+      if (p.revealedRole === 'mole') badges += '<span class="badge mole">潜伏卧底</span>';
+      else if (p.revealedRole === 'civilian') badges += '<span class="badge civ">平民</span>';
+
+      var speechHtml = p.lastSpeech
+        ? '<div class="speech-bubble">“' + escapeHtml(p.lastSpeech) + '”</div>'
+        : '<div class="speech-bubble empty">' + (p.alive ? '等待发言描述...' : '信号已中断') + '</div>';
+
+      var footRight = '';
+      if (!p.alive) {
+        footRight = '<span class="signal-lost-tag">SIGNAL LOST // 出局</span>';
+      } else if (votedByMe) {
+        footRight = '<span class="vote-action-tag locked">🎯 已锁定投票</span>';
+      } else if (votable) {
+        footRight = '<span class="vote-action-tag">🎯 点击投 TA 出局</span>';
+      }
+
+      return '<div class="' + cls + '" data-seat-card="' + p.seat + '">' +
+        '<div class="seat-head">' +
+          '<div class="seat-id-group">' +
+            '<div class="seat-num">' + (p.seat + 1) + '</div>' +
+            '<div class="seat-name-wrap">' +
+              '<div class="seat-name">' + escapeHtml(p.name) + (isMe ? ' (我)' : '') + '</div>' +
+              '<div class="seat-sub">' + (p.isMock ? '模拟演练席' : 'SEAT 0' + (p.seat + 1)) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="seat-badges">' + badges + '</div>' +
+        '</div>' +
+        speechHtml +
+        '<div class="seat-foot">' +
+          '<span style="font-size:10px;color:var(--ng-fg2);font-family:var(--ng-font-mono)">' + (p.alive ? 'ONLINE' : 'OFFLINE') + '</span>' +
+          footRight +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderSecretCard() {
+    var card = document.getElementById('secretCard');
+    var wordEl = document.getElementById('secretWordDisplay');
+    var btnLock = document.getElementById('btnToggleLock');
+    var btnPeek = document.getElementById('btnSoloPeekPair');
+    var catHint = document.getElementById('secretCatHint');
+    var moleHint = document.getElementById('moleCountHint');
+    if (!card || !wordEl) return;
+
+    if (btnPeek) btnPeek.style.display = !isMultiplayer ? '' : 'none';
+    if (publicState) {
+      if (catHint) catHint.textContent = '分类：' + (publicState.cat || '加密中');
+      if (moleHint) moleHint.textContent = '卧底数：' + (publicState.moleTotal || 1) + ' 人';
+    }
+
+    if (isSpectator()) {
+      card.classList.remove('revealed');
+      wordEl.className = 'secret-word masked';
+      wordEl.textContent = '观战隔离';
+      if (btnLock) btnLock.style.display = 'none';
+      return;
+    }
+
+    if (btnLock) {
+      btnLock.style.display = '';
+      btnLock.textContent = myLockedReveal ? '隐藏词条' : '点击解密';
+    }
+
+    var show = myLockedReveal || holdingReveal;
+    card.classList.toggle('revealed', show);
+    if (show && mySecret && mySecret.word) {
+      wordEl.className = 'secret-word';
+      wordEl.textContent = mySecret.word;
+    } else {
+      wordEl.className = 'secret-word masked';
+      wordEl.textContent = '██████';
+    }
+  }
+
+  function renderFeedAndInput() {
+    var list = document.getElementById('feedList');
+    var input = document.getElementById('descInput');
+    var btn = document.getElementById('btnSendDesc');
+    if (!list || !publicState) return;
+
+    list.innerHTML = (publicState.feed || []).map(function (item) {
+      var cls = item.type === 'alert' ? 'feed-item alert' : (item.type === 'sys' ? 'feed-item sys' : 'feed-item');
+      var sender = item.sender ? '<span class="feed-sender">' + escapeHtml(item.sender) + ':</span>' : '';
+      return '<div class="' + cls + '">' + sender + escapeHtml(item.text) + '</div>';
+    }).join('');
+    list.scrollTop = list.scrollHeight;
+
+    var myTurnSpeak = !isPaused && !roomClosedReason && !isSpectator() &&
+      publicState.phase === 'speak' && publicState.speakerSeat === roomInfo.mySeat;
+
+    if (input && btn) {
+      input.disabled = !myTurnSpeak;
+      btn.disabled = !myTurnSpeak;
+      if (myTurnSpeak) input.placeholder = '轮到你描述！输入 1 句线索（禁止含原词）...';
+      else if (publicState.phase === 'vote') input.placeholder = '暗投阶段：请直接点击左侧可疑玩家席位卡...';
+      else input.placeholder = '等待当前发言者描述...';
+    }
+  }
+
+  function renderModals() {
+    var backdrop = document.getElementById('modalBackdrop');
+    var panel = document.getElementById('modalPanel');
+    if (!backdrop || !panel) return;
+
+    if (rulesModalOpen) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">NEON MOLE // 潜伏者协议</h2>' +
+        '<p class="modal-sub">3–6 人文字推理派对 · 内置 128 组相似词对</p>' +
+        '<ul class="rules-list">' +
+          '<li><b>加密身份卡</b>：3–5 人局含 1 名卧底，6 人局含 2 名卧底。开局私发各人词条（按住/点击身份卡防窥解密）。</li>' +
+          '<li><b>轮流描述（30s）</b>：按座位顺时针提交 1 句描述，系统自动拦截包含自己原词字样的剧透发言。</li>' +
+          '<li><b>全员暗投（20s）</b>：点击左侧可疑玩家的席位卡投票；最高票者出局并公开身份，平票则无人出局。</li>' +
+          '<li><b>胜负条件</b>：卧底全出局则平民胜；若卧底存活至剩余总人数 ≤ 卧底数×2（如 1 卧底撑到剩 2 人）则卧底反杀获胜！</li>' +
+        '</ul>' +
+        '<button class="btn-primary" data-modal="close-rules" type="button">明白，潜入行动</button>';
+      return;
+    }
+
+    if (soloPeekPairOpen && !isMultiplayer && hostWordPair) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">🎲 词库测试核对</h2>' +
+        '<p class="modal-sub">分类：' + escapeHtml(hostWordPair.cat) + '（仅单机演练模式可见）</p>' +
+        '<table class="score-table"><tbody>' +
+          '<tr><td>平民词条</td><td style="color:var(--ng-primary)">' + escapeHtml(hostWordPair.civWord) + '</td></tr>' +
+          '<tr><td>卧底词条</td><td style="color:var(--ng-danger)">' + escapeHtml(hostWordPair.moleWord) + '</td></tr>' +
+          '<tr><td>你的身份</td><td style="color:var(--ng-highlight)">' + (hostRoles[0] === 'mole' ? '潜伏卧底' : '平民') + '</td></tr>' +
+        '</tbody></table>' +
+        '<div style="display:flex;gap:10px;justify-content:center">' +
+          '<button class="btn-primary" data-modal="solo-next-word" type="button">换一组新词</button>' +
+          '<button class="icon-btn" style="height:38px;padding:0 16px" data-modal="close-peek" type="button">关闭</button>' +
+        '</div>';
+      return;
+    }
+
+    if (roomClosedReason) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">房间已关闭</h2><p class="modal-sub">' + escapeHtml(roomClosedReason) + '</p>';
+      return;
+    }
+
+    if (isPaused) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">PAUSED // 协议挂起</h2><p class="modal-sub">审讯倒计时已暂停。</p>';
+      return;
+    }
+
+    if (isMultiplayer && !publicState) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">联机大厅 · 等待开局</h2>' +
+        '<p class="modal-sub">房间号：' + escapeHtml(roomInfo.roomCode || '---') + '（支持 3–6 人真人推理）</p>' +
+        '<p class="modal-sub">' + (roomInfo.isHost ? '请在大厅点击「开始游戏」分发加密词条' : '等待房主开始游戏...') + '</p>';
+      return;
+    }
+
+    if (publicState && publicState.phase === 'finished' && publicState.result) {
+      var r = publicState.result;
+      var rowsHtml = r.rows.map(function (row) {
+        var rTag = row.role === 'mole' ? '<span style="color:var(--ng-danger)">潜伏卧底</span>' : '<span style="color:var(--ng-primary)">平民</span>';
+        return '<tr><td>#' + (row.seat + 1) + ' ' + escapeHtml(row.name) + '</td><td>' + rTag + '</td><td>' + escapeHtml(row.word) + '</td></tr>';
+      }).join('');
+      var btn = !isMultiplayer
+        ? '<button class="btn-primary" data-modal="solo-rematch" type="button">换词再来一局</button>'
+        : '<span style="font-size:12px;color:var(--ng-fg2)">' + (roomInfo.isHost ? '可在宿主结算栏点击「再来一局」' : '等待房主开启下一局...') + '</span>';
+
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title" style="color:' + (r.winnerSide === 'civilian' ? 'var(--ng-success)' : 'var(--ng-danger)') + '">' +
+          (r.winnerSide === 'civilian' ? 'CIVILIANS WIN // 平民胜利' : 'MOLE WINS // 卧底反杀') +
+        '</h2>' +
+        '<p class="modal-sub">' + escapeHtml(r.summary) + '</p>' +
+        '<table class="score-table"><thead><tr><th>特工</th><th>身份</th><th>词条</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+        btn;
+      return;
+    }
+
+    backdrop.classList.remove('open');
+  }
+
+  function renderAll() {
+    renderHud();
+    renderSeats();
+    renderSecretCard();
+    renderFeedAndInput();
+    renderModals();
+  }
+
+  /* =========================================================
+   * 6. 交互事件与主循环
+   * ========================================================= */
+  function setupInteractions() {
+    // 加密身份卡按住解密 + 点击切换
+    var secretCard = document.getElementById('secretCard');
+    secretCard.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('button')) return;
+      SFX.unlock();
+      holdingReveal = true;
+      SFX.decrypt();
+      renderSecretCard();
+    });
+    function endHold() {
+      if (!holdingReveal) return;
+      holdingReveal = false;
+      renderSecretCard();
+    }
+    window.addEventListener('pointerup', endHold);
+    window.addEventListener('pointercancel', endHold);
+
+    document.getElementById('btnToggleLock').addEventListener('click', function () {
+      SFX.unlock();
+      myLockedReveal = !myLockedReveal;
+      if (myLockedReveal) SFX.decrypt();
+      renderSecretCard();
+    });
+
+    document.getElementById('btnSoloPeekPair').addEventListener('click', function () {
+      if (isMultiplayer) return;
+      SFX.unlock();
+      soloPeekPairOpen = true;
+      renderModals();
+    });
+
+    // 席位卡点击投票
+    document.getElementById('seatsGrid').addEventListener('click', function (e) {
+      var card = e.target.closest('.seat-card.votable');
+      if (!card) return;
+      SFX.unlock();
+      var targetSeat = Number(card.getAttribute('data-seat-card'));
+      SFX.voteLock();
+      safeCall(function () { NeonGame.haptic(24); });
+
+      if (mySecret && publicState) {
+        mySecret.voteRound = publicState.round;
+        mySecret.myVote = targetSeat;
+      }
+      renderSeats();
+
+      if (roomInfo.isHost) {
+        hostHandleVote(roomInfo.mySeat, targetSeat);
+      } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+        safeCall(function () { return NeonGame.room.sendToHost('vote', { targetSeat: targetSeat }); });
+      }
+    });
+
+    // 描述输入框打字音与发送
+    var descInput = document.getElementById('descInput');
+    descInput.addEventListener('input', function () {
+      SFX.typeKey();
+    });
+
+    function submitDesc() {
+      if (descInput.disabled) return;
+      var txt = descInput.value.trim();
+      if (!txt) return;
+      SFX.unlock();
+      SFX.speakSubmit();
+      descInput.value = '';
+      if (roomInfo.isHost) {
+        hostHandleSpeech(roomInfo.mySeat, txt);
+      } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+        safeCall(function () { return NeonGame.room.sendToHost('speak', { text: txt }); });
+      }
+    }
+
+    document.getElementById('btnSendDesc').addEventListener('click', submitDesc);
+    descInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); submitDesc(); }
+    });
+
+    document.getElementById('btnSoloDrawWord').addEventListener('click', function () {
+      if (isMultiplayer) return;
+      SFX.unlock();
+      hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+      showToast('已抽取全新词对！');
+    });
+
+    document.getElementById('btnSoloRestart').addEventListener('click', function () {
+      if (isMultiplayer) return;
+      SFX.unlock();
+      hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+    });
+
+    document.getElementById('btnMute').addEventListener('click', function () { SFX.toggle(); });
+    document.getElementById('btnRules').addEventListener('click', function () {
+      SFX.unlock();
+      rulesModalOpen = !rulesModalOpen;
+      renderModals();
+    });
+
+    document.getElementById('modalPanel').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-modal]');
+      if (!btn) return;
+      SFX.unlock();
+      var act = btn.getAttribute('data-modal');
+      if (act === 'close-rules') { rulesModalOpen = false; renderModals(); }
+      else if (act === 'close-peek') { soloPeekPairOpen = false; renderModals(); }
+      else if (act === 'solo-next-word' && !isMultiplayer) {
+        hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+        soloPeekPairOpen = true;
+        renderModals();
+      } else if (act === 'solo-rematch' && !isMultiplayer) {
+        hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+      }
+    });
+
+    window.addEventListener('resize', resizeCanvases);
+  }
+
+  var lastTs = 0;
+  function mainLoop(ts) {
+    var dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    drawCanvases(ts, dt);
+
+    var chip = document.getElementById('timerChip');
+    if (chip) {
+      if (publicState && (publicState.phase === 'speak' || publicState.phase === 'vote') && !isPaused) {
+        var sec = Math.ceil(Math.max(0, (publicState.deadline || Date.now()) - Date.now()) / 1000);
+        chip.textContent = sec + 's';
+        var urgent = sec > 0 && sec <= 5;
+        chip.classList.toggle('urgent', urgent);
+        if (urgent && sec !== lastTickSec) {
+          lastTickSec = sec;
+          SFX.tick(sec <= 3);
+        }
+      } else {
+        chip.textContent = '--s';
+        chip.classList.remove('urgent');
+        lastTickSec = -1;
+      }
+    }
+    requestAnimationFrame(mainLoop);
+  }
+
+  /* =========================================================
+   * 7. SDK v1 + v2 生命周期初始化
+   * ========================================================= */
+  function applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    settings = Object.assign({}, settings, s);
+    if (s.theme && typeof s.theme === 'object') {
+      var root = document.documentElement.style;
+      var map = {
+        primary: '--ng-primary', accent: '--ng-accent', highlight: '--ng-highlight',
+        danger: '--ng-danger', success: '--ng-success', private: '--ng-private',
+        bg0: '--ng-bg0', bg1: '--ng-bg1', fg1: '--ng-fg1', fg2: '--ng-fg2',
+        fontDisplay: '--ng-font-display', fontMono: '--ng-font-mono'
+      };
+      Object.keys(map).forEach(function (k) {
+        if (s.theme[k]) root.setProperty(map[k], s.theme[k]);
+      });
+    }
+    var app = document.getElementById('app');
+    if (app) {
+      app.classList.toggle('reduced-motion', !!settings.reducedMotion);
+      app.classList.toggle('low-fx', !!settings.lowFx);
+    }
+    updateMuteIcon();
+    if (publicState) renderAll();
+  }
+
+  function enterSoloMode() {
+    if (isMultiplayer) return;
+    roomInfo = {
+      roomCode: '',
+      status: 'playing',
+      roundNo: 1,
+      mySeat: 0,
+      hostSeat: 0,
+      isHost: true,
+      seats: [
+        { seat: 0, nickname: (settings.player && settings.player.nickname) || '特工 01', isMock: false },
+        { seat: 1, nickname: '演练体-α', isMock: true },
+        { seat: 2, nickname: '演练体-β', isMock: true },
+        { seat: 3, nickname: '演练体-Ω', isMock: true }
+      ],
+      snapshot: null
+    };
+    hostStartNewRound(1);
+  }
+
+  function syncRoomInfo(info) {
+    if (!info || !info.roomCode) return;
+    if (soloBootTimer) { clearTimeout(soloBootTimer); soloBootTimer = null; }
+
+    var switching = !isMultiplayer;
+    isMultiplayer = true;
+    roomClosedReason = '';
+
+    if (switching) {
+      clearHostTimers();
+      publicState = null;
+      mySecret = null;
+      hostStateSeq = 0;
+      lastRevealId = 0;
+      mpInitializedRound = -1;
+    }
+
+    roomInfo = Object.assign({}, roomInfo, info);
+
+    var snap = info.snapshot || null;
+    var snapPub = snap && snap.publicState ? snap.publicState : null;
+    var snapPriv = snap && snap.privateState ? snap.privateState : null;
+
+    if (snapPriv && snapPriv.word) {
+      mySecret = snapPriv;
+    }
+
+    if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
+        hostStateSeq = Number(snapPub.stateSeq || 0);
+      }
+      applyPublicState(snapPub);
+      return;
+    }
+
+    if (info.status === 'playing' && info.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+      hostStartNewRound(info.roundNo || 1);
+      return;
+    }
+
+    renderAll();
+  }
+
+  function initSDK() {
+    if (hasSDK()) {
+      if (NeonGame.settings) applySettings(NeonGame.settings);
+
+      safeCall(function () { NeonGame.on('settings', applySettings); });
+      safeCall(function () { NeonGame.on('pause', function () { isPaused = true; clearHostTimers(); renderModals(); }); });
+      safeCall(function () { NeonGame.on('resume', function () { isPaused = false; renderModals(); if (roomInfo.isHost) hostScheduleNextStep(); }); });
+      safeCall(function () {
+        NeonGame.on('restart', function () {
+          isPaused = false;
+          rulesModalOpen = false;
+          if (!isMultiplayer) hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+        });
+      });
+
+      if (NeonGame.room) {
+        safeCall(function () { NeonGame.room.on('state', syncRoomInfo); });
+        safeCall(function () {
+          NeonGame.room.on('start', function (info) {
+            clearHostTimers();
+            publicState = null; mySecret = null; hostStateSeq = 0; lastRevealId = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('rematch', function (info) {
+            clearHostTimers();
+            publicState = null; mySecret = null; hostStateSeq = 0; lastRevealId = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('event', function (evt) {
+            if (!evt) return;
+            var type = evt.type, data = evt.data || {};
+            if (type === 'sync' && data.publicState) {
+              applyPublicState(data.publicState);
+            } else if (type === 'secret' && data) {
+              mySecret = data;
+              renderSecretCard();
+              renderSeats();
+            } else if (type === 'speak' && roomInfo.isHost) {
+              hostHandleSpeech(Number(evt.fromSeat), data.text);
+            } else if (type === 'vote' && roomInfo.isHost) {
+              hostHandleVote(Number(evt.fromSeat), Number(data.targetSeat));
+            } else if (type === 'reject' && data.reason) {
+              showToast(data.reason);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('closed', function (p) {
+            clearHostTimers();
+            roomClosedReason = (p && p.reason) ? ('房间已关闭（' + p.reason + '）') : '联机房间已关闭';
+            renderAll();
+          });
+        });
+      }
+
+      safeCall(function () {
+        NeonGame.ready({ title: 'NEON MOLE // 潜伏者协议', version: '1.0.0' });
+      });
+
+      if (NeonGame.room && NeonGame.room.isMultiplayer && NeonGame.room.info) {
+        syncRoomInfo(NeonGame.room.info);
+      } else if (NeonGame.isStandalone) {
+        enterSoloMode();
+      } else {
+        soloBootTimer = setTimeout(function () {
+          soloBootTimer = null;
+          if (!isMultiplayer && !publicState) enterSoloMode();
+        }, 180);
+      }
+    } else {
+      enterSoloMode();
+    }
+  }
+
+  resizeCanvases();
+  setupInteractions();
+  initSDK();
+  requestAnimationFrame(mainLoop);
+})();
+</script>
+</body>
+</html>

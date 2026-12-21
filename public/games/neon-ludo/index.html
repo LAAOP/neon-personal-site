@@ -1,0 +1,2184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>NEON LUDO // 霓虹航线</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+:root {
+  --ng-primary: #00F3FF;
+  --ng-accent: #FF00FF;
+  --ng-highlight: #FCEE0A;
+  --ng-danger: #FF003C;
+  --ng-success: #00FF9D;
+  --ng-private: #B26BFF;
+  --ng-bg0: #05050A;
+  --ng-bg1: #0b101e;
+  --ng-fg1: #E2F1F8;
+  --ng-fg2: #9fb8cc;
+  --ng-font-display: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --ng-font-mono: 'Consolas', 'Courier New', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ng-bg0);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 75% at 42% 50%, color-mix(in srgb, var(--ng-primary) 10%, var(--ng-bg1)) 0%, var(--ng-bg0) 78%),
+    var(--ng-bg0);
+}
+
+@keyframes shakeHit {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-5px, 3px); }
+  40% { transform: translate(5px, -3px); }
+  60% { transform: translate(-3px, -2px); }
+  80% { transform: translate(3px, 2px); }
+}
+.app.shake { animation: shakeHit 0.34s cubic-bezier(.36, .07, .19, .97); }
+.app.reduced-motion.shake,
+.app.low-fx.shake { animation: none; }
+
+/* 顶部 HUD */
+.hud-top {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  min-height: 44px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ng-bg1) 96%, transparent), color-mix(in srgb, var(--ng-bg0) 76%, transparent));
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 34%, transparent);
+  flex-shrink: 0;
+}
+
+.hud-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand {
+  font-size: clamp(13px, 1.5vw, 16px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-primary);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--ng-primary) 55%, transparent);
+  white-space: nowrap;
+}
+
+.room-pill {
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 48%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 12%, var(--ng-bg1));
+  color: var(--ng-fg1);
+  white-space: nowrap;
+}
+.room-pill.mp {
+  border-color: color-mix(in srgb, var(--ng-success) 72%, transparent);
+  color: var(--ng-success);
+}
+
+.phase-banner {
+  flex: 1;
+  min-width: 0;
+  max-width: 400px;
+  text-align: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-highlight) 42%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.solo-sel {
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 45%, transparent);
+  background: var(--ng-bg1);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.icon-btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  color: var(--ng-fg1);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s, border-color 0.15s;
+}
+.icon-btn:hover { border-color: var(--ng-primary); }
+.icon-btn:active { transform: scale(0.94); }
+
+/* 主舞台：左 15x15 飞行棋棋盘 + 右侧 4方进度/骰子/战报 */
+.arena {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 6px 10px 8px;
+}
+
+.board-wrap {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+#ludoCanvas {
+  display: block;
+  border-radius: 12px;
+  cursor: pointer;
+  background: var(--ng-bg0);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--ng-primary) 46%, transparent),
+    0 0 30px color-mix(in srgb, var(--ng-bg0) 90%, transparent);
+}
+
+.side-rail {
+  width: 232px;
+  flex-shrink: 0;
+  height: 100%;
+  max-height: 560px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 4 方战机进度卡 */
+.players-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.p-card {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ng-fg2) 24%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.p-card.active {
+  border-color: currentColor;
+  box-shadow: 0 0 16px color-mix(in srgb, currentColor 48%, transparent);
+}
+
+.p-row-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.p-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  flex-shrink: 0;
+}
+
+.p-name {
+  font-weight: 800;
+  color: var(--ng-fg1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.p-tag {
+  font-family: var(--ng-font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 20%, var(--ng-bg0));
+  color: currentColor;
+}
+
+.p-planes-pips {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  color: var(--ng-fg2);
+}
+
+.pip-dots {
+  display: inline-flex;
+  gap: 4px;
+}
+.pip-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  border: 1.2px solid color-mix(in srgb, currentColor 55%, transparent);
+  background: transparent;
+}
+.pip-dot.flying {
+  background: color-mix(in srgb, currentColor 42%, transparent);
+}
+.pip-dot.home {
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+}
+
+/* 立体霓虹骰子与操控盒 */
+.dice-box {
+  padding: 11px 12px;
+  border-radius: 12px;
+  text-align: center;
+  background: color-mix(in srgb, var(--ng-bg1) 92%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.dice-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.dice-cube {
+  position: relative;
+  width: 62px;
+  height: 62px;
+  border-radius: 14px;
+  border: 2px solid var(--ng-highlight);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--ng-highlight) 24%, var(--ng-bg1)), var(--ng-bg0));
+  box-shadow:
+    inset 0 0 14px color-mix(in srgb, var(--ng-highlight) 22%, transparent),
+    0 4px 0 color-mix(in srgb, var(--ng-highlight) 45%, var(--ng-bg0)),
+    0 0 20px color-mix(in srgb, var(--ng-highlight) 36%, transparent);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 9px;
+  gap: 4px;
+  place-items: center;
+  transition: transform 0.14s;
+}
+.dice-cube.rolling {
+  animation: diceTumble 0.24s linear infinite;
+}
+.app.reduced-motion .dice-cube.rolling { animation: none; }
+@keyframes diceTumble {
+  0% { transform: rotate(0deg) scale(1.06); }
+  25% { transform: rotate(90deg) scale(0.94); }
+  50% { transform: rotate(180deg) scale(1.08); }
+  75% { transform: rotate(270deg) scale(0.95); }
+  100% { transform: rotate(360deg) scale(1.06); }
+}
+
+.die-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ng-highlight);
+  box-shadow: 0 0 8px var(--ng-highlight);
+  opacity: 0;
+}
+.die-pip.on { opacity: 1; }
+
+.dice-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  color: var(--ng-fg2);
+}
+.dice-meta b {
+  font-size: 16px;
+  color: var(--ng-primary);
+}
+.timer-num { color: var(--ng-highlight); font-weight: 900; }
+.timer-num.urgent { color: var(--ng-danger); }
+
+.roll-btn {
+  width: 100%;
+  height: 38px;
+  border-radius: 9px;
+  border: 1.5px solid var(--ng-primary);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  color: var(--ng-bg0);
+  font-family: var(--ng-font-display);
+  font-weight: 900;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  transition: transform 0.1s, opacity 0.15s;
+}
+.roll-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.roll-btn:active:not(:disabled) { transform: scale(0.96); }
+.roll-btn:disabled { opacity: 0.34; cursor: not-allowed; box-shadow: none; }
+
+.hotkey-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.plane-key-btn {
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 34%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 84%, transparent);
+  color: var(--ng-fg2);
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.plane-key-btn.movable {
+  border-color: var(--ng-highlight);
+  color: var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-highlight) 14%, var(--ng-bg0));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ng-highlight) 40%, transparent);
+}
+.plane-key-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* 战况播报流 */
+.log-box {
+  flex: 1;
+  min-height: 76px;
+  overflow-y: auto;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ng-bg0) 76%, var(--ng-bg1));
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent);
+  font-size: 11px;
+  color: var(--ng-fg2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.log-line { line-height: 1.42; word-break: break-word; }
+.log-line b { color: var(--ng-primary); }
+.log-line.hi { color: var(--ng-highlight); font-weight: 800; }
+
+/* 特效横幅 */
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fx-banner {
+  padding: 12px 34px;
+  border-radius: 14px;
+  border: 2px solid var(--ng-highlight);
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--ng-bg0) 92%, transparent),
+    color-mix(in srgb, var(--ng-accent) 34%, var(--ng-bg1)),
+    color-mix(in srgb, var(--ng-bg0) 92%, transparent));
+  box-shadow: 0 0 38px color-mix(in srgb, var(--ng-highlight) 58%, transparent);
+  text-align: center;
+  animation: fxPop 1.3s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.fx-title { font-size: clamp(20px, 3.8vw, 34px); font-weight: 900; letter-spacing: 0.14em; color: var(--ng-highlight); }
+.fx-sub { margin-top: 2px; font-family: var(--ng-font-mono); font-size: 12px; color: var(--ng-primary); }
+@keyframes fxPop {
+  0% { transform: scale(0.45); opacity: 0; }
+  18% { transform: scale(1.06); opacity: 1; }
+  76% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+.app.reduced-motion .fx-banner { animation: none; opacity: 0; }
+
+/* 弹窗 & Toast */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50; display: none;
+  align-items: center; justify-content: center; padding: 16px;
+  background: color-mix(in srgb, var(--ng-bg0) 78%, transparent);
+  backdrop-filter: blur(6px);
+}
+.modal-backdrop.open { display: flex; }
+.modal-panel {
+  width: 100%; max-width: 450px; max-height: 88vh; overflow-y: auto;
+  padding: 20px 22px; border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ng-bg1) 96%, var(--ng-primary)), var(--ng-bg0));
+  border: 1.5px solid var(--ng-primary);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--ng-primary) 35%, transparent);
+  text-align: center;
+}
+.modal-title { font-size: 21px; font-weight: 900; letter-spacing: 0.08em; color: var(--ng-highlight); margin: 0 0 6px; }
+.modal-sub { font-size: 13px; color: var(--ng-fg2); margin: 0 0 12px; }
+.rules-list { text-align: left; font-size: 13px; line-height: 1.62; padding-left: 18px; margin: 10px 0 16px; }
+.rules-list li { margin-bottom: 5px; }
+.btn-primary {
+  min-height: 38px; padding: 0 20px; border-radius: 10px;
+  border: 1.5px solid var(--ng-primary);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  color: var(--ng-bg0); font-weight: 900; font-size: 13px; cursor: pointer;
+}
+
+.toast {
+  position: fixed; top: 52px; left: 50%; transform: translateX(-50%) translateY(-10px);
+  z-index: 60; padding: 6px 15px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-bg1) 96%, transparent);
+  border: 1.5px solid var(--ng-accent); color: var(--ng-fg1);
+  font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 740px) {
+  .arena { flex-direction: column; padding: 4px 6px; gap: 6px; }
+  .side-rail { width: 100%; height: auto; max-height: none; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .players-list { flex: 1; min-width: 150px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .dice-box { flex: 1; min-width: 160px; padding: 8px; gap: 5px; }
+  .log-box { width: 100%; max-height: 62px; }
+  .room-pill { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="hud-top">
+    <div class="hud-left">
+      <div class="brand">NEON LUDO</div>
+      <div class="room-pill" id="roomPill">单机 4人</div>
+    </div>
+    <div class="phase-banner" id="phaseBanner">准备起飞...</div>
+    <div class="hud-right">
+      <select class="solo-sel" id="soloCountSel" title="单机人数">
+        <option value="2">2人</option>
+        <option value="3">3人</option>
+        <option value="4" selected>4人</option>
+      </select>
+      <button class="icon-btn" id="btnSoloRestart" type="button" title="重开一局">↻</button>
+      <button class="icon-btn" id="btnMute" title="音效开关" aria-label="音效开关">🔊</button>
+      <button class="icon-btn" id="btnRules" title="飞行棋规则" aria-label="飞行棋规则">?</button>
+    </div>
+  </header>
+
+  <main class="arena">
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="ludoCanvas" width="560" height="560"></canvas>
+    </div>
+
+    <aside class="side-rail">
+      <div class="players-list" id="playersList"></div>
+
+      <div class="dice-box">
+        <div class="dice-stage">
+          <div class="dice-cube" id="diceCube">
+            <span class="die-pip"></span><span class="die-pip"></span><span class="die-pip"></span>
+            <span class="die-pip"></span><span class="die-pip"></span><span class="die-pip"></span>
+            <span class="die-pip"></span><span class="die-pip"></span><span class="die-pip"></span>
+          </div>
+          <div class="dice-meta">
+            <span>当前点数</span>
+            <b id="diceValText">--</b>
+            <span>步时 <span class="timer-num" id="turnTimer">20s</span></span>
+          </div>
+        </div>
+
+        <button class="roll-btn" id="btnRoll" type="button">🎲 掷骰子 (Space)</button>
+        <div class="hotkey-row" id="hotkeyRow">
+          <button class="plane-key-btn" data-plane-key="0" type="button" disabled>机 #1</button>
+          <button class="plane-key-btn" data-plane-key="1" type="button" disabled>机 #2</button>
+          <button class="plane-key-btn" data-plane-key="2" type="button" disabled>机 #3</button>
+          <button class="plane-key-btn" data-plane-key="3" type="button" disabled>机 #4</button>
+        </div>
+      </div>
+
+      <div class="log-box" id="logBox"></div>
+    </aside>
+  </main>
+
+  <div class="fx-layer" id="fxLayer"></div>
+  <div class="toast" id="toast"></div>
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-panel" id="modalPanel"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. 经典 15×15 十字环形飞行棋几何与常量
+   *    阵营 0=青(左上), 1=洋红(右上), 2=亮黄(右下), 3=绿(左下)
+   *    pos: -1=停机坪, 0..50=主轨相对步数, 51..56=冲刺航道(56=核心终点)
+   * ========================================================= */
+  var LOGIC_SIZE = 560;
+  var PAD = 20;
+  var CELL = (LOGIC_SIZE - PAD * 2) / 15; // 34.667
+  var TURN_SECONDS = 20;
+
+  var COLOR_KEYS = ['primary', 'accent', 'highlight', 'success'];
+  var COLOR_FALLBACK = ['#00F3FF', '#FF00FF', '#FCEE0A', '#00FF9D'];
+  var FACTION_NAMES = ['青隼', '红翼', '金鹰', '翠蜂'];
+  var BOT_NAMES = ['青隼-BOT', '红翼-BOT', '金鹰-BOT', '翠蜂-BOT'];
+
+  // 顺时针 52 格主航道坐标 (col, row)
+  var TRACK = [
+    [1,6],[2,6],[3,6],[4,6],[5,6],
+    [6,5],[6,4],[6,3],[6,2],[6,1],[6,0],
+    [7,0],[8,0],
+    [8,1],[8,2],[8,3],[8,4],[8,5],
+    [9,6],[10,6],[11,6],[12,6],[13,6],[14,6],
+    [14,7],[14,8],
+    [13,8],[12,8],[11,8],[10,8],[9,8],
+    [8,9],[8,10],[8,11],[8,12],[8,13],[8,14],
+    [7,14],[6,14],
+    [6,13],[6,12],[6,11],[6,10],[6,9],
+    [5,8],[4,8],[3,8],[2,8],[1,8],[0,8],
+    [0,7],[0,6]
+  ];
+
+  // 各阵营起飞点索引（均为 13 的倍数，故 START_OFFSET[f] % 4 === f）
+  var START_OFFSET = [0, 13, 26, 39];
+
+  // 超级虚线直飞：相对步数 pos=16 -> 跃迁至 pos=28（横跨对岸并击落中央路径敌机）
+  var SUPER_START_POS = 16;
+  var SUPER_END_POS = 28;
+
+  // 各阵营 6 格冲刺航道（index 0..4 为通道，index 5 为中央核心终点）
+  var HOME_PATHS = [
+    [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+    [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]],
+    [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]],
+    [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]]
+  ];
+
+  // 4 个停机坪内 4 架战机的泊位坐标
+  var HANGAR_SLOTS = [
+    [[1.4,1.4],[3.6,1.4],[1.4,3.6],[3.6,3.6]],
+    [[10.4,1.4],[12.6,1.4],[10.4,3.6],[12.6,3.6]],
+    [[10.4,10.4],[12.6,10.4],[10.4,12.6],[12.6,12.6]],
+    [[1.4,10.4],[3.6,10.4],[1.4,12.6],[3.6,12.6]]
+  ];
+
+  // 骰子 1..6 点阵映射（3×3 网格索引 0..8）
+  var DIE_PIPS = {
+    1: [4],
+    2: [0, 8],
+    3: [0, 4, 8],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8]
+  };
+
+  function factionColor(f) {
+    var th = (settings && settings.theme) || {};
+    return th[COLOR_KEYS[f]] || COLOR_FALLBACK[f];
+  }
+
+  function gridToPx(gx, gy) {
+    return { x: PAD + (gx + 0.5) * CELL, y: PAD + (gy + 0.5) * CELL };
+  }
+
+  function planeGlobalTrack(faction, pos) {
+    if (pos < 0 || pos > 50) return -1;
+    return (START_OFFSET[faction] + pos) % 52;
+  }
+
+  function planeCoord(faction, planeIdx, pos) {
+    if (pos < 0) {
+      var h = HANGAR_SLOTS[faction][planeIdx];
+      return gridToPx(h[0], h[1]);
+    }
+    if (pos <= 50) {
+      var g = TRACK[planeGlobalTrack(faction, pos)];
+      return gridToPx(g[0], g[1]);
+    }
+    var hp = HOME_PATHS[faction][Math.min(5, pos - 51)];
+    return gridToPx(hp[0], hp[1]);
+  }
+
+  // 计算一步逻辑终点（含终点反弹规则，不含跳跃）
+  function calcRawTargetPos(curPos, dice) {
+    if (curPos === -1) return (dice === 5 || dice === 6) ? 0 : -1;
+    if (curPos >= 56) return -1;
+    var next = curPos + dice;
+    if (next > 56) next = 56 - (next - 56); // 超出反弹回退
+    return next;
+  }
+
+  function getMovablePlanes(planesArr, dice) {
+    var out = [];
+    for (var i = 0; i < 4; i++) {
+      if (calcRawTargetPos(planesArr[i], dice) >= 0) out.push(i);
+    }
+    return out;
+  }
+
+  /* =========================================================
+   * 2. Web Audio API 合成引擎/跃迁/撞击音效
+   * ========================================================= */
+  var SFX = (function () {
+    var ctx = null, localMuted = false;
+    function isMuted() { return localMuted || !!settings.muted; }
+    function vol() { return Math.max(0, Math.min(1, Number(settings.volume || 0.7))); }
+    function ac() {
+      if (isMuted()) return null;
+      try {
+        if (!ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(c, f, st, dur, tp, gv, ef) {
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = tp || 'sine'; o.frequency.setValueAtTime(f, st);
+      if (ef) o.frequency.exponentialRampToValueAtTime(Math.max(20, ef), st + dur);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(gv * vol(), st + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+      o.connect(g); g.connect(c.destination); o.start(st); o.stop(st + dur + 0.02);
+    }
+    function noise(c, st, dur, gv, freq) {
+      var len = Math.max(1, Math.floor(c.sampleRate * dur));
+      var buf = c.createBuffer(1, len, c.sampleRate);
+      var d = buf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      var src = c.createBufferSource(); src.buffer = buf;
+      var flt = c.createBiquadFilter(); flt.type = 'bandpass'; flt.frequency.setValueAtTime(freq || 900, st);
+      var g = c.createGain(); g.gain.setValueAtTime(gv * vol(), st); g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+      src.connect(flt); flt.connect(g); g.connect(c.destination);
+      src.start(st); src.stop(st + dur + 0.02);
+    }
+    return {
+      unlock: function () { ac(); },
+      toggle: function () { localMuted = !localMuted; updateMuteBtn(); },
+      isMuted: isMuted,
+      roll: function () {
+        var c = ac(); if (!c) return;
+        for (var i = 0; i < 5; i++) tone(c, 340 + i * 90, c.currentTime + i * 0.055, 0.045, 'square', 0.075);
+      },
+      takeoff: function () {
+        var c = ac(); if (!c) return;
+        tone(c, 240, c.currentTime, 0.22, 'sawtooth', 0.13, 880);
+      },
+      step: function () {
+        var c = ac(); if (!c) return;
+        tone(c, 580, c.currentTime, 0.05, 'triangle', 0.11, 760);
+      },
+      jump: function () {
+        var c = ac(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 520, t, 0.12, 'triangle', 0.14, 1040);
+      },
+      warp: function () {
+        var c = ac(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 220, t, 0.34, 'sawtooth', 0.18, 1680);
+        noise(c, t, 0.28, 0.14, 1800);
+      },
+      boom: function () {
+        var c = ac(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 150, t, 0.34, 'sawtooth', 0.26, 32);
+        noise(c, t, 0.36, 0.28, 420);
+      },
+      arrive: function () {
+        var c = ac(); if (!c) return;
+        var t = c.currentTime;
+        [659, 880, 1175].forEach(function (f, i) { tone(c, f, t + i * 0.07, 0.18, 'triangle', 0.15); });
+      },
+      overload: function () {
+        var c = ac(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 420, t, 0.18, 'sawtooth', 0.16, 120);
+        tone(c, 280, t + 0.16, 0.24, 'sawtooth', 0.16, 70);
+      },
+      win: function () {
+        var c = ac(); if (!c) return;
+        [523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(c, f, c.currentTime + i * 0.085, 0.26, 'triangle', 0.16); });
+      }
+    };
+  })();
+
+  /* =========================================================
+   * 3. 战术飞行棋 AI（优先起飞、撞机、超级跃迁、同色跳跃与精准入库）
+   * ========================================================= */
+  function botChoosePlane(pub, seatIdx, dice) {
+    var me = pub.players.find(function (p) { return p.seat === seatIdx; });
+    if (!me) return -1;
+    var movable = getMovablePlanes(me.planes, dice);
+    if (!movable.length) return -1;
+
+    var bestIdx = movable[0], bestScore = -1e9;
+    for (var i = 0; i < movable.length; i++) {
+      var pi = movable[i];
+      var cur = me.planes[pi];
+      var next = calcRawTargetPos(cur, dice);
+      var sc = 0;
+
+      if (next === 56) sc += 260; // 精准入库最高优先级
+      else if (cur === -1 && next === 0) sc += 155; // 积极起飞新机
+      else {
+        var simPos = next;
+        if (simPos === SUPER_START_POS) {
+          sc += 185; // 触发超级虚线直飞！
+          simPos = SUPER_END_POS;
+        } else if (simPos > 0 && simPos <= 46 && planeGlobalTrack(me.faction, simPos) % 4 === me.faction) {
+          sc += 85; // 触发同色跳跃 +4
+          simPos += 4;
+          if (simPos === SUPER_START_POS) { sc += 140; simPos = SUPER_END_POS; }
+        }
+
+        // 检查落点是否有敌机（单机可撞击加分，叠机护盾扣分）
+        if (simPos >= 0 && simPos <= 50) {
+          var gTrack = planeGlobalTrack(me.faction, simPos);
+          for (var op = 0; op < pub.players.length; op++) {
+            var other = pub.players[op];
+            if (other.seat === me.seat) continue;
+            var enemyAtCell = 0;
+            for (var k = 0; k < 4; k++) {
+              if (other.planes[k] >= 0 && other.planes[k] <= 50 && planeGlobalTrack(other.faction, other.planes[k]) === gTrack) {
+                enemyAtCell++;
+              }
+            }
+            if (enemyAtCell === 1) sc += 175;
+            else if (enemyAtCell >= 2) sc -= 220; // 避开敌方叠机双倍护盾
+          }
+          // 自己叠机小幅加分
+          var friendAtCell = 0;
+          for (var f = 0; f < 4; f++) {
+            if (f !== pi && me.planes[f] === simPos) friendAtCell++;
+          }
+          if (friendAtCell >= 1) sc += 32;
+        }
+
+        // 进入安全终点航道加分
+        if (cur <= 50 && simPos >= 51) sc += 110;
+        // 优先推进领先战机
+        sc += simPos * 1.4;
+      }
+
+      sc += (Math.random() - 0.5) * 6;
+      if (sc > bestScore) { bestScore = sc; bestIdx = pi; }
+    }
+    return bestIdx;
+  }
+
+  /* =========================================================
+   * 4. 状态管理、SDK v2 联机接线与房主权威引擎
+   * ========================================================= */
+  var settings = {
+    muted: false, volume: 0.75, reducedMotion: false, lowFx: false,
+    theme: null, player: { nickname: '王牌机师' }
+  };
+
+  var soloCount = 4;
+  var isMultiplayer = false;
+  var roomClosedReason = '';
+  var roomInfo = {
+    roomCode: '', status: 'playing', roundNo: 1,
+    mySeat: 0, hostSeat: 0, isHost: true, seats: [], snapshot: null
+  };
+
+  var publicState = null;
+  var isPaused = false;
+  var rulesModalOpen = false;
+  var soloBootTimer = null;
+  var roundStartTs = Date.now();
+  var lastSeenEventId = 0;
+  var diceRollingVisual = false;
+  var diceRollVisualTimer = null;
+
+  // 房主状态与计时器
+  var hostStateSeq = 0;
+  var hostEventSeq = 0;
+  var hostBotTimer = null;
+  var hostTimeoutTimer = null;
+  var mpInitializedRound = -1;
+  var matchFinishSentRound = 0;
+
+  // Canvas 动效队列（战机逐格飞行插值、流光尾迹、激光跃迁、爆炸火花）
+  var moveAnim = null; // { seat, faction, planeIdx, path: [{x,y}], segIdx, t, segDur, isWarp }
+  var warpBeams = [];  // { x1, y1, x2, y2, col, startMs, durMs }
+  var particles = [];
+  var trailDots = [];
+
+  function hasSDK() { return typeof NeonGame !== 'undefined' && NeonGame; }
+  function safeCall(fn) { try { return fn(); } catch (e) { return undefined; } }
+  function isSpectator() { return isMultiplayer && Number(roomInfo.mySeat) < 0; }
+
+  function buildSoloSeats(cnt) {
+    var list = [{ seat: 0, nickname: (settings.player && settings.player.nickname) || '王牌机师', isBot: false, online: true, ready: true }];
+    for (var i = 1; i < cnt; i++) {
+      list.push({ seat: i, nickname: BOT_NAMES[i] || ('NEON-BOT ' + i), isBot: true, online: true, ready: true });
+    }
+    return list;
+  }
+
+  function clearHostTimers() {
+    if (hostBotTimer) { clearTimeout(hostBotTimer); hostBotTimer = null; }
+    if (hostTimeoutTimer) { clearTimeout(hostTimeoutTimer); hostTimeoutTimer = null; }
+  }
+
+  function assignFactions(count) {
+    if (count === 2) return [0, 2]; // 2人局自动分配至对角阵营
+    if (count === 3) return [0, 1, 2];
+    return [0, 1, 2, 3];
+  }
+
+  function getPlayerBySeat(seat) {
+    if (!publicState || !Array.isArray(publicState.players)) return null;
+    for (var i = 0; i < publicState.players.length; i++) {
+      if (publicState.players[i].seat === seat) return publicState.players[i];
+    }
+    return null;
+  }
+
+  function nextTurnSeat(curSeat) {
+    var list = publicState.players;
+    var idx = list.findIndex(function (p) { return p.seat === curSeat; });
+    return list[(idx + 1) % list.length].seat;
+  }
+
+  async function hostBroadcastAndSave() {
+    if (!roomInfo.isHost || !publicState) return;
+    hostStateSeq += 1;
+    publicState.stateSeq = hostStateSeq;
+    var pubCopy = JSON.parse(JSON.stringify(publicState));
+
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      await safeCall(function () {
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: {} });
+      });
+      await safeCall(function () {
+        return NeonGame.room.broadcast('sync', { publicState: pubCopy });
+      });
+    }
+    applyPublicState(pubCopy);
+    scheduleHostTurn();
+  }
+
+  function hostPushLog(text, hi) {
+    publicState.logs.push({ text: text, hi: !!hi });
+    if (publicState.logs.length > 36) publicState.logs.shift();
+  }
+
+  function hostStartNewRound(roundNo) {
+    if (!roomInfo.isHost) return;
+    clearHostTimers();
+    var rNo = Math.max(1, Number(roundNo || 1));
+    mpInitializedRound = rNo;
+    roundStartTs = Date.now();
+    moveAnim = null;
+    warpBeams = [];
+    particles = [];
+    trailDots = [];
+
+    var rawSeats = (roomInfo.seats || []).slice().sort(function (a, b) { return Number(a.seat) - Number(b.seat); });
+    if (rawSeats.length < 2) rawSeats = buildSoloSeats(soloCount);
+    if (rawSeats.length > 4) rawSeats = rawSeats.slice(0, 4);
+
+    var factions = assignFactions(rawSeats.length);
+    var players = rawSeats.map(function (s, idx) {
+      return {
+        seat: Number(s.seat),
+        name: s.nickname || (FACTION_NAMES[factions[idx]] + '机师'),
+        faction: factions[idx],
+        isBot: !!s.isBot,
+        planes: [-1, -1, -1, -1],
+        lastMovedPlane: -1,
+        kills: 0
+      };
+    });
+
+    var startSeat = players[(rNo - 1) % players.length].seat;
+    publicState = {
+      roundNo: rNo,
+      stateSeq: hostStateSeq,
+      phase: 'roll', // 'roll' | 'choose' | 'finished'
+      turnSeat: startSeat,
+      dice: 0,
+      sixStreak: 0,
+      movablePlanes: [],
+      turnDeadline: Date.now() + TURN_SECONDS * 1000,
+      players: players,
+      logs: [{ text: '✈ 霓虹航线已就绪！掷出 5 或 6 即可起飞战机。', hi: true }],
+      lastEvent: null,
+      result: null
+    };
+
+    hostBroadcastAndSave();
+  }
+
+  function hostHandleRoll(fromSeat) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'roll') return;
+    if (fromSeat !== publicState.turnSeat) return;
+
+    clearHostTimers();
+    var me = getPlayerBySeat(fromSeat);
+    if (!me) return;
+
+    var dice = 1 + Math.floor(Math.random() * 6);
+    publicState.dice = dice;
+
+    // 连续 3 次掷出 6 -> 引擎过载惩罚
+    if (dice === 6) {
+      publicState.sixStreak += 1;
+      if (publicState.sixStreak >= 3) {
+        var punishedPlane = me.lastMovedPlane;
+        if (punishedPlane < 0 || me.planes[punishedPlane] < 0 || me.planes[punishedPlane] >= 56) {
+          punishedPlane = me.planes.findIndex(function (p) { return p >= 0 && p < 56; });
+        }
+        var boomCoord = null;
+        if (punishedPlane >= 0) {
+          boomCoord = planeCoord(me.faction, punishedPlane, me.planes[punishedPlane]);
+          me.planes[punishedPlane] = -1;
+        }
+        publicState.sixStreak = 0;
+        publicState.movablePlanes = [];
+        publicState.phase = 'roll';
+        publicState.turnSeat = nextTurnSeat(fromSeat);
+        publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+        hostPushLog('⚠ ' + me.name + ' 连续三次掷出 6 点触发引擎过载！战机强制返航。', true);
+        publicState.lastEvent = {
+          id: ++hostEventSeq, kind: 'overload', seat: fromSeat, dice: dice,
+          boomCoord: boomCoord, banner: 'OVERLOAD // 连续三 6 过载', sub: me.name + ' 战机被迫返航停机坪'
+        };
+        hostBroadcastAndSave();
+        return;
+      }
+    } else {
+      publicState.sixStreak = 0;
+    }
+
+    var movable = getMovablePlanes(me.planes, dice);
+    if (movable.length === 0) {
+      hostPushLog(me.name + ' 掷出 ' + dice + ' 点，无可起飞/可移动战机。', false);
+      publicState.movablePlanes = [];
+      publicState.phase = 'roll';
+      publicState.sixStreak = 0;
+      publicState.turnSeat = nextTurnSeat(fromSeat);
+      publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+      publicState.lastEvent = { id: ++hostEventSeq, kind: 'roll_none', seat: fromSeat, dice: dice };
+      hostBroadcastAndSave();
+      return;
+    }
+
+    publicState.movablePlanes = movable;
+    publicState.phase = 'choose';
+    publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+    publicState.lastEvent = { id: ++hostEventSeq, kind: 'roll', seat: fromSeat, dice: dice };
+    hostBroadcastAndSave();
+  }
+
+  function hostResolveCollisionsAtTrack(attacker, attackerPlaneIdx, pos) {
+    if (pos < 0 || pos > 50) return { knocked: [], bouncedSelf: false };
+    var gIdx = planeGlobalTrack(attacker.faction, pos);
+    var knocked = [];
+    var bouncedSelf = false;
+
+    for (var i = 0; i < publicState.players.length; i++) {
+      var other = publicState.players[i];
+      if (other.seat === attacker.seat) continue;
+      var enemyAtHere = [];
+      for (var k = 0; k < 4; k++) {
+        if (other.planes[k] >= 0 && other.planes[k] <= 50 && planeGlobalTrack(other.faction, other.planes[k]) === gIdx) {
+          enemyAtHere.push(k);
+        }
+      }
+      if (enemyAtHere.length === 1) {
+        // 撞击敌方单机 -> 击落返航
+        var victimIdx = enemyAtHere[0];
+        var vCoord = planeCoord(other.faction, victimIdx, other.planes[victimIdx]);
+        other.planes[victimIdx] = -1;
+        attacker.kills += 1;
+        knocked.push({ name: other.name, coord: vCoord, faction: other.faction });
+      } else if (enemyAtHere.length >= 2) {
+        // 敌方叠机双倍护盾 -> 撞击者被护盾反弹回停机坪
+        bouncedSelf = true;
+        attacker.planes[attackerPlaneIdx] = -1;
+      }
+    }
+    return { knocked: knocked, bouncedSelf: bouncedSelf };
+  }
+
+  function hostHandleMovePlane(fromSeat, planeIdx) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'choose') return;
+    if (fromSeat !== publicState.turnSeat) return;
+    var pIdx = Math.floor(Number(planeIdx));
+    if (publicState.movablePlanes.indexOf(pIdx) < 0) return;
+
+    clearHostTimers();
+    var me = getPlayerBySeat(fromSeat);
+    if (!me) return;
+
+    var dice = publicState.dice;
+    var startPos = me.planes[pIdx];
+    var stepsPath = []; // 记录视觉路径点 [{x, y}]
+    var didTakeoff = false;
+    var didJump = false;
+    var didWarp = false;
+    var warpBeam = null;
+    var knockedAll = [];
+    var bouncedByShield = false;
+    var arrivedNow = false;
+
+    stepsPath.push(planeCoord(me.faction, pIdx, startPos));
+
+    var curPos;
+    if (startPos === -1) {
+      didTakeoff = true;
+      curPos = 0;
+      stepsPath.push(planeCoord(me.faction, pIdx, 0));
+    } else {
+      // 逐格推演（含终点反弹）
+      var rawEnd = startPos + dice;
+      if (rawEnd <= 56) {
+        for (var s = startPos + 1; s <= rawEnd; s++) stepsPath.push(planeCoord(me.faction, pIdx, s));
+        curPos = rawEnd;
+      } else {
+        for (var s1 = startPos + 1; s1 <= 56; s1++) stepsPath.push(planeCoord(me.faction, pIdx, s1));
+        curPos = 56 - (rawEnd - 56);
+        for (var s2 = 55; s2 >= curPos; s2--) stepsPath.push(planeCoord(me.faction, pIdx, s2));
+      }
+    }
+
+    me.planes[pIdx] = curPos;
+    me.lastMovedPlane = pIdx;
+
+    // 1. 先结算普通落点撞机
+    if (!didTakeoff && curPos <= 50) {
+      var col1 = hostResolveCollisionsAtTrack(me, pIdx, curPos);
+      knockedAll = knockedAll.concat(col1.knocked);
+      bouncedByShield = col1.bouncedSelf;
+    }
+
+    // 2. 若未被叠机护盾反弹，检测超级虚线直飞 & 同色跳跃
+    if (!bouncedByShield && !didTakeoff && curPos > 0 && curPos <= 46) {
+      var gNow = planeGlobalTrack(me.faction, curPos);
+
+      if (curPos === SUPER_START_POS) {
+        // 直接触发超级虚线直飞（16 -> 28）
+        didWarp = true;
+        var wStart = planeCoord(me.faction, pIdx, SUPER_START_POS);
+        var wEnd = planeCoord(me.faction, pIdx, SUPER_END_POS);
+        warpBeam = { x1: wStart.x, y1: wStart.y, x2: wEnd.x, y2: wEnd.y, col: factionColor(me.faction) };
+        curPos = SUPER_END_POS;
+        me.planes[pIdx] = curPos;
+        stepsPath.push(wEnd);
+
+        // 击落虚线穿透的敌方终点通道中段战机（右侧相邻阵营的 pos=53）
+        var crossFaction = (me.faction + 1) % 4;
+        var crossEnemy = publicState.players.find(function (p) { return p.faction === crossFaction; });
+        if (crossEnemy) {
+          for (var ck = 0; ck < 4; ck++) {
+            if (crossEnemy.planes[ck] === 53) {
+              var cCoord = planeCoord(crossFaction, ck, 53);
+              crossEnemy.planes[ck] = -1;
+              me.kills += 1;
+              knockedAll.push({ name: crossEnemy.name, coord: cCoord, faction: crossFaction });
+            }
+          }
+        }
+        var colW = hostResolveCollisionsAtTrack(me, pIdx, curPos);
+        knockedAll = knockedAll.concat(colW.knocked);
+        bouncedByShield = colW.bouncedSelf;
+      } else if (gNow % 4 === me.faction) {
+        // 同色跳跃：向前 +4 格
+        didJump = true;
+        curPos += 4;
+        me.planes[pIdx] = curPos;
+        stepsPath.push(planeCoord(me.faction, pIdx, curPos));
+
+        var colJ = hostResolveCollisionsAtTrack(me, pIdx, curPos);
+        knockedAll = knockedAll.concat(colJ.knocked);
+        bouncedByShield = colJ.bouncedSelf;
+
+        // 跳跃后若恰好停在超级起飞格，连环触发超级虚线直飞！
+        if (!bouncedByShield && curPos === SUPER_START_POS) {
+          didWarp = true;
+          var ws2 = planeCoord(me.faction, pIdx, SUPER_START_POS);
+          var we2 = planeCoord(me.faction, pIdx, SUPER_END_POS);
+          warpBeam = { x1: ws2.x, y1: ws2.y, x2: we2.x, y2: we2.y, col: factionColor(me.faction) };
+          curPos = SUPER_END_POS;
+          me.planes[pIdx] = curPos;
+          stepsPath.push(we2);
+          var colW2 = hostResolveCollisionsAtTrack(me, pIdx, curPos);
+          knockedAll = knockedAll.concat(colW2.knocked);
+          bouncedByShield = colW2.bouncedSelf;
+        }
+      }
+    }
+
+    if (curPos === 56) arrivedNow = true;
+
+    // 战报描述
+    var msg = me.name + ' 掷 ' + dice + ' 点 · 战机#' + (pIdx + 1) +
+      (didTakeoff ? ' 成功起飞！' : (arrivedNow ? ' 精准抵达核心终点！' : ' 推进至航点'));
+    if (didWarp) msg += ' ⚡触发超级航线直飞！';
+    else if (didJump) msg += ' ✦同色跳跃 +4！';
+    if (knockedAll.length) msg += ' 💥击落 ' + knockedAll.map(function (k) { return k.name; }).join('、') + '！';
+    if (bouncedByShield) msg += ' 🛡撞上敌方叠机护盾被迫返航！';
+    hostPushLog(msg, didWarp || knockedAll.length > 0 || arrivedNow || bouncedByShield);
+
+    var banner = '', sub = '';
+    if (didWarp) { banner = 'HYPER WARP // 超级跃迁'; sub = me.name + ' 沿中央激光航线直飞对岸！'; }
+    else if (knockedAll.length) { banner = 'TARGET DOWN // 撞机击落'; sub = knockedAll[0].name + ' 战机被撞回停机坪'; }
+    else if (bouncedByShield) { banner = 'SHIELD BLOCK // 叠机护盾'; sub = '双倍护盾免疫单机撞击！'; }
+    else if (arrivedNow) { banner = 'CORE DOCKED // 精准入库'; sub = me.name + ' 已有 ' + me.planes.filter(function (x) { return x === 56; }).length + '/4 战机抵达核心'; }
+
+    publicState.lastEvent = {
+      id: ++hostEventSeq,
+      kind: 'move',
+      seat: fromSeat,
+      faction: me.faction,
+      planeIdx: pIdx,
+      path: stepsPath,
+      didTakeoff: didTakeoff,
+      didJump: didJump,
+      didWarp: didWarp,
+      warpBeam: warpBeam,
+      knocked: knockedAll,
+      arrivedNow: arrivedNow,
+      bouncedByShield: bouncedByShield,
+      banner: banner,
+      sub: sub
+    };
+
+    // 检查是否全部 4 架入库获胜
+    var allHome = me.planes.every(function (p) { return p === 56; });
+    if (allHome) {
+      hostFinishMatch(fromSeat);
+      return;
+    }
+
+    // 掷出 6 点奖励再掷一次；否则切换下一顺位
+    publicState.movablePlanes = [];
+    publicState.phase = 'roll';
+    if (dice !== 6) {
+      publicState.sixStreak = 0;
+      publicState.turnSeat = nextTurnSeat(fromSeat);
+    } else {
+      hostPushLog('🎲 ' + me.name + ' 掷出 6 点，奖励再掷一次！', true);
+    }
+    publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+    hostBroadcastAndSave();
+  }
+
+  function hostFinishMatch(winnerSeat) {
+    clearHostTimers();
+    var winner = getPlayerBySeat(winnerSeat);
+    var scoresMap = {};
+    var rows = publicState.players.map(function (p) {
+      var homeCnt = p.planes.filter(function (x) { return x === 56; }).length;
+      var sc = (p.seat === winnerSeat ? 1000 : 0) + homeCnt * 200 + p.kills * 120;
+      scoresMap[String(p.seat)] = sc;
+      return { seat: p.seat, name: p.name, faction: p.faction, homeCnt: homeCnt, kills: p.kills, score: sc };
+    }).sort(function (a, b) { return b.score - a.score; });
+
+    var summary = (winner ? winner.name : '冠军') + ' 率先将全部 4 架霓虹战机送入核心终点获胜！（击落 ' + (winner ? winner.kills : 0) + ' 架）';
+    publicState.phase = 'finished';
+    publicState.movablePlanes = [];
+    publicState.turnDeadline = 0;
+    publicState.result = { winnerSeat: winnerSeat, winnerSeats: [winnerSeat], rows: rows, summary: summary };
+
+    hostBroadcastAndSave();
+
+    if (isMultiplayer && hasSDK() && NeonGame.room && matchFinishSentRound !== publicState.roundNo) {
+      matchFinishSentRound = publicState.roundNo;
+      safeCall(function () {
+        return NeonGame.room.finishMatch({ winnerSeats: [winnerSeat], scores: scoresMap, summary: summary });
+      });
+    } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
+      var soloScore = scoresMap['0'] || 0;
+      var dur = Math.max(3000, Date.now() - roundStartTs);
+      setTimeout(function () {
+        if (!isMultiplayer && publicState && publicState.phase === 'finished') {
+          safeCall(function () { NeonGame.gameOver({ score: soloScore, mode: 'default', durationMs: dur, summary: summary }); });
+        }
+      }, 1000);
+    }
+  }
+
+  function scheduleHostTurn() {
+    clearHostTimers();
+    if (!roomInfo.isHost || !publicState || publicState.phase === 'finished' || isPaused || roomClosedReason) return;
+
+    var ts = publicState.turnSeat;
+    var p = getPlayerBySeat(ts);
+    if (!p) return;
+
+    if (p.isBot) {
+      var delay = publicState.phase === 'roll' ? 760 : 580;
+      hostBotTimer = setTimeout(function () {
+        if (!publicState || publicState.turnSeat !== ts || isPaused) return;
+        if (publicState.phase === 'roll') {
+          hostHandleRoll(ts);
+        } else if (publicState.phase === 'choose') {
+          var pick = botChoosePlane(publicState, ts, publicState.dice);
+          if (pick >= 0) hostHandleMovePlane(ts, pick);
+        }
+      }, delay);
+    } else {
+      var rem = Math.max(1000, (publicState.turnDeadline || Date.now() + TURN_SECONDS * 1000) - Date.now());
+      hostTimeoutTimer = setTimeout(function () {
+        if (!publicState || publicState.turnSeat !== ts || isPaused) return;
+        if (publicState.phase === 'roll') hostHandleRoll(ts);
+        else if (publicState.phase === 'choose' && publicState.movablePlanes.length) {
+          hostHandleMovePlane(ts, publicState.movablePlanes[0]);
+        }
+      }, rem + 250);
+    }
+  }
+
+  function applyPublicState(nextPub) {
+    if (!nextPub) return;
+    if (publicState && nextPub.roundNo === publicState.roundNo && nextPub.stateSeq < publicState.stateSeq) {
+      return;
+    }
+    var prevPhase = publicState ? publicState.phase : '';
+    publicState = nextPub;
+
+    if (publicState.lastEvent && publicState.lastEvent.id > lastSeenEventId) {
+      lastSeenEventId = publicState.lastEvent.id;
+      triggerEventFx(publicState.lastEvent);
+    }
+    if (publicState.phase === 'finished' && prevPhase !== 'finished') {
+      setTimeout(function () { SFX.win(); }, 350);
+    }
+    renderUi();
+  }
+
+  /* =========================================================
+   * 5. 特效触发、骰子滚动与 15×15 霓虹航线 Canvas 渲染
+   * ========================================================= */
+  function triggerDiceRollVisual() {
+    diceRollingVisual = true;
+    var cube = document.getElementById('diceCube');
+    if (cube) cube.classList.add('rolling');
+    if (diceRollVisualTimer) clearTimeout(diceRollVisualTimer);
+    diceRollVisualTimer = setTimeout(function () {
+      diceRollingVisual = false;
+      var c2 = document.getElementById('diceCube');
+      if (c2) c2.classList.remove('rolling');
+      renderDiceFace(publicState ? publicState.dice : 6);
+    }, 320);
+  }
+
+  function spawnExplosion(x, y, col) {
+    if (settings.reducedMotion || settings.lowFx) return;
+    for (var i = 0; i < 20; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = 55 + Math.random() * 145;
+      particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5, maxLife: 0.5, col: i % 3 === 0 ? '#FCEE0A' : col });
+    }
+  }
+
+  function showBanner(title, sub) {
+    if (!title) return;
+    var layer = document.getElementById('fxLayer');
+    if (!layer) return;
+    layer.innerHTML =
+      '<div class="fx-banner">' +
+        '<div class="fx-title">' + escapeHtml(title) + '</div>' +
+        '<div class="fx-sub">' + escapeHtml(sub || '') + '</div>' +
+      '</div>';
+  }
+
+  function triggerEventFx(ev) {
+    if (!ev) return;
+    if (ev.kind === 'roll' || ev.kind === 'roll_none') {
+      SFX.roll();
+      triggerDiceRollVisual();
+      return;
+    }
+    if (ev.kind === 'overload') {
+      SFX.overload();
+      triggerDiceRollVisual();
+      if (ev.boomCoord) spawnExplosion(ev.boomCoord.x, ev.boomCoord.y, '#FF003C');
+      showBanner(ev.banner, ev.sub);
+      return;
+    }
+    if (ev.kind === 'move') {
+      if (ev.didTakeoff) SFX.takeoff();
+      else if (ev.didWarp) SFX.warp();
+      else if (ev.didJump) SFX.jump();
+      else SFX.step();
+
+      if (ev.warpBeam) {
+        warpBeams.push({
+          x1: ev.warpBeam.x1, y1: ev.warpBeam.y1, x2: ev.warpBeam.x2, y2: ev.warpBeam.y2,
+          col: ev.warpBeam.col, startMs: performance.now(), durMs: 950
+        });
+      }
+      if (Array.isArray(ev.knocked) && ev.knocked.length) {
+        SFX.boom();
+        safeCall(function () { NeonGame.haptic(60); });
+        ev.knocked.forEach(function (k) {
+          if (k.coord) spawnExplosion(k.coord.x, k.coord.y, factionColor(k.faction));
+        });
+        var app = document.getElementById('app');
+        if (app && !settings.reducedMotion && !settings.lowFx) {
+          app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
+        }
+      }
+      if (ev.arrivedNow) { SFX.arrive(); safeCall(function () { NeonGame.haptic(45); }); }
+      if (ev.banner) showBanner(ev.banner, ev.sub);
+
+      if (Array.isArray(ev.path) && ev.path.length >= 2 && !settings.reducedMotion) {
+        moveAnim = {
+          seat: ev.seat, faction: ev.faction, planeIdx: ev.planeIdx,
+          path: ev.path, segIdx: 0, t: 0, segDur: ev.didWarp ? 0.1 : 0.085
+        };
+      }
+    }
+  }
+
+  var canvas = document.getElementById('ludoCanvas');
+  var ctx = canvas.getContext('2d');
+  var boardWrap = document.getElementById('boardWrap');
+
+  function resizeCanvas() {
+    var rect = boardWrap.getBoundingClientRect();
+    var side = Math.max(240, Math.floor(Math.min(rect.width - 4, rect.height - 4, 560)));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = side + 'px';
+    canvas.style.height = side + 'px';
+    canvas.width = Math.round(LOGIC_SIZE * dpr);
+    canvas.height = Math.round(LOGIC_SIZE * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawJetIcon(x, y, col, label, stackCount, isMovable, nowMs, reduced) {
+    var pulse = (isMovable && !reduced) ? (1 + 0.14 * Math.sin(nowMs * 0.012)) : 1;
+    var r = 13.5 * pulse;
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    if (isMovable) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.75;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    if (!reduced) { ctx.shadowColor = col; ctx.shadowBlur = isMovable ? 16 : 9; }
+
+    // 叠机双倍护盾外环
+    if (stackCount >= 2) {
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 2.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // 战机底座光盘
+    ctx.fillStyle = '#070b18';
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 赛博战机剪影
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.moveTo(0, -8);
+    ctx.lineTo(7, 5);
+    ctx.lineTo(0, 2);
+    ctx.lineTo(-7, 5);
+    ctx.closePath();
+    ctx.fill();
+
+    // 编号或叠机角标
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(stackCount >= 2 ? ('×' + stackCount) : String(label), 0, 8.5);
+    ctx.restore();
+  }
+
+  function drawBoard(nowMs, dt) {
+    var th = (settings && settings.theme) || {};
+    var cBg0 = th.bg0 || '#05050A';
+    var cBg1 = th.bg1 || '#0b101e';
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    ctx.fillStyle = cBg0;
+    ctx.fillRect(0, 0, LOGIC_SIZE, LOGIC_SIZE);
+
+    // 1. 四个角落停机坪
+    var hangarOrigins = [[0, 0], [9, 0], [9, 9], [0, 9]];
+    for (var f = 0; f < 4; f++) {
+      var ox = PAD + hangarOrigins[f][0] * CELL;
+      var oy = PAD + hangarOrigins[f][1] * CELL;
+      var fCol = factionColor(f);
+      ctx.fillStyle = cBg1;
+      ctx.fillRect(ox + 2, oy + 2, CELL * 6 - 4, CELL * 6 - 4);
+      ctx.strokeStyle = fCol;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(ox + 3, oy + 3, CELL * 6 - 6, CELL * 6 - 6);
+
+      // 4 个停机泊位圈
+      for (var h = 0; h < 4; h++) {
+        var hp = gridToPx(HANGAR_SLOTS[f][h][0], HANGAR_SLOTS[f][h][1]);
+        ctx.save();
+        ctx.strokeStyle = fCol;
+        ctx.globalAlpha = 0.45;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, 16, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 2. 52 格四色循环主航道
+    for (var i = 0; i < TRACK.length; i++) {
+      var gx = TRACK[i][0], gy = TRACK[i][1];
+      var cellFaction = i % 4;
+      var cCol = factionColor(cellFaction);
+      var rx = PAD + gx * CELL, ry = PAD + gy * CELL;
+
+      ctx.fillStyle = cBg1;
+      ctx.fillRect(rx + 1, ry + 1, CELL - 2, CELL - 2);
+      ctx.save();
+      ctx.fillStyle = cCol;
+      ctx.globalAlpha = 0.16;
+      ctx.fillRect(rx + 2, ry + 2, CELL - 4, CELL - 4);
+      ctx.strokeStyle = cCol;
+      ctx.globalAlpha = 0.6;
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(rx + 1.5, ry + 1.5, CELL - 3, CELL - 3);
+      ctx.restore();
+
+      // 标注各阵营起飞点与超级起飞点
+      for (var sf = 0; sf < 4; sf++) {
+        if (i === START_OFFSET[sf]) {
+          ctx.fillStyle = factionColor(sf);
+          ctx.font = 'bold 11px monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('▶', rx + CELL * 0.5, ry + CELL * 0.5);
+        }
+        if (i === planeGlobalTrack(sf, SUPER_START_POS)) {
+          ctx.fillStyle = factionColor(sf);
+          ctx.font = 'bold 13px monospace';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('⚡', rx + CELL * 0.5, ry + CELL * 0.5);
+        }
+      }
+    }
+
+    // 3. 四条终点冲刺航道
+    for (var hf = 0; hf < 4; hf++) {
+      var hCol = factionColor(hf);
+      for (var hs = 0; hs < 5; hs++) {
+        var hc = HOME_PATHS[hf][hs];
+        var hrx = PAD + hc[0] * CELL, hry = PAD + hc[1] * CELL;
+        ctx.save();
+        ctx.fillStyle = hCol;
+        ctx.globalAlpha = 0.24;
+        ctx.fillRect(hrx + 2, hry + 2, CELL - 4, CELL - 4);
+        ctx.strokeStyle = hCol;
+        ctx.globalAlpha = 0.8;
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(hrx + 2, hry + 2, CELL - 4, CELL - 4);
+        ctx.restore();
+      }
+    }
+
+    // 4. 超级虚线直飞航道预览线
+    for (var wf = 0; wf < 4; wf++) {
+      var pA = planeCoord(wf, 0, SUPER_START_POS);
+      var pB = planeCoord(wf, 0, SUPER_END_POS);
+      ctx.save();
+      ctx.strokeStyle = factionColor(wf);
+      ctx.globalAlpha = 0.36;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(pA.x, pA.y);
+      ctx.lineTo(pB.x, pB.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 5. 中央霓虹核心终点
+    var cStart = PAD + 6 * CELL;
+    var cSize = CELL * 3;
+    var cx = cStart + cSize * 0.5, cy = cStart + cSize * 0.5;
+    ctx.save();
+    ctx.fillStyle = '#080e1c';
+    ctx.fillRect(cStart, cStart, cSize, cSize);
+    ctx.strokeStyle = th.highlight || '#FCEE0A';
+    ctx.lineWidth = 2.2;
+    if (!reduced) { ctx.shadowColor = th.highlight || '#FCEE0A'; ctx.shadowBlur = 12; }
+    ctx.strokeRect(cStart + 2, cStart + 2, cSize - 4, cSize - 4);
+    ctx.fillStyle = th.highlight || '#FCEE0A';
+    ctx.font = '900 13px monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('CORE', cx, cy - 6);
+    ctx.font = 'bold 10px monospace';
+    ctx.fillStyle = th.primary || '#00F3FF';
+    ctx.fillText('终点核心', cx, cy + 10);
+    ctx.restore();
+
+    // 6. 超级航线全屏激光跃迁光束
+    for (var bi = warpBeams.length - 1; bi >= 0; bi--) {
+      var bm = warpBeams[bi];
+      var el = nowMs - bm.startMs;
+      if (el >= bm.durMs) { warpBeams.splice(bi, 1); continue; }
+      var al = 1 - el / bm.durMs;
+      ctx.save();
+      ctx.strokeStyle = bm.col;
+      ctx.globalAlpha = al;
+      ctx.lineWidth = 10 * al + 2;
+      ctx.lineCap = 'round';
+      if (!reduced) { ctx.shadowColor = bm.col; ctx.shadowBlur = 22; }
+      ctx.beginPath();
+      ctx.moveTo(bm.x1, bm.y1);
+      ctx.lineTo(bm.x2, bm.y2);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3 * al;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. 流光尾迹点更新绘制
+    for (var ti = trailDots.length - 1; ti >= 0; ti--) {
+      var td = trailDots[ti];
+      td.life -= dt;
+      if (td.life <= 0) { trailDots.splice(ti, 1); continue; }
+      ctx.save();
+      ctx.fillStyle = td.col;
+      ctx.globalAlpha = Math.max(0, td.life / td.maxLife) * 0.7;
+      ctx.beginPath();
+      ctx.arc(td.x, td.y, 5 * (td.life / td.maxLife), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 8. 更新逐格飞行插值动画
+    var animPosPx = null;
+    if (moveAnim) {
+      moveAnim.t += dt;
+      if (moveAnim.t >= moveAnim.segDur) {
+        moveAnim.t = 0;
+        moveAnim.segIdx += 1;
+        if (moveAnim.segIdx >= moveAnim.path.length - 1) {
+          moveAnim = null;
+        }
+      }
+      if (moveAnim) {
+        var p0 = moveAnim.path[moveAnim.segIdx];
+        var p1 = moveAnim.path[moveAnim.segIdx + 1];
+        var ratio = Math.min(1, moveAnim.t / moveAnim.segDur);
+        animPosPx = { x: p0.x + (p1.x - p0.x) * ratio, y: p0.y + (p1.y - p0.y) * ratio };
+        if (!reduced) {
+          trailDots.push({ x: animPosPx.x, y: animPosPx.y, life: 0.28, maxLife: 0.28, col: factionColor(moveAnim.faction) });
+        }
+      }
+    }
+
+    // 9. 绘制全部战机（合并同格叠机计数）
+    if (publicState && Array.isArray(publicState.players)) {
+      var myCanChoose = !isSpectator() && publicState.phase === 'choose' && publicState.turnSeat === roomInfo.mySeat;
+
+      for (var pi = 0; pi < publicState.players.length; pi++) {
+        var pl = publicState.players[pi];
+        var fCol = factionColor(pl.faction);
+        var posCounts = {};
+        for (var k = 0; k < 4; k++) {
+          var pv = pl.planes[k];
+          if (pv >= 0 && pv < 56) posCounts[pv] = (posCounts[pv] || 0) + 1;
+        }
+
+        var drawnPos = {};
+        for (var j = 0; j < 4; j++) {
+          var pos = pl.planes[j];
+          if (pos === 56) continue; // 已入库不占用棋盘
+          if (moveAnim && moveAnim.seat === pl.seat && moveAnim.planeIdx === j) continue;
+
+          var isMov = myCanChoose && pl.seat === roomInfo.mySeat && publicState.movablePlanes.indexOf(j) >= 0;
+          if (pos >= 0 && pos < 56) {
+            if (drawnPos[pos]) continue;
+            drawnPos[pos] = true;
+            var sc = posCounts[pos] || 1;
+            var pt = planeCoord(pl.faction, j, pos);
+            drawJetIcon(pt.x, pt.y, fCol, j + 1, sc, isMov, nowMs, reduced);
+          } else {
+            var hp = planeCoord(pl.faction, j, -1);
+            drawJetIcon(hp.x, hp.y, fCol, j + 1, 1, isMov, nowMs, reduced);
+          }
+        }
+      }
+
+      if (moveAnim && animPosPx) {
+        drawJetIcon(animPosPx.x, animPosPx.y, factionColor(moveAnim.faction), moveAnim.planeIdx + 1, 1, false, nowMs, reduced);
+      }
+    }
+
+    // 10. 爆炸火花粒子
+    for (var xi = particles.length - 1; xi >= 0; xi--) {
+      var pt2 = particles[xi];
+      pt2.x += pt2.vx * dt; pt2.y += pt2.vy * dt; pt2.life -= dt;
+      if (pt2.life <= 0) { particles.splice(xi, 1); continue; }
+      ctx.save();
+      ctx.fillStyle = pt2.col;
+      ctx.globalAlpha = Math.max(0, pt2.life / pt2.maxLife);
+      ctx.fillRect(pt2.x - 2.5, pt2.y - 2.5, 5, 5);
+      ctx.restore();
+    }
+  }
+
+  /* =========================================================
+   * 6. DOM HUD、骰子点数、4方进度卡与弹窗渲染
+   * ========================================================= */
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 1800);
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function updateMuteBtn() {
+    var btn = document.getElementById('btnMute');
+    if (btn) btn.textContent = SFX.isMuted() ? '🔇' : '🔊';
+  }
+
+  function renderDiceFace(val) {
+    var cube = document.getElementById('diceCube');
+    var txt = document.getElementById('diceValText');
+    if (!cube) return;
+    var pips = cube.querySelectorAll('.die-pip');
+    var onSet = DIE_PIPS[val] || DIE_PIPS[6];
+    for (var i = 0; i < pips.length; i++) {
+      pips[i].classList.toggle('on', onSet.indexOf(i) >= 0);
+    }
+    if (txt) txt.textContent = val > 0 ? (val + ' 点') : '--';
+  }
+
+  function renderUi() {
+    var pill = document.getElementById('roomPill');
+    var soloSel = document.getElementById('soloCountSel');
+    var btnRestart = document.getElementById('btnSoloRestart');
+    var banner = document.getElementById('phaseBanner');
+    var pList = document.getElementById('playersList');
+    var btnRoll = document.getElementById('btnRoll');
+    var logBox = document.getElementById('logBox');
+
+    if (soloSel) soloSel.style.display = isMultiplayer ? 'none' : '';
+    if (btnRestart) btnRestart.style.display = isMultiplayer ? 'none' : '';
+
+    if (pill) {
+      var cnt = publicState ? publicState.players.length : soloCount;
+      pill.className = isMultiplayer ? 'room-pill mp' : 'room-pill';
+      pill.textContent = isMultiplayer ? ('ROOM ' + (roomInfo.roomCode || '---') + ' · ' + cnt + '人') : ('单机 · ' + cnt + '人');
+    }
+
+    if (publicState) {
+      if (!diceRollingVisual) renderDiceFace(publicState.dice || 6);
+
+      var curP = getPlayerBySeat(publicState.turnSeat);
+      var myTurn = !isSpectator() && publicState.phase !== 'finished' && publicState.turnSeat === roomInfo.mySeat;
+
+      if (banner) {
+        if (roomClosedReason) banner.textContent = '联机房间已关闭';
+        else if (publicState.phase === 'finished' && publicState.result) banner.textContent = publicState.result.summary;
+        else if (myTurn) {
+          banner.textContent = publicState.phase === 'roll'
+            ? '轮到你掷骰子！（按 Space 或点击右侧按钮）'
+            : ('你掷出 ' + publicState.dice + ' 点 · 请点击脉冲高亮战机或按 1-4');
+        } else {
+          banner.textContent = '等待 ' + (curP ? curP.name : '对手') + (publicState.phase === 'roll' ? ' 掷骰子...' : ' 选择战机...');
+        }
+      }
+
+      if (btnRoll) {
+        btnRoll.disabled = !myTurn || publicState.phase !== 'roll' || isPaused || !!roomClosedReason;
+        btnRoll.textContent = (myTurn && publicState.phase === 'choose')
+          ? ('已掷出 ' + publicState.dice + ' 点 · 请选机')
+          : '🎲 掷骰子 (Space)';
+      }
+
+      // 1-4 快捷键战机按钮状态
+      var keyBtns = document.querySelectorAll('[data-plane-key]');
+      var myObj = !isSpectator() ? getPlayerBySeat(roomInfo.mySeat) : null;
+      for (var ki = 0; ki < keyBtns.length; ki++) {
+        var idx = Number(keyBtns[ki].getAttribute('data-plane-key'));
+        var canM = myTurn && publicState.phase === 'choose' && publicState.movablePlanes.indexOf(idx) >= 0;
+        keyBtns[ki].disabled = !canM;
+        keyBtns[ki].classList.toggle('movable', canM);
+        if (myObj) {
+          var pv = myObj.planes[idx];
+          keyBtns[ki].textContent = pv === 56 ? ('✓#' + (idx + 1)) : (pv < 0 ? ('起飞#' + (idx + 1)) : ('机#' + (idx + 1)));
+        }
+      }
+
+      // 4 方进度卡
+      if (pList) {
+        pList.innerHTML = publicState.players.map(function (p) {
+          var col = factionColor(p.faction);
+          var isAct = publicState.phase !== 'finished' && publicState.turnSeat === p.seat;
+          var homeCnt = p.planes.filter(function (x) { return x === 56; }).length;
+          var pips = p.planes.map(function (x) {
+            return '<span class="pip-dot' + (x === 56 ? ' home' : (x >= 0 ? ' flying' : '')) + '"></span>';
+          }).join('');
+          return '<div class="p-card' + (isAct ? ' active' : '') + '" style="color:' + col + '">' +
+            '<div class="p-row-top">' +
+              '<span class="p-dot"></span>' +
+              '<span class="p-name">' + escapeHtml(p.name) + (!isSpectator() && p.seat === roomInfo.mySeat ? ' (我)' : '') + '</span>' +
+              (p.isBot ? '<span class="p-tag">AI</span>' : '<span class="p-tag">' + FACTION_NAMES[p.faction] + '</span>') +
+            '</div>' +
+            '<div class="p-planes-pips">' +
+              '<span class="pip-dots">' + pips + '</span>' +
+              '<span>入库 ' + homeCnt + '/4 · 击落 ' + p.kills + '</span>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      if (logBox) {
+        logBox.innerHTML = (publicState.logs || []).map(function (l) {
+          return '<div class="log-line' + (l.hi ? ' hi' : '') + '">' + escapeHtml(l.text) + '</div>';
+        }).join('');
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+    }
+
+    renderModals();
+  }
+
+  function renderModals() {
+    var backdrop = document.getElementById('modalBackdrop');
+    var panel = document.getElementById('modalPanel');
+    if (!backdrop || !panel) return;
+
+    if (rulesModalOpen) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">NEON LUDO // 霓虹航线</h2>' +
+        '<p class="modal-sub">2–4 人经典赛博飞行棋 · 4 架战机竞速入库</p>' +
+        '<ul class="rules-list">' +
+          '<li><b>起飞与连掷</b>：掷出 <b>5 或 6</b> 可起飞一架战机进入起飞点；掷出 <b>6 点</b>奖励再掷一次（连续 3 次 6 触发引擎过载，战机返航）。</li>' +
+          '<li><b>同色跳跃 &amp; 超级航线</b>：停在己方同色格自动前跳 4 格；停在 ⚡ 超级起飞格沿中央虚线高速飞跃对岸，并击落路径上的敌机！</li>' +
+          '<li><b>撞机与叠机护盾</b>：落点遇敌方单机将其撞回停机坪；己方两架战机同格组成「叠机」双倍护盾，反弹敌方单机撞击。</li>' +
+          '<li><b>精准入库</b>：进入中央核心终点需刚好步数（超出反弹回退），率先将全部 4 架战机送入核心者获胜！</li>' +
+        '</ul>' +
+        '<button class="btn-primary" data-modal="close-rules" type="button">起飞作战</button>';
+      return;
+    }
+
+    if (roomClosedReason) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">房间已关闭</h2><p class="modal-sub">' + escapeHtml(roomClosedReason) + '</p>';
+      return;
+    }
+
+    if (isPaused) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">PAUSED // 航线挂起</h2><p class="modal-sub">恢复后将继续当前回合。</p>';
+      return;
+    }
+
+    if (isMultiplayer && !publicState) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">联机大厅 · 等待开局</h2>' +
+        '<p class="modal-sub">房间号：' + escapeHtml(roomInfo.roomCode || '---') + '（支持 2–4 人与 Bot 补位）</p>' +
+        '<p class="modal-sub">' + (roomInfo.isHost ? '请在大厅点击「开始游戏」发令起飞' : '等待房主开始游戏...') + '</p>';
+      return;
+    }
+
+    if (publicState && publicState.phase === 'finished' && publicState.result) {
+      var r = publicState.result;
+      var iWon = !isSpectator() && r.winnerSeat === roomInfo.mySeat;
+      var btn = !isMultiplayer
+        ? '<button class="btn-primary" data-modal="solo-rematch" type="button">再来一局</button>'
+        : '<span style="font-size:12px;color:var(--ng-fg2)">' + (roomInfo.isHost ? '可在宿主结算栏点击「再来一局」' : '等待房主开启下一局...') + '</span>';
+
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title" style="color:' + (iWon ? 'var(--ng-success)' : 'var(--ng-highlight)') + '">' +
+          (isSpectator() ? '航线竞速结束' : (iWon ? 'ACE PILOT // 制空权胜利' : 'MISSION OVER // 竞速落败')) +
+        '</h2>' +
+        '<p class="modal-sub">' + escapeHtml(r.summary) + '</p>' +
+        btn;
+      return;
+    }
+
+    backdrop.classList.remove('open');
+  }
+
+  /* =========================================================
+   * 7. 交互事件（点击战机 / 1-4 快捷键 / Space 掷骰）
+   * ========================================================= */
+  function submitRoll() {
+    SFX.unlock();
+    if (isPaused || roomClosedReason || isSpectator() || !publicState || publicState.phase !== 'roll') return;
+    if (publicState.turnSeat !== roomInfo.mySeat) return;
+    if (roomInfo.isHost) hostHandleRoll(roomInfo.mySeat);
+    else if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendToHost('roll', {}); });
+    }
+  }
+
+  function submitMovePlane(planeIdx) {
+    SFX.unlock();
+    if (isPaused || roomClosedReason || isSpectator() || !publicState || publicState.phase !== 'choose') return;
+    if (publicState.turnSeat !== roomInfo.mySeat) return;
+    if (publicState.movablePlanes.indexOf(planeIdx) < 0) return;
+    if (roomInfo.isHost) hostHandleMovePlane(roomInfo.mySeat, planeIdx);
+    else if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendToHost('move_plane', { planeIdx: planeIdx }); });
+    }
+  }
+
+  function setupInteractions() {
+    canvas.addEventListener('pointerdown', function (e) {
+      SFX.unlock();
+      if (!publicState || publicState.phase !== 'choose' || isSpectator() || publicState.turnSeat !== roomInfo.mySeat) return;
+      var me = getPlayerBySeat(roomInfo.mySeat);
+      if (!me) return;
+
+      var rect = canvas.getBoundingClientRect();
+      var lx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * LOGIC_SIZE;
+      var ly = ((e.clientY - rect.top) / Math.max(1, rect.height)) * LOGIC_SIZE;
+
+      var bestIdx = -1, bestDist = 32;
+      for (var i = 0; i < publicState.movablePlanes.length; i++) {
+        var idx = publicState.movablePlanes[i];
+        var pt = planeCoord(me.faction, idx, me.planes[idx]);
+        var d = Math.hypot(lx - pt.x, ly - pt.y);
+        if (d < bestDist) { bestDist = d; bestIdx = idx; }
+      }
+      if (bestIdx >= 0) {
+        submitMovePlane(bestIdx);
+      } else {
+        showToast('请点击白色脉冲高亮的战机（或按数字键 1-4）');
+      }
+    });
+
+    document.getElementById('btnRoll').addEventListener('click', submitRoll);
+    document.getElementById('hotkeyRow').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-plane-key]');
+      if (b && !b.disabled) submitMovePlane(Number(b.getAttribute('data-plane-key')));
+    });
+
+    window.addEventListener('keydown', function (e) {
+      if (rulesModalOpen) return;
+      if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault();
+        submitRoll();
+      } else if (e.key >= '1' && e.key <= '4') {
+        submitMovePlane(Number(e.key) - 1);
+      }
+    });
+
+    document.getElementById('soloCountSel').addEventListener('change', function (e) {
+      if (isMultiplayer) return;
+      soloCount = Math.min(4, Math.max(2, Number(e.target.value) || 4));
+      enterSoloMode();
+    });
+    document.getElementById('btnSoloRestart').addEventListener('click', function () {
+      if (!isMultiplayer) { SFX.unlock(); hostStartNewRound((publicState ? publicState.roundNo : 1) + 1); }
+    });
+    document.getElementById('btnMute').addEventListener('click', function () { SFX.toggle(); });
+    document.getElementById('btnRules').addEventListener('click', function () {
+      SFX.unlock();
+      rulesModalOpen = !rulesModalOpen;
+      renderModals();
+    });
+
+    document.getElementById('modalPanel').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-modal]');
+      if (!btn) return;
+      SFX.unlock();
+      var act = btn.getAttribute('data-modal');
+      if (act === 'close-rules') { rulesModalOpen = false; renderModals(); }
+      else if (act === 'solo-rematch' && !isMultiplayer) { hostStartNewRound((publicState ? publicState.roundNo : 1) + 1); }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+  }
+
+  /* =========================================================
+   * 8. 主循环与 SDK v1 + v2 生命周期初始化
+   * ========================================================= */
+  var lastTs = 0;
+  function mainLoop(ts) {
+    var dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    drawBoard(ts, dt);
+
+    var tm = document.getElementById('turnTimer');
+    if (tm) {
+      if (publicState && publicState.phase !== 'finished' && !isPaused) {
+        var sec = Math.ceil(Math.max(0, (publicState.turnDeadline || Date.now()) - Date.now()) / 1000);
+        tm.textContent = sec + 's';
+        tm.classList.toggle('urgent', sec <= 5);
+      } else {
+        tm.textContent = '--s';
+        tm.classList.remove('urgent');
+      }
+    }
+    requestAnimationFrame(mainLoop);
+  }
+
+  function applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    settings = Object.assign({}, settings, s);
+    if (s.theme && typeof s.theme === 'object') {
+      var root = document.documentElement.style;
+      var map = {
+        primary: '--ng-primary', accent: '--ng-accent', highlight: '--ng-highlight',
+        danger: '--ng-danger', success: '--ng-success', private: '--ng-private',
+        bg0: '--ng-bg0', bg1: '--ng-bg1', fg1: '--ng-fg1', fg2: '--ng-fg2',
+        fontDisplay: '--ng-font-display', fontMono: '--ng-font-mono'
+      };
+      Object.keys(map).forEach(function (k) {
+        if (s.theme[k]) root.setProperty(map[k], s.theme[k]);
+      });
+    }
+    var app = document.getElementById('app');
+    if (app) {
+      app.classList.toggle('reduced-motion', !!settings.reducedMotion);
+      app.classList.toggle('low-fx', !!settings.lowFx);
+    }
+    updateMuteBtn();
+    if (publicState) renderUi();
+  }
+
+  function enterSoloMode() {
+    if (isMultiplayer) return;
+    roomInfo = {
+      roomCode: '', status: 'playing', roundNo: 1,
+      mySeat: 0, hostSeat: 0, isHost: true,
+      seats: buildSoloSeats(soloCount), snapshot: null
+    };
+    hostStartNewRound(1);
+  }
+
+  function syncRoomInfo(info) {
+    if (!info || !info.roomCode) return;
+    if (soloBootTimer) { clearTimeout(soloBootTimer); soloBootTimer = null; }
+
+    var switching = !isMultiplayer;
+    isMultiplayer = true;
+    roomClosedReason = '';
+
+    if (switching) {
+      clearHostTimers();
+      publicState = null;
+      hostStateSeq = 0;
+      lastSeenEventId = 0;
+      mpInitializedRound = -1;
+    }
+
+    roomInfo = Object.assign({}, roomInfo, info);
+
+    var snap = info.snapshot || null;
+    var snapPub = snap && snap.publicState ? snap.publicState : null;
+
+    if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
+        hostStateSeq = Number(snapPub.stateSeq || 0);
+      }
+      applyPublicState(snapPub);
+      if (roomInfo.isHost) scheduleHostTurn();
+      return;
+    }
+
+    if (info.status === 'playing' && info.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+      hostStartNewRound(info.roundNo || 1);
+      return;
+    }
+
+    renderUi();
+  }
+
+  function initSDK() {
+    if (hasSDK()) {
+      if (NeonGame.settings) applySettings(NeonGame.settings);
+
+      safeCall(function () { NeonGame.on('settings', applySettings); });
+      safeCall(function () { NeonGame.on('pause', function () { isPaused = true; clearHostTimers(); renderModals(); }); });
+      safeCall(function () { NeonGame.on('resume', function () { isPaused = false; renderModals(); if (roomInfo.isHost) scheduleHostTurn(); }); });
+      safeCall(function () {
+        NeonGame.on('restart', function () {
+          isPaused = false;
+          rulesModalOpen = false;
+          if (!isMultiplayer) hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+        });
+      });
+
+      if (NeonGame.room) {
+        safeCall(function () { NeonGame.room.on('state', syncRoomInfo); });
+        safeCall(function () {
+          NeonGame.room.on('start', function (info) {
+            clearHostTimers();
+            publicState = null; hostStateSeq = 0; lastSeenEventId = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('rematch', function (info) {
+            clearHostTimers();
+            publicState = null; hostStateSeq = 0; lastSeenEventId = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('event', function (evt) {
+            if (!evt) return;
+            var type = evt.type, data = evt.data || {};
+            if (type === 'sync' && data.publicState) {
+              applyPublicState(data.publicState);
+            } else if (type === 'roll' && roomInfo.isHost) {
+              hostHandleRoll(Number(evt.fromSeat));
+            } else if (type === 'move_plane' && roomInfo.isHost) {
+              hostHandleMovePlane(Number(evt.fromSeat), Number(data.planeIdx));
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('closed', function (p) {
+            clearHostTimers();
+            roomClosedReason = (p && p.reason) ? ('房间已关闭（' + p.reason + '）') : '联机房间已关闭';
+            renderUi();
+          });
+        });
+      }
+
+      safeCall(function () {
+        NeonGame.ready({ title: 'NEON LUDO // 霓虹航线', version: '1.0.0' });
+      });
+
+      if (NeonGame.room && NeonGame.room.isMultiplayer && NeonGame.room.info) {
+        syncRoomInfo(NeonGame.room.info);
+      } else if (NeonGame.isStandalone) {
+        enterSoloMode();
+      } else {
+        soloBootTimer = setTimeout(function () {
+          soloBootTimer = null;
+          if (!isMultiplayer && !publicState) enterSoloMode();
+        }, 180);
+      }
+    } else {
+      enterSoloMode();
+    }
+  }
+
+  resizeCanvas();
+  setupInteractions();
+  initSDK();
+  requestAnimationFrame(mainLoop);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{
+  "slug": "cyber-tycoon",
+  "title": "CYBER TYCOON // 霓虹大亨",
+  "summary": "2–4 人快节奏赛博都市大富翁：28 格环形地图含 6 大街区 18 处可升级 LV1→LV3 霓虹大厦、命运/黑客随机协议、对向高速磁悬浮与 EMP 封锁区，支持 25 轮总资产决胜与破产淘汰制。",
+  "description_md": "## CYBER TYCOON // 霓虹大亨\n\n2–4 人快节奏赛博都市大富翁地产商战。\n\n- **28 格赛博都市环形图**：6 大街区 18 处可收购升级（LV1→LV3）霓虹大厦，完整集齐街区租金飙升；\n- **丰富事件格**：包含命运/黑客随机协议、对向高速磁悬浮直达站与 EMP 封锁区（支持付 500 解封或赌双数越狱）；\n- **25 轮快节奏决胜**：初始资金 10,000 CR，经过起点 +2,000 CR，现金跌破 0 破产清算，其余对手破产或满 25 轮后按总资产决出大亨；\n- **单机与联机**：支持 2–4 人联机开房与智能 AI Bot 补位。",
+  "genre": "strategy",
+  "tags": [
+    "大富翁",
+    "棋类",
+    "多人",
+    "联机",
+    "策略"
+  ],
+  "controls": [
+    {
+      "keys": "点击「掷双骰」 / Space",
+      "desc": "投掷双骰在赛博都市地图前进"
+    },
+    {
+      "keys": "右侧决策面板",
+      "desc": "收购空地、升级 LV1→LV3 大厦、磁悬浮传送或 EMP 解封"
+    },
+    {
+      "keys": "点击地图任意地块",
+      "desc": "随时查看归属权、等级与过路费"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-4",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 4,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 1,
+  "score_label": "总资产",
+  "score_order": "desc",
+  "score_max": 200000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 95,
+  "ai_credit": "NEON ARCADE"
+}

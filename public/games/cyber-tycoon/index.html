@@ -1,0 +1,2265 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CYBER TYCOON // 霓虹大亨</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+:root {
+  --ng-primary: #00F3FF;
+  --ng-accent: #FF00FF;
+  --ng-highlight: #FCEE0A;
+  --ng-danger: #FF003C;
+  --ng-success: #00FF9D;
+  --ng-private: #B26BFF;
+  --ng-bg0: #05050A;
+  --ng-bg1: #0b101e;
+  --ng-fg1: #E2F1F8;
+  --ng-fg2: #9fb8cc;
+  --ng-font-display: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --ng-font-mono: 'Consolas', 'Courier New', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ng-bg0);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 80% 75% at 38% 50%, color-mix(in srgb, var(--ng-primary) 10%, var(--ng-bg1)) 0%, var(--ng-bg0) 78%),
+    var(--ng-bg0);
+}
+
+@keyframes shakeHit {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-6px, 4px); }
+  40% { transform: translate(6px, -4px); }
+  60% { transform: translate(-4px, -2px); }
+  80% { transform: translate(4px, 2px); }
+}
+.app.shake { animation: shakeHit 0.38s cubic-bezier(.36, .07, .19, .97); }
+.app.reduced-motion.shake,
+.app.low-fx.shake { animation: none; }
+
+/* 顶部 HUD */
+.hud-top {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  min-height: 42px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ng-bg1) 96%, transparent), color-mix(in srgb, var(--ng-bg0) 78%, transparent));
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 34%, transparent);
+  flex-shrink: 0;
+}
+
+.hud-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand {
+  font-size: clamp(13px, 1.5vw, 16px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-primary);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--ng-primary) 55%, transparent);
+  white-space: nowrap;
+}
+
+.room-pill {
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 48%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 12%, var(--ng-bg1));
+  color: var(--ng-fg1);
+  white-space: nowrap;
+}
+.room-pill.mp {
+  border-color: color-mix(in srgb, var(--ng-success) 72%, transparent);
+  color: var(--ng-success);
+}
+
+.phase-banner {
+  flex: 1;
+  min-width: 0;
+  max-width: 440px;
+  text-align: center;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-bg1) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-highlight) 42%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.round-chip {
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 900;
+  padding: 3px 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-highlight) 48%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 80%, transparent);
+  color: var(--ng-highlight);
+  white-space: nowrap;
+}
+
+.solo-sel {
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 45%, transparent);
+  background: var(--ng-bg1);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.icon-btn {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  color: var(--ng-fg1);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s, border-color 0.15s;
+}
+.icon-btn:hover { border-color: var(--ng-primary); }
+.icon-btn:active { transform: scale(0.94); }
+
+/* 16:9 主舞台：左侧赛博都市棋盘 + 右侧资产榜/双骰/决策/战报 */
+.arena {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px 10px 8px;
+}
+
+.board-wrap {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+#cityCanvas {
+  display: block;
+  border-radius: 12px;
+  cursor: pointer;
+  background: var(--ng-bg0);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--ng-primary) 44%, transparent),
+    0 0 30px color-mix(in srgb, var(--ng-bg0) 90%, transparent);
+}
+
+.side-rail {
+  width: 276px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+}
+
+/* 玩家资产榜 */
+.assets-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.p-card {
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ng-bg1) 92%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  transition: border-color 0.2s, box-shadow 0.2s, opacity 0.2s;
+}
+.p-card.active {
+  border-color: currentColor;
+  box-shadow: 0 0 16px color-mix(in srgb, currentColor 46%, transparent);
+}
+.p-card.bankrupt {
+  opacity: 0.42;
+  filter: grayscale(0.8);
+}
+
+.p-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.p-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  flex-shrink: 0;
+}
+.p-name {
+  font-weight: 800;
+  color: var(--ng-fg1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.p-tag {
+  font-family: var(--ng-font-mono);
+  font-size: 9px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 20%, var(--ng-bg0));
+  color: currentColor;
+}
+.p-tag.jail {
+  background: color-mix(in srgb, var(--ng-danger) 28%, var(--ng-bg0));
+  color: var(--ng-danger);
+}
+
+.p-stats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  color: var(--ng-fg2);
+}
+.p-cash { color: var(--ng-highlight); font-weight: 900; }
+.p-net { color: var(--ng-primary); font-weight: 800; }
+
+/* 双骰子投掷与决策区 */
+.ctrl-box {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ng-bg1) 94%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 40%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.dice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dice-pair {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.die-cube {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1.8px solid var(--ng-highlight);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--ng-highlight) 20%, var(--ng-bg1)), var(--ng-bg0));
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--ng-highlight) 40%, var(--ng-bg0)), 0 0 14px color-mix(in srgb, var(--ng-highlight) 28%, transparent);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: 6px;
+  gap: 2px;
+  place-items: center;
+}
+.die-cube.rolling { animation: dieSpin 0.22s linear infinite; }
+.app.reduced-motion .die-cube.rolling { animation: none; }
+@keyframes dieSpin {
+  0% { transform: rotate(0deg) scale(1.06); }
+  50% { transform: rotate(180deg) scale(0.92); }
+  100% { transform: rotate(360deg) scale(1.06); }
+}
+
+.pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ng-highlight);
+  box-shadow: 0 0 6px var(--ng-highlight);
+  opacity: 0;
+}
+.pip.on { opacity: 1; }
+
+.dice-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  color: var(--ng-fg2);
+  gap: 2px;
+}
+.dice-meta b { font-size: 14px; color: var(--ng-primary); }
+.timer-txt { color: var(--ng-highlight); font-weight: 900; }
+.timer-txt.urgent { color: var(--ng-danger); }
+
+.btn-row {
+  display: flex;
+  gap: 6px;
+}
+
+.action-btn {
+  flex: 1;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1.5px solid var(--ng-primary);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  color: var(--ng-bg0);
+  font-family: var(--ng-font-display);
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-primary) 38%, transparent);
+  transition: transform 0.1s, opacity 0.15s;
+}
+.action-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.action-btn:active:not(:disabled) { transform: scale(0.96); }
+.action-btn:disabled { opacity: 0.32; cursor: not-allowed; box-shadow: none; }
+
+.action-btn.gold {
+  border-color: var(--ng-highlight);
+  background: linear-gradient(135deg, var(--ng-highlight), #ff9e00);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--ng-highlight) 42%, transparent);
+}
+.action-btn.sub {
+  border-color: color-mix(in srgb, var(--ng-fg2) 45%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 86%, transparent);
+  color: var(--ng-fg1);
+  box-shadow: none;
+}
+
+/* 决策卡片（买地 / 升级 / 磁悬浮） */
+.decision-card {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ng-highlight) 10%, var(--ng-bg0));
+  border: 1.5px solid var(--ng-highlight);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--ng-highlight) 24%, transparent);
+}
+.decision-card.show { display: flex; }
+.dec-title { font-size: 12px; font-weight: 900; color: var(--ng-highlight); }
+.dec-desc { font-size: 11px; color: var(--ng-fg2); line-height: 1.4; }
+
+/* 滚动交易战报 */
+.log-box {
+  flex: 1;
+  min-height: 80px;
+  overflow-y: auto;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ng-bg0) 78%, var(--ng-bg1));
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent);
+  font-size: 11px;
+  color: var(--ng-fg2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.log-line { line-height: 1.42; word-break: break-word; }
+.log-line.hi { color: var(--ng-highlight); font-weight: 800; }
+.log-line.bad { color: var(--ng-danger); font-weight: 800; }
+.log-line.good { color: var(--ng-success); font-weight: 800; }
+
+/* 特效横幅 */
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 42;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fx-banner {
+  padding: 12px 34px;
+  border-radius: 14px;
+  border: 2px solid var(--ng-highlight);
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--ng-bg0) 92%, transparent),
+    color-mix(in srgb, var(--ng-accent) 32%, var(--ng-bg1)),
+    color-mix(in srgb, var(--ng-bg0) 92%, transparent));
+  box-shadow: 0 0 38px color-mix(in srgb, var(--ng-highlight) 55%, transparent);
+  text-align: center;
+  animation: fxPop 1.4s cubic-bezier(.16, 1, .3, 1) forwards;
+}
+.fx-title { font-size: clamp(19px, 3.4vw, 32px); font-weight: 900; letter-spacing: 0.12em; color: var(--ng-highlight); }
+.fx-sub { margin-top: 2px; font-family: var(--ng-font-mono); font-size: 12px; color: var(--ng-primary); }
+@keyframes fxPop {
+  0% { transform: scale(0.45); opacity: 0; }
+  18% { transform: scale(1.06); opacity: 1; }
+  76% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.1); opacity: 0; }
+}
+.app.reduced-motion .fx-banner { animation: none; opacity: 0; }
+
+/* 弹窗 & Toast */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 50; display: none;
+  align-items: center; justify-content: center; padding: 16px;
+  background: color-mix(in srgb, var(--ng-bg0) 78%, transparent);
+  backdrop-filter: blur(6px);
+}
+.modal-backdrop.open { display: flex; }
+.modal-panel {
+  width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto;
+  padding: 20px 22px; border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ng-bg1) 96%, var(--ng-primary)), var(--ng-bg0));
+  border: 1.5px solid var(--ng-primary);
+  box-shadow: 0 0 36px color-mix(in srgb, var(--ng-primary) 35%, transparent);
+  text-align: center;
+}
+.modal-title { font-size: 21px; font-weight: 900; letter-spacing: 0.08em; color: var(--ng-highlight); margin: 0 0 6px; }
+.modal-sub { font-size: 13px; color: var(--ng-fg2); margin: 0 0 12px; }
+.rules-list { text-align: left; font-size: 12.5px; line-height: 1.62; padding-left: 18px; margin: 10px 0 16px; }
+.rules-list li { margin-bottom: 5px; }
+.score-table { width: 100%; border-collapse: collapse; margin: 10px 0 16px; font-size: 12.5px; }
+.score-table th, .score-table td { padding: 7px 6px; border-bottom: 1px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent); text-align: left; }
+.score-table th { color: var(--ng-fg2); font-size: 11px; }
+.score-table td:last-child, .score-table th:last-child { text-align: right; font-family: var(--ng-font-mono); font-weight: 900; color: var(--ng-highlight); }
+
+.toast {
+  position: fixed; top: 50px; left: 50%; transform: translateX(-50%) translateY(-10px);
+  z-index: 60; padding: 6px 15px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-bg1) 96%, transparent);
+  border: 1.5px solid var(--ng-accent); color: var(--ng-fg1);
+  font-size: 12px; font-weight: 700; opacity: 0; pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 820px) {
+  .arena { flex-direction: column; padding: 4px 6px; gap: 6px; }
+  .side-rail { width: 100%; flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .assets-list { flex: 1; min-width: 170px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .ctrl-box { flex: 1; min-width: 180px; }
+  .log-box { width: 100%; max-height: 68px; }
+  .room-pill { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="hud-top">
+    <div class="hud-left">
+      <div class="brand">CYBER TYCOON</div>
+      <div class="room-pill" id="roomPill">单机 4人</div>
+    </div>
+    <div class="phase-banner" id="phaseBanner">正在加载赛博都市...</div>
+    <div class="hud-right">
+      <span class="round-chip" id="roundChip">R 1/25</span>
+      <select class="solo-sel" id="soloCountSel" title="单机人数">
+        <option value="2">2人</option>
+        <option value="3">3人</option>
+        <option value="4" selected>4人</option>
+      </select>
+      <button class="icon-btn" id="btnSoloRestart" type="button" title="重开一局">↻</button>
+      <button class="icon-btn" id="btnMute" title="音效开关" aria-label="音效开关">🔊</button>
+      <button class="icon-btn" id="btnRules" title="大亨规则" aria-label="大亨规则">?</button>
+    </div>
+  </header>
+
+  <main class="arena">
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="cityCanvas" width="760" height="560"></canvas>
+    </div>
+
+    <aside class="side-rail">
+      <div class="assets-list" id="assetsList"></div>
+
+      <div class="ctrl-box">
+        <div class="dice-row">
+          <div class="dice-pair">
+            <div class="die-cube" id="die1">
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+            </div>
+            <div class="die-cube" id="die2">
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              <span class="pip"></span><span class="pip"></span><span class="pip"></span>
+            </div>
+          </div>
+          <div class="dice-meta">
+            <span>点数 <b id="diceSumText">--</b></span>
+            <span>步时 <span class="timer-txt" id="turnTimer">22s</span></span>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="action-btn" id="btnRoll" type="button">🎲 掷双骰 (Space)</button>
+          <button class="action-btn gold" id="btnPayJail" type="button" style="display:none;flex:0.75">⚡ 付500解封</button>
+        </div>
+
+        <div class="decision-card" id="decisionCard">
+          <div class="dec-title" id="decTitle">收购地产</div>
+          <div class="dec-desc" id="decDesc">是否收购该赛博地标？</div>
+          <div class="btn-row">
+            <button class="action-btn gold" id="btnDecYes" type="button">确认收购</button>
+            <button class="action-btn sub" id="btnDecNo" type="button">跳过</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="log-box" id="logBox"></div>
+    </aside>
+  </main>
+
+  <div class="fx-layer" id="fxLayer"></div>
+  <div class="toast" id="toast"></div>
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-panel" id="modalPanel"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. 28 格赛博都市环形地图配置（9×7 矩形环）
+   *    1起点 + 18地产(6街区) + 4命运/黑客 + 1 EMP监狱 + 2磁悬浮 + 2能源税
+   * ========================================================= */
+  var LOGIC_W = 760;
+  var LOGIC_H = 560;
+  var GRID_COLS = 9;
+  var GRID_ROWS = 7;
+  var PAD_X = 14;
+  var PAD_Y = 12;
+  var CELL_W = (LOGIC_W - PAD_X * 2) / GRID_COLS; // ~81.3
+  var CELL_H = (LOGIC_H - PAD_Y * 2) / GRID_ROWS; // ~76.5
+  var MAX_ROUNDS = 25;
+  var INIT_CASH = 10000;
+  var PASS_START_BONUS = 2000;
+  var JAIL_BAIL = 500;
+  var MAGLEV_FEE = 200;
+  var TURN_SECONDS = 22;
+
+  var PLAYER_COLOR_KEYS = ['primary', 'accent', 'highlight', 'success'];
+  var PLAYER_COLOR_FALLBACK = ['#00F3FF', '#FF00FF', '#FCEE0A', '#00FF9D'];
+  var BOT_NAMES = ['财阀-α', '矩阵-β', '脉冲-Ω', '穹顶-Δ'];
+
+  var DISTRICT_COLORS = [
+    '', '#00F3FF', '#00FF9D', '#FCEE0A', '#B26BFF', '#FF00FF', '#FF003C'
+  ];
+
+  // 28 格完整定义（顺时针：底行右→左 0..8，左列下→上 9..13，顶行左→右 14..22，右列上→下 23..27）
+  var TILES = [
+    { id: 0,  type: 'start',  name: '赛博起点', short: 'START', sub: '+2000 CR' },
+    { id: 1,  type: 'prop',   name: '数据巷',   district: 1, price: 600,  tolls: [120, 320, 680, 1200] },
+    { id: 2,  type: 'prop',   name: '霓虹夜市', district: 1, price: 700,  tolls: [140, 360, 740, 1300] },
+    { id: 3,  type: 'prop',   name: '像素街区', district: 1, price: 800,  tolls: [160, 420, 820, 1450] },
+    { id: 4,  type: 'event',  name: '命运协议', short: '命运?', sub: '随机事件' },
+    { id: 5,  type: 'prop',   name: '义体诊所', district: 2, price: 1000, tolls: [200, 500, 980, 1700] },
+    { id: 6,  type: 'prop',   name: '仿生工坊', district: 2, price: 1100, tolls: [220, 540, 1060, 1850] },
+    { id: 7,  type: 'tax',    name: '能源税',   short: '能源税', amount: 800, sub: '-800 CR' },
+    { id: 8,  type: 'jail',   name: 'EMP 封锁区', short: 'EMP封锁', sub: '双数/500解封' },
+    { id: 9,  type: 'prop',   name: '神经实验', district: 2, price: 1200, tolls: [240, 580, 1140, 2000] },
+    { id: 10, type: 'maglev', name: '南磁悬浮', short: '磁悬浮', dest: 24, sub: '直达北站' },
+    { id: 11, type: 'prop',   name: '全息剧场', district: 3, price: 1400, tolls: [280, 680, 1320, 2300] },
+    { id: 12, type: 'prop',   name: '赛博竞技', district: 3, price: 1500, tolls: [300, 720, 1400, 2450] },
+    { id: 13, type: 'prop',   name: '零重酒吧', district: 3, price: 1600, tolls: [320, 760, 1480, 2600] },
+    { id: 14, type: 'event',  name: '黑客协议', short: '黑客⚡', sub: '骇入事件' },
+    { id: 15, type: 'prop',   name: '算力农场', district: 4, price: 1800, tolls: [360, 860, 1680, 2900] },
+    { id: 16, type: 'prop',   name: '量子机房', district: 4, price: 1900, tolls: [380, 920, 1780, 3100] },
+    { id: 17, type: 'prop',   name: '矩阵中枢', district: 4, price: 2000, tolls: [400, 960, 1880, 3300] },
+    { id: 18, type: 'event',  name: '命运协议', short: '命运?', sub: '随机事件' },
+    { id: 19, type: 'prop',   name: '空中花园', district: 5, price: 2200, tolls: [440, 1080, 2100, 3600] },
+    { id: 20, type: 'prop',   name: '浮空金融', district: 5, price: 2400, tolls: [480, 1180, 2280, 3900] },
+    { id: 21, type: 'tax',    name: '超载能源税', short: '超载税', amount: 1200, sub: '-1200 CR' },
+    { id: 22, type: 'event',  name: '黑客协议', short: '黑客⚡', sub: '骇入事件' },
+    { id: 23, type: 'prop',   name: '云端交易', district: 5, price: 2600, tolls: [520, 1280, 2480, 4200] },
+    { id: 24, type: 'maglev', name: '北磁悬浮', short: '磁悬浮', dest: 10, sub: '直达南站' },
+    { id: 25, type: 'prop',   name: '荒坂尖塔', district: 6, price: 3000, tolls: [620, 1500, 2900, 4800] },
+    { id: 26, type: 'prop',   name: '轨道电梯', district: 6, price: 3400, tolls: [700, 1700, 3300, 5400] },
+    { id: 27, type: 'prop',   name: '帝国大厦', district: 6, price: 3800, tolls: [800, 1950, 3700, 6200] }
+  ];
+
+  // 命运 / 黑客随机协议池
+  var EVENTS = [
+    { kind: 'bonus',    amount: 1500, title: '空投量子算力补贴', desc: '获得 +1500 CR 信用点奖励！' },
+    { kind: 'bonus',    amount: 1000, title: '暗网漏洞赏金',     desc: '成功上报零日漏洞，获赏 +1000 CR！' },
+    { kind: 'fine',     amount: 900,  title: '防火墙维护罚单',   desc: '缴纳系统修复费 -900 CR。' },
+    { kind: 'fine',     amount: 1200, title: '算力过载罚款',     desc: '超出配额，扣除 -1200 CR。' },
+    { kind: 'dividend', amount: 500,  title: '财团全员分红',     desc: '所有未破产大亨每人收取 +500 CR！' },
+    { kind: 'steal',    amount: 400,  title: '黑客虹吸协议',     desc: '从每位其他存活大亨账户各抽走 400 CR！' },
+    { kind: 'tp_start', amount: 0,    title: '量子跃迁回起点',   desc: '直接传送至起点并领取 +2000 CR 补贴！' },
+    { kind: 'tp_jail',  amount: 0,    title: 'EMP 电磁拦截',     desc: '信号遭拦截，立即押入 EMP 封锁区！' }
+  ];
+
+  var DIE_PIPS = {
+    1: [4], 2: [0, 8], 3: [0, 4, 8],
+    4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]
+  };
+
+  function tileGridCoord(id) {
+    if (id <= 8)  return { col: 8 - id, row: 6 };
+    if (id <= 13) return { col: 0, row: 6 - (id - 8) };
+    if (id <= 22) return { col: id - 14, row: 0 };
+    return { col: 8, row: id - 22 };
+  }
+
+  function tileRect(id) {
+    var gc = tileGridCoord(id);
+    var x = PAD_X + gc.col * CELL_W;
+    var y = PAD_Y + gc.row * CELL_H;
+    return { x: x, y: y, w: CELL_W, h: CELL_H, cx: x + CELL_W * 0.5, cy: y + CELL_H * 0.5 };
+  }
+
+  function upgradeCostOf(tile) {
+    return Math.round((tile.price || 1000) * 0.6);
+  }
+
+  function playerColor(idx) {
+    var th = (settings && settings.theme) || {};
+    return th[PLAYER_COLOR_KEYS[idx % 4]] || PLAYER_COLOR_FALLBACK[idx % 4];
+  }
+
+  function hasMonopoly(props, seat, district) {
+    for (var i = 0; i < TILES.length; i++) {
+      if (TILES[i].type === 'prop' && TILES[i].district === district) {
+        var st = props[TILES[i].id];
+        if (!st || st.owner !== seat) return false;
+      }
+    }
+    return true;
+  }
+
+  function calcToll(tile, propState, props) {
+    if (!tile || tile.type !== 'prop' || !propState || propState.owner < 0) return 0;
+    var base = tile.tolls[Math.min(3, propState.level || 0)];
+    if (hasMonopoly(props, propState.owner, tile.district)) {
+      return Math.round(base * 1.3);
+    }
+    return base;
+  }
+
+  function calcTotalAssets(player, props) {
+    var total = player.cash;
+    Object.keys(props).forEach(function (tid) {
+      var st = props[tid];
+      if (st && st.owner === player.seat) {
+        var t = TILES[Number(tid)];
+        if (t) total += t.price + (st.level || 0) * upgradeCostOf(t);
+      }
+    });
+    return Math.max(0, Math.round(total));
+  }
+
+  function countOwnedProps(seat, props) {
+    var n = 0;
+    Object.keys(props).forEach(function (k) {
+      if (props[k] && props[k].owner === seat) n++;
+    });
+    return n;
+  }
+
+  /* =========================================================
+   * 2. Web Audio API 合成音效（骰子/跳跃/金币/升级/跃迁/破产）
+   * ========================================================= */
+  var SFX = (function () {
+    var ctx = null, localMuted = false;
+    function isMuted() { return localMuted || !!settings.muted; }
+    function vol() { return Math.max(0, Math.min(1, Number(settings.volume || 0.7))); }
+    function ac() {
+      if (isMuted()) return null;
+      try {
+        if (!ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; ctx = new C(); }
+        if (ctx.state === 'suspended') ctx.resume();
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(c, f, st, dur, tp, gv, ef) {
+      var o = c.createOscillator(), g = c.createGain();
+      o.type = tp || 'sine'; o.frequency.setValueAtTime(f, st);
+      if (ef) o.frequency.exponentialRampToValueAtTime(Math.max(20, ef), st + dur);
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(gv * vol(), st + 0.007);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+      o.connect(g); g.connect(c.destination); o.start(st); o.stop(st + dur + 0.02);
+    }
+
+    return {
+      unlock: function () { ac(); },
+      toggle: function () { localMuted = !localMuted; updateMuteBtn(); },
+      isMuted: isMuted,
+      roll: function () {
+        var c = ac(); if (!c) return;
+        for (var i = 0; i < 6; i++) tone(c, 300 + Math.random() * 420, c.currentTime + i * 0.048, 0.04, 'square', 0.07);
+      },
+      hop: function () {
+        var c = ac(); if (!c) return;
+        tone(c, 520, c.currentTime, 0.045, 'triangle', 0.09, 760);
+      },
+      coin: function () {
+        var c = ac(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 987.77, t, 0.08, 'sine', 0.14);
+        tone(c, 1318.5, t + 0.065, 0.16, 'triangle', 0.16);
+      },
+      upgrade: function () {
+        var c = ac(); if (!c) return;
+        var t = c.currentTime;
+        [440, 554.37, 659.25, 880].forEach(function (f, i) { tone(c, f, t + i * 0.055, 0.15, 'triangle', 0.14); });
+      },
+      toll: function () {
+        var c = ac(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 240, t, 0.18, 'sawtooth', 0.18, 88);
+        tone(c, 1175, t + 0.08, 0.14, 'sine', 0.12, 1568);
+      },
+      warp: function () {
+        var c = ac(); if (!c) return;
+        tone(c, 260, c.currentTime, 0.28, 'sawtooth', 0.14, 1480);
+      },
+      bankrupt: function () {
+        var c = ac(); if (!c) return;
+        var t = c.currentTime;
+        tone(c, 420, t, 0.22, 'sawtooth', 0.2, 110);
+        tone(c, 320, t + 0.2, 0.3, 'sawtooth', 0.22, 65);
+      },
+      win: function () {
+        var c = ac(); if (!c) return;
+        [523, 659, 784, 1046, 1318].forEach(function (f, i) { tone(c, f, c.currentTime + i * 0.08, 0.28, 'triangle', 0.16); });
+      }
+    };
+  })();
+
+  /* =========================================================
+   * 3. 资产风控 AI Bot 策略
+   * ========================================================= */
+  function botShouldPayJail(player, round) {
+    return player.cash >= 2500 && round <= 20;
+  }
+
+  function botDecide(player, decision, props) {
+    if (!decision) return false;
+    var tile = TILES[decision.tileId];
+    if (!tile) return false;
+
+    if (decision.kind === 'buy') {
+      // 凑齐街区垄断或现金高于安全线时积极收购
+      var ownedInDist = 0;
+      for (var i = 0; i < TILES.length; i++) {
+        if (TILES[i].type === 'prop' && TILES[i].district === tile.district && props[TILES[i].id] && props[TILES[i].id].owner === player.seat) {
+          ownedInDist++;
+        }
+      }
+      var safeReserve = ownedInDist >= 2 ? 500 : 1200;
+      return (player.cash - decision.cost) >= safeReserve;
+    }
+
+    if (decision.kind === 'upgrade') {
+      var reserve = tile.district >= 4 ? 900 : 1500;
+      return (player.cash - decision.cost) >= reserve;
+    }
+
+    if (decision.kind === 'maglev') {
+      return player.cash >= 2200 && Math.random() < 0.6;
+    }
+    return false;
+  }
+
+  /* =========================================================
+   * 4. 状态管理、SDK v2 联机接线与房主权威引擎
+   * ========================================================= */
+  var settings = {
+    muted: false, volume: 0.75, reducedMotion: false, lowFx: false,
+    theme: null, player: { nickname: '霓虹大亨' }
+  };
+
+  var soloCount = 4;
+  var isMultiplayer = false;
+  var roomClosedReason = '';
+  var roomInfo = {
+    roomCode: '', status: 'playing', roundNo: 1,
+    mySeat: 0, hostSeat: 0, isHost: true, seats: [], snapshot: null
+  };
+
+  var publicState = null;
+  var isPaused = false;
+  var rulesModalOpen = false;
+  var soloBootTimer = null;
+  var roundStartTs = Date.now();
+  var lastSeenFxId = 0;
+  var diceRollingVisual = false;
+  var diceRollTimer = null;
+
+  // 房主状态序列与计时器
+  var hostStateSeq = 0;
+  var hostFxSeq = 0;
+  var hostBotTimer = null;
+  var hostTimeoutTimer = null;
+  var mpInitializedRound = -1;
+  var matchFinishSentRound = 0;
+
+  // Canvas 动画队列（跳跃移动、升级光柱、金色信用点流光、浮字与粒子）
+  var hopAnim = null;    // { seat, path: [tileId,...], segIdx, t, segDur }
+  var buildBeams = [];   // { tileId, col, startMs, durMs }
+  var goldOrbs = [];     // { sx, sy, ex, ey, t, dur, delay }
+  var floatTexts = [];   // { x, y, text, col, life, maxLife }
+  var particles = [];
+
+  function hasSDK() { return typeof NeonGame !== 'undefined' && NeonGame; }
+  function safeCall(fn) { try { return fn(); } catch (e) { return undefined; } }
+  function isSpectator() { return isMultiplayer && Number(roomInfo.mySeat) < 0; }
+
+  function buildSoloSeats(cnt) {
+    var list = [{ seat: 0, nickname: (settings.player && settings.player.nickname) || '霓虹大亨', isBot: false, online: true, ready: true }];
+    for (var i = 1; i < cnt; i++) {
+      list.push({ seat: i, nickname: BOT_NAMES[i] || ('BOT-' + i), isBot: true, online: true, ready: true });
+    }
+    return list;
+  }
+
+  function clearHostTimers() {
+    if (hostBotTimer) { clearTimeout(hostBotTimer); hostBotTimer = null; }
+    if (hostTimeoutTimer) { clearTimeout(hostTimeoutTimer); hostTimeoutTimer = null; }
+  }
+
+  function getPlayerBySeat(seat) {
+    if (!publicState || !Array.isArray(publicState.players)) return null;
+    for (var i = 0; i < publicState.players.length; i++) {
+      if (publicState.players[i].seat === seat) return publicState.players[i];
+    }
+    return null;
+  }
+
+  function hostPushLog(text, kind) {
+    publicState.logs.push({ text: text, kind: kind || '' });
+    if (publicState.logs.length > 42) publicState.logs.shift();
+  }
+
+  async function hostBroadcastAndSave() {
+    if (!roomInfo.isHost || !publicState) return;
+    hostStateSeq += 1;
+    publicState.stateSeq = hostStateSeq;
+    var pubCopy = JSON.parse(JSON.stringify(publicState));
+
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      await safeCall(function () {
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: {} });
+      });
+      await safeCall(function () {
+        return NeonGame.room.broadcast('sync', { publicState: pubCopy });
+      });
+    }
+    applyPublicState(pubCopy);
+    scheduleHostTurn();
+  }
+
+  function hostStartNewMatch(roundNo) {
+    if (!roomInfo.isHost) return;
+    clearHostTimers();
+    var rNo = Math.max(1, Number(roundNo || 1));
+    mpInitializedRound = rNo;
+    roundStartTs = Date.now();
+    hopAnim = null;
+    buildBeams = [];
+    goldOrbs = [];
+    floatTexts = [];
+    particles = [];
+
+    var rawSeats = (roomInfo.seats || []).slice().sort(function (a, b) { return Number(a.seat) - Number(b.seat); });
+    if (rawSeats.length < 2) rawSeats = buildSoloSeats(soloCount);
+    if (rawSeats.length > 4) rawSeats = rawSeats.slice(0, 4);
+
+    var players = rawSeats.map(function (s, idx) {
+      return {
+        seat: Number(s.seat),
+        idx: idx,
+        name: s.nickname || ('大亨 #' + (idx + 1)),
+        isBot: !!s.isBot,
+        pos: 0,
+        cash: INIT_CASH,
+        jailTurns: 0,
+        bankrupt: false
+      };
+    });
+
+    publicState = {
+      roundNo: rNo,
+      stateSeq: hostStateSeq,
+      round: 1,
+      turnOrderIdx: 0,
+      turnSeat: players[0].seat,
+      phase: 'roll', // 'roll' | 'decision' | 'finished'
+      dice: [3, 4],
+      pendingDecision: null,
+      turnDeadline: Date.now() + TURN_SECONDS * 1000,
+      players: players,
+      props: {}, // tileId -> { owner: seat, level: 0..3 }
+      logs: [{ text: '🏙 赛博都市开盘！初始资金 10,000 CR，25 轮总资产最高或唯一幸存者获胜！', kind: 'hi' }],
+      lastFx: null,
+      result: null
+    };
+
+    hostBroadcastAndSave();
+  }
+
+  function hostCheckBankrupt(player, creditorSeat) {
+    if (player.cash >= 0 || player.bankrupt) return false;
+    player.bankrupt = true;
+    // 清算所有房产归还空地
+    Object.keys(publicState.props).forEach(function (tid) {
+      if (publicState.props[tid] && publicState.props[tid].owner === player.seat) {
+        delete publicState.props[tid];
+      }
+    });
+    hostPushLog('💀 ' + player.name + ' 资金链断裂破产！名下所有赛博地产已回收。', 'bad');
+    publicState.lastFx = {
+      id: ++hostFxSeq,
+      kind: 'bankrupt',
+      seat: player.seat,
+      tileId: player.pos,
+      banner: 'BANKRUPT // 破产清算',
+      sub: player.name + ' 已退出霓虹都市争夺'
+    };
+
+    var alive = publicState.players.filter(function (p) { return !p.bankrupt; });
+    if (alive.length <= 1) {
+      hostFinishMatch(alive.length === 1 ? alive[0].seat : player.seat, '其余竞争者全部破产');
+      return true;
+    }
+    return false;
+  }
+
+  function hostAdvanceTurn() {
+    var list = publicState.players;
+    var n = list.length;
+    var nextIdx = publicState.turnOrderIdx;
+    var wrapped = false;
+
+    for (var step = 0; step < n; step++) {
+      nextIdx += 1;
+      if (nextIdx >= n) {
+        nextIdx = 0;
+        wrapped = true;
+      }
+      if (!list[nextIdx].bankrupt) break;
+    }
+
+    if (wrapped) {
+      publicState.round += 1;
+      if (publicState.round > MAX_ROUNDS) {
+        publicState.round = MAX_ROUNDS;
+        hostFinishMatch(-1, '25 轮限时结束 · 按总资产结算');
+        return;
+      }
+    }
+
+    publicState.turnOrderIdx = nextIdx;
+    publicState.turnSeat = list[nextIdx].seat;
+    publicState.phase = 'roll';
+    publicState.pendingDecision = null;
+    publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+    hostBroadcastAndSave();
+  }
+
+  function hostHandlePayJail(fromSeat) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'roll') return;
+    if (fromSeat !== publicState.turnSeat) return;
+    var p = getPlayerBySeat(fromSeat);
+    if (!p || p.bankrupt || p.jailTurns <= 0) return;
+    if (p.cash < JAIL_BAIL) { hostReject(fromSeat, '信用点不足 500 CR'); return; }
+
+    clearHostTimers();
+    p.cash -= JAIL_BAIL;
+    p.jailTurns = 0;
+    hostPushLog('⚡ ' + p.name + ' 支付 500 CR 解除 EMP 封锁！可继续掷骰。', 'hi');
+    publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+    publicState.lastFx = { id: ++hostFxSeq, kind: 'coin', seat: fromSeat, tileId: p.pos, floatText: '-500 CR' };
+    hostBroadcastAndSave();
+  }
+
+  function hostHandleRoll(fromSeat) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'roll') return;
+    if (fromSeat !== publicState.turnSeat) return;
+    var p = getPlayerBySeat(fromSeat);
+    if (!p || p.bankrupt) return;
+
+    clearHostTimers();
+    var d1 = 1 + Math.floor(Math.random() * 6);
+    var d2 = 1 + Math.floor(Math.random() * 6);
+    var sum = d1 + d2;
+    var isDouble = (d1 === d2);
+    publicState.dice = [d1, d2];
+
+    // 处理 EMP 封锁区状态
+    if (p.jailTurns > 0) {
+      if (isDouble) {
+        p.jailTurns = 0;
+        hostPushLog('🎲 ' + p.name + ' 掷出双数 [' + d1 + '+' + d2 + '] 冲破 EMP 封锁！', 'good');
+      } else {
+        p.jailTurns -= 1;
+        hostPushLog('🔒 ' + p.name + ' 掷出 [' + d1 + '+' + d2 + ']，未解封（剩余 ' + p.jailTurns + ' 回合）。', 'bad');
+        publicState.lastFx = { id: ++hostFxSeq, kind: 'roll_only', seat: fromSeat, dice: [d1, d2] };
+        hostAdvanceTurn();
+        return;
+      }
+    }
+
+    // 推进棋子并记录路径
+    var oldPos = p.pos;
+    var path = [oldPos];
+    var passedStart = false;
+    for (var s = 1; s <= sum; s++) {
+      var stepPos = (oldPos + s) % TILES.length;
+      path.push(stepPos);
+      if (stepPos === 0 && s < sum) passedStart = true;
+    }
+    var newPos = path[path.length - 1];
+    p.pos = newPos;
+
+    if (passedStart || newPos === 0) {
+      p.cash += PASS_START_BONUS;
+      hostPushLog('💰 ' + p.name + ' 经过/抵达起点，获得 +' + PASS_START_BONUS + ' CR 补贴！', 'good');
+    }
+
+    var tile = TILES[newPos];
+    var fx = { id: ++hostFxSeq, kind: 'move', seat: fromSeat, path: path, dice: [d1, d2] };
+
+    // 落地结算
+    if (tile.type === 'start') {
+      publicState.lastFx = fx;
+      hostAdvanceTurn();
+      return;
+    }
+
+    if (tile.type === 'jail') {
+      p.jailTurns = 2;
+      hostPushLog('⚡ ' + p.name + ' 误入 EMP 封锁区！需掷双数或付 500 CR 解封。', 'bad');
+      fx.banner = 'EMP LOCKED // 信号封锁';
+      fx.sub = p.name + ' 被困封锁区';
+      publicState.lastFx = fx;
+      hostAdvanceTurn();
+      return;
+    }
+
+    if (tile.type === 'tax') {
+      p.cash -= tile.amount;
+      hostPushLog('⚠ ' + p.name + ' 踩中【' + tile.name + '】，缴纳 -' + tile.amount + ' CR。', 'bad');
+      fx.floatTile = newPos;
+      fx.floatText = '-' + tile.amount + ' CR';
+      fx.sound = 'toll';
+      publicState.lastFx = fx;
+      if (hostCheckBankrupt(p, -1)) return;
+      hostAdvanceTurn();
+      return;
+    }
+
+    if (tile.type === 'maglev') {
+      if (p.cash >= MAGLEV_FEE) {
+        publicState.phase = 'decision';
+        publicState.pendingDecision = {
+          kind: 'maglev',
+          tileId: newPos,
+          destId: tile.dest,
+          cost: MAGLEV_FEE,
+          title: '高速磁悬浮跃迁',
+          desc: '支付 ' + MAGLEV_FEE + ' CR 直达对岸【' + TILES[tile.dest].name + '】？'
+        };
+        publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+        publicState.lastFx = fx;
+        hostBroadcastAndSave();
+      } else {
+        publicState.lastFx = fx;
+        hostAdvanceTurn();
+      }
+      return;
+    }
+
+    if (tile.type === 'event') {
+      var ev = EVENTS[Math.floor(Math.random() * EVENTS.length)];
+      hostPushLog('📡 ' + p.name + ' 触发【' + ev.title + '】：' + ev.desc, ev.kind === 'fine' || ev.kind === 'tp_jail' ? 'bad' : 'hi');
+      fx.banner = ev.title;
+      fx.sub = ev.desc;
+
+      if (ev.kind === 'bonus') {
+        p.cash += ev.amount;
+        fx.floatTile = newPos; fx.floatText = '+' + ev.amount + ' CR'; fx.sound = 'coin';
+      } else if (ev.kind === 'fine') {
+        p.cash -= ev.amount;
+        fx.floatTile = newPos; fx.floatText = '-' + ev.amount + ' CR'; fx.sound = 'toll';
+      } else if (ev.kind === 'dividend') {
+        publicState.players.forEach(function (pl) { if (!pl.bankrupt) pl.cash += ev.amount; });
+        fx.floatTile = newPos; fx.floatText = '全员 +' + ev.amount; fx.sound = 'coin';
+      } else if (ev.kind === 'steal') {
+        var totalStolen = 0;
+        publicState.players.forEach(function (pl) {
+          if (!pl.bankrupt && pl.seat !== p.seat) {
+            var take = Math.min(ev.amount, Math.max(0, pl.cash));
+            pl.cash -= take;
+            totalStolen += take;
+          }
+        });
+        p.cash += totalStolen;
+        fx.floatTile = newPos; fx.floatText = '虹吸 +' + totalStolen; fx.sound = 'coin';
+      } else if (ev.kind === 'tp_start') {
+        p.pos = 0;
+        p.cash += PASS_START_BONUS;
+        fx.sound = 'warp';
+      } else if (ev.kind === 'tp_jail') {
+        p.pos = 8;
+        p.jailTurns = 2;
+        fx.sound = 'toll';
+      }
+
+      publicState.lastFx = fx;
+      if (hostCheckBankrupt(p, -1)) return;
+      hostAdvanceTurn();
+      return;
+    }
+
+    // 地产格处理
+    if (tile.type === 'prop') {
+      var propState = publicState.props[newPos];
+      if (!propState) {
+        // 空地 -> 进入购买决策
+        if (p.cash >= tile.price) {
+          publicState.phase = 'decision';
+          publicState.pendingDecision = {
+            kind: 'buy',
+            tileId: newPos,
+            cost: tile.price,
+            title: '收购【' + tile.name + '】',
+            desc: '售价 ' + tile.price + ' CR · 基础过路费 ' + tile.tolls[0] + ' CR（升级后最高 ' + tile.tolls[3] + ' CR）'
+          };
+          publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+          publicState.lastFx = fx;
+          hostBroadcastAndSave();
+          return;
+        }
+        hostPushLog(p.name + ' 抵达空地【' + tile.name + '】，信用点不足无法收购。', '');
+        publicState.lastFx = fx;
+        hostAdvanceTurn();
+        return;
+      }
+
+      if (propState.owner === p.seat) {
+        // 踩中己方地产 -> 若未满 LV3 则可升级
+        var curLv = propState.level || 0;
+        var upCost = upgradeCostOf(tile);
+        if (curLv < 3 && p.cash >= upCost) {
+          publicState.phase = 'decision';
+          publicState.pendingDecision = {
+            kind: 'upgrade',
+            tileId: newPos,
+            cost: upCost,
+            nextLevel: curLv + 1,
+            title: '升级【' + tile.name + '】至 LV.' + (curLv + 1),
+            desc: '花费 ' + upCost + ' CR 建造霓虹大厦，过路费暴涨至 ' + tile.tolls[curLv + 1] + ' CR！'
+          };
+          publicState.turnDeadline = Date.now() + TURN_SECONDS * 1000;
+          publicState.lastFx = fx;
+          hostBroadcastAndSave();
+          return;
+        }
+        publicState.lastFx = fx;
+        hostAdvanceTurn();
+        return;
+      }
+
+      // 踩中对手地产 -> 支付过路费 + 金色流光特效
+      var owner = getPlayerBySeat(propState.owner);
+      var toll = calcToll(tile, propState, publicState.props);
+      p.cash -= toll;
+      if (owner && !owner.bankrupt) owner.cash += toll;
+
+      var ownerName = owner ? owner.name : '地主';
+      hostPushLog('💸 ' + p.name + ' 踩中 ' + ownerName + ' 的【' + tile.name + '】，支付过路费 ' + toll + ' CR！', 'bad');
+      fx.tollTransfer = { fromTile: newPos, toTile: owner ? owner.pos : newPos, amount: toll, high: toll >= 800 };
+      fx.floatTile = newPos;
+      fx.floatText = '-' + toll + ' CR';
+      fx.sound = 'toll';
+      if (toll >= 1200) {
+        fx.banner = 'HIGH TOLL // 天价过路费';
+        fx.sub = p.name + ' 向 ' + ownerName + ' 支付 ' + toll + ' CR';
+      }
+      publicState.lastFx = fx;
+
+      if (hostCheckBankrupt(p, propState.owner)) return;
+      hostAdvanceTurn();
+    }
+  }
+
+  function hostHandleDecision(fromSeat, accept) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'decision') return;
+    if (fromSeat !== publicState.turnSeat || !publicState.pendingDecision) return;
+
+    clearHostTimers();
+    var p = getPlayerBySeat(fromSeat);
+    var dec = publicState.pendingDecision;
+    var tile = TILES[dec.tileId];
+
+    if (accept && p && tile) {
+      if (dec.kind === 'buy' && p.cash >= dec.cost && !publicState.props[dec.tileId]) {
+        p.cash -= dec.cost;
+        publicState.props[dec.tileId] = { owner: fromSeat, level: 0 };
+        hostPushLog('🏢 ' + p.name + ' 花费 ' + dec.cost + ' CR 收购【' + tile.name + '】！', 'good');
+        publicState.lastFx = {
+          id: ++hostFxSeq, kind: 'build', seat: fromSeat, tileId: dec.tileId,
+          floatTile: dec.tileId, floatText: '已收购!', col: playerColor(p.idx)
+        };
+      } else if (dec.kind === 'upgrade' && p.cash >= dec.cost && publicState.props[dec.tileId] && publicState.props[dec.tileId].owner === fromSeat) {
+        p.cash -= dec.cost;
+        publicState.props[dec.tileId].level = Math.min(3, (publicState.props[dec.tileId].level || 0) + 1);
+        var lv = publicState.props[dec.tileId].level;
+        hostPushLog('⚡ ' + p.name + ' 将【' + tile.name + '】升级至 LV.' + lv + ' 霓虹大厦！', 'hi');
+        publicState.lastFx = {
+          id: ++hostFxSeq, kind: 'build', seat: fromSeat, tileId: dec.tileId,
+          floatTile: dec.tileId, floatText: 'LV.' + lv + ' ▲', col: playerColor(p.idx)
+        };
+      } else if (dec.kind === 'maglev' && p.cash >= dec.cost) {
+        p.cash -= dec.cost;
+        p.pos = dec.destId;
+        hostPushLog('🚄 ' + p.name + ' 搭乘磁悬浮直达【' + TILES[dec.destId].name + '】！', 'hi');
+        publicState.lastFx = { id: ++hostFxSeq, kind: 'warp', seat: fromSeat, tileId: dec.destId };
+      }
+    }
+
+    hostAdvanceTurn();
+  }
+
+  function hostFinishMatch(forcedWinnerSeat, reasonText) {
+    clearHostTimers();
+    var scoresMap = {};
+    var rows = publicState.players.map(function (p) {
+      var net = p.bankrupt ? 0 : calcTotalAssets(p, publicState.props);
+      scoresMap[String(p.seat)] = net;
+      return {
+        seat: p.seat, name: p.name, cash: p.cash,
+        propsCnt: countOwnedProps(p.seat, publicState.props),
+        net: net, bankrupt: p.bankrupt
+      };
+    }).sort(function (a, b) { return b.net - a.net; });
+
+    var winSeat = forcedWinnerSeat >= 0 ? forcedWinnerSeat : (rows.length ? rows[0].seat : 0);
+    var winnerRow = rows.find(function (r) { return r.seat === winSeat; }) || rows[0];
+    var summary = (winnerRow ? winnerRow.name : '冠军') + ' 以 ' + (winnerRow ? winnerRow.net : 0) + ' CR 总资产登顶霓虹大亨！（' + reasonText + '）';
+
+    publicState.phase = 'finished';
+    publicState.pendingDecision = null;
+    publicState.turnDeadline = 0;
+    publicState.result = { winnerSeat: winSeat, winnerSeats: [winSeat], rows: rows, summary: summary };
+
+    hostBroadcastAndSave();
+
+    if (isMultiplayer && hasSDK() && NeonGame.room && matchFinishSentRound !== publicState.roundNo) {
+      matchFinishSentRound = publicState.roundNo;
+      safeCall(function () {
+        return NeonGame.room.finishMatch({ winnerSeats: [winSeat], scores: scoresMap, summary: summary });
+      });
+    } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
+      var soloScore = scoresMap['0'] || 0;
+      var dur = Math.max(3000, Date.now() - roundStartTs);
+      setTimeout(function () {
+        if (!isMultiplayer && publicState && publicState.phase === 'finished') {
+          safeCall(function () { NeonGame.gameOver({ score: soloScore, mode: 'default', durationMs: dur, summary: summary }); });
+        }
+      }, 1050);
+    }
+  }
+
+  function hostReject(seat, reason) {
+    if (seat === roomInfo.mySeat) { showToast(reason); return; }
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendTo(seat, 'reject', { reason: reason }); });
+    }
+  }
+
+  function scheduleHostTurn() {
+    clearHostTimers();
+    if (!roomInfo.isHost || !publicState || publicState.phase === 'finished' || isPaused || roomClosedReason) return;
+
+    var ts = publicState.turnSeat;
+    var p = getPlayerBySeat(ts);
+    if (!p || p.bankrupt) return;
+
+    if (p.isBot) {
+      var delay = publicState.phase === 'roll' ? 860 : 620;
+      hostBotTimer = setTimeout(function () {
+        if (!publicState || publicState.turnSeat !== ts || isPaused) return;
+        if (publicState.phase === 'roll') {
+          if (p.jailTurns > 0 && botShouldPayJail(p, publicState.round)) {
+            hostHandlePayJail(ts);
+          } else {
+            hostHandleRoll(ts);
+          }
+        } else if (publicState.phase === 'decision') {
+          var yes = botDecide(p, publicState.pendingDecision, publicState.props);
+          hostHandleDecision(ts, yes);
+        }
+      }, delay);
+    } else {
+      var rem = Math.max(1000, (publicState.turnDeadline || Date.now() + TURN_SECONDS * 1000) - Date.now());
+      hostTimeoutTimer = setTimeout(function () {
+        if (!publicState || publicState.turnSeat !== ts || isPaused) return;
+        if (publicState.phase === 'roll') hostHandleRoll(ts);
+        else if (publicState.phase === 'decision') hostHandleDecision(ts, false);
+      }, rem + 250);
+    }
+  }
+
+  function applyPublicState(nextPub) {
+    if (!nextPub) return;
+    if (publicState && nextPub.roundNo === publicState.roundNo && nextPub.stateSeq < publicState.stateSeq) {
+      return;
+    }
+    var prevPhase = publicState ? publicState.phase : '';
+    publicState = nextPub;
+
+    if (publicState.lastFx && publicState.lastFx.id > lastSeenFxId) {
+      lastSeenFxId = publicState.lastFx.id;
+      triggerFx(publicState.lastFx);
+    }
+    if (publicState.phase === 'finished' && prevPhase !== 'finished') {
+      setTimeout(function () { SFX.win(); }, 350);
+    }
+    renderUi();
+  }
+
+  /* =========================================================
+   * 5. 特效系统：跳跃移动、建筑光柱、金色信用点流光与震屏
+   * ========================================================= */
+  function triggerDiceVisual() {
+    diceRollingVisual = true;
+    ['die1', 'die2'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.classList.add('rolling');
+    });
+    if (diceRollTimer) clearTimeout(diceRollTimer);
+    diceRollTimer = setTimeout(function () {
+      diceRollingVisual = false;
+      ['die1', 'die2'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.classList.remove('rolling');
+      });
+      if (publicState && publicState.dice) renderDicePair(publicState.dice[0], publicState.dice[1]);
+    }, 320);
+  }
+
+  function showBanner(title, sub) {
+    if (!title) return;
+    var layer = document.getElementById('fxLayer');
+    if (!layer) return;
+    layer.innerHTML =
+      '<div class="fx-banner">' +
+        '<div class="fx-title">' + escapeHtml(title) + '</div>' +
+        '<div class="fx-sub">' + escapeHtml(sub || '') + '</div>' +
+      '</div>';
+  }
+
+  function spawnFloatText(tileId, text, col) {
+    var r = tileRect(tileId);
+    floatTexts.push({ x: r.cx, y: r.cy - 10, text: text, col: col || '#FCEE0A', life: 1.15, maxLife: 1.15 });
+  }
+
+  function spawnBurst(x, y, col, count) {
+    if (settings.reducedMotion || settings.lowFx) return;
+    for (var i = 0; i < (count || 14); i++) {
+      var a = Math.random() * Math.PI * 2;
+      var sp = 45 + Math.random() * 120;
+      particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.5, maxLife: 0.5, col: col });
+    }
+  }
+
+  function triggerFx(fx) {
+    if (!fx) return;
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    if (fx.kind === 'roll_only' || fx.kind === 'move') {
+      SFX.roll();
+      triggerDiceVisual();
+    }
+    if (fx.kind === 'move' && Array.isArray(fx.path) && fx.path.length >= 2 && !reduced) {
+      hopAnim = { seat: fx.seat, path: fx.path, segIdx: 0, t: 0, segDur: 0.085 };
+    }
+    if (fx.kind === 'build') {
+      SFX.upgrade();
+      safeCall(function () { NeonGame.haptic(30); });
+      buildBeams.push({ tileId: fx.tileId, col: fx.col || '#00F3FF', startMs: performance.now(), durMs: 850 });
+      var br = tileRect(fx.tileId);
+      spawnBurst(br.cx, br.cy, fx.col || '#FCEE0A', 16);
+    }
+    if (fx.kind === 'coin' || fx.sound === 'coin') SFX.coin();
+    if (fx.kind === 'warp' || fx.sound === 'warp') SFX.warp();
+    if (fx.sound === 'toll') SFX.toll();
+
+    if (fx.tollTransfer) {
+      var tr = fx.tollTransfer;
+      var fromR = tileRect(tr.fromTile);
+      var toR = tileRect(tr.toTile);
+      if (!reduced) {
+        var orbCount = tr.high ? 14 : 7;
+        for (var i = 0; i < orbCount; i++) {
+          goldOrbs.push({ sx: fromR.cx, sy: fromR.cy, ex: toR.cx, ey: toR.cy, t: -i * 0.045, dur: 0.58 });
+        }
+        if (tr.high) {
+          safeCall(function () { NeonGame.haptic(65); });
+          var app = document.getElementById('app');
+          app.classList.remove('shake'); void app.offsetWidth; app.classList.add('shake');
+        }
+      }
+    }
+
+    if (fx.kind === 'bankrupt') {
+      SFX.bankrupt();
+      safeCall(function () { NeonGame.haptic(90); });
+      var bkr = tileRect(fx.tileId || 0);
+      spawnBurst(bkr.cx, bkr.cy, '#FF003C', 28);
+    }
+
+    if (fx.floatText && fx.floatTile !== undefined) {
+      spawnFloatText(fx.floatTile, fx.floatText, fx.sound === 'toll' ? '#FF003C' : '#FCEE0A');
+    }
+    if (fx.banner) showBanner(fx.banner, fx.sub);
+  }
+
+  /* =========================================================
+   * 6. 16:9 赛博都市环形棋盘 Canvas 渲染引擎
+   * ========================================================= */
+  var canvas = document.getElementById('cityCanvas');
+  var ctx = canvas.getContext('2d');
+  var boardWrap = document.getElementById('boardWrap');
+
+  function resizeCanvas() {
+    var rect = boardWrap.getBoundingClientRect();
+    var scale = Math.min((rect.width - 4) / LOGIC_W, (rect.height - 4) / LOGIC_H);
+    var cssW = Math.max(300, Math.floor(LOGIC_W * scale));
+    var cssH = Math.max(220, Math.floor(LOGIC_H * scale));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.style.width = cssW + 'px';
+    canvas.style.height = cssH + 'px';
+    canvas.width = Math.round(LOGIC_W * dpr);
+    canvas.height = Math.round(LOGIC_H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawCity(nowMs, dt) {
+    var th = (settings && settings.theme) || {};
+    var cBg0 = th.bg0 || '#05050A';
+    var cBg1 = th.bg1 || '#0b101e';
+    var cPri = th.primary || '#00F3FF';
+    var cAcc = th.accent || '#FF00FF';
+    var cHi = th.highlight || '#FCEE0A';
+    var cDan = th.danger || '#FF003C';
+    var cSuc = th.success || '#00FF9D';
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+
+    ctx.fillStyle = cBg0;
+    ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+
+    // 1. 中央赛博都市全息中庭
+    var innerX = PAD_X + CELL_W + 6;
+    var innerY = PAD_Y + CELL_H + 6;
+    var innerW = CELL_W * 7 - 12;
+    var innerH = CELL_H * 5 - 12;
+
+    var cGrad = ctx.createRadialGradient(LOGIC_W * 0.5, LOGIC_H * 0.5, 20, LOGIC_W * 0.5, LOGIC_H * 0.5, innerW * 0.7);
+    cGrad.addColorStop(0, '#101a34');
+    cGrad.addColorStop(1, cBg0);
+    ctx.fillStyle = cGrad;
+    ctx.fillRect(innerX, innerY, innerW, innerH);
+
+    // 中庭霓虹透视网格
+    ctx.save();
+    ctx.strokeStyle = cPri;
+    ctx.globalAlpha = 0.08;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (var gx = innerX; gx <= innerX + innerW; gx += 32) { ctx.moveTo(gx, innerY); ctx.lineTo(gx, innerY + innerH); }
+    for (var gy = innerY; gy <= innerY + innerH; gy += 32) { ctx.moveTo(innerX, gy); ctx.lineTo(innerX + innerW, gy); }
+    ctx.stroke();
+
+    // 磁悬浮跨城激光虚线（10 南站 <-> 24 北站）
+    var mA = tileRect(10), mB = tileRect(24);
+    ctx.strokeStyle = cPri;
+    ctx.globalAlpha = 0.25;
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    ctx.moveTo(mA.x + mA.w, mA.cy);
+    ctx.lineTo(mB.x, mB.cy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 中庭标题与当前回合大字
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = cPri;
+    if (!reduced) { ctx.shadowColor = cPri; ctx.shadowBlur = 14; }
+    ctx.font = '900 28px ' + (th.fontDisplay || 'sans-serif');
+    ctx.fillText('CYBER TYCOON', LOGIC_W * 0.5, LOGIC_H * 0.5 - 30);
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = cHi;
+    ctx.font = 'bold 13px ' + (th.fontMono || 'monospace');
+    var rStr = publicState ? ('ROUND ' + publicState.round + ' / ' + MAX_ROUNDS) : 'INITIALIZING';
+    ctx.fillText('霓虹都市大亨 · ' + rStr, LOGIC_W * 0.5, LOGIC_H * 0.5 + 2);
+
+    if (publicState) {
+      var curP = getPlayerBySeat(publicState.turnSeat);
+      ctx.fillStyle = curP ? playerColor(curP.idx) : cPri;
+      ctx.font = 'bold 12px ' + (th.fontDisplay || 'sans-serif');
+      ctx.fillText(
+        publicState.phase === 'finished' ? '本局已结算' : ('当前行动：' + (curP ? curP.name : '--') + ' · 点击任意地块可查详情'),
+        LOGIC_W * 0.5, LOGIC_H * 0.5 + 32
+      );
+    }
+    ctx.restore();
+
+    // 2. 绘制 28 个环形地块
+    var props = (publicState && publicState.props) || {};
+    for (var i = 0; i < TILES.length; i++) {
+      var t = TILES[i];
+      var r = tileRect(i);
+      var pst = props[i];
+      var ownerP = (pst && pst.owner >= 0) ? getPlayerBySeat(pst.owner) : null;
+      var ownerCol = ownerP ? playerColor(ownerP.idx) : null;
+
+      ctx.fillStyle = cBg1;
+      ctx.fillRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
+
+      // 地块归属柔光底色
+      if (ownerCol) {
+        ctx.save();
+        ctx.fillStyle = ownerCol;
+        ctx.globalAlpha = 0.14;
+        ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, r.h - 4);
+        ctx.restore();
+      }
+
+      // 顶部街区色带（地产格）或功能色带
+      var barCol = t.type === 'prop' ? DISTRICT_COLORS[t.district]
+        : (t.type === 'start' ? cSuc : (t.type === 'jail' || t.type === 'tax' ? cDan : (t.type === 'maglev' ? cPri : cHi)));
+
+      ctx.fillStyle = barCol;
+      ctx.fillRect(r.x + 2, r.y + 2, r.w - 4, 8);
+
+      // 边框（已归属地块亮起地主霓虹框）
+      ctx.strokeStyle = ownerCol || 'rgba(159, 184, 204, 0.28)';
+      ctx.lineWidth = ownerCol ? 2 : 1;
+      ctx.strokeRect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3);
+
+      // 地块名称与价格 / 过路费
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = th.fg1 || '#E2F1F8';
+      ctx.font = 'bold 11.5px ' + (th.fontDisplay || 'sans-serif');
+      ctx.fillText(t.short || t.name, r.cx, r.y + 26);
+
+      ctx.font = 'bold 10px ' + (th.fontMono || 'monospace');
+      if (t.type === 'prop') {
+        if (pst) {
+          var tollNow = calcToll(t, pst, props);
+          ctx.fillStyle = cHi;
+          ctx.fillText('费 ' + tollNow, r.cx, r.y + 42);
+        } else {
+          ctx.fillStyle = th.fg2 || '#9fb8cc';
+          ctx.fillText('$' + t.price, r.cx, r.y + 42);
+        }
+      } else {
+        ctx.fillStyle = barCol;
+        ctx.fillText(t.sub || '', r.cx, r.y + 42);
+      }
+
+      // 发光立体建筑等级光柱（LV1 ~ LV3）
+      if (t.type === 'prop' && pst && pst.level > 0) {
+        var lv = pst.level;
+        var bCol = ownerCol || cHi;
+        ctx.save();
+        if (!reduced) { ctx.shadowColor = bCol; ctx.shadowBlur = 8; }
+        for (var b = 0; b < lv; b++) {
+          var bh = 8 + b * 4;
+          var bx = r.x + 8 + b * 11;
+          var by = r.y + r.h - 5 - bh;
+          ctx.fillStyle = bCol;
+          ctx.fillRect(bx, by, 7, bh);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(bx, by, 7, 2);
+        }
+        ctx.restore();
+      }
+    }
+
+    // 3. 购买/升级发光上升光柱动画
+    for (var bi = buildBeams.length - 1; bi >= 0; bi--) {
+      var bm = buildBeams[bi];
+      var el = nowMs - bm.startMs;
+      if (el >= bm.durMs) { buildBeams.splice(bi, 1); continue; }
+      var al = 1 - el / bm.durMs;
+      var br = tileRect(bm.tileId);
+      ctx.save();
+      ctx.globalAlpha = al * 0.7;
+      ctx.fillStyle = bm.col;
+      ctx.fillRect(br.x + 6, br.y - 26 * (1 - al), br.w - 12, br.h + 26 * (1 - al));
+      ctx.restore();
+    }
+
+    // 4. 更新棋子逐格弹跳动画
+    var hopPx = null;
+    if (hopAnim) {
+      hopAnim.t += dt;
+      if (hopAnim.t >= hopAnim.segDur) {
+        hopAnim.t = 0;
+        hopAnim.segIdx += 1;
+        SFX.hop();
+        if (hopAnim.segIdx >= hopAnim.path.length - 1) hopAnim = null;
+      }
+      if (hopAnim) {
+        var r0 = tileRect(hopAnim.path[hopAnim.segIdx]);
+        var r1 = tileRect(hopAnim.path[hopAnim.segIdx + 1]);
+        var p = Math.min(1, hopAnim.t / hopAnim.segDur);
+        var arc = Math.sin(p * Math.PI) * 16;
+        hopPx = { x: r0.cx + (r1.cx - r0.cx) * p, y: r0.cy + (r1.cy - r0.cy) * p - arc };
+      }
+    }
+
+    // 5. 绘制所有未破产玩家的霓虹棋子
+    if (publicState && Array.isArray(publicState.players)) {
+      var offsets = [[-14, 14], [14, 14], [-14, -4], [14, -4]];
+      for (var pi = 0; pi < publicState.players.length; pi++) {
+        var pl = publicState.players[pi];
+        if (pl.bankrupt) continue;
+        var pCol = playerColor(pl.idx);
+        var px, py;
+        if (hopAnim && hopAnim.seat === pl.seat && hopPx) {
+          px = hopPx.x; py = hopPx.y;
+        } else {
+          var tr = tileRect(pl.pos);
+          px = tr.cx + offsets[pl.idx % 4][0];
+          py = tr.cy + offsets[pl.idx % 4][1];
+        }
+
+        ctx.save();
+        if (!reduced) { ctx.shadowColor = pCol; ctx.shadowBlur = 12; }
+        ctx.fillStyle = '#070b18';
+        ctx.strokeStyle = pCol;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(px, py, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = pCol;
+        ctx.font = '900 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('P' + (pl.idx + 1), px, py + 0.5);
+        ctx.restore();
+      }
+    }
+
+    // 6. 金色信用点流光（高额过路费转账动画）
+    for (var oi = goldOrbs.length - 1; oi >= 0; oi--) {
+      var orb = goldOrbs[oi];
+      orb.t += dt;
+      if (orb.t < 0) continue;
+      var op = orb.t / orb.dur;
+      if (op >= 1) { goldOrbs.splice(oi, 1); continue; }
+      var ox = orb.sx + (orb.ex - orb.sx) * op;
+      var oy = orb.sy + (orb.ey - orb.sy) * op - Math.sin(op * Math.PI) * 52;
+      ctx.save();
+      if (!reduced) { ctx.shadowColor = cHi; ctx.shadowBlur = 12; }
+      ctx.fillStyle = cHi;
+      ctx.beginPath();
+      ctx.arc(ox, oy, 5 * (1 - op * 0.35), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 7. 粒子与浮字
+    for (var xi = particles.length - 1; xi >= 0; xi--) {
+      var pt = particles[xi];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+      if (pt.life <= 0) { particles.splice(xi, 1); continue; }
+      ctx.save();
+      ctx.fillStyle = pt.col;
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillRect(pt.x - 2.5, pt.y - 2.5, 5, 5);
+      ctx.restore();
+    }
+
+    for (var fi = floatTexts.length - 1; fi >= 0; fi--) {
+      var ft = floatTexts[fi];
+      ft.y -= dt * 34; ft.life -= dt;
+      if (ft.life <= 0) { floatTexts.splice(fi, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, ft.life / (ft.maxLife * 0.45));
+      ctx.fillStyle = ft.col;
+      ctx.font = '900 14px ' + (th.fontMono || 'monospace');
+      ctx.textAlign = 'center';
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+  }
+
+  /* =========================================================
+   * 7. DOM HUD、资产榜、骰子与弹窗渲染
+   * ========================================================= */
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function updateMuteBtn() {
+    var btn = document.getElementById('btnMute');
+    if (btn) btn.textContent = SFX.isMuted() ? '🔇' : '🔊';
+  }
+
+  function renderSingleDie(elId, val) {
+    var el = document.getElementById(elId);
+    if (!el) return;
+    var pips = el.querySelectorAll('.pip');
+    var set = DIE_PIPS[val] || DIE_PIPS[6];
+    for (var i = 0; i < pips.length; i++) pips[i].classList.toggle('on', set.indexOf(i) >= 0);
+  }
+
+  function renderDicePair(d1, d2) {
+    renderSingleDie('die1', d1);
+    renderSingleDie('die2', d2);
+    var sumEl = document.getElementById('diceSumText');
+    if (sumEl) sumEl.textContent = (d1 + d2) + (d1 === d2 ? ' (双!)' : '');
+  }
+
+  function renderUi() {
+    var pill = document.getElementById('roomPill');
+    var soloSel = document.getElementById('soloCountSel');
+    var btnRestart = document.getElementById('btnSoloRestart');
+    var roundChip = document.getElementById('roundChip');
+    var banner = document.getElementById('phaseBanner');
+    var assetsList = document.getElementById('assetsList');
+    var btnRoll = document.getElementById('btnRoll');
+    var btnPayJail = document.getElementById('btnPayJail');
+    var decCard = document.getElementById('decisionCard');
+    var decTitle = document.getElementById('decTitle');
+    var decDesc = document.getElementById('decDesc');
+    var btnDecYes = document.getElementById('btnDecYes');
+    var logBox = document.getElementById('logBox');
+
+    if (soloSel) soloSel.style.display = isMultiplayer ? 'none' : '';
+    if (btnRestart) btnRestart.style.display = isMultiplayer ? 'none' : '';
+
+    if (pill) {
+      var cnt = publicState ? publicState.players.length : soloCount;
+      pill.className = isMultiplayer ? 'room-pill mp' : 'room-pill';
+      pill.textContent = isMultiplayer ? ('ROOM ' + (roomInfo.roomCode || '---') + ' · ' + cnt + '人') : ('单机 · ' + cnt + '人');
+    }
+
+    if (publicState) {
+      if (roundChip) roundChip.textContent = 'R ' + publicState.round + '/' + MAX_ROUNDS;
+      if (!diceRollingVisual && publicState.dice) renderDicePair(publicState.dice[0], publicState.dice[1]);
+
+      var curP = getPlayerBySeat(publicState.turnSeat);
+      var myTurn = !isSpectator() && publicState.phase !== 'finished' && publicState.turnSeat === roomInfo.mySeat;
+
+      if (banner) {
+        if (roomClosedReason) banner.textContent = '联机房间已关闭';
+        else if (publicState.phase === 'finished' && publicState.result) banner.textContent = publicState.result.summary;
+        else if (myTurn) {
+          banner.textContent = publicState.phase === 'roll'
+            ? (curP && curP.jailTurns > 0 ? '⚡ EMP 封锁中：可付 500 CR 解封或掷双数越狱！' : '轮到你掷双骰！（按 Space 或点击右侧按钮）')
+            : '请决定是否收购 / 升级当前赛博地标';
+        } else {
+          banner.textContent = '等待 ' + (curP ? curP.name : '大亨') + (publicState.phase === 'roll' ? ' 掷骰...' : ' 决策中...');
+        }
+      }
+
+      if (btnRoll) {
+        btnRoll.disabled = !myTurn || publicState.phase !== 'roll' || isPaused || !!roomClosedReason;
+        btnRoll.textContent = (myTurn && curP && curP.jailTurns > 0) ? '🎲 赌双数越狱' : '🎲 掷双骰 (Space)';
+      }
+
+      if (btnPayJail) {
+        var showBail = myTurn && publicState.phase === 'roll' && curP && curP.jailTurns > 0 && curP.cash >= JAIL_BAIL;
+        btnPayJail.style.display = showBail ? '' : 'none';
+      }
+
+      // 买地/升级/磁悬浮决策卡片
+      var showDec = myTurn && publicState.phase === 'decision' && !!publicState.pendingDecision;
+      if (decCard) decCard.classList.toggle('show', showDec);
+      if (showDec && decTitle && decDesc && btnDecYes) {
+        var d = publicState.pendingDecision;
+        decTitle.textContent = d.title;
+        decDesc.textContent = d.desc;
+        btnDecYes.textContent = d.kind === 'buy' ? ('收购 (-' + d.cost + ')') : (d.kind === 'upgrade' ? ('升级 (-' + d.cost + ')') : ('直达 (-' + d.cost + ')'));
+      }
+
+      // 资产榜
+      if (assetsList) {
+        assetsList.innerHTML = publicState.players.map(function (p) {
+          var col = playerColor(p.idx);
+          var isAct = publicState.phase !== 'finished' && publicState.turnSeat === p.seat;
+          var net = p.bankrupt ? 0 : calcTotalAssets(p, publicState.props);
+          var pCnt = countOwnedProps(p.seat, publicState.props);
+          var tag = p.bankrupt ? '<span class="p-tag jail">破产</span>'
+            : (p.jailTurns > 0 ? '<span class="p-tag jail">EMP×' + p.jailTurns + '</span>' : (p.isBot ? '<span class="p-tag">AI</span>' : '<span class="p-tag">P' + (p.idx + 1) + '</span>'));
+
+          return '<div class="p-card' + (isAct ? ' active' : '') + (p.bankrupt ? ' bankrupt' : '') + '" style="color:' + col + '">' +
+            '<div class="p-top">' +
+              '<span class="p-dot"></span>' +
+              '<span class="p-name">' + escapeHtml(p.name) + (!isSpectator() && p.seat === roomInfo.mySeat ? ' (我)' : '') + '</span>' +
+              tag +
+            '</div>' +
+            '<div class="p-stats">' +
+              '<span class="p-cash">$' + p.cash + '</span>' +
+              '<span>地 ' + pCnt + '</span>' +
+              '<span class="p-net">总 $' + net + '</span>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      }
+
+      if (logBox) {
+        logBox.innerHTML = (publicState.logs || []).map(function (l) {
+          return '<div class="log-line ' + (l.kind || '') + '">' + escapeHtml(l.text) + '</div>';
+        }).join('');
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+    }
+    renderModals();
+  }
+
+  function renderModals() {
+    var backdrop = document.getElementById('modalBackdrop');
+    var panel = document.getElementById('modalPanel');
+    if (!backdrop || !panel) return;
+
+    if (rulesModalOpen) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">CYBER TYCOON // 霓虹大亨</h2>' +
+        '<p class="modal-sub">2–4 人快节奏赛博大富翁 · 28 格都市 · 25 轮总资产决胜</p>' +
+        '<ul class="rules-list">' +
+          '<li><b>6 大街区 18 处地产</b>：初始资金 10,000 CR，经过起点 +2,000 CR。踩中空地可收购，再次踩中己方地产可升级 LV1→LV3 霓虹大厦，集齐同色街区 3 块地产过路费额外 +30%！</li>' +
+          '<li><b>特色功能格</b>：4 处命运/黑客随机协议、2 处对向高速磁悬浮站（付 200 CR 直达对岸）、2 处能源税格与 1 处 EMP 封锁区（掷双数或付 500 CR 解封）。</li>' +
+          '<li><b>胜负与破产</b>：现金跌破 0 即破产清算；其余竞争者全破产或完成 25 轮后按「总资产（现金 + 地产估值）」最高者夺冠！</li>' +
+        '</ul>' +
+        '<button class="action-btn" style="flex:none;padding:0 24px" data-modal="close-rules" type="button">进入都市</button>';
+      return;
+    }
+
+    if (roomClosedReason) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">房间已关闭</h2><p class="modal-sub">' + escapeHtml(roomClosedReason) + '</p>';
+      return;
+    }
+
+    if (isPaused) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">PAUSED // 都市挂起</h2><p class="modal-sub">恢复后将继续当前回合。</p>';
+      return;
+    }
+
+    if (isMultiplayer && !publicState) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">联机大厅 · 等待开局</h2>' +
+        '<p class="modal-sub">房间号：' + escapeHtml(roomInfo.roomCode || '---') + '（支持 2–4 人与 Bot 补位）</p>' +
+        '<p class="modal-sub">' + (roomInfo.isHost ? '请在大厅点击「开始游戏」开启赛博都市' : '等待房主开始游戏...') + '</p>';
+      return;
+    }
+
+    if (publicState && publicState.phase === 'finished' && publicState.result) {
+      var r = publicState.result;
+      var iWon = !isSpectator() && r.winnerSeat === roomInfo.mySeat;
+      var rowsHtml = r.rows.map(function (row, idx) {
+        return '<tr><td>#' + (idx + 1) + ' ' + escapeHtml(row.name) + (row.bankrupt ? ' (破产)' : '') + '</td>' +
+          '<td>' + row.propsCnt + ' 处地产</td><td>$' + row.net + '</td></tr>';
+      }).join('');
+      var btn = !isMultiplayer
+        ? '<button class="action-btn" style="flex:none;padding:0 24px" data-modal="solo-rematch" type="button">再来一局</button>'
+        : '<span style="font-size:12px;color:var(--ng-fg2)">' + (roomInfo.isHost ? '可在宿主结算栏点击「再来一局」' : '等待房主开启下一局...') + '</span>';
+
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title" style="color:' + (iWon ? 'var(--ng-success)' : 'var(--ng-highlight)') + '">' +
+          (isSpectator() ? '霓虹大亨结算' : (iWon ? 'TYCOON // 霓虹霸主' : 'MARKET OVER // 财团结算')) +
+        '</h2>' +
+        '<p class="modal-sub">' + escapeHtml(r.summary) + '</p>' +
+        '<table class="score-table"><thead><tr><th>大亨</th><th>地产</th><th>总资产</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+        btn;
+      return;
+    }
+
+    backdrop.classList.remove('open');
+  }
+
+  /* =========================================================
+   * 8. 交互绑定与主循环
+   * ========================================================= */
+  function submitRoll() {
+    SFX.unlock();
+    if (isPaused || roomClosedReason || isSpectator() || !publicState || publicState.phase !== 'roll') return;
+    if (publicState.turnSeat !== roomInfo.mySeat) return;
+    if (roomInfo.isHost) hostHandleRoll(roomInfo.mySeat);
+    else if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendToHost('roll', {}); });
+    }
+  }
+
+  function submitPayJail() {
+    SFX.unlock();
+    if (isPaused || roomClosedReason || isSpectator() || !publicState || publicState.phase !== 'roll') return;
+    if (publicState.turnSeat !== roomInfo.mySeat) return;
+    if (roomInfo.isHost) hostHandlePayJail(roomInfo.mySeat);
+    else if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendToHost('pay_jail', {}); });
+    }
+  }
+
+  function submitDecision(accept) {
+    SFX.unlock();
+    if (isPaused || roomClosedReason || isSpectator() || !publicState || publicState.phase !== 'decision') return;
+    if (publicState.turnSeat !== roomInfo.mySeat) return;
+    if (roomInfo.isHost) hostHandleDecision(roomInfo.mySeat, !!accept);
+    else if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendToHost('decide', { accept: !!accept }); });
+    }
+  }
+
+  function setupInteractions() {
+    // 点击棋盘地块查询详情
+    canvas.addEventListener('pointerdown', function (e) {
+      SFX.unlock();
+      var rect = canvas.getBoundingClientRect();
+      var lx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * LOGIC_W;
+      var ly = ((e.clientY - rect.top) / Math.max(1, rect.height)) * LOGIC_H;
+      for (var i = 0; i < TILES.length; i++) {
+        var r = tileRect(i);
+        if (lx >= r.x && lx <= r.x + r.w && ly >= r.y && ly <= r.y + r.h) {
+          var t = TILES[i];
+          var props = (publicState && publicState.props) || {};
+          if (t.type === 'prop') {
+            var ps = props[i];
+            if (ps) {
+              var own = getPlayerBySeat(ps.owner);
+              var toll = calcToll(t, ps, props);
+              showToast('【' + t.name + '】归属：' + (own ? own.name : '--') + ' · LV.' + ps.level + ' · 过路费 ' + toll + ' CR');
+            } else {
+              showToast('【' + t.name + '】空地售价 ' + t.price + ' CR · 基础过路费 ' + t.tolls[0] + ' CR');
+            }
+          } else {
+            showToast('【' + t.name + '】' + (t.sub || '特殊功能格'));
+          }
+          break;
+        }
+      }
+    });
+
+    document.getElementById('btnRoll').addEventListener('click', submitRoll);
+    document.getElementById('btnPayJail').addEventListener('click', submitPayJail);
+    document.getElementById('btnDecYes').addEventListener('click', function () { submitDecision(true); });
+    document.getElementById('btnDecNo').addEventListener('click', function () { submitDecision(false); });
+
+    window.addEventListener('keydown', function (e) {
+      if (rulesModalOpen) return;
+      if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault();
+        submitRoll();
+      }
+    });
+
+    document.getElementById('soloCountSel').addEventListener('change', function (e) {
+      if (isMultiplayer) return;
+      soloCount = Math.min(4, Math.max(2, Number(e.target.value) || 4));
+      enterSoloMode();
+    });
+    document.getElementById('btnSoloRestart').addEventListener('click', function () {
+      if (!isMultiplayer) { SFX.unlock(); hostStartNewMatch((publicState ? publicState.roundNo : 1) + 1); }
+    });
+    document.getElementById('btnMute').addEventListener('click', function () { SFX.toggle(); });
+    document.getElementById('btnRules').addEventListener('click', function () {
+      SFX.unlock();
+      rulesModalOpen = !rulesModalOpen;
+      renderModals();
+    });
+
+    document.getElementById('modalPanel').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-modal]');
+      if (!btn) return;
+      SFX.unlock();
+      var act = btn.getAttribute('data-modal');
+      if (act === 'close-rules') { rulesModalOpen = false; renderModals(); }
+      else if (act === 'solo-rematch' && !isMultiplayer) { hostStartNewMatch((publicState ? publicState.roundNo : 1) + 1); }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+  }
+
+  var lastTs = 0;
+  function mainLoop(ts) {
+    var dt = lastTs ? Math.min(0.1, (ts - lastTs) / 1000) : 0.016;
+    lastTs = ts;
+    drawCity(ts, dt);
+
+    var tm = document.getElementById('turnTimer');
+    if (tm) {
+      if (publicState && publicState.phase !== 'finished' && !isPaused) {
+        var sec = Math.ceil(Math.max(0, (publicState.turnDeadline || Date.now()) - Date.now()) / 1000);
+        tm.textContent = sec + 's';
+        tm.classList.toggle('urgent', sec <= 5);
+      } else {
+        tm.textContent = '--s';
+        tm.classList.remove('urgent');
+      }
+    }
+    requestAnimationFrame(mainLoop);
+  }
+
+  /* =========================================================
+   * 9. SDK v1 + v2 生命周期初始化
+   * ========================================================= */
+  function applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    settings = Object.assign({}, settings, s);
+    if (s.theme && typeof s.theme === 'object') {
+      var root = document.documentElement.style;
+      var map = {
+        primary: '--ng-primary', accent: '--ng-accent', highlight: '--ng-highlight',
+        danger: '--ng-danger', success: '--ng-success', private: '--ng-private',
+        bg0: '--ng-bg0', bg1: '--ng-bg1', fg1: '--ng-fg1', fg2: '--ng-fg2',
+        fontDisplay: '--ng-font-display', fontMono: '--ng-font-mono'
+      };
+      Object.keys(map).forEach(function (k) {
+        if (s.theme[k]) root.setProperty(map[k], s.theme[k]);
+      });
+    }
+    var app = document.getElementById('app');
+    if (app) {
+      app.classList.toggle('reduced-motion', !!settings.reducedMotion);
+      app.classList.toggle('low-fx', !!settings.lowFx);
+    }
+    updateMuteBtn();
+    if (publicState) renderUi();
+  }
+
+  function enterSoloMode() {
+    if (isMultiplayer) return;
+    roomInfo = {
+      roomCode: '', status: 'playing', roundNo: 1,
+      mySeat: 0, hostSeat: 0, isHost: true,
+      seats: buildSoloSeats(soloCount), snapshot: null
+    };
+    hostStartNewMatch(1);
+  }
+
+  function syncRoomInfo(info) {
+    if (!info || !info.roomCode) return;
+    if (soloBootTimer) { clearTimeout(soloBootTimer); soloBootTimer = null; }
+
+    var switching = !isMultiplayer;
+    isMultiplayer = true;
+    roomClosedReason = '';
+
+    if (switching) {
+      clearHostTimers();
+      publicState = null;
+      hostStateSeq = 0;
+      lastSeenFxId = 0;
+      mpInitializedRound = -1;
+    }
+
+    roomInfo = Object.assign({}, roomInfo, info);
+
+    var snap = info.snapshot || null;
+    var snapPub = snap && snap.publicState ? snap.publicState : null;
+
+    if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
+        hostStateSeq = Number(snapPub.stateSeq || 0);
+      }
+      applyPublicState(snapPub);
+      if (roomInfo.isHost) scheduleHostTurn();
+      return;
+    }
+
+    if (info.status === 'playing' && info.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+      hostStartNewMatch(info.roundNo || 1);
+      return;
+    }
+    renderUi();
+  }
+
+  function initSDK() {
+    if (hasSDK()) {
+      if (NeonGame.settings) applySettings(NeonGame.settings);
+
+      safeCall(function () { NeonGame.on('settings', applySettings); });
+      safeCall(function () { NeonGame.on('pause', function () { isPaused = true; clearHostTimers(); renderModals(); }); });
+      safeCall(function () { NeonGame.on('resume', function () { isPaused = false; renderModals(); if (roomInfo.isHost) scheduleHostTurn(); }); });
+      safeCall(function () {
+        NeonGame.on('restart', function () {
+          isPaused = false;
+          rulesModalOpen = false;
+          if (!isMultiplayer) hostStartNewMatch((publicState ? publicState.roundNo : 1) + 1);
+        });
+      });
+
+      if (NeonGame.room) {
+        safeCall(function () { NeonGame.room.on('state', syncRoomInfo); });
+        safeCall(function () {
+          NeonGame.room.on('start', function (info) {
+            clearHostTimers();
+            publicState = null; hostStateSeq = 0; lastSeenFxId = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewMatch(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('rematch', function (info) {
+            clearHostTimers();
+            publicState = null; hostStateSeq = 0; lastSeenFxId = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewMatch(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('event', function (evt) {
+            if (!evt) return;
+            var type = evt.type, data = evt.data || {};
+            if (type === 'sync' && data.publicState) {
+              applyPublicState(data.publicState);
+            } else if (type === 'roll' && roomInfo.isHost) {
+              hostHandleRoll(Number(evt.fromSeat));
+            } else if (type === 'pay_jail' && roomInfo.isHost) {
+              hostHandlePayJail(Number(evt.fromSeat));
+            } else if (type === 'decide' && roomInfo.isHost) {
+              hostHandleDecision(Number(evt.fromSeat), !!data.accept);
+            } else if (type === 'reject' && data.reason) {
+              showToast(data.reason);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('closed', function (p) {
+            clearHostTimers();
+            roomClosedReason = (p && p.reason) ? ('房间已关闭（' + p.reason + '）') : '联机房间已关闭';
+            renderUi();
+          });
+        });
+      }
+
+      safeCall(function () {
+        NeonGame.ready({ title: 'CYBER TYCOON // 霓虹大亨', version: '1.0.0' });
+      });
+
+      if (NeonGame.room && NeonGame.room.isMultiplayer && NeonGame.room.info) {
+        syncRoomInfo(NeonGame.room.info);
+      } else if (NeonGame.isStandalone) {
+        enterSoloMode();
+      } else {
+        soloBootTimer = setTimeout(function () {
+          soloBootTimer = null;
+          if (!isMultiplayer && !publicState) enterSoloMode();
+        }, 180);
+      }
+    } else {
+      enterSoloMode();
+    }
+  }
+
+  resizeCanvas();
+  setupInteractions();
+  initSDK();
+  requestAnimationFrame(mainLoop);
+})();
+</script>
+</body>
+</html>

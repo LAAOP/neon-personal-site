@@ -1,0 +1,42 @@
+{
+  "slug": "neon-ludo",
+  "title": "NEON LUDO // 霓虹航线",
+  "summary": "2–4 人经典赛博飞行棋（2 人局自动对角分配）：支持 5/6 起飞、掷 6 连掷与三 6 过载、同色跳跃 +4、超级虚线直飞击落敌机、叠机双倍护盾与终点反弹精准入库。",
+  "description_md": "## NEON LUDO // 霓虹航线\n\n2–4 人经典赛博飞行棋，2 人局自动采用对角公平站位。\n\n- **完整经典机制**：5/6 起飞、掷 6 奖励连掷（连三 6 过载返航）、同色跳跃 +4、超级虚线直飞航道与叠机双倍护盾；\n- **爽快空战交互**：击落敌机送回停机坪并触发光爆特效，抵达终点超出步数反弹回退，精准入库；\n- **快捷操控**：支持鼠标/触屏点击或空格掷骰 + 数字键 1–4 快捷选机；\n- **计分规则**：率先将 4 架霓虹战机送入中央核心终点获胜（终局评分 = 胜者 1000 + 入库数×200 + 击落数×120）。",
+  "genre": "casual",
+  "tags": [
+    "飞行棋",
+    "棋类",
+    "多人",
+    "联机",
+    "休闲"
+  ],
+  "controls": [
+    {
+      "keys": "点击「掷骰子」 / Space",
+      "desc": "投掷霓虹骰子（5/6 起飞，6 点连掷）"
+    },
+    {
+      "keys": "点击高亮战机 / 数字键 1–4",
+      "desc": "控制对应战机起飞、跳跃或直飞"
+    }
+  ],
+  "aspect": "4:3",
+  "supports_touch": true,
+  "players": "1-4",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 4,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": false,
+  "sort_order": 90,
+  "ai_credit": "NEON ARCADE"
+}

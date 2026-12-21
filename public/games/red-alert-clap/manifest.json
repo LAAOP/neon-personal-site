@@ -1,0 +1,46 @@
+{
+  "slug": "red-alert-clap",
+  "title": "红警拍拍 // RED ALERT CLAP",
+  "summary": "1v1 军工策略拍手对决：基于红警2原版造价打造苏联/盟军双科技树，6.5 秒盲选出招、两拍同步揭晓，含价差攻防、隐藏兵种克制、间谍偷金、尤里心灵控制与核弹/无敌/闪电风暴超武！",
+  "description_md": "## 红警拍拍 // RED ALERT CLAP\n\n经典军工指挥台风格的 1v1 同步心理博弈拍手对决。\n\n- **双科技树阵营**：自由选择苏联或盟军阵营，联机开局享有 15 秒战前阵营部署；\n- **6.5 秒加密盲选**：经济（+500 金币）、防御（超力防 / 斗篷）、经典部队与超级武器同步锁定，两拍揭晓结算；\n- **深度战术博弈**：完整支持价差攻防、隐藏兵种克制、同归于尽、间谍偷金、尤里心灵控制与核弹/铁幕/闪电风暴超武；\n- **计分规则**：双方初始 1000 生命 / 0 金币，将对手生命值降至 ≤ 0 获胜（胜者评分 = 1000 + 剩余血量 + 回合加成）。",
+  "genre": "strategy",
+  "tags": [
+    "红警",
+    "拍手",
+    "双人",
+    "联机",
+    "策略"
+  ],
+  "controls": [
+    {
+      "keys": "选择苏联 / 盟军阵营",
+      "desc": "单机即时开战，联机享 15 秒战前部署"
+    },
+    {
+      "keys": "点击指令卡",
+      "desc": "6.5 秒内加密锁定经济、防御、部队或超武"
+    },
+    {
+      "keys": "两拍同步揭晓",
+      "desc": "自动结算价差攻防、克制与超武特效"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-2",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 2,
+  "recommended_players": 2,
+  "fixed_players": 1,
+  "allow_bot_fill": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 70,
+  "ai_credit": "NEON ARCADE"
+}

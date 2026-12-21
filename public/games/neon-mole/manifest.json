@@ -1,0 +1,46 @@
+{
+  "slug": "neon-mole",
+  "title": "NEON MOLE // 潜伏者协议",
+  "summary": "3–6 人经典「谁是卧底」文字推理派对游戏：内置 128 组日常/美食/科技/赛博相似词对，支持防窥扫描线加密身份卡、防剧透发言拦截、全员暗投激光锁定与出局故障特效。",
+  "description_md": "## NEON MOLE // 潜伏者协议\n\n3–6 人联机赛博风「谁是卧底」文字推理派对游戏。\n\n- **128 组双主题词库**：覆盖日常、美食、科技与赛博相似词对，身份词条通过定向私密事件严格按座位隔离；\n- **防窥与防剧透**：右侧扫描线加密身份卡按住查看，发言阶段自动拦截含原词的剧透描述；\n- **暗投激光锁定**：全员 20 秒内匿名点击可疑玩家席位卡投票，揭晓处决故障特效；\n- **计分规则**：3–5 人含 1 卧底，6 人含 2 卧底；卧底全出局平民胜，剩余人数 ≤ 卧底数×2 则卧底胜（胜方 +500 分，存活额外 +200 分）。",
+  "genre": "casual",
+  "tags": [
+    "卧底",
+    "推理",
+    "派对",
+    "多人",
+    "联机"
+  ],
+  "controls": [
+    {
+      "keys": "按住 / 点击加密身份卡",
+      "desc": "防窥查看己方秘密词条"
+    },
+    {
+      "keys": "右下发言输入框",
+      "desc": "30 秒内提交 1 句线索（自动拦截原词剧透）"
+    },
+    {
+      "keys": "点击左侧玩家席位卡",
+      "desc": "20 秒暗投阶段锁定怀疑目标"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-6",
+  "multiplayer_mode": "both",
+  "min_players": 3,
+  "max_players": 6,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 0,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 75,
+  "ai_credit": "NEON ARCADE"
+}

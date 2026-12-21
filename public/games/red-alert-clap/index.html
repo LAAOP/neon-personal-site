@@ -1,0 +1,1950 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>红警拍拍 // RED ALERT CLAP</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#101614;
+  --panel:#19221e;
+  --panel2:#222d26;
+  --ink:#edf0e7;
+  --muted:#aab6a9;
+  --edge:#39473c;
+  --gold:#dbc87c;
+  --gold2:#f4df9c;
+  --green:#75d09c;
+  --red:#ef796d;
+  --blue:#75b5ef;
+  --faction:#ef796d;
+  --shadow:0 14px 40px #070b0880;
+  font-family:"Microsoft YaHei","PingFang SC","Noto Sans SC",system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{min-height:100%;background:var(--bg)}
+body{
+  margin:0;min-height:100vh;color:var(--ink);
+  background:radial-gradient(ellipse at 20% -10%,#37443766,transparent 50%),linear-gradient(135deg,#141c17,#101614 70%);
+  font-size:15px;line-height:1.55;
+  overflow-x:hidden;
+}
+body:before{
+  position:fixed;inset:0;pointer-events:none;content:"";
+  background-image:linear-gradient(#a6b4a605 1px,transparent 1px),linear-gradient(90deg,#a6b4a605 1px,transparent 1px);
+  background-size:36px 36px;z-index:0;
+}
+#bgRadar{
+  position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.55;
+}
+#root{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+body.reduced-motion *,body.reduced-motion *:before,body.reduced-motion *:after{
+  scroll-behavior:auto!important;transition:none!important;animation:none!important;
+}
+button,input,select{font:inherit;color:inherit}
+button{
+  cursor:pointer;touch-action:manipulation;
+  transition:background .18s,border-color .18s,transform .18s;
+  border:1px solid var(--edge);border-radius:5px;background:#28352d;padding:10px 14px;white-space:nowrap;font-weight:700;
+}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold2);outline-offset:3px}
+button:disabled{cursor:not-allowed;opacity:.43}
+button:not(:disabled):active{transform:translateY(1px)}
+button:not(:disabled):hover{background:#344438;border-color:#728475}
+button.primary{background:var(--gold);color:#172019;border-color:var(--gold);font-weight:900;font-size:16px;letter-spacing:.03em}
+button.primary:not(:disabled):hover{background:#f2df9d}
+button.quiet{background:transparent;color:var(--muted)}
+button.danger{color:#ffaaa1;background:#442923;border-color:#76443b}
+button.slim{font-size:13px;padding:7px 10px}
+button.wide{width:100%}
+h1,h2,h3,p{margin:0}
+input,select{border:1px solid #526155;border-radius:4px;background:#111a15;padding:11px 12px;width:100%;min-width:0}
+input::placeholder{color:#819083}
+label{display:block;color:#d9e2d6;font-size:13px;font-weight:750}
+small,.muted{color:var(--muted);font-size:13px}
+.gold{color:var(--gold2)}.good{color:var(--green)}.bad{color:var(--red)}
+.mono,.code,.metric-number,.timer-num{font-variant-numeric:tabular-nums;font-family:var(--ng-font-mono,ui-monospace,"SFMono-Regular",Consolas,monospace)}
+.wrap{width:min(1260px,calc(100% - 36px));margin:auto}
+.topbar{
+  position:sticky;top:0;z-index:20;
+  background:#151e17f0;backdrop-filter:blur(10px);border-bottom:1px solid #435044;
+}
+.top-inner{height:58px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{display:flex;gap:10px;align-items:center;font-size:20px;font-weight:950;letter-spacing:.05em;color:#f6f3df;white-space:nowrap}
+.brand-mark{
+  width:32px;height:32px;display:grid;place-items:center;
+  background:#d8bf77;color:#17231a;
+  clip-path:polygon(0 0,78% 0,100% 22%,100% 100%,22% 100%,0 78%);
+  font-size:22px;line-height:1;
+}
+.top-actions{display:flex;align-items:center;gap:8px}
+.status{display:inline-flex;gap:7px;align-items:center;color:var(--muted);font-size:12px}
+.dot{display:block;width:8px;height:8px;border-radius:50%;background:#d5ae62;box-shadow:0 0 7px #ddb75c88;flex:none}
+.status.online .dot,.status.local .dot{background:#75d09c;box-shadow:0 0 7px #75d09c66}
+.status.offline .dot,.status.closed .dot{background:#ed7269;box-shadow:0 0 7px #ed726988}
+.panel{background:linear-gradient(145deg,#222e25,#18221c 90%);border:1px solid var(--edge);border-radius:8px;box-shadow:var(--shadow);min-width:0}
+.section-title{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
+.section-title h2{font-size:18px;font-weight:850;letter-spacing:.035em}
+.section-title h3{font-size:15px;letter-spacing:.02em}
+.main{padding:22px 0 30px;flex:1;width:min(1260px,calc(100% - 36px));margin:auto}
+
+/* 首页 / 单机阵营指挥台 */
+.home{display:grid;grid-template-columns:1.15fr 1fr;gap:20px;align-items:stretch}
+.hero{
+  overflow:hidden;min-height:460px;display:flex;flex-direction:column;isolation:isolate;position:relative;
+  padding:34px 32px;background:linear-gradient(130deg,#26352b 0%,#18231d 50%,#131b18 100%);
+}
+.hero:before{
+  content:"";height:100%;width:100%;position:absolute;inset:0;
+  background:repeating-linear-gradient(0deg,transparent 0 7px,#9eaf9511 8px,#9eaf9500 9px);
+  z-index:-1;mask-image:linear-gradient(to right,#000,transparent 90%);
+}
+.hero h1{font-size:clamp(52px,6.8vw,96px);line-height:1;letter-spacing:-.06em;font-weight:1000;margin:34px 0 14px;text-shadow:0 6px 0 #07100c68;position:relative;z-index:1}
+.hero h1 span{color:var(--gold2)}
+.hero .tagline{max-width:320px;font-size:17px;font-weight:700;color:#dce4d6;position:relative;z-index:1}
+.hero .subtitle{font-size:13px;color:#a9b9ab;margin-top:10px;max-width:300px;position:relative;z-index:1}
+.hero-head{display:flex;align-items:center;gap:9px;color:var(--gold2);font-size:13px;font-weight:850;letter-spacing:.10em}
+.hero-head:before{content:"";width:32px;height:3px;background:var(--gold)}
+.radar{
+  position:absolute;right:-81px;top:92px;width:400px;height:400px;
+  border:1px solid #7d977d4b;border-radius:50%;
+  background:repeating-radial-gradient(circle,transparent 0 49px,#91ad8c42 50px 51px,transparent 52px),conic-gradient(from -45deg,transparent 0 245deg,#b3da8e0b 250deg,#c1ef9c36 315deg,transparent 318deg);
+  transform:rotate(-13deg);z-index:-1;opacity:.9;box-shadow:0 0 100px #6c946412 inset;
+}
+.radar:before,.radar:after{content:"";position:absolute;background:#9dbb9350;left:50%;top:0;bottom:0;width:1px}
+.radar:after{transform:rotate(90deg)}
+.radar-dot{position:absolute;width:13px;height:13px;border:2px solid #d6ebaf;box-shadow:0 0 8px #c6eda7;background:#718e5f;left:35%;top:27%;border-radius:3px}
+.radar-dot.two{left:66%;top:64%;border-color:#ee9c8d;background:#d35b50;box-shadow:0 0 9px #f27369aa}
+.radar-dot.three{left:25%;top:70%;width:8px;height:8px}
+.hero-battle{margin-top:auto;display:flex;align-items:center;gap:16px;position:relative;padding-top:30px}
+.hero-faction{display:flex;gap:10px;align-items:center;font-weight:850}
+.hero-faction .emblem{width:44px;height:44px;font-size:27px}
+.hero-vs{font-family:ui-monospace,monospace;font-size:18px;color:#a0ad9c;font-weight:900}
+.hero-bottom{display:flex;gap:10px;position:relative;margin-top:20px;flex-wrap:wrap}
+.hero-bottom span{background:#111a15b0;border:1px solid #536152;border-radius:4px;padding:7px 12px;font-size:13px;color:#cdd9c9}
+.hero-bottom b{color:var(--gold2);font-family:ui-monospace,monospace;font-size:16px}
+.entry{padding:26px;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.entry h2{font-size:24px;letter-spacing:.03em}
+.field{display:grid;gap:6px}
+.fields{display:grid;gap:14px}
+.faction-select{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.faction-btn{display:flex;align-items:center;gap:11px;text-align:left;padding:12px 11px;background:#18201b;border-color:#424e43;white-space:normal;border-radius:6px}
+.faction-btn span{min-width:0;display:block}
+.faction-btn b{font-size:15px}
+.faction-btn small{display:block;font-size:11px;letter-spacing:.03em}
+.soviet{--fc:#ef796d;--fcb:#472d29;--fcl:#efaa9f}
+.allied{--fc:#75b5ef;--fcb:#23394a;--fcl:#b9d6f2}
+.faction-btn.selected{border-color:var(--fc);background:var(--fcb);box-shadow:inset 0 0 0 1px var(--fc)}
+.faction-btn.selected small{color:var(--fcl)}
+.emblem{
+  flex:none;width:38px;height:38px;display:grid;place-items:center;
+  background:var(--fcb,#384a39);border:1px solid var(--fc,#839b80);color:var(--fc,#afc9a8);
+  font-size:24px;font-weight:900;line-height:1;border-radius:5px;
+}
+.soviet .emblem{font-family:Arial,sans-serif}
+.error{border:1px solid #9c574e;background:#482b29;padding:9px 12px;border-radius:5px;font-size:13px;color:#ffd0cb;overflow-wrap:anywhere}
+.entry-note{font-size:12px;color:var(--muted);text-align:center}
+.footer{margin-top:auto;border-top:1px solid #27332a;color:#94a297;font-size:12px;padding:12px 0;text-align:center}
+
+/* 联机开局前阵营部署面板 */
+.prep-wrap{max-width:740px;margin:20px auto;padding:24px;display:grid;gap:18px}
+.prep-seats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seat{display:flex;gap:12px;align-items:center;background:#131d16;border:1px solid #465549;border-left:3px solid var(--fc,#526057);padding:13px;border-radius:5px;min-height:67px}
+.seat b{display:block;overflow-wrap:anywhere}
+.seat small{display:block}
+.seat .emblem{width:42px;height:42px}
+.info-block{padding:11px;border:1px solid #455346;background:#18231a;border-radius:5px;color:var(--muted);font-size:13px}
+
+/* 战斗主界面的固定尺寸战术指挥台 */
+.battle{padding-top:12px}
+.battle .battle-top{height:34px;min-height:34px;max-height:34px;display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.battle .battle-top .session{display:flex;align-items:center;gap:10px;min-width:0;flex:1;flex-wrap:nowrap}
+.battle .battle-top h2{font-size:15px;font-weight:850;white-space:nowrap;flex:none}
+.battle .battle-top .status{min-width:0;overflow:hidden}
+.battle .battle-top .status>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.battle .battle-top-actions{display:flex;align-items:center;gap:8px;flex:none}
+
+.combat-board{
+  box-sizing:border-box;display:grid;grid-template-rows:68px 4px 92px;gap:8px;
+  height:202px;min-height:202px;max-height:202px;padding:10px 14px;
+  margin-bottom:12px;align-content:start;overflow:hidden;
+  background:linear-gradient(135deg,#273329,#151e17);
+}
+.combat-board .phase-row{height:68px;min-height:0;margin:0;display:flex;align-items:center;justify-content:space-between;gap:10px;overflow:hidden}
+.phase-copy{min-width:0;overflow:hidden}
+.phase-copy .phase-label{font-size:12px;color:var(--muted);font-weight:750;letter-spacing:.05em;line-height:14px;white-space:nowrap}
+.phase-copy h1{font-size:clamp(21px,2.5vw,27px);font-weight:950;letter-spacing:.02em;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.phase-copy p{font-size:12px;color:#b9c7b7;line-height:15px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combat-board .clock{
+  text-align:right;flex:none;
+  display:grid;grid-template-rows:30px 13px 18px;row-gap:2px;height:65px;min-width:78px;overflow:hidden;align-content:center;
+}
+.combat-board .timer-num{font-size:30px;line-height:30px;font-weight:900;color:var(--gold2);display:block}
+.combat-board .clock small{font-size:10px;line-height:13px;white-space:nowrap}
+.combat-board .beat-track{display:flex;justify-content:flex-end;height:18px;margin:0;gap:5px}
+.combat-board .beat-track span{border:1px solid #798a75;border-radius:4px;height:18px;width:24px;display:grid;place-items:center;font-weight:800;color:#a9b8a5;font-size:10px}
+.combat-board .beat-track span.active{background:var(--gold);border-color:var(--gold2);color:#202b20;box-shadow:0 0 15px #d9cb8b66}
+.combat-board .beat-track.beat-hidden{visibility:hidden}
+.combat-board .progress{height:4px;background:#101a13;border-radius:4px;overflow:hidden;margin:0}
+.combat-board .progress>i{display:block;background:var(--gold);height:100%;width:100%;transition:width .08s linear}
+
+.combat-board .duel{
+  height:92px;align-items:stretch;display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(74px,112px) 34px minmax(74px,112px) minmax(0,1fr);
+  grid-template-rows:92px;
+  grid-template-areas:"left leftmove vs rightmove right";
+  gap:6px;min-width:0;
+}
+.duel-left{grid-area:left}.duel-right{grid-area:right}.move-left{grid-area:leftmove}.move-right{grid-area:rightmove}
+.combat-board .duel-vs{grid-area:vs;align-self:center;text-align:center;font-family:ui-monospace,monospace;color:#aab9a5;font-weight:900;font-size:21px;line-height:1}
+
+.combat-board .player-card.compact{
+  height:92px;min-height:92px;max-height:92px;min-width:0;
+  background:#111a15;border:1px solid #425342;border-top:2px solid var(--fc,#788c75);border-radius:6px;
+  display:grid;grid-template-rows:24px 40px 12px;gap:2px;padding:4px 8px;overflow:hidden;align-content:start;
+}
+.player-card.own{background:linear-gradient(145deg,#1b2a1e,#111a15)}
+.combat-board .player-card.compact .player-top{display:grid;grid-template-columns:23px minmax(0,1fr) auto;gap:4px;align-items:center;margin:0;min-height:0;height:24px;overflow:hidden}
+.combat-board .player-card.compact .emblem{width:23px;height:23px;font-size:16px}
+.combat-board .player-card.compact .player-info{min-width:0;display:flex;flex-wrap:nowrap;align-items:baseline;gap:4px;line-height:1.2}
+.combat-board .player-card.compact .player-info b{min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.combat-board .player-card.compact .player-info small{flex:none;font-size:10px;line-height:1.2;white-space:nowrap;color:var(--fcl,var(--muted))}
+.combat-board .player-card.compact .locked{font-size:10px;color:var(--muted);background:#26352a;padding:2px 5px;border:1px solid #3d5140;border-radius:4px;white-space:nowrap;line-height:1.2}
+.combat-board .player-card.compact .locked.yes{color:var(--green);border-color:#43765a;background:#234034}
+.combat-board .player-card.compact .metrics{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,20px);gap:0;min-width:0;height:40px}
+.combat-board .compact .compact-metric{height:20px;min-width:0;display:flex;align-items:baseline;justify-content:flex-start;gap:6px;overflow:hidden;white-space:nowrap}
+.metric-values{display:flex;min-width:0;align-items:baseline;gap:4px;overflow:hidden}
+.combat-board .compact .metric-number{font-size:19px;font-weight:900;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.combat-board .compact .metric-name{display:block;white-space:nowrap;flex:none;font-size:11px;line-height:1.15;color:#aab6a9}
+.compact .metric-values .delta{font-family:ui-monospace,monospace;font-size:11px;font-weight:800;line-height:1.15;white-space:nowrap;max-width:45%;overflow:hidden;text-overflow:ellipsis;flex:none}
+.combat-board .compact .cloak-stock{font-size:10px;line-height:12px;color:#c4c8ed;overflow:hidden;white-space:nowrap}
+
+.last-move-card{
+  height:100%;min-width:0;overflow:hidden;display:grid;
+  grid-template-areas:"caption" "name" "flag";
+  grid-template-rows:14px minmax(0,1fr) 13px;grid-template-columns:minmax(0,1fr);
+  gap:3px;align-content:center;padding:4px 5px;
+  background:#111b15;border:1px solid var(--fc,#526454);border-radius:5px;text-align:center;
+}
+.last-move-caption{grid-area:caption;font-size:10px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.last-move-name{grid-area:name;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;overflow:hidden}
+.last-move-icon{height:17px;line-height:17px;font-size:16px;color:var(--fcl,#d2dfc7);flex:none}
+.last-move-name b{font-size:12px;line-height:14px;color:#e6ebdb;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;max-width:100%}
+.last-move-card.counter-hit{border-color:#ef796d}
+.counter-flag{grid-area:flag;color:#ff837b;font-size:11px;line-height:13px;font-weight:850;white-space:nowrap;overflow:hidden;text-align:center}
+
+/* 指令面板与交战记录 */
+.game-layout{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(270px,1fr);gap:14px;align-items:start}
+.actions,.log{padding:15px 16px}
+.action-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.action-head h2{font-size:19px}
+.locked-notice{font-size:12px;color:var(--gold2);text-align:right;overflow-wrap:anywhere}
+.quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.move{
+  display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;gap:3px;
+  text-align:left;position:relative;color:#e6e9df;background:#1b2a20;border:1px solid #4c6050;
+  border-radius:5px;white-space:normal;padding:10px;min-width:0;overflow:hidden;
+}
+.move:not(:disabled):hover{background:#344b32;border-color:var(--gold);transform:translateY(-1px)}
+.move:disabled{opacity:1;cursor:not-allowed;background:#151f18;border-color:#334235;color:#849286}
+.move:disabled .price,.move:disabled .move-icon,.move:disabled .move-detail{opacity:.55}
+.move.selected{border-color:var(--gold2)!important;background:#353c25!important;box-shadow:inset 0 0 0 1px var(--gold2);color:#f4f1d8!important}
+.move.selected .price,.move.selected .move-icon,.move.selected .move-detail{opacity:1}
+.move b{font-size:13px;line-height:1.2;overflow-wrap:anywhere}
+.move-detail{font-size:11px;font-weight:500;color:#a2b5a2;line-height:1.35}
+.price{font-family:ui-monospace,monospace;color:var(--gold2);font-weight:850;font-size:12px}
+.move-icon{width:28px;height:28px;display:grid;place-items:center;flex:none;color:#d2dfb8;font-size:20px;font-weight:900;line-height:1;background:#344836;border-radius:3px}
+
+.move.quick{
+  min-height:57px;display:grid;grid-template-columns:21px minmax(0,1fr) auto;
+  grid-template-areas:"icon name price" "detail detail detail";
+  align-content:center;align-items:center;gap:3px 5px;padding:7px 8px;
+}
+.move.quick .move-icon{grid-area:icon;background:none;width:21px;height:20px;font-size:19px;justify-self:center}
+.move.quick b{grid-area:name;font-size:13px;overflow-wrap:normal}
+.move.quick .price{grid-area:price;font-size:11px;text-align:right;white-space:nowrap}
+.move.quick .move-detail{grid-area:detail;font-size:11px;line-height:1.25;padding-left:1px}
+.move.quick.income{border-color:#877849;background:#332f1b}
+.move.quick.income .move-icon,.move.quick.income .move-detail{color:var(--gold2)}
+.move.quick.cloak .move-icon{color:#b0b5e8}
+.move.quick.super .move-icon{color:#9ddadd}
+.move.quick.hold .move-icon{color:#b5c7b0}
+
+.unit-toolbar{display:flex;align-items:center;justify-content:space-between;gap:7px;margin:12px 0 9px;flex-wrap:wrap}
+.unit-toolbar h3{font-size:15px;font-weight:850}
+.filters{display:flex;flex-wrap:wrap;gap:4px}
+.filters button{font-size:12px;padding:6px 8px;border-color:#435446;color:#a9baaa;background:#16221a}
+.filters button.active{color:var(--fcl,#f7eac5);background:var(--fcb,#333e2b);border-color:var(--fc,#9ba58e)}
+.units{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.unit{min-height:84px;display:grid;grid-template-columns:28px minmax(0,1fr);align-content:center;gap:5px 7px;padding:8px}
+.unit b{align-self:center}
+.unit .price{grid-column:2}
+.unit .move-detail{grid-column:1/-1}
+.unit .move-icon{grid-row:1/3;align-self:center}
+.unit .move-icon.category-ground{font-size:0;position:relative;background:#324837}
+.unit .move-icon.category-ground:before{content:"";width:20px;height:9px;border:2px solid #b7cba9;background:#768c6a;border-radius:3px;position:absolute;top:16px;left:4px}
+.unit .move-icon.category-ground:after{content:"";width:14px;height:7px;background:#d1dcbf;border-radius:2px;position:absolute;left:7px;top:10px;box-shadow:8px -3px 0 -2px #d1dcbf}
+.unit .move-icon.category-naval{font-size:21px;color:#a6cfdb;background:#29444a}
+.unit .move-icon.category-air{color:#adc5e6;background:#314454}
+.unit .move-icon.category-infantry{background:#3f4934;color:#c6d2a3}
+.unit .move-icon.category-infantry.special-heal{background:#2e513c;color:#a1efb0}
+.unit .move-icon.category-infantry.special-spy{background:#4a435b;color:#ded1f5}
+.unit .move-icon.category-superweapon{background:#51472d;color:#ffe0a2;font-size:20px}
+.unit .move-icon.special-invincible{background:#403e58;color:#cfcbff}
+.unit .move-icon.special-control{background:#50405a;color:#e3c6ff}
+.selected-legend{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
+
+.log{position:sticky;top:72px}
+.log-scroll{max-height:560px;overflow:auto;scrollbar-color:#506451 #1b261e;padding-right:2px;display:grid;gap:8px}
+.log-empty{color:#9aab9b;background:#131d16;border:1px dashed #435444;padding:24px 10px;text-align:center;border-radius:5px;font-size:13px}
+.report{background:#131d16;border:1px solid #3c4e3e;border-radius:5px;padding:10px}
+.report.latest{border-color:#a5935a;background:#20271b}
+.report .report-header{display:flex;justify-content:space-between;gap:10px;align-items:center;padding-bottom:6px;margin-bottom:7px;border-bottom:1px solid #354638}
+.report .report-header b{color:#d4cfaf;font-size:13px}
+.report-line{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:start;margin:7px 0}
+.report-line .name{font-size:12px;color:var(--fcl,#a8b8a8);font-weight:800;overflow-wrap:anywhere}
+.report-line .action-name{font-size:13px;font-weight:750;overflow-wrap:anywhere}
+.report-line .hpchange{font-size:13px;font-family:ui-monospace,monospace;font-weight:900;text-align:right}
+.report-line .details{grid-column:1/-1;color:#a6b6a4;font-size:11px;overflow-wrap:anywhere}
+
+.result{
+  border:1px solid #8f8255;background:linear-gradient(135deg,#3b3923,#222d20);
+  padding:15px 18px;border-radius:6px;margin-bottom:12px;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+}
+.result h2{font-size:22px;color:var(--gold2)}
+.result p{font-size:13px;color:#c6ccb4}
+.result-buttons{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+.modal-bg{position:fixed;inset:0;background:#070c09c9;display:grid;place-items:center;padding:18px;z-index:100;overflow:auto}
+.modal{width:min(620px,100%);max-height:90vh;overflow:auto;background:#1c291f;border:1px solid #687b65;box-shadow:0 20px 100px #000b;border-radius:8px;padding:24px}
+.modal h2{font-size:22px}
+.modal ul{padding:0 0 0 20px;display:grid;gap:10px;color:#d8e2d6;font-size:14px;line-height:1.65;margin:14px 0 18px}
+.modal li b{color:var(--gold2)}
+.toast{position:fixed;z-index:110;bottom:20px;left:50%;transform:translateX(-50%);max-width:min(90vw,560px);background:#d7ce9b;color:#111a15;border:1px solid #f7e9ac;border-radius:5px;padding:10px 15px;font-weight:800;box-shadow:0 10px 30px #0008;overflow-wrap:anywhere}
+
+@media(max-width:1050px){
+  .game-layout{grid-template-columns:minmax(0,1.6fr) minmax(245px,1fr)}
+  .units{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .actions,.log{padding:13px}
+}
+@media(max-width:760px){
+  .wrap,.main{width:calc(100% - 20px)}
+  .top-inner{height:50px}
+  .brand{font-size:17px;gap:7px}
+  .brand-mark{height:27px;width:27px;font-size:19px}
+  .main{padding:12px 0 20px}
+  .home,.prep-seats{grid-template-columns:1fr;gap:12px}
+  .hero{min-height:260px;padding:20px}
+  .hero h1{font-size:clamp(48px,12vw,76px);margin:18px 0 10px}
+  .radar{width:260px;height:260px;right:-45px;top:36px}
+  .game-layout{grid-template-columns:1fr;gap:12px}
+  .battle .battle-top{height:30px;min-height:30px;max-height:30px}
+  .combat-board{grid-template-rows:72px 4px 142px;gap:8px;height:252px;min-height:252px;max-height:252px;padding:8px}
+  .combat-board .phase-row{height:72px}
+  .phase-copy p{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:14px;max-height:28px}
+  .combat-board .duel{height:142px;grid-template-columns:minmax(0,1fr) 18px 18px minmax(0,1fr);grid-template-rows:92px 45px;grid-template-areas:"left left right right" "leftmove vs vs rightmove";gap:5px}
+  .combat-board .player-card.compact{padding:4px 6px}
+  .combat-board .player-card.compact .player-info>b{font-size:12px}
+  .combat-board .player-card.compact .player-info>small{font-size:9px}
+  .combat-board .compact .metric-number{font-size:18px}
+  .last-move-card{grid-template-areas:"caption flag" "name name";grid-template-columns:minmax(0,1fr) auto;grid-template-rows:11px 22px;gap:1px 3px;padding:4px 3px}
+  .last-move-caption{justify-self:start;padding-left:2px;font-size:9px;line-height:11px}
+  .counter-flag{font-size:10px;line-height:11px;justify-self:end;padding-right:2px}
+  .last-move-name{flex-direction:row;gap:3px}
+  .last-move-icon{height:15px;font-size:14px;line-height:15px}
+  .last-move-name b{font-size:11px;line-height:11px}
+  .log{position:static}.log-scroll{max-height:280px}
+  .units{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:600px){.quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<canvas id="bgRadar"></canvas>
+<div id="root"></div>
+<noscript>请启用 JavaScript 后重新打开。</noscript>
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. 核心游戏参数、阵营与全量单位/克制/控制规则表（完整保留原版数值）
+   * ========================================================= */
+  var CONFIG = Object.freeze({
+    initialHP: 1000,
+    initialGold: 0,
+    income: 500,
+    cloakLimit: 3,
+    engineerHeal: 300,
+    baseHeal: 3000,
+    counterDamage: 100,
+    mutualDamage: 0,
+    invincibleCost: 2500,
+    nukeCost: 5000,
+    lightningCost: 5000,
+    superweaponDamage: 5000,
+    prepMs: 15000,
+    chooseMs: 6500,
+    clapLeadMs: 350,
+    clapIntervalMs: 500,
+    revealMs: 1200,
+    maxHistory: 60
+  });
+
+  var FACTIONS = {
+    soviet: { name: '苏联', short: 'SOV', color: 'red' },
+    allied: { name: '盟军', short: 'ALD', color: 'blue' }
+  };
+  var GROUPS = {
+    infantry: '士兵',
+    ground: '陆地载具',
+    air: '空中载具',
+    naval: '海上载具',
+    superweapon: '超级武器'
+  };
+  function validFaction(x) { return Object.prototype.hasOwnProperty.call(FACTIONS, x); }
+
+  var baseMoves = [
+    { id: 'income', name: '+500金币', kind: 'economy', cost: 0, value: 0, icon: '＋', detail: '获得 500 金币' },
+    { id: 'hold',   name: '不出',     kind: 'defense', cost: 0, value: 600, icon: '▰', detail: '600 防御值' },
+    { id: 'super',  name: '超力防',   kind: 'defense', cost: 0, value: 900, icon: '◆', detail: '900 防御值' },
+    { id: 'cloak',  name: '斗篷',     kind: 'defense', cost: 0, value: 1500, icon: '◈', detail: '1500 防御值' }
+  ];
+
+  function unit(id, name, cost, group, icon, detail, special, healAmount) {
+    var sp = special || '';
+    var ha = typeof healAmount === 'number' ? healAmount : CONFIG.engineerHeal;
+    return {
+      id: id, name: name, cost: cost,
+      value: sp === 'heal' ? 0 : cost,
+      group: group, icon: icon, detail: detail || '',
+      special: sp, healAmount: sp === 'heal' ? ha : 0, kind: 'unit'
+    };
+  }
+  function superweapon(id, name, cost, icon, special) {
+    return {
+      id: id, name: name, cost: cost,
+      value: special === 'invincible' ? Infinity : CONFIG.superweaponDamage,
+      group: 'superweapon', icon: icon,
+      detail: special === 'invincible' ? '本回合 ∞ 防御' : (CONFIG.superweaponDamage + ' 攻击 · 可抵扣'),
+      special: special, kind: 'superweapon'
+    };
+  }
+  function commonInfantry() {
+    return [
+      unit('dog', '警犬', 200, 'infantry', '🐕'),
+      unit('engineer', '回血', 500, 'infantry', '✚', '回复 300 · 0 防御', 'heal')
+    ];
+  }
+
+  var UNITS = {
+    soviet: [
+      unit('conscript', '动员兵', 100, 'infantry', '♟')
+    ].concat(commonInfantry(), [
+      unit('flak_trooper', '防空步兵', 300, 'infantry', '♟'),
+      unit('tesla_trooper', '磁爆步兵', 600, 'infantry', 'ϟ'),
+      unit('ivan', '疯狂伊文', 600, 'infantry', '♟'),
+      unit('terrorist', '恐怖分子', 200, 'infantry', '♟'),
+      unit('desolator', '辐射工兵', 600, 'infantry', '☢'),
+      unit('yuri', '尤里', 1200, 'infantry', '◎', '心灵控制 · 反转敌方效果', 'control'),
+      unit('drone', '恐怖机器人', 500, 'ground', '✳'),
+      unit('flak_track', '防空履带车', 500, 'ground', '▰'),
+      unit('v3', 'V3 火箭发射车', 800, 'ground', '▰'),
+      unit('rhino', '犀牛坦克', 900, 'ground', '▰'),
+      unit('tesla_tank', '磁能坦克', 1200, 'ground', 'ϟ'),
+      unit('war_miner', '武装采矿车', 1400, 'ground', '▰'),
+      unit('demolition', '自爆卡车', 1500, 'ground', '▰'),
+      unit('apocalypse', '天启坦克', 1800, 'ground', '▰'),
+      unit('sov_mcv', '苏联基地车', 3000, 'ground', '▰', '回复 3000 · 0 防御', 'heal', CONFIG.baseHeal),
+      unit('kirov', '基洛夫空艇', 2000, 'air', '✈'),
+      unit('transport_s', '两栖运输艇', 900, 'naval', '▱', '支援 · 仅防御', 'support'),
+      unit('sub', '台风级攻击潜艇', 1000, 'naval', '▱'),
+      unit('scorpion', '海蝎', 600, 'naval', '▱'),
+      unit('squid', '巨型乌贼', 1000, 'naval', '≈'),
+      unit('dread', '无畏级战舰', 2000, 'naval', '▱'),
+      superweapon('invincible', '无敌', CONFIG.invincibleCost, '◆', 'invincible'),
+      superweapon('nuke', '核弹', CONFIG.nukeCost, '☢', 'strike')
+    ]),
+    allied: [
+      unit('gi', '美国大兵', 200, 'infantry', '♟')
+    ].concat(commonInfantry(), [
+      unit('rocketeer', '火箭飞行兵', 600, 'infantry', '↑'),
+      unit('sniper', '狙击手', 600, 'infantry', '⌖'),
+      unit('spy', '间谍', 1000, 'infantry', '◉', '破防时偷钱 · 无伤害', 'spy'),
+      unit('tanya', '谭雅', 1000, 'infantry', '♟'),
+      unit('chrono_legion', '超时空军团兵', 1500, 'infantry', '◎'),
+      unit('ifv', '多功能步兵车', 600, 'ground', '▰'),
+      unit('grizzly', '灰熊坦克', 700, 'ground', '▰'),
+      unit('mirage', '幻影坦克', 1000, 'ground', '▰'),
+      unit('destroyer_tank', '坦克杀手', 1000, 'ground', '▰'),
+      unit('prism', '光棱坦克', 1200, 'ground', '▰'),
+      unit('chrono_miner', '超时空采矿车', 1400, 'ground', '▰', '无效果 · 仅防御', 'support'),
+      unit('all_mcv', '盟军基地车', 3000, 'ground', '▰', '回复 3000 · 0 防御', 'heal', CONFIG.baseHeal),
+      unit('nighthawk', '夜鹰直升机', 1000, 'air', '✈'),
+      unit('harrier', '入侵者战机', 1200, 'air', '✈'),
+      unit('black_eagle', '黑鹰战机', 1200, 'air', '✈'),
+      unit('transport_a', '两栖运输艇', 900, 'naval', '▱', '无效果 · 仅防御', 'support'),
+      unit('dolphin', '海豚', 500, 'naval', '≈'),
+      unit('aegis', '神盾巡洋舰', 1200, 'naval', '▱'),
+      unit('destroyer', '驱逐舰', 1000, 'naval', '▱'),
+      unit('carrier', '航空母舰', 2000, 'naval', '▱'),
+      superweapon('lightning', '闪电风暴', CONFIG.lightningCost, 'ϟ', 'strike')
+    ])
+  };
+
+  var ATTACK_TARGETS = {
+    conscript: 'IGSW', dog: 'I', flak_trooper: 'IGASW', tesla_trooper: 'IGSW',
+    ivan: 'IG', terrorist: 'IG', desolator: 'IG', yuri: 'I', drone: 'IG',
+    flak_track: 'IGASW', v3: 'IGSW', rhino: 'IGSW', tesla_tank: 'IGSW',
+    war_miner: 'IGSW', demolition: 'IG', apocalypse: 'IGASW', kirov: 'IGSW',
+    transport_s: '', sub: 'SU', scorpion: 'IGASW', squid: 'SUW', dread: 'IGSW',
+    gi: 'IGSW', rocketeer: 'IGASW', sniper: 'IGSW', spy: '', tanya: 'IGSW',
+    chrono_legion: 'IGSW', ifv: 'IGASW', grizzly: 'IGSW', mirage: 'IGSW',
+    destroyer_tank: 'IGSW', prism: 'IGSW', chrono_miner: 'I', nighthawk: 'IGSW',
+    harrier: 'IGSW', black_eagle: 'IGSW', transport_a: '', dolphin: 'SUW',
+    aegis: 'A', destroyer: 'IGSUW', carrier: 'IGSW',
+    engineer: '', sov_mcv: '', all_mcv: ''
+  };
+  var TARGET_OVERRIDES = {
+    rocketeer: 'A', tanya: 'IW', transport_s: 'GS', transport_a: 'GS',
+    sub: 'US', squid: 'US', dolphin: 'US',
+    nighthawk: 'AG', harrier: 'AG', black_eagle: 'AG'
+  };
+  var COUNTERS = {
+    dog: ['gi', 'terrorist', 'flak_trooper', 'desolator', 'ivan', 'sniper', 'tesla_trooper', 'spy', 'tanya', 'yuri', 'chrono_legion'],
+    conscript: ['dolphin', 'transport_a', 'transport_s', 'aegis', 'squid', 'sub'],
+    flak_trooper: ['dolphin', 'rocketeer', 'transport_a', 'transport_s', 'aegis', 'nighthawk', 'squid', 'sub', 'black_eagle', 'harrier', 'kirov'],
+    tesla_trooper: ['grizzly', 'rhino', 'transport_a', 'transport_s', 'aegis', 'destroyer_tank', 'mirage', 'squid', 'sub', 'prism', 'tesla_tank', 'apocalypse'],
+    desolator: ['sniper', 'transport_a', 'transport_s', 'mirage', 'tanya', 'yuri', 'chrono_legion'],
+    drone: ['flak_track', 'ifv', 'grizzly', 'v3', 'rhino', 'transport_a', 'transport_s', 'destroyer_tank', 'mirage', 'prism', 'tesla_tank', 'yuri', 'chrono_miner', 'war_miner', 'demolition', 'apocalypse'],
+    flak_track: ['dolphin', 'rocketeer', 'v3', 'transport_a', 'transport_s', 'aegis', 'nighthawk', 'squid', 'sub', 'black_eagle', 'harrier', 'chrono_miner', 'kirov'],
+    v3: ['transport_a', 'transport_s', 'aegis', 'squid', 'sub', 'chrono_miner', 'carrier', 'dread'],
+    rhino: ['transport_a', 'transport_s', 'aegis', 'squid', 'sub', 'prism', 'chrono_miner', 'demolition'],
+    tesla_tank: ['chrono_miner', 'apocalypse'],
+    war_miner: ['chrono_miner'],
+    apocalypse: ['kirov'],
+    kirov: ['carrier', 'dread'],
+    sub: ['aegis', 'destroyer', 'carrier', 'dread'],
+    scorpion: ['desolator', 'ivan', 'rocketeer', 'transport_a', 'transport_s', 'aegis', 'nighthawk', 'black_eagle', 'harrier', 'yuri', 'chrono_miner', 'demolition', 'carrier', 'dread', 'kirov'],
+    squid: ['aegis', 'destroyer', 'carrier', 'dread'],
+    gi: ['dolphin', 'transport_a', 'transport_s', 'aegis', 'squid', 'sub'],
+    rocketeer: ['desolator', 'ivan', 'sniper', 'tesla_trooper', 'grizzly', 'v3', 'rhino', 'transport_a', 'transport_s', 'destroyer_tank', 'mirage', 'nighthawk', 'squid', 'sub', 'tanya', 'black_eagle', 'destroyer', 'harrier', 'prism', 'tesla_tank', 'yuri', 'chrono_miner', 'war_miner', 'chrono_legion', 'demolition', 'carrier', 'dread', 'kirov'],
+    sniper: ['desolator', 'ivan', 'tesla_trooper', 'transport_a', 'transport_s', 'aegis', 'spy', 'squid', 'sub', 'tanya', 'yuri', 'chrono_legion'],
+    tanya: ['aegis', 'sub', 'destroyer', 'yuri', 'chrono_legion', 'carrier', 'dread'],
+    chrono_legion: ['apocalypse', 'carrier', 'dread'],
+    ifv: ['rocketeer', 'v3', 'transport_a', 'transport_s', 'aegis', 'nighthawk', 'squid', 'sub', 'black_eagle', 'harrier', 'chrono_miner', 'kirov'],
+    grizzly: ['v3', 'transport_a', 'transport_s', 'aegis', 'squid', 'sub', 'prism', 'chrono_miner', 'demolition'],
+    mirage: ['aegis', 'squid', 'sub', 'prism', 'tesla_tank', 'chrono_miner', 'war_miner', 'demolition'],
+    destroyer_tank: ['aegis', 'mirage', 'squid', 'sub', 'prism', 'tesla_tank', 'chrono_miner', 'war_miner', 'apocalypse'],
+    prism: ['chrono_miner', 'carrier', 'dread'],
+    nighthawk: ['squid', 'sub', 'yuri', 'chrono_miner'],
+    harrier: ['yuri', 'chrono_miner', 'carrier', 'dread'],
+    black_eagle: ['yuri', 'chrono_miner', 'carrier', 'dread'],
+    dolphin: ['transport_a', 'transport_s', 'aegis', 'squid', 'sub'],
+    aegis: ['black_eagle', 'harrier', 'kirov'],
+    destroyer: ['yuri', 'chrono_miner', 'demolition', 'carrier', 'dread']
+  };
+  var MUTUAL_DESTRUCTION = {
+    ivan: ['dog', 'drone', 'terrorist', 'ivan', 'demolition'],
+    terrorist: ['dog', 'drone', 'terrorist', 'demolition'],
+    demolition: ['drone', 'demolition']
+  };
+  var CONTROL_TARGETS = new Set([
+    'conscript', 'gi', 'flak_trooper', 'tesla_trooper', 'ivan', 'terrorist', 'desolator', 'spy', 'tanya', 'chrono_legion',
+    'flak_track', 'v3', 'rhino', 'tesla_tank', 'demolition', 'apocalypse',
+    'ifv', 'grizzly', 'mirage', 'destroyer_tank', 'prism', 'transport_s', 'transport_a'
+  ]);
+
+  function movesFor(f) { return baseMoves.concat(UNITS[f] || []); }
+  function actionFor(f, id) { return movesFor(f).find(function (m) { return m.id === id; }); }
+  var defaultMove = baseMoves.find(function (m) { return m.id === 'hold'; });
+  function cloakRemaining(p) { return typeof p.cloakLeft === 'number' ? p.cloakLeft : CONFIG.cloakLimit; }
+  function legalMove(p, m) { return !!m && m.cost <= p.gold && (m.id !== 'cloak' || cloakRemaining(p) > 0); }
+  function isAttack(m) { return (m.kind === 'unit' && ['heal', 'support', 'spy'].indexOf(m.special) < 0) || (m.kind === 'superweapon' && m.special === 'strike'); }
+  function ordinaryUnit(m) { return m.kind === 'unit' && m.special !== 'heal'; }
+  function targetTypes(m) { return TARGET_OVERRIDES[m.id] || ({ infantry: 'I', ground: 'G', air: 'A', naval: 'S' }[m.group] || ''); }
+
+  function canAttackUnit(a, b) {
+    if (!ordinaryUnit(a) || !ordinaryUnit(b)) return false;
+    if (a.id === 'yuri' && CONTROL_TARGETS.has(b.id)) return true;
+    if (a.id === 'ivan' && (b.id === 'transport_s' || b.id === 'transport_a')) return false;
+    if (a.id === 'drone' && (b.id === 'nighthawk' || b.id === 'harrier' || b.id === 'black_eagle')) return false;
+    var domains = ATTACK_TARGETS[a.id] || '';
+    var tTypes = targetTypes(b);
+    for (var i = 0; i < tTypes.length; i++) {
+      if (domains.indexOf(tTypes[i]) >= 0) return true;
+    }
+    return false;
+  }
+  function cannotEngage(a, b) { return ordinaryUnit(a) && ordinaryUnit(b) && !canAttackUnit(a, b) && !canAttackUnit(b, a); }
+  function counters(a, b) { return ordinaryUnit(a) && isAttack(a) && ordinaryUnit(b) && a.cost <= b.cost && canAttackUnit(a, b) && (COUNTERS[a.id] || []).indexOf(b.id) >= 0; }
+  function mutual(a, b) { return ordinaryUnit(a) && ordinaryUnit(b) && ((MUTUAL_DESTRUCTION[a.id] || []).indexOf(b.id) >= 0 || (MUTUAL_DESTRUCTION[b.id] || []).indexOf(a.id) >= 0); }
+  function controls(a, b) { return a.id === 'yuri' && ordinaryUnit(b) && CONTROL_TARGETS.has(b.id); }
+
+  function resolvePair(players, selected) {
+    var ms = players.map(function (p, i) {
+      var m = actionFor(p.faction, selected[i]);
+      return legalMove(p, m) ? m : defaultMove;
+    });
+    var a = ms[0], b = ms[1];
+    var damage = [0, 0], reason = [null, null], steal = [false, false], controlled = [false, false], controlling = [false, false];
+    var mutualHit = false;
+
+    function ordinarySettlement() {
+      for (var i = 0; i < 2; i++) {
+        var x = ms[i], y = ms[1 - i];
+        if (isAttack(x) && x.value > y.value) {
+          damage[1 - i] = x.value - y.value;
+          reason[1 - i] = x.kind === 'superweapon' ? '超级武器伤害' : '价差伤害';
+        }
+        if (x.special === 'spy' && x.value > y.value) steal[i] = true;
+      }
+    }
+
+    if (ms[0].kind === 'superweapon' || ms[1].kind === 'superweapon' || cannotEngage(a, b)) {
+      ordinarySettlement();
+    } else if (mutual(a, b)) {
+      mutualHit = true;
+      damage[0] = damage[1] = CONFIG.mutualDamage;
+      reason[0] = reason[1] = '同归于尽';
+    } else if (controls(a, b) || controls(b, a)) {
+      var ci = controls(a, b) ? 0 : 1, cj = 1 - ci, target = ms[cj];
+      controlling[ci] = true;
+      controlled[cj] = true;
+      damage[cj] = ms[ci].cost + (isAttack(target) ? target.value : 0);
+      reason[cj] = '控制伤害';
+      if (target.special === 'spy') steal[ci] = true;
+    } else {
+      var ca = counters(a, b), cb = counters(b, a);
+      if (ca || cb) {
+        if (ca) { damage[1] = CONFIG.counterDamage; reason[1] = '克制伤害'; }
+        if (cb) { damage[0] = CONFIG.counterDamage; reason[0] = '克制伤害'; }
+      } else {
+        ordinarySettlement();
+      }
+    }
+
+    var gold = players.map(function (p, i) {
+      return p.gold - ms[i].cost + (ms[i].kind === 'economy' ? CONFIG.income : 0);
+    });
+    var stolen = [steal[0] ? gold[1] : 0, steal[1] ? gold[0] : 0];
+
+    return players.map(function (p, i) {
+      var rawHeal = ms[i].special === 'heal' ? ms[i].healAmount : 0;
+      var hp = p.hp + rawHeal - damage[i];
+      var actualGold = gold[i] + stolen[i] - stolen[1 - i];
+      return {
+        seat: p.seat, name: p.name, faction: p.faction, action: ms[i].id,
+        beforeHP: p.hp, afterHP: hp, beforeGold: p.gold, afterGold: actualGold,
+        damage: damage[i], damageType: reason[i], mutual: mutualHit,
+        controlled: controlled[i], controlling: controlling[i],
+        controlledUnit: controlling[i] ? ms[1 - i].id : null,
+        heal: rawHeal, stole: stolen[i], spySuccess: steal[i], lostGold: stolen[1 - i],
+        beforeCloak: cloakRemaining(p), afterCloak: cloakRemaining(p) - (ms[i].id === 'cloak' ? 1 : 0)
+      };
+    });
+  }
+
+  /* =========================================================
+   * 2. 原版预测型战术 BOT AI（仅依赖公开血量/金币/历史出招）
+   * ========================================================= */
+  function botChooseMove(pub, botSeat) {
+    var bot = pub.players.find(function (p) { return p.seat === botSeat; });
+    var opp = pub.players.find(function (p) { return p.seat !== botSeat; });
+    if (!bot || !opp) return 'hold';
+
+    var legal = movesFor(bot.faction).filter(function (m) { return legalMove(bot, m); });
+    var theirs = movesFor(opp.faction).filter(function (m) { return legalMove(opp, m); });
+    var past = pub.history.slice(-5).map(function (r) {
+      var mv = r.moves.find(function (x) { return x.seat === opp.seat; });
+      return mv ? mv.action : null;
+    });
+
+    if (Math.random() < 0.16) {
+      return legal[Math.floor(Math.random() * legal.length)].id;
+    }
+
+    var weights = theirs.map(function (m) {
+      var w = m.kind === 'economy' ? (opp.gold < 800 ? 9 : (opp.gold >= 2000 ? 1 : 4))
+        : (m.id === 'hold' ? 1.3 : (m.id === 'super' ? 4 : (m.kind === 'defense' ? 1.4 : 1.8)));
+      for (var i = 0; i < past.length; i++) {
+        if (past[i] === m.id) w += 2 + i * 0.7;
+      }
+      if (m.special === 'heal' && opp.hp < 750) w += 5;
+      if (isAttack(m) && m.value >= 900 && opp.gold > bot.gold) w += 1;
+      return w;
+    });
+    var total = weights.reduce(function (a, b) { return a + b; }, 0) || 1;
+
+    var bestId = legal[0].id;
+    var bestVal = -1e12;
+    for (var li = 0; li < legal.length; li++) {
+      var m = legal[li];
+      var sum = 0;
+      for (var ti = 0; ti < theirs.length; ti++) {
+        var x = theirs[ti];
+        var res = resolvePair([bot, opp], [m.id, x.id]);
+        var meR = res[0], opR = res[1];
+        var hpGain = Math.max(0, meR.afterHP) - meR.beforeHP;
+        var enemyLoss = opR.beforeHP - Math.max(0, opR.afterHP);
+        var dGold = meR.afterGold - meR.beforeGold;
+        var oGold = opR.beforeGold - opR.afterGold;
+        var sc = hpGain * (bot.hp <= 400 ? 1.65 : 1.14) + enemyLoss * 1.12 + dGold * (bot.gold < 900 ? 0.29 : 0.13) + oGold * 0.06;
+        if (meR.afterHP <= 0) sc -= 1100;
+        if (opR.afterHP <= 0) sc += 1100;
+        sum += sc * weights[ti];
+      }
+      var val = sum / total + (Math.random() - 0.5) * 150;
+      if (m.id === 'income' && bot.gold < 1000) val += 60;
+      if (m.special === 'heal' && bot.hp <= 650) val += 75;
+      if (m.id === 'cloak') val -= 25;
+      if (val > bestVal) { bestVal = val; bestId = m.id; }
+    }
+    return bestId;
+  }
+
+  /* =========================================================
+   * 3. 轻量军工雷达背景 Canvas（贴合原版视觉 + 支持站长截封面）
+   * ========================================================= */
+  var bgCanvas = document.getElementById('bgRadar');
+  var bgCtx = bgCanvas ? bgCanvas.getContext('2d') : null;
+  var radarAngle = 0;
+  var clapRings = [];
+
+  function resizeBg() {
+    if (!bgCanvas || !bgCtx) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    bgCanvas.width = Math.round(Math.max(320, window.innerWidth) * dpr);
+    bgCanvas.height = Math.round(Math.max(180, window.innerHeight) * dpr);
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawBg(dt) {
+    if (!bgCanvas || !bgCtx) return;
+    var w = window.innerWidth, h = window.innerHeight;
+    var reduced = !!(settings.reducedMotion || settings.lowFx);
+    if (!reduced) radarAngle = (radarAngle + dt * 0.55) % (Math.PI * 2);
+
+    bgCtx.clearRect(0, 0, w, h);
+    var cx = w * 0.82, cy = h * 0.24;
+    var rMax = Math.min(w, h) * 0.34;
+
+    bgCtx.save();
+    bgCtx.strokeStyle = 'rgba(157, 187, 147, 0.14)';
+    bgCtx.lineWidth = 1;
+    for (var i = 1; i <= 3; i++) {
+      bgCtx.beginPath();
+      bgCtx.arc(cx, cy, (rMax * i) / 3, 0, Math.PI * 2);
+      bgCtx.stroke();
+    }
+    if (!reduced) {
+      bgCtx.strokeStyle = 'rgba(219, 200, 124, 0.28)';
+      bgCtx.lineWidth = 1.5;
+      bgCtx.beginPath();
+      bgCtx.moveTo(cx, cy);
+      bgCtx.lineTo(cx + Math.cos(radarAngle) * rMax, cy + Math.sin(radarAngle) * rMax);
+      bgCtx.stroke();
+    }
+    bgCtx.restore();
+
+    for (var ri = clapRings.length - 1; ri >= 0; ri--) {
+      var rg = clapRings[ri];
+      rg.r += dt * 520;
+      rg.alpha -= dt * 1.6;
+      if (rg.alpha <= 0) { clapRings.splice(ri, 1); continue; }
+      bgCtx.save();
+      bgCtx.strokeStyle = 'rgba(244, 223, 156, ' + Math.max(0, rg.alpha).toFixed(3) + ')';
+      bgCtx.lineWidth = 2.5;
+      bgCtx.beginPath();
+      bgCtx.arc(w * 0.5, h * 0.3, rg.r, 0, Math.PI * 2);
+      bgCtx.stroke();
+      bgCtx.restore();
+    }
+  }
+
+  /* =========================================================
+   * 4. Web Audio 拍手与军工音效合成器
+   * ========================================================= */
+  var SFX = (function () {
+    var ctx = null;
+    var localMuted = false;
+
+    function isMuted() { return localMuted || !!settings.muted; }
+    function vol() {
+      var v = typeof settings.volume === 'number' ? settings.volume : 0.7;
+      return Math.max(0, Math.min(1, v));
+    }
+    function ensureCtx() {
+      if (isMuted()) return null;
+      try {
+        if (!ctx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          ctx = new AC();
+        }
+        if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+        return ctx;
+      } catch (e) { return null; }
+    }
+    function tone(c, freq, start, dur, type, gainVal, endFreq) {
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + dur);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.linearRampToValueAtTime(gainVal * vol(), start + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    }
+
+    return {
+      unlock: function () { ensureCtx(); },
+      toggle: function () { localMuted = !localMuted; render(); },
+      isMuted: isMuted,
+      clap: function () {
+        var c = ensureCtx(); if (!c) return;
+        try {
+          var dur = 0.105;
+          var buf = c.createBuffer(1, Math.floor(c.sampleRate * dur), c.sampleRate);
+          var arr = buf.getChannelData(0);
+          for (var i = 0; i < arr.length; i++) {
+            arr[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * 0.022));
+          }
+          var s = c.createBufferSource();
+          var f = c.createBiquadFilter();
+          var g = c.createGain();
+          s.buffer = buf;
+          f.type = 'bandpass';
+          f.frequency.value = 1750;
+          f.Q.value = 0.65;
+          g.gain.value = 0.45 * vol();
+          s.connect(f); f.connect(g); g.connect(c.destination);
+          s.start();
+        } catch (e) {}
+      },
+      lock: function () {
+        var c = ensureCtx(); if (!c) return;
+        tone(c, 540, c.currentTime, 0.06, 'triangle', 0.14, 780);
+      },
+      win: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [440, 554, 659, 880].forEach(function (f, i) { tone(c, f, t + i * 0.09, 0.24, 'triangle', 0.16); });
+      },
+      lose: function () {
+        var c = ensureCtx(); if (!c) return;
+        var t = c.currentTime;
+        [392, 349, 293, 220].forEach(function (f, i) { tone(c, f, t + i * 0.11, 0.22, 'sawtooth', 0.11); });
+      }
+    };
+  })();
+
+  /* =========================================================
+   * 5. 状态管理、SDK v2 联机接线与房主权威引擎
+   * ========================================================= */
+  var root = document.getElementById('root');
+  var settings = {
+    muted: false,
+    volume: 0.75,
+    reducedMotion: false,
+    lowFx: false,
+    touch: false,
+    theme: null,
+    player: { nickname: '指挥官' }
+  };
+
+  // 单机首页配置
+  var soloFaction = 'soviet';
+  var soloBotFaction = 'opposite';
+  var filter = 'all';
+  var rulesOpen = false;
+  var isPaused = false;
+  var pauseStartedAt = 0;
+  var toastText = '';
+  var toastTimer = null;
+  var errorText = '';
+
+  // 联机房间与对局状态
+  var isMultiplayer = false;
+  var roomClosedReason = '';
+  var roomInfo = {
+    roomCode: '',
+    status: 'playing',
+    roundNo: 1,
+    mySeat: 0,
+    hostSeat: 0,
+    isHost: true,
+    seats: [],
+    snapshot: null
+  };
+
+  var publicState = null; // null 且非联机 => 显示单机军工首页
+  var myAction = null;    // 仅己方可见的当前回合已锁定出招
+  var clockOffset = 0;
+  var lastBeatKey = '';
+  var lastViewKey = '';
+  var lastLogScroll = 0;
+  var soloBootTimer = null;
+  var roundStartTs = Date.now();
+
+  // 房主私密状态（绝不进入 publicState 或 broadcast）
+  var hostActions = {}; // seat -> actionId
+  var hostBotDue = {};  // seat -> timestamp
+  var hostStateSeq = 0;
+  var hostTicker = null;
+  var mpInitializedRound = -1;
+  var matchFinishSentRound = 0;
+
+  function hasSDK() { return typeof NeonGame !== 'undefined' && NeonGame; }
+  function safeCall(fn) { try { return fn(); } catch (e) { return undefined; } }
+  function isSpectator() { return isMultiplayer && Number(roomInfo.mySeat) < 0; }
+  function syncedNow() { return Date.now() + clockOffset; }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function F(f) { return (FACTIONS[f] && FACTIONS[f].name) || '未知'; }
+  function num(v) { return Number(v || 0).toLocaleString('zh-CN'); }
+  function signed(v) { return v > 0 ? ('+' + num(v)) : (v < 0 ? ('−' + num(-v)) : '0'); }
+  function factionMark(f) { return f === 'soviet' ? '★' : '◇'; }
+  function emblem(f) { return '<span class="emblem" aria-hidden="true">' + factionMark(f) + '</span>'; }
+
+  function showNotice(msg) {
+    toastText = msg;
+    if (toastTimer) clearTimeout(toastTimer);
+    render();
+    toastTimer = setTimeout(function () { toastText = ''; render(); }, 2400);
+  }
+
+  function clearHostTicker() {
+    if (hostTicker) { clearInterval(hostTicker); hostTicker = null; }
+  }
+
+  function startHostTicker() {
+    clearHostTicker();
+    hostTicker = setInterval(function () {
+      if (!roomInfo.isHost || !publicState || isPaused || roomClosedReason) return;
+      if (hostStepEngine(Date.now())) {
+        hostBroadcastAndSave();
+      }
+    }, 65);
+  }
+
+  function getSeatObj(seatIdx) {
+    var list = roomInfo.seats || [];
+    for (var i = 0; i < list.length; i++) {
+      if (Number(list[i].seat) === seatIdx) return list[i];
+    }
+    return { seat: seatIdx, nickname: seatIdx === 0 ? '指挥官' : '战术 BOT', isBot: seatIdx === 1, online: true };
+  }
+
+  async function hostBroadcastAndSave() {
+    if (!roomInfo.isHost || !publicState) return;
+    hostStateSeq += 1;
+    publicState.stateSeq = hostStateSeq;
+    publicState.serverNow = Date.now();
+
+    publicState.players.forEach(function (p) {
+      if (publicState.phase === 'choose') p.locked = !!hostActions[p.seat];
+    });
+
+    var pubCopy = JSON.parse(JSON.stringify(publicState));
+    var privMap = {};
+    publicState.players.forEach(function (p) {
+      privMap[String(p.seat)] = {
+        round: publicState.round,
+        myAction: hostActions[p.seat] || null
+      };
+    });
+
+    if (!isSpectator() && (roomInfo.mySeat === 0 || roomInfo.mySeat === 1)) {
+      myAction = hostActions[roomInfo.mySeat] || null;
+    }
+
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      await safeCall(function () {
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap });
+      });
+      await safeCall(function () {
+        return NeonGame.room.broadcast('sync', { publicState: pubCopy });
+      });
+    }
+
+    applyPublicState(pubCopy);
+  }
+
+  function hostBeginChooseRound(now) {
+    publicState.phase = 'choose';
+    publicState.round += 1;
+    publicState.deadline = now + CONFIG.chooseMs;
+    publicState.clapAt = 0;
+    publicState.clapEnd = 0;
+    hostActions = {};
+    hostBotDue = {};
+    myAction = null;
+
+    publicState.players.forEach(function (p) {
+      p.locked = false;
+      if (p.isBot) {
+        hostBotDue[p.seat] = now + 700 + Math.floor(Math.random() * 1400);
+      }
+    });
+  }
+
+  function hostStartSoloMatch() {
+    clearHostTicker();
+    filter = 'all';
+    errorText = '';
+    roundStartTs = Date.now();
+    lastBeatKey = '';
+
+    var myName = (settings.player && settings.player.nickname) || '指挥官';
+    var bf = soloBotFaction === 'opposite'
+      ? (soloFaction === 'soviet' ? 'allied' : 'soviet')
+      : (soloBotFaction === 'random' ? (Math.random() < 0.5 ? 'soviet' : 'allied') : soloBotFaction);
+
+    roomInfo = {
+      roomCode: '',
+      status: 'playing',
+      roundNo: (publicState ? publicState.roundNo : 0) + 1,
+      mySeat: 0,
+      hostSeat: 0,
+      isHost: true,
+      seats: [
+        { seat: 0, nickname: myName, isBot: false, online: true, ready: true },
+        { seat: 1, nickname: '战术 BOT', isBot: true, online: true, ready: true }
+      ],
+      snapshot: null
+    };
+
+    publicState = {
+      roundNo: roomInfo.roundNo,
+      stateSeq: hostStateSeq,
+      phase: 'choose',
+      round: 0,
+      deadline: 0,
+      clapAt: 0,
+      clapEnd: 0,
+      serverNow: Date.now(),
+      players: [
+        { seat: 0, name: myName, faction: soloFaction, factionReady: true, hp: CONFIG.initialHP, gold: CONFIG.initialGold, cloakLeft: CONFIG.cloakLimit, isBot: false, locked: false },
+        { seat: 1, name: '战术 BOT', faction: bf, factionReady: true, hp: CONFIG.initialHP, gold: CONFIG.initialGold, cloakLeft: CONFIG.cloakLimit, isBot: true, locked: false }
+      ],
+      history: [],
+      winners: [],
+      reason: ''
+    };
+
+    hostBeginChooseRound(Date.now());
+    hostBroadcastAndSave();
+    startHostTicker();
+  }
+
+  function hostStartMpPrep(roundNo) {
+    if (!roomInfo.isHost) return;
+    clearHostTicker();
+    var rNo = Math.max(1, Number(roundNo || 1));
+    mpInitializedRound = rNo;
+    roundStartTs = Date.now();
+    lastBeatKey = '';
+    filter = 'all';
+    errorText = '';
+    hostActions = {};
+    myAction = null;
+
+    var s0 = getSeatObj(0);
+    var s1 = getSeatObj(1);
+    var p0 = {
+      seat: 0,
+      name: s0.nickname || '指挥官 1',
+      faction: s0.isBot ? 'soviet' : soloFaction,
+      factionReady: !!s0.isBot,
+      hp: CONFIG.initialHP, gold: CONFIG.initialGold, cloakLeft: CONFIG.cloakLimit,
+      isBot: !!s0.isBot, locked: false
+    };
+    var p1 = {
+      seat: 1,
+      name: s1.nickname || '指挥官 2',
+      faction: s1.isBot ? (p0.faction === 'soviet' ? 'allied' : 'soviet') : 'allied',
+      factionReady: !!s1.isBot,
+      hp: CONFIG.initialHP, gold: CONFIG.initialGold, cloakLeft: CONFIG.cloakLimit,
+      isBot: !!s1.isBot, locked: false
+    };
+
+    publicState = {
+      roundNo: rNo,
+      stateSeq: hostStateSeq,
+      phase: 'prep', // 联机开局前 15 秒选阵营确认
+      round: 0,
+      deadline: Date.now() + CONFIG.prepMs,
+      clapAt: 0,
+      clapEnd: 0,
+      serverNow: Date.now(),
+      players: [p0, p1],
+      history: [],
+      winners: [],
+      reason: ''
+    };
+
+    hostBroadcastAndSave();
+    startHostTicker();
+  }
+
+  function hostHandlePickFaction(fromSeat, factionVal, lockIt) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'prep') return;
+    if (!validFaction(factionVal)) return;
+    var p = publicState.players.find(function (x) { return x.seat === fromSeat; });
+    if (!p || p.isBot) return;
+    p.faction = factionVal;
+    if (lockIt) p.factionReady = true;
+
+    // 若对手是 Bot，自动设为异阵营
+    var opp = publicState.players.find(function (x) { return x.seat !== fromSeat; });
+    if (opp && opp.isBot) {
+      opp.faction = factionVal === 'soviet' ? 'allied' : 'soviet';
+      opp.factionReady = true;
+    }
+
+    if (publicState.players.every(function (x) { return x.factionReady; })) {
+      hostBeginChooseRound(Date.now());
+    }
+    hostBroadcastAndSave();
+  }
+
+  function hostResolveRound(now) {
+    var ps = publicState.players;
+    var selected = ps.map(function (p) { return hostActions[p.seat] || 'hold'; });
+    var report = resolvePair(ps, selected);
+    for (var i = 0; i < report.length; i++) {
+      var r = report[i];
+      var p = ps.find(function (x) { return x.seat === r.seat; });
+      if (p) {
+        p.hp = r.afterHP;
+        p.gold = r.afterGold;
+        p.cloakLeft = r.afterCloak;
+      }
+    }
+
+    var alive = ps.filter(function (p) { return p.hp > 0; });
+    var done = alive.length < 2;
+    if (done) {
+      publicState.winners = alive.map(function (p) { return p.seat; });
+      publicState.reason = alive.length === 1 ? (alive[0].name + ' 获得胜利！') : '双方生命值同时 ≤ 0 · 平局';
+    }
+
+    publicState.history.push({
+      round: publicState.round,
+      moves: report,
+      reason: publicState.reason,
+      winnerSeats: publicState.winners.slice()
+    });
+    if (publicState.history.length > CONFIG.maxHistory) publicState.history.shift();
+
+    if (done) {
+      publicState.phase = 'finished';
+      publicState.deadline = 0;
+      publicState.clapAt = 0;
+      publicState.clapEnd = 0;
+      clearHostTicker();
+      hostNotifyFinish();
+    } else {
+      publicState.phase = 'reveal';
+      publicState.deadline = now + CONFIG.revealMs;
+      publicState.clapAt = 0;
+      publicState.clapEnd = 0;
+    }
+  }
+
+  function hostStepEngine(now) {
+    if (publicState.phase === 'prep') {
+      if (now >= publicState.deadline || publicState.players.every(function (p) { return p.factionReady; })) {
+        publicState.players.forEach(function (p) { p.factionReady = true; });
+        hostBeginChooseRound(now);
+        return true;
+      }
+      return false;
+    }
+    if (publicState.phase === 'choose') {
+      var changed = false;
+      for (var i = 0; i < publicState.players.length; i++) {
+        var p = publicState.players[i];
+        if (p.isBot && !hostActions[p.seat]) {
+          var due = Math.min(publicState.deadline, hostBotDue[p.seat] || publicState.deadline);
+          if (now >= due) {
+            hostActions[p.seat] = botChooseMove(publicState, p.seat);
+            changed = true;
+          }
+        }
+      }
+      var allLocked = publicState.players.every(function (p) { return !!hostActions[p.seat]; });
+      if (now >= publicState.deadline || allLocked) {
+        publicState.players.forEach(function (p) {
+          if (!hostActions[p.seat]) hostActions[p.seat] = 'hold';
+        });
+        publicState.phase = 'clap';
+        publicState.clapAt = now + CONFIG.clapLeadMs;
+        publicState.clapEnd = publicState.clapAt + 2 * CONFIG.clapIntervalMs;
+        return true;
+      }
+      return changed;
+    }
+    if (publicState.phase === 'clap' && now >= publicState.clapEnd) {
+      hostResolveRound(now);
+      return true;
+    }
+    if (publicState.phase === 'reveal' && now >= publicState.deadline) {
+      hostBeginChooseRound(now);
+      return true;
+    }
+    return false;
+  }
+
+  function hostHandleMove(fromSeat, round, actionId) {
+    if (!roomInfo.isHost || !publicState || publicState.phase !== 'choose') return;
+    if (Number(round) !== publicState.round) { hostReject(fromSeat, '本回合已切换'); return; }
+    var now = Date.now();
+    if (now >= publicState.deadline) { hostReject(fromSeat, '本回合已超时'); return; }
+    var p = publicState.players.find(function (x) { return x.seat === fromSeat && !x.isBot; });
+    if (!p) return;
+    if (hostActions[fromSeat]) { hostReject(fromSeat, '本回合已经锁定'); return; }
+    var m = typeof actionId === 'string' ? actionFor(p.faction, actionId) : null;
+    if (!m) { hostReject(fromSeat, '该阵营没有此出招'); return; }
+    if (m.id === 'cloak' && cloakRemaining(p) <= 0) { hostReject(fromSeat, '本局斗篷次数已用完'); return; }
+    if (m.cost > p.gold) { hostReject(fromSeat, '金币不足'); return; }
+
+    hostActions[fromSeat] = m.id;
+    if (isMultiplayer && hasSDK() && NeonGame.room && fromSeat !== roomInfo.mySeat) {
+      safeCall(function () {
+        return NeonGame.room.sendTo(fromSeat, 'ack_move', { round: publicState.round, action: m.id });
+      });
+    }
+    hostStepEngine(now);
+    hostBroadcastAndSave();
+  }
+
+  function hostNotifyFinish() {
+    var winners = publicState.winners || [];
+    var scoresMap = {};
+    publicState.players.forEach(function (p) {
+      var isW = winners.indexOf(p.seat) >= 0;
+      scoresMap[String(p.seat)] = (isW ? 1000 : 0) + Math.max(0, p.hp);
+    });
+    var summary = (publicState.reason || '对局结束') + '（共 ' + publicState.round + ' 回合）';
+
+    if (isMultiplayer && hasSDK() && NeonGame.room && matchFinishSentRound !== publicState.roundNo) {
+      matchFinishSentRound = publicState.roundNo;
+      safeCall(function () {
+        return NeonGame.room.finishMatch({
+          winnerSeats: winners,
+          scores: scoresMap,
+          summary: summary
+        });
+      });
+    } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
+      var myP = publicState.players.find(function (p) { return p.seat === 0; });
+      var iWon = winners.indexOf(0) >= 0;
+      var soloScore = iWon ? (1000 + Math.max(0, myP ? myP.hp : 0) + Math.min(400, publicState.round * 20)) : Math.min(400, publicState.round * 15);
+      var dur = Math.max(3000, Date.now() - roundStartTs);
+      setTimeout(function () {
+        if (!isMultiplayer && publicState && publicState.phase === 'finished') {
+          safeCall(function () {
+            NeonGame.gameOver({
+              score: soloScore,
+              mode: 'default',
+              durationMs: dur,
+              summary: summary
+            });
+          });
+        }
+      }, 950);
+    }
+  }
+
+  function hostReject(seat, reason) {
+    if (seat === roomInfo.mySeat) { errorText = reason; render(); return; }
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendTo(seat, 'reject', { reason: reason }); });
+    }
+  }
+
+  function applyPublicState(nextPub) {
+    if (!nextPub) return;
+    if (publicState && nextPub.roundNo === publicState.roundNo && nextPub.stateSeq < publicState.stateSeq) {
+      return;
+    }
+    var prevRound = publicState ? publicState.round : -1;
+    var prevPhase = publicState ? publicState.phase : '';
+
+    if (typeof nextPub.serverNow === 'number') {
+      clockOffset = nextPub.serverNow - Date.now();
+    }
+    if (nextPub.round !== prevRound) {
+      myAction = null;
+      errorText = '';
+    }
+    publicState = nextPub;
+
+    if (publicState.phase === 'finished' && prevPhase !== 'finished') {
+      var iWon = !isSpectator() && (publicState.winners || []).indexOf(roomInfo.mySeat) >= 0;
+      setTimeout(function () { iWon ? SFX.win() : SFX.lose(); }, 250);
+    }
+    render();
+  }
+
+  /* =========================================================
+   * 6. 军工指挥台界面渲染（完整还原原版视觉与信息密度）
+   * ========================================================= */
+  function statusMarkup() {
+    var cls = roomClosedReason ? 'closed' : (isMultiplayer ? 'online' : 'local');
+    var txt = roomClosedReason
+      ? '房间已关闭'
+      : (isMultiplayer ? ('联机房 ' + (roomInfo.roomCode || '---')) : '单机 PVE 演练');
+    return '<span class="status ' + cls + '"><i class="dot"></i><span>' + esc(txt) + '</span></span>';
+  }
+
+  function topbarHtml() {
+    return '<header class="topbar"><div class="wrap top-inner">' +
+      '<div class="brand"><span class="brand-mark">✦</span>红警拍拍</div>' +
+      '<div class="top-actions">' +
+        '<button class="quiet slim" data-act="rules" type="button">游戏规则</button>' +
+        '<button class="quiet slim" data-act="sound" type="button">' + (SFX.isMuted() ? '音效 关' : '音效 开') + '</button>' +
+      '</div></div></header>';
+  }
+
+  function factionButtonsHtml(selectedF, actName) {
+    return '<div class="faction-select">' + Object.keys(FACTIONS).map(function (f) {
+      return '<button type="button" class="faction-btn ' + f + (f === selectedF ? ' selected' : '') + '" data-act="' + actName + '" data-value="' + f + '">' +
+        emblem(f) +
+        '<span><b>' + F(f) + '</b><small>' + (f === 'soviet' ? '重装火力 · 尤里 · 核弹/无敌' : '机动反制 · 间谍 · 闪电风暴') + '</small></span>' +
+      '</button>';
+    }).join('') + '</div>';
+  }
+
+  function homeHtml() {
+    return '<main class="main home">' +
+      '<section class="panel hero">' +
+        '<div class="radar" aria-hidden="true"><i class="radar-dot"></i><i class="radar-dot two"></i><i class="radar-dot three"></i></div>' +
+        '<div class="hero-head">双人战术对决</div>' +
+        '<h1>红警<span>拍拍</span></h1>' +
+        '<p class="tagline">数值基于红色警戒2原版</p>' +
+        '<p class="subtitle">回合盲选 · 两拍揭晓 · 禁止慢出</p>' +
+        '<div class="hero-battle">' +
+          '<span class="hero-faction soviet">' + emblem('soviet') + ' 苏联</span>' +
+          '<span class="hero-vs">VS</span>' +
+          '<span class="hero-faction allied">' + emblem('allied') + ' 盟军</span>' +
+        '</div>' +
+        '<div class="hero-bottom">' +
+          '<span><b>1v1</b> 席位</span>' +
+          '<span><b>1000</b> 初始生命</span>' +
+          '<span><b>0</b> 初始金币</span>' +
+        '</div>' +
+      '</section>' +
+      '<section class="panel entry">' +
+        '<div><h2>进入战场</h2><p class="muted">单机演练模式 · 选择双方科技阵营即刻开战（联机请从游戏厅开房）</p></div>' +
+        '<div class="fields">' +
+          '<div class="field"><label>你的科技阵营</label>' + factionButtonsHtml(soloFaction, 'solo-faction') + '</div>' +
+          '<div class="field"><label for="bot-faction">BOT 科技阵营</label>' +
+            '<select id="bot-faction">' +
+              '<option value="opposite"' + (soloBotFaction === 'opposite' ? ' selected' : '') + '>与我不同阵营（推荐）</option>' +
+              '<option value="soviet"' + (soloBotFaction === 'soviet' ? ' selected' : '') + '>苏联</option>' +
+              '<option value="allied"' + (soloBotFaction === 'allied' ? ' selected' : '') + '>盟军</option>' +
+              '<option value="random"' + (soloBotFaction === 'random' ? ' selected' : '') + '>随机阵营</option>' +
+            '</select>' +
+          '</div>' +
+          '<button class="primary wide" data-act="solo-start" type="button">开始人机对战</button>' +
+          '<p class="entry-note">预测型战术 BOT 仅根据公开血量、金币与历史出招决策，绝不偷看你的手牌</p>' +
+        '</div>' +
+      '</section>' +
+    '</main>';
+  }
+
+  function mpPrepHtml() {
+    if (!publicState) {
+      return '<main class="main"><section class="panel prep-wrap">' +
+        '<h2>联机大厅 · 等待开局</h2>' +
+        '<p class="muted">房间号：' + esc(roomInfo.roomCode || '---') + ' · 固定 1v1 对决</p>' +
+        '<div class="info-block">' + (roomInfo.isHost ? '请在大厅点击「开始游戏」进入阵营部署' : '等待房主点击开始游戏...') + '</div>' +
+      '</section></main>';
+    }
+
+    var me = !isSpectator() ? publicState.players.find(function (p) { return p.seat === roomInfo.mySeat; }) : null;
+    var seatsHtml = publicState.players.map(function (p) {
+      return '<div class="seat ' + esc(p.faction) + '">' + emblem(p.faction) +
+        '<div><b>' + esc(p.name) + (!isSpectator() && p.seat === roomInfo.mySeat ? ' (你)' : '') + '</b>' +
+        '<small>' + F(p.faction) + (p.isBot ? ' · BOT' : '') + ' · ' + (p.factionReady ? '✓ 已锁定' : '选择中...') + '</small></div></div>';
+    }).join('');
+
+    var pickArea = me
+      ? ('<div class="field"><label>选择本局科技阵营（双方锁定或倒计时结束自动开战）</label>' +
+          factionButtonsHtml(me.faction, 'mp-faction') + '</div>' +
+         '<button class="primary wide" data-act="mp-lock-faction" type="button"' + (me.factionReady ? ' disabled' : '') + '>' +
+          (me.factionReady ? '已锁定阵营 · 等待对手...' : '锁定阵营并就绪') + '</button>')
+      : '<div class="info-block">观战模式 · 等待双方指挥官选择科技阵营...</div>';
+
+    return '<main class="main"><section class="panel prep-wrap">' +
+      '<div class="section-title"><h2>战前阵营部署</h2><span class="mono gold" id="prepTimer">--s</span></div>' +
+      '<div class="prep-seats">' + seatsHtml + '</div>' +
+      pickArea +
+    '</section></main>';
+  }
+
+  function playerCardHtml(p, side) {
+    if (!p) return '<article class="player-card compact ' + side + '"><p class="muted">空位</p></article>';
+    var isMe = !isSpectator() && p.seat === roomInfo.mySeat;
+    var lastH = publicState.history.length ? publicState.history[publicState.history.length - 1] : null;
+    var latest = lastH ? lastH.moves.find(function (m) { return m.seat === p.seat; }) : null;
+    var delta = latest ? (latest.afterHP - latest.beforeHP) : 0;
+    var gdelta = latest ? (latest.afterGold - latest.beforeGold) : 0;
+    var isLocked = p.locked || (isMe && !!myAction);
+    var lockTxt = publicState.phase === 'choose' ? (isLocked ? '已锁定' : '选择中')
+      : (publicState.phase === 'clap' ? '拍手中' : (publicState.phase === 'reveal' ? '已结算' : '已结束'));
+
+    function changeSpan(n) {
+      return n ? '<span class="delta ' + (n > 0 ? 'good' : 'bad') + '">' + signed(n) + '</span>' : '';
+    }
+    function metricRow(val, lbl, d, isGold) {
+      var vCls = isGold ? 'gold' : (val <= 0 ? 'bad' : '');
+      return '<div class="compact-metric"><div class="metric-values"><span class="metric-number ' + vCls + '">' + num(val) + '</span>' + changeSpan(d) + '</div><span class="metric-name">' + lbl + '</span></div>';
+    }
+
+    return '<article class="player-card compact ' + side + ' ' + esc(p.faction) + (isMe ? ' own' : '') + '">' +
+      '<div class="player-top">' + emblem(p.faction) +
+        '<div class="player-info"><b>' + esc(p.name) + (isMe ? ' <small>(你)</small>' : '') + '</b><small>' + F(p.faction) + (p.isBot ? ' · BOT' : '') + '</small></div>' +
+        '<span class="locked ' + (isLocked ? 'yes' : '') + '">' + lockTxt + '</span>' +
+      '</div>' +
+      '<div class="metrics">' + metricRow(p.hp, '生命值', delta, false) + metricRow(p.gold, '金币', gdelta, true) + '</div>' +
+      '<div class="cloak-stock">斗篷 ' + cloakRemaining(p) + '/' + CONFIG.cloakLimit + '</div>' +
+    '</article>';
+  }
+
+  function lastMoveCardHtml(p, side) {
+    var lastH = publicState.history.length ? publicState.history[publicState.history.length - 1] : null;
+    var entry = (p && lastH) ? lastH.moves.find(function (m) { return m.seat === p.seat; }) : null;
+    var m = entry ? actionFor(p.faction, entry.action) : null;
+    var flag = entry ? (entry.mutual ? '同归于尽' : (entry.controlled ? '被控制' : (entry.damageType === '克制伤害' ? '被克制' : ''))) : '';
+
+    return '<div class="last-move-card ' + side + ' ' + (p ? esc(p.faction) : '') + (flag ? ' counter-hit' : '') + '">' +
+      '<small class="last-move-caption">上回合出招</small>' +
+      '<div class="last-move-name">' + (m ? '<span class="last-move-icon" aria-hidden="true">' + esc(m.icon) + '</span>' : '') + '<b>' + esc(m ? m.name : '—') + '</b></div>' +
+      '<span class="counter-flag">' + esc(flag) + '</span>' +
+    '</div>';
+  }
+
+  function phaseCopy() {
+    if (publicState.phase === 'choose') return ['选择出招', '双方盲选 · 点击一张卡即锁定 · 超时默认不出'];
+    if (publicState.phase === 'clap') return ['拍手！', '双方已锁定 · 两拍后同时揭晓'];
+    if (publicState.phase === 'reveal') return ['本轮结算', '查看伤害、回血与金币变化'];
+    return ['战斗结束', publicState.reason || ''];
+  }
+
+  function canLocalMove(p, m) {
+    return !isPaused && !roomClosedReason && !isSpectator() &&
+      publicState.phase === 'choose' && !p.locked && !myAction && legalMove(p, m);
+  }
+
+  function moveCardHtml(m, p) {
+    var selected = myAction === m.id;
+    var disabled = !canLocalMove(p, m);
+    var detail = m.id === 'cloak' ? (m.detail + ' · 余 ' + cloakRemaining(p) + ' 次') : (m.id === 'income' ? '0 防御值' : m.detail);
+    var icon = (m.group === 'ground' && m.id !== 'drone') ? '▰' : m.icon;
+
+    return '<button type="button" data-act="move" data-value="' + m.id + '" class="move ' + (m.group ? 'unit' : ('quick ' + m.id)) + (selected ? ' selected' : '') + '"' + (disabled ? ' disabled' : '') + '>' +
+      '<span class="move-icon ' + (m.group ? ('category-' + m.group) : '') + (m.special ? (' special-' + m.special) : '') + '" aria-hidden="true">' + esc(icon) + '</span>' +
+      '<b>' + esc(m.name) + '</b>' +
+      '<span class="price">' + (m.kind === 'economy' ? '+500' : (m.cost ? ('−' + num(m.cost)) : '免费')) + '</span>' +
+      (detail ? '<span class="move-detail">' + esc(detail) + '</span>' : '') +
+    '</button>';
+  }
+
+  function actionsHtml(me) {
+    if (!me || isSpectator()) {
+      return '<section class="panel actions"><div class="action-head"><div><h2>观战模式</h2><small>实时观看双方攻防决策与战报</small></div></div></section>';
+    }
+    var active = myAction ? actionFor(me.faction, myAction) : null;
+    var units = UNITS[me.faction].filter(function (m) { return filter === 'all' || filter === m.group; });
+    if (filter === 'all') units = units.slice().sort(function (a, b) { return a.cost - b.cost; });
+
+    var filterBtns = [['all', '全部']].concat(Object.keys(GROUPS).map(function (k) { return [k, GROUPS[k]]; })).map(function (pair) {
+      return '<button type="button" data-act="filter" data-value="' + pair[0] + '" class="' + (filter === pair[0] ? 'active' : '') + '">' + pair[1] + '</button>';
+    }).join('');
+
+    return '<section class="panel actions ' + me.faction + '">' +
+      '<div class="action-head">' +
+        '<div><h2>指令面板</h2><small>' + F(me.faction) + '科技 · ' + num(me.gold) + ' 金币可用</small></div>' +
+        '<div class="locked-notice">' + (active ? ('已锁定：' + esc(active.name)) : (publicState.phase === 'choose' ? '选择 1 张卡' : (publicState.phase === 'clap' ? '等待揭晓' : (publicState.phase === 'reveal' ? '等待下一回合' : '本局结束')))) + '</div>' +
+      '</div>' +
+      '<div class="quick-grid">' + baseMoves.map(function (m) { return moveCardHtml(m, me); }).join('') + '</div>' +
+      '<div class="unit-toolbar"><h3>部队指令</h3><div class="filters">' + filterBtns + '</div></div>' +
+      '<div class="units">' + units.map(function (m) { return moveCardHtml(m, me); }).join('') + '</div>' +
+      '<div class="selected-legend"><span>卡片数值为造价与战斗值，灰色表示金币不足。</span><span>当前显示 ' + units.length + ' 项</span></div>' +
+      (errorText ? '<div class="error" role="alert">' + esc(errorText) + '</div>' : '') +
+    '</section>';
+  }
+
+  function reportHtml(r, latest) {
+    var lines = r.moves.map(function (m) {
+      var act = actionFor(m.faction, m.action);
+      var dv = m.afterHP - m.beforeHP;
+      var dg = m.afterGold - m.beforeGold;
+      var other = r.moves.find(function (x) { return x.seat !== m.seat; });
+      var captured = (m.controlling && other) ? UNITS[other.faction].find(function (u) { return u.id === m.controlledUnit; }) : null;
+      var outcome = m.mutual ? '同归于尽 · 双方不扣血'
+        : (m.controlled ? '被控制 · 自身招式反转'
+        : (m.controlling ? ('控制 ' + (captured ? captured.name : '敌方单位'))
+        : (m.damageType === '克制伤害' ? '被克制' : null)));
+
+      var notes = [
+        outcome,
+        m.damage ? ('受到 ' + num(m.damage) + ' ' + (m.damageType === '超级武器伤害' ? '超级武器伤害' : '伤害')) : null,
+        (act && act.special === 'heal') ? ('回血 ' + num(m.heal) + ' 生命') : null,
+        m.spySuccess ? ((m.controlling ? '反向夺取 ' : '夺取 ') + num(m.stole) + ' 金币') : ((m.action === 'spy' && !m.controlled && !m.mutual) ? '未成功破防' : null),
+        m.action === 'cloak' ? ('斗篷剩余 ' + m.afterCloak + ' 次') : null,
+        (act && act.special === 'invincible') ? '无限防御' : null,
+        m.lostGold ? ('被盗 ' + num(m.lostGold) + ' 金币') : null
+      ].filter(Boolean);
+
+      return '<div class="report-line ' + esc(m.faction) + '">' +
+        '<span class="name">' + esc(m.name) + '</span>' +
+        '<span class="hpchange ' + (dv > 0 ? 'good' : (dv < 0 ? 'bad' : 'muted')) + '">' + signed(dv) + ' HP</span>' +
+        '<span class="action-name">' + esc(act ? act.name : '不出') + '</span>' +
+        '<span class="hpchange ' + (dg > 0 ? 'good' : (dg < 0 ? 'bad' : 'muted')) + '">' + signed(dg) + ' 金币</span>' +
+        '<div class="details">' + esc(notes.join(' · ') || '未受到伤害') + ' · 血量 ' + num(m.afterHP) + ' · 金币 ' + num(m.afterGold) + '</div>' +
+      '</div>';
+    }).join('');
+
+    return '<article class="report ' + (latest ? 'latest' : '') + '">' +
+      '<div class="report-header"><b>第 ' + r.round + ' 回合</b><small>' + (latest ? '最新战报' : '已结算') + '</small></div>' +
+      lines +
+      (r.reason ? '<div class="gold">' + esc(r.reason) + '</div>' : '') +
+    '</article>';
+  }
+
+  function battleHtml() {
+    var baseSeat = isSpectator() ? 0 : roomInfo.mySeat;
+    var me = publicState.players.find(function (p) { return p.seat === baseSeat; }) || publicState.players[0];
+    var opp = publicState.players.find(function (p) { return p.seat !== me.seat; }) || publicState.players[1];
+    var pc = phaseCopy();
+
+    var resultHtml = '';
+    if (publicState.phase === 'finished') {
+      var iWon = !isSpectator() && (publicState.winners || []).indexOf(roomInfo.mySeat) >= 0;
+      var title = publicState.winners.length ? (isSpectator() ? '战斗结束' : (iWon ? '胜利！' : '战败')) : '平局';
+      var btns = !isMultiplayer
+        ? '<button class="primary" data-act="solo-start" type="button">再战一局</button><button class="quiet" data-act="solo-home" type="button">更换阵营</button>'
+        : '<span class="muted">' + (roomInfo.isHost ? '可在宿主结算栏点击「再来一局」' : '等待房主开启下一局...') + '</span>';
+      resultHtml = '<div class="result"><div><h2>' + title + '</h2><p>' + esc(publicState.reason) + '</p></div><div class="result-buttons">' + btns + '</div></div>';
+    }
+
+    var logsHtml = '<aside class="panel log">' +
+      '<div class="section-title"><h2>交战记录</h2><small>' + publicState.history.length + ' 条</small></div>' +
+      '<div id="battle-log" class="log-scroll">' +
+        (publicState.history.length
+          ? publicState.history.slice().reverse().map(function (r, idx) { return reportHtml(r, idx === 0); }).join('')
+          : '<div class="log-empty">暂无战报<br>首轮结算后在此显示。</div>') +
+      '</div></aside>';
+
+    return '<main class="main battle">' +
+      '<div class="battle-top">' +
+        '<div class="session"><h2>' + (isMultiplayer ? ('联机 PVP · ' + esc(roomInfo.roomCode)) : '人机 PVE') + '</h2>' + statusMarkup() + '</div>' +
+        '<div class="battle-top-actions">' + (!isMultiplayer ? '<button class="quiet slim" data-act="solo-home" type="button">更换阵营</button>' : '') + '</div>' +
+      '</div>' +
+      '<section class="panel combat-board">' +
+        '<div class="phase-row">' +
+          '<div class="phase-copy"><div class="phase-label">第 ' + publicState.round + ' 回合</div><h1>' + esc(pc[0]) + '</h1><p>' + esc(pc[1]) + '</p></div>' +
+          '<div class="clock"><b id="timer-num" class="timer-num">—</b><small id="timer-label">剩余时间</small>' +
+            '<div class="beat-track ' + (publicState.phase === 'clap' ? '' : 'beat-hidden') + '"><span id="beat1">拍</span><span id="beat2">拍</span></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="progress"><i id="progress"></i></div>' +
+        '<div class="duel">' +
+          playerCardHtml(me, 'duel-left') + lastMoveCardHtml(me, 'move-left') +
+          '<div class="duel-vs">VS</div>' +
+          lastMoveCardHtml(opp, 'move-right') + playerCardHtml(opp, 'duel-right') +
+        '</div>' +
+      '</section>' +
+      resultHtml +
+      '<div class="game-layout">' + actionsHtml(me) + logsHtml + '</div>' +
+    '</main>';
+  }
+
+  function rulesModalHtml() {
+    return '<div class="modal-bg" id="modal-bg"><section class="modal" role="dialog" aria-modal="true">' +
+      '<div class="section-title"><h2>红警拍拍 · 对战规则</h2><button class="quiet slim" data-act="close-modal" type="button">关闭 ×</button></div>' +
+      '<ul>' +
+        '<li><b>1v1 双拍：</b>双方初始 1000 生命 / 0 金币；选择苏联或盟军。每回合 6.5 秒，点选一张卡即锁定；超时默认不出。两拍后同时揭晓。</li>' +
+        '<li><b>经济与防御：</b>+500 金币（0 防御）；不出免费、600 防御；超力防免费、900 防御；斗篷免费、1500 防御（每局限 3 次）。</li>' +
+        '<li><b>伤害与克制：</b>普通进攻单位战斗值＝造价，按价差扣血；满足隐藏单挑克制关系时低/同价方直接使对方扣 100 生命并提示红字“被克制”。</li>' +
+        '<li><b>回血与基地车：</b>回血（500 金回 300 血）与基地车（3000 金回 3000 血）先回血再承受伤害，0 防御且不参与克制/控制。</li>' +
+        '<li><b>间谍 / 同归于尽 / 尤里：</b>盟军间谍破防时夺取对手当回合剩余全部金币；特定自爆单位触发同归于尽双方不扣血；苏联尤里（1200）可心灵控制反转敌方单位效果。</li>' +
+        '<li><b>超级武器：</b>苏联无敌（2500）本回合无限防御；核弹与闪电风暴（5000）造成 5000 可抵扣攻击，跳过克制/同归/控制。</li>' +
+      '</ul>' +
+      '<button data-act="close-modal" class="primary wide" type="button">了解，返回</button>' +
+    '</section></div>';
+  }
+
+  function pauseModalHtml() {
+    return '<div class="modal-bg"><section class="modal" role="dialog" style="text-align:center">' +
+      '<h2>PAUSED // 指挥台已暂停</h2><p class="muted" style="margin-top:10px">回合计时已冻结，恢复后将继续当前指令。</p>' +
+    '</section></div>';
+  }
+
+  function render() {
+    var before = document.getElementById('battle-log');
+    if (before) lastLogScroll = before.scrollTop;
+
+    var viewKey = publicState ? (publicState.roundNo + ':' + publicState.round + ':' + publicState.history.length) : 'home';
+    var changedRound = viewKey !== lastViewKey;
+    lastViewKey = viewKey;
+
+    var mainHtml = '';
+    if (!isMultiplayer && !publicState) {
+      mainHtml = homeHtml();
+    } else if (!publicState || publicState.phase === 'prep') {
+      mainHtml = mpPrepHtml();
+    } else {
+      mainHtml = battleHtml();
+    }
+
+    root.innerHTML =
+      topbarHtml() +
+      mainHtml +
+      '<footer class="footer"><div class="wrap">红警拍拍 · NEON ARCADE 1v1 战术对决</div></footer>' +
+      (rulesOpen ? rulesModalHtml() : '') +
+      (isPaused && !rulesOpen ? pauseModalHtml() : '') +
+      (toastText ? '<div class="toast" role="status">' + esc(toastText) + '</div>' : '');
+
+    var log = document.getElementById('battle-log');
+    if (log) log.scrollTop = changedRound ? 0 : lastLogScroll;
+    tickClock();
+  }
+
+  function tickClock() {
+    if (!publicState || isPaused) return;
+    var now = syncedNow();
+
+    if (publicState.phase === 'prep') {
+      var pt = document.getElementById('prepTimer');
+      if (pt) pt.textContent = Math.max(0, Math.ceil((publicState.deadline - now) / 1000)) + 's';
+      return;
+    }
+
+    var timer = document.getElementById('timer-num');
+    var label = document.getElementById('timer-label');
+    var progress = document.getElementById('progress');
+    if (!timer || !progress) return;
+
+    if (roomClosedReason) {
+      timer.textContent = '—'; label.textContent = '房间已关闭'; progress.style.width = '0%';
+      return;
+    }
+
+    if (publicState.phase === 'choose') {
+      var left = Math.max(0, publicState.deadline - now);
+      timer.textContent = (left / 1000).toFixed(1);
+      label.textContent = '剩余秒数';
+      progress.style.width = Math.max(0, Math.min(100, (left / CONFIG.chooseMs) * 100)).toFixed(1) + '%';
+    } else if (publicState.phase === 'clap') {
+      var beat = now < publicState.clapAt ? 0 : Math.min(2, 1 + Math.floor((now - publicState.clapAt) / CONFIG.clapIntervalMs));
+      timer.textContent = beat === 0 ? '·' : String(beat);
+      label.textContent = '拍手节奏';
+      var totalClap = CONFIG.clapLeadMs + 2 * CONFIG.clapIntervalMs;
+      progress.style.width = Math.max(0, Math.min(100, ((publicState.clapEnd - now) / totalClap) * 100)).toFixed(1) + '%';
+      var b1 = document.getElementById('beat1'), b2 = document.getElementById('beat2');
+      if (b1) b1.classList.toggle('active', beat >= 1);
+      if (b2) b2.classList.toggle('active', beat >= 2);
+      if (beat) {
+        var bKey = publicState.roundNo + ':' + publicState.round + ':' + beat;
+        if (lastBeatKey !== bKey) {
+          lastBeatKey = bKey;
+          SFX.clap();
+          if (!settings.reducedMotion && !settings.lowFx) {
+            clapRings.push({ r: 24, alpha: 0.65 });
+          }
+          safeCall(function () { NeonGame.haptic(24); });
+        }
+      }
+    } else if (publicState.phase === 'reveal') {
+      timer.textContent = '✓';
+      label.textContent = '结算完成';
+      progress.style.width = Math.max(0, Math.min(100, ((publicState.deadline - now) / CONFIG.revealMs) * 100)).toFixed(1) + '%';
+    } else {
+      timer.textContent = '—';
+      label.textContent = '本局结束';
+      progress.style.width = '0%';
+    }
+  }
+
+  /* =========================================================
+   * 7. 事件委托与用户交互
+   * ========================================================= */
+  root.addEventListener('change', function (e) {
+    if (e.target && e.target.id === 'bot-faction') {
+      soloBotFaction = e.target.value;
+      safeCall(function () { NeonGame.save('prefs', { soloFaction: soloFaction, soloBotFaction: soloBotFaction }).catch(function () {}); });
+    }
+  });
+
+  root.addEventListener('click', function (e) {
+    if (e.target && e.target.id === 'modal-bg') { rulesOpen = false; render(); return; }
+    var btn = e.target.closest('button[data-act]');
+    if (!btn || btn.disabled) return;
+    SFX.unlock();
+
+    var act = btn.getAttribute('data-act');
+    var val = btn.getAttribute('data-value');
+
+    if (act === 'rules') { rulesOpen = true; render(); }
+    else if (act === 'close-modal') { rulesOpen = false; render(); }
+    else if (act === 'sound') { SFX.toggle(); }
+    else if (act === 'solo-faction') {
+      soloFaction = val;
+      safeCall(function () { NeonGame.save('prefs', { soloFaction: soloFaction, soloBotFaction: soloBotFaction }).catch(function () {}); });
+      render();
+    } else if (act === 'solo-start') {
+      hostStartSoloMatch();
+    } else if (act === 'solo-home') {
+      clearHostTicker();
+      publicState = null;
+      myAction = null;
+      errorText = '';
+      render();
+    } else if (act === 'mp-faction') {
+      if (!isMultiplayer || !publicState || publicState.phase !== 'prep' || isSpectator()) return;
+      soloFaction = val;
+      if (roomInfo.isHost) {
+        hostHandlePickFaction(roomInfo.mySeat, val, false);
+      } else if (hasSDK() && NeonGame.room) {
+        safeCall(function () { return NeonGame.room.sendToHost('pick_faction', { faction: val, lock: false }); });
+      }
+    } else if (act === 'mp-lock-faction') {
+      if (!isMultiplayer || !publicState || publicState.phase !== 'prep' || isSpectator()) return;
+      var meP = publicState.players.find(function (p) { return p.seat === roomInfo.mySeat; });
+      var fPick = meP ? meP.faction : soloFaction;
+      SFX.lock();
+      if (roomInfo.isHost) {
+        hostHandlePickFaction(roomInfo.mySeat, fPick, true);
+      } else if (hasSDK() && NeonGame.room) {
+        safeCall(function () { return NeonGame.room.sendToHost('pick_faction', { faction: fPick, lock: true }); });
+      }
+    } else if (act === 'filter') {
+      filter = val;
+      render();
+    } else if (act === 'move') {
+      if (!publicState || publicState.phase !== 'choose' || isSpectator() || myAction) return;
+      var myP = publicState.players.find(function (p) { return p.seat === roomInfo.mySeat; });
+      var m = myP && actionFor(myP.faction, val);
+      if (!myP || !m || !canLocalMove(myP, m)) return;
+      errorText = '';
+      myAction = m.id;
+      SFX.lock();
+      safeCall(function () { NeonGame.haptic(18); });
+      render();
+      if (roomInfo.isHost) {
+        hostHandleMove(roomInfo.mySeat, publicState.round, m.id);
+      } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+        safeCall(function () { return NeonGame.room.sendToHost('move', { round: publicState.round, action: m.id }); });
+      }
+    }
+  });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && rulesOpen) { rulesOpen = false; render(); }
+  });
+  window.addEventListener('resize', resizeBg);
+
+  /* =========================================================
+   * 8. SDK v1 + v2 生命周期与主循环
+   * ========================================================= */
+  function applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    settings = Object.assign({}, settings, s);
+    document.body.classList.toggle('reduced-motion', !!(settings.reducedMotion || settings.lowFx));
+    if (s.player && s.player.nickname && !isMultiplayer && publicState && publicState.players[0]) {
+      publicState.players[0].name = s.player.nickname;
+    }
+    render();
+  }
+
+  function syncRoomInfo(info) {
+    if (!info || !info.roomCode) return;
+    if (soloBootTimer) { clearTimeout(soloBootTimer); soloBootTimer = null; }
+
+    var switching = !isMultiplayer;
+    isMultiplayer = true;
+    roomClosedReason = '';
+
+    if (switching) {
+      clearHostTicker();
+      publicState = null;
+      myAction = null;
+      hostActions = {};
+      hostStateSeq = 0;
+      mpInitializedRound = -1;
+    }
+
+    roomInfo = Object.assign({}, roomInfo, info);
+
+    var snap = info.snapshot || null;
+    var snapPub = snap && snap.publicState ? snap.publicState : null;
+    var snapPriv = snap && snap.privateState ? snap.privateState : null;
+
+    if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
+        hostStateSeq = Number(snapPub.stateSeq || 0);
+      }
+      if (snapPriv && snapPriv.round === snapPub.round && snapPriv.myAction) {
+        myAction = snapPriv.myAction;
+        if (roomInfo.isHost && (roomInfo.mySeat === 0 || roomInfo.mySeat === 1)) {
+          hostActions[roomInfo.mySeat] = myAction;
+        }
+      }
+      applyPublicState(snapPub);
+      if (roomInfo.isHost && snapPub.phase !== 'finished' && !hostTicker) {
+        startHostTicker();
+      }
+      return;
+    }
+
+    if (info.status === 'playing' && info.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+      hostStartMpPrep(info.roundNo || 1);
+      return;
+    }
+
+    render();
+  }
+
+  function initSDK() {
+    if (hasSDK()) {
+      if (NeonGame.settings) applySettings(NeonGame.settings);
+
+      safeCall(function () {
+        NeonGame.load('prefs').then(function (saved) {
+          if (saved && validFaction(saved.soloFaction)) soloFaction = saved.soloFaction;
+          if (saved && saved.soloBotFaction) soloBotFaction = saved.soloBotFaction;
+          if (!publicState) render();
+        }).catch(function () {});
+      });
+
+      safeCall(function () { NeonGame.on('settings', applySettings); });
+      safeCall(function () {
+        NeonGame.on('pause', function () {
+          if (isPaused) return;
+          isPaused = true;
+          pauseStartedAt = Date.now();
+          render();
+        });
+      });
+      safeCall(function () {
+        NeonGame.on('resume', function () {
+          if (!isPaused) return;
+          var diff = Date.now() - pauseStartedAt;
+          isPaused = false;
+          if (roomInfo.isHost && publicState && diff > 0) {
+            if (publicState.deadline) publicState.deadline += diff;
+            if (publicState.clapAt) publicState.clapAt += diff;
+            if (publicState.clapEnd) publicState.clapEnd += diff;
+            Object.keys(hostBotDue).forEach(function (k) { hostBotDue[k] += diff; });
+          }
+          render();
+        });
+      });
+      safeCall(function () {
+        NeonGame.on('restart', function () {
+          isPaused = false;
+          rulesOpen = false;
+          if (!isMultiplayer) hostStartSoloMatch();
+        });
+      });
+
+      if (NeonGame.room) {
+        safeCall(function () { NeonGame.room.on('state', syncRoomInfo); });
+        safeCall(function () {
+          NeonGame.room.on('start', function (info) {
+            clearHostTicker();
+            publicState = null; myAction = null; hostActions = {};
+            hostStateSeq = 0; matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartMpPrep(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('rematch', function (info) {
+            clearHostTicker();
+            publicState = null; myAction = null; hostActions = {};
+            hostStateSeq = 0; matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartMpPrep(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('event', function (evt) {
+            if (!evt) return;
+            var type = evt.type, data = evt.data || {};
+            if (type === 'sync' && data.publicState) {
+              applyPublicState(data.publicState);
+            } else if (type === 'ack_move' && data.action && publicState && Number(data.round) === publicState.round) {
+              myAction = data.action;
+              render();
+            } else if (type === 'pick_faction' && roomInfo.isHost) {
+              hostHandlePickFaction(Number(evt.fromSeat), data.faction, !!data.lock);
+            } else if (type === 'move' && roomInfo.isHost) {
+              hostHandleMove(Number(evt.fromSeat), data.round, data.action);
+            } else if (type === 'reject' && data.reason) {
+              errorText = data.reason;
+              showNotice(data.reason);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('closed', function (p) {
+            clearHostTicker();
+            roomClosedReason = (p && p.reason) ? ('房间已关闭（' + p.reason + '）') : '联机房间已关闭';
+            render();
+          });
+        });
+      }
+
+      safeCall(function () {
+        NeonGame.ready({ title: '红警拍拍 // RED ALERT CLAP', version: '1.0.0' });
+      });
+
+      if (NeonGame.room && NeonGame.room.isMultiplayer && NeonGame.room.info) {
+        syncRoomInfo(NeonGame.room.info);
+      } else {
+        render();
+      }
+    } else {
+      render();
+    }
+  }
+
+  var lastFrameTs = 0;
+  function loop(ts) {
+    var dt = lastFrameTs ? Math.min(0.1, (ts - lastFrameTs) / 1000) : 0.016;
+    lastFrameTs = ts;
+    drawBg(dt);
+    tickClock();
+    requestAnimationFrame(loop);
+  }
+
+  resizeBg();
+  initSDK();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

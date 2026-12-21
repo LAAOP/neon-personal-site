@@ -1,0 +1,46 @@
+{
+  "slug": "neon-chess",
+  "title": "NEON CHESS // 量子王座",
+  "summary": "暗黑玻璃态 8×8 标准 FIDE 国际象棋：支持王车易位、吃过路兵与底线升变，自动旋转己方阵营至底部，内置 3 层 Alpha-Beta 象棋 AI、被吃子力统计与将军脉冲警报。",
+  "description_md": "## NEON CHESS // 量子王座\n\n暗黑玻璃态赛博美学的标准 8×8 FIDE 国际象棋。\n\n- **全量 FIDE 规则**：完整支持王车易位、吃过路兵、底线升变选子、将军脉冲警报、将死、逼和与子力不足和棋；\n- **自适应视角与棋钟**：Seat 0 执白先手、Seat 1 执黑后手，自动旋转己方阵营至底部，每步 60 秒倒计时；\n- **3 层 Alpha-Beta AI**：单机及联机 Bot 均具备子力评估与位置搜索；\n- **计分规则**：将死/认输/超时获胜，胜者评分 = 2000 - 总步数×12（保底 600 分），和棋各得 500 分。",
+  "genre": "strategy",
+  "tags": [
+    "国际象棋",
+    "棋类",
+    "双人",
+    "联机",
+    "策略"
+  ],
+  "controls": [
+    {
+      "keys": "点击己方棋子",
+      "desc": "高亮全部合法落点与吃子目标"
+    },
+    {
+      "keys": "点击目标格 / 升变面板",
+      "desc": "走子、王车易位或选择底线升变兵种"
+    },
+    {
+      "keys": "悔棋 / 求和 / 认输",
+      "desc": "右侧面板发起协商或结束对局"
+    }
+  ],
+  "aspect": "4:3",
+  "supports_touch": true,
+  "players": "1-2",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 2,
+  "recommended_players": 2,
+  "fixed_players": 1,
+  "allow_bot_fill": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 85,
+  "ai_credit": "NEON ARCADE"
+}
