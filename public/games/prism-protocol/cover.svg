@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="PRISM PROTOCOL // OPTICS PUZZLE">
+  <defs>
+    <linearGradient id="bg-prism" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050712"/>
+      <stop offset="55%" stop-color="#091024"/>
+      <stop offset="100%" stop-color="#110820"/>
+    </linearGradient>
+    <radialGradient id="glow-prism" cx="46%" cy="52%" r="52%">
+      <stop offset="0%" stop-color="#00F3FF" stop-opacity="0.26"/>
+      <stop offset="48%" stop-color="#B26BFF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#050712" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-prism" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00F3FF" stroke-opacity="0.11" stroke-width="1"/>
+      <circle cx="0" cy="0" r="1.2" fill="#00F3FF" fill-opacity="0.22"/>
+    </pattern>
+    <linearGradient id="crystal-body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00F3FF" stop-opacity="0.34"/>
+      <stop offset="50%" stop-color="#B26BFF" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FF2AE6" stop-opacity="0.30"/>
+    </linearGradient>
+    <linearGradient id="crystal-edge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#A8FBFF"/>
+      <stop offset="50%" stop-color="#00F3FF"/>
+      <stop offset="100%" stop-color="#FF2AE6"/>
+    </linearGradient>
+    <filter id="neon-beam" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur1"/>
+      <feGaussianBlur stdDeviation="1.8" result="blur2"/>
+      <feMerge>
+        <feMergeNode in="blur1"/>
+        <feMergeNode in="blur2"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="soft-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 背景与赛博网格 -->
+  <rect width="640" height="360" fill="url(#bg-prism)"/>
+  <rect width="640" height="360" fill="url(#grid-prism)"/>
+  <rect width="640" height="360" fill="url(#glow-prism)"/>
+
+  <!-- 装饰扫描线与坐标系标尺 -->
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#00F3FF" stroke-opacity="0.16" stroke-width="1"/>
+  <line x1="0" y1="50" x2="640" y2="50" stroke="#00F3FF" stroke-opacity="0.10" stroke-width="1"/>
+  <circle cx="292" cy="190" r="108" fill="none" stroke="#00F3FF" stroke-opacity="0.12" stroke-width="1" stroke-dasharray="6 8"/>
+  <circle cx="292" cy="190" r="136" fill="none" stroke="#FF2AE6" stroke-opacity="0.09" stroke-width="1" stroke-dasharray="3 10"/>
+
+  <!-- HUD 四角瞄准框 -->
+  <path d="M 18 44 L 18 18 L 44 18 M 596 18 L 622 18 L 622 44 M 18 316 L 18 342 L 44 342 M 596 342 L 622 342 L 622 316" fill="none" stroke="#00F3FF" stroke-opacity="0.68" stroke-width="2"/>
+
+  <!-- 左侧激光发射源 -->
+  <g transform="translate(52,190)">
+    <polygon points="-24,-18 14,-18 24,0 14,18 -24,18" fill="#0b1628" stroke="#00F3FF" stroke-width="2"/>
+    <rect x="-14" y="-8" width="18" height="16" rx="2" fill="#00F3FF" fill-opacity="0.22" stroke="#00F3FF" stroke-width="1.2"/>
+    <circle cx="14" cy="0" r="5" fill="#E8FFFF" filter="url(#neon-beam)"/>
+  </g>
+
+  <!-- 主青色入射激光 -->
+  <g filter="url(#neon-beam)">
+    <line x1="72" y1="190" x2="255" y2="190" stroke="#00F3FF" stroke-width="10" stroke-opacity="0.32" stroke-linecap="round"/>
+    <line x1="72" y1="190" x2="255" y2="190" stroke="#00F3FF" stroke-width="4.5" stroke-linecap="round"/>
+    <line x1="72" y1="190" x2="255" y2="190" stroke="#E8FFFF" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+
+  <!-- 棱镜内部折射光束 -->
+  <g opacity="0.88">
+    <line x1="255" y1="190" x2="326" y2="174" stroke="#00F3FF" stroke-width="2.6"/>
+    <line x1="255" y1="190" x2="334" y2="192" stroke="#FF2AE6" stroke-width="2.6"/>
+    <line x1="255" y1="190" x2="342" y2="210" stroke="#FCEE0A" stroke-width="2.6"/>
+  </g>
+
+  <!-- 右侧三道分光霓虹激光（青 / 洋红 / 黄） -->
+  <g filter="url(#neon-beam)">
+    <!-- 青色光束 -->
+    <line x1="326" y1="174" x2="536" y2="108" stroke="#00F3FF" stroke-width="9" stroke-opacity="0.28" stroke-linecap="round"/>
+    <line x1="326" y1="174" x2="536" y2="108" stroke="#00F3FF" stroke-width="4" stroke-linecap="round"/>
+    <line x1="326" y1="174" x2="536" y2="108" stroke="#EAFFFF" stroke-width="1.4" stroke-linecap="round"/>
+
+    <!-- 洋红光束 -->
+    <line x1="334" y1="192" x2="554" y2="192" stroke="#FF2AE6" stroke-width="9" stroke-opacity="0.28" stroke-linecap="round"/>
+    <line x1="334" y1="192" x2="554" y2="192" stroke="#FF2AE6" stroke-width="4" stroke-linecap="round"/>
+    <line x1="334" y1="192" x2="554" y2="192" stroke="#FFE8FD" stroke-width="1.4" stroke-linecap="round"/>
+
+    <!-- 黄色光束 -->
+    <line x1="342" y1="210" x2="536" y2="276" stroke="#FCEE0A" stroke-width="9" stroke-opacity="0.28" stroke-linecap="round"/>
+    <line x1="342" y1="210" x2="536" y2="276" stroke="#FCEE0A" stroke-width="4" stroke-linecap="round"/>
+    <line x1="342" y1="210" x2="536" y2="276" stroke="#FFFFE0" stroke-width="1.4" stroke-linecap="round"/>
+  </g>
+
+  <!-- 中央发光晶体三棱镜 -->
+  <g filter="url(#soft-glow)">
+    <polygon points="292,106 374,252 210,252" fill="url(#crystal-body)" stroke="url(#crystal-edge)" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="292,126 356,240 228,240" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.2"/>
+    <line x1="292" y1="106" x2="292" y2="252" stroke="#00F3FF" stroke-opacity="0.25" stroke-width="1"/>
+    <circle cx="255" cy="190" r="5" fill="#FFFFFF"/>
+  </g>
+
+  <!-- 右侧三个发光六边形接收节点 -->
+  <!-- 节点 1：青色 -->
+  <g transform="translate(546,105)" filter="url(#neon-beam)">
+    <polygon points="0,-24 21,-12 21,12 0,24 -21,12 -21,-12" fill="#061926" stroke="#00F3FF" stroke-width="2.5"/>
+    <polygon points="0,-13 11,-6.5 11,6.5 0,13 -11,6.5 -11,-6.5" fill="#00F3FF" fill-opacity="0.35" stroke="#A8FBFF" stroke-width="1.2"/>
+    <circle cx="0" cy="0" r="4.5" fill="#E8FFFF"/>
+  </g>
+  <!-- 节点 2：洋红 -->
+  <g transform="translate(566,192)" filter="url(#neon-beam)">
+    <polygon points="0,-24 21,-12 21,12 0,24 -21,12 -21,-12" fill="#1e0824" stroke="#FF2AE6" stroke-width="2.5"/>
+    <polygon points="0,-13 11,-6.5 11,6.5 0,13 -11,6.5 -11,-6.5" fill="#FF2AE6" fill-opacity="0.35" stroke="#FFB6F8" stroke-width="1.2"/>
+    <circle cx="0" cy="0" r="4.5" fill="#FFE8FD"/>
+  </g>
+  <!-- 节点 3：黄色 -->
+  <g transform="translate(546,279)" filter="url(#neon-beam)">
+    <polygon points="0,-24 21,-12 21,12 0,24 -21,12 -21,-12" fill="#1f1b06" stroke="#FCEE0A" stroke-width="2.5"/>
+    <polygon points="0,-13 11,-6.5 11,6.5 0,13 -11,6.5 -11,-6.5" fill="#FCEE0A" fill-opacity="0.35" stroke="#FFF9A6" stroke-width="1.2"/>
+    <circle cx="0" cy="0" r="4.5" fill="#FFFFE0"/>
+  </g>
+
+  <!-- 顶部代号条 -->
+  <g opacity="0.9">
+    <rect x="28" y="24" width="12" height="4" fill="#00F3FF"/>
+    <rect x="44" y="24" width="6" height="4" fill="#FF2AE6"/>
+    <rect x="54" y="24" width="4" height="4" fill="#FCEE0A"/>
+    <text x="66" y="30" fill="#00F3FF" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">PRISM PROTOCOL // OPTICS PUZZLE</text>
+  </g>
+
+  <!-- 底部状态微标 -->
+  <g opacity="0.65">
+    <text x="28" y="340" fill="#9fb8cc" font-family="Consolas, monospace" font-size="10" letter-spacing="1.5">SPECTRUM MATRIX: C · M · Y // QUANTUM OPTICS</text>
+    <text x="612" y="340" text-anchor="end" fill="#00F3FF" font-family="Consolas, monospace" font-size="10" letter-spacing="1.5">SYNC LOCKED</text>
+  </g>
+</svg>

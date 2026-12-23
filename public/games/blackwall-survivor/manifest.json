@@ -1,0 +1,42 @@
+{
+  "slug": "blackwall-survivor",
+  "title": "黑墙幸存者",
+  "subtitle_en": "BLACKWALL SURVIVOR",
+  "summary": "操控赛博核心在数据网格中自动开火，升级五大武器迎战几何病毒弹幕群，活过五分钟击破黑墙吞噬者！",
+  "description_md": "## 黑墙幸存者 // BLACKWALL SURVIVOR\n\n在发光数据网格中操控赛博核心，面对从四面涌来的几何病毒群，自动开火并不断进化，活到 5 分钟击破终极 Boss「黑墙吞噬者」。\n\n### 核心玩法\n- **自动战斗**：霓虹脉冲枪自动瞄准最近敌人，你只需专注走位与拾取。\n- **五大武器**：霓虹脉冲枪、环绕轨道刃、连锁电弧、震撼脉冲环、穿透激光炮，均可升至 5 级。\n- **被动模块**：移速增幅、拾取磁力、冷却缩减、生命护盾，自由构筑你的强化流派。\n- **病毒图鉴**：三角追踪者、方块重装体、菱形自爆虫、六边形精英与终极 Boss 黑墙吞噬者。\n- **局外成长**：每局结算获得「数据芯片」，在主菜单「义体芯片库」永久强化基础攻击、生命、移速与磁力范围。\n\n### 操作与适配\n- 支持 `WASD` / 方向键移动，触屏或鼠标拖拽虚拟摇杆，`Esc` / `P` 暂停。\n- 实时适配站点双主题（OVERDRIVE 主题切换为红黑黑墙配色），尊重减少动态、低动效与静音设置。\n- 击杀积分 = 击杀数 × 10 + 精英 × 150 + Boss × 2000 + 存活秒数 × 5。",
+  "genre": "action",
+  "tags": [
+    "单机",
+    "动作",
+    "肉鸽",
+    "弹幕"
+  ],
+  "controls": [
+    {
+      "keys": "WASD / ← ↑ ↓ →",
+      "desc": "控制赛博核心移动，武器自动开火"
+    },
+    {
+      "keys": "触屏 / 鼠标拖拽",
+      "desc": "在画面上按住并拖拽虚拟摇杆移动"
+    },
+    {
+      "keys": "Esc / P",
+      "desc": "暂停或恢复作战"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1",
+  "score_label": "击杀积分",
+  "score_order": "desc",
+  "score_max": 999999,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 12,
+  "ai_credit": "WorkBuddy",
+  "multiplayer_mode": "solo",
+  "cover_url": "/games/blackwall-survivor/cover.svg"
+}

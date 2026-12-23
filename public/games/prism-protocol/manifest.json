@@ -1,0 +1,42 @@
+{
+  "slug": "prism-protocol",
+  "title": "棱镜协议",
+  "subtitle_en": "PRISM PROTOCOL",
+  "summary": "赛博光学激光折射解谜！布置反射镜、分光棱镜与染色晶体，巧用量子传送门与混色法则，同时点亮全部能量接收节点。",
+  "description_md": "## 棱镜协议 // PRISM PROTOCOL\n\n在赛博光学实验室中校准激光阵列，将青、洋红、黄三原色光束折射、分光、染色并合成目标光谱，同时点亮所有能量接收节点即可破译协议。\n\n- **15 关递进主线**：涵盖反射镜、半透分光棱镜、滤色染色器、双色/全光谱白光混色与量子传送门，每关均附带 1 步精准提示；\n- **无限随机协议**：采用逆向光路构造算法实时生成关卡，确保每一局 100% 必有解；\n- **跨端手感优化**：支持鼠标左键放置/旋转、右键回收，以及触屏点选与专用回收工具；\n- **双主题联动**：实时同步站点 `NETRUNNER` / `OVERDRIVE` 主题配色、低特效、减少动态与静音设置。",
+  "genre": "puzzle",
+  "tags": [
+    "单机",
+    "益智",
+    "光学",
+    "解谜"
+  ],
+  "controls": [
+    {
+      "keys": "鼠标左键 / 触屏点击",
+      "desc": "在空位放置所选器件，点击已有反射镜或分光棱镜顺时针旋转"
+    },
+    {
+      "keys": "鼠标右键 / 回收工具",
+      "desc": "回收已放置的光学器件并返还至右侧工具盘"
+    },
+    {
+      "keys": "H / Z / R / Esc",
+      "desc": "显示 1 步提示 / 撤销上一步 / 重置本关 / 暂停游戏"
+    }
+  ],
+  "multiplayer_mode": "solo",
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1",
+  "score_label": "破译积分",
+  "score_order": "desc",
+  "score_max": 50000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 18,
+  "ai_credit": "Gemini",
+  "cover_url": "/games/prism-protocol/cover.svg"
+}

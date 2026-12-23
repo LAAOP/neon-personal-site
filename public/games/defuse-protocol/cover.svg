@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050711"/>
+      <stop offset="50%" stop-color="#0a1020"/>
+      <stop offset="100%" stop-color="#060914"/>
+    </linearGradient>
+    <radialGradient id="redGlow" cx="28%" cy="54%" r="36%">
+      <stop offset="0%" stop-color="#ff003c" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ff003c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="cyanGlow" cx="74%" cy="54%" r="38%">
+      <stop offset="0%" stop-color="#00f3ff" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#00f3ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bombShell" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#192136"/>
+      <stop offset="100%" stop-color="#0d1220"/>
+    </linearGradient>
+    <linearGradient id="holoCard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00f3ff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0a1e33" stop-opacity="0.72"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1b304d" stroke-width="0.7" opacity="0.55"/>
+    </pattern>
+    <filter id="glowRed" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowCyan" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Deep Space Cyber Grid -->
+  <rect width="640" height="360" fill="url(#bgGrad)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  <rect width="640" height="360" fill="url(#redGlow)"/>
+  <rect width="640" height="360" fill="url(#cyanGlow)"/>
+
+  <!-- Scanlines accent -->
+  <g opacity="0.12" stroke="#00f3ff" stroke-width="1">
+    <line x1="0" y1="54" x2="640" y2="54"/>
+    <line x1="0" y1="322" x2="640" y2="322"/>
+  </g>
+
+  <!-- HUD Corner Brackets -->
+  <g fill="none" stroke="#00f3ff" stroke-width="2" opacity="0.85">
+    <path d="M 16 34 L 16 16 L 44 16"/>
+    <path d="M 596 16 L 624 16 L 624 34"/>
+    <path d="M 16 326 L 16 344 L 44 344"/>
+    <path d="M 596 344 L 624 344 L 624 326"/>
+  </g>
+
+  <!-- Top Header Bar -->
+  <g font-family="monospace" font-weight="700">
+    <rect x="28" y="22" width="8" height="14" fill="#ff003c"/>
+    <text x="44" y="34" fill="#e2f1f8" font-size="13" letter-spacing="2.2">DEFUSE PROTOCOL // CO-OP PARTY</text>
+    <rect x="498" y="21" width="112" height="18" rx="3" fill="#0d1b2e" stroke="#00f3ff" stroke-width="1"/>
+    <text x="554" y="34" fill="#00f3ff" font-size="10" text-anchor="middle" letter-spacing="1.2">1-4P ASYMMETRIC</text>
+  </g>
+
+  <!-- Center Split Divider & Encrypted Radio Ripples -->
+  <g>
+    <line x1="320" y1="68" x2="320" y2="308" stroke="#00f3ff" stroke-width="1" stroke-dasharray="4 6" opacity="0.4"/>
+    <!-- Left-to-right signal arcs -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M 294 170 A 26 26 0 0 0 294 210" stroke="#ff003c" stroke-width="2" opacity="0.85"/>
+      <path d="M 284 158 A 40 40 0 0 0 284 222" stroke="#ff003c" stroke-width="1.5" opacity="0.5"/>
+      <path d="M 346 170 A 26 26 0 0 1 346 210" stroke="#00f3ff" stroke-width="2" opacity="0.85"/>
+      <path d="M 356 158 A 40 40 0 0 1 356 222" stroke="#00f3ff" stroke-width="1.5" opacity="0.5"/>
+    </g>
+    <!-- Center Node Badge -->
+    <polygon points="320,164 342,177 342,203 320,216 298,203 298,177" fill="#091325" stroke="#fcee0a" stroke-width="2"/>
+    <circle cx="320" cy="190" r="6" fill="#fcee0a" filter="url(#glowCyan)"/>
+    <text x="320" y="238" fill="#fcee0a" font-family="monospace" font-size="9" font-weight="700" text-anchor="middle" letter-spacing="1">VOICE LINK</text>
+  </g>
+
+  <!-- LEFT PANEL: CYBER TIME BOMB -->
+  <g transform="translate(36, 74)">
+    <!-- Role Tag -->
+    <rect x="0" y="0" width="96" height="18" rx="3" fill="#2a0a16" stroke="#ff003c" stroke-width="1"/>
+    <text x="48" y="13" fill="#ff5577" font-family="sans-serif" font-size="10" font-weight="700" text-anchor="middle">拆弹手视角</text>
+    <text x="242" y="13" fill="#9fb8cc" font-family="monospace" font-size="10" text-anchor="end">SN: NX-74B2</text>
+
+    <!-- Bomb Chassis -->
+    <rect x="0" y="24" width="244" height="202" rx="10" fill="url(#bombShell)" stroke="#ff003c" stroke-width="1.8"/>
+    <!-- Corner bolts -->
+    <circle cx="12" cy="36" r="3" fill="#32415e"/>
+    <circle cx="232" cy="36" r="3" fill="#32415e"/>
+    <circle cx="12" cy="214" r="3" fill="#32415e"/>
+    <circle cx="232" cy="214" r="3" fill="#32415e"/>
+
+    <!-- LED Countdown Screen -->
+    <rect x="18" y="42" width="136" height="58" rx="6" fill="#070910" stroke="#471625" stroke-width="1.5"/>
+    <text x="86" y="83" fill="#ff003c" font-family="monospace" font-size="36" font-weight="700" text-anchor="middle" letter-spacing="3" filter="url(#glowRed)">00:42</text>
+    <!-- Strike Indicators -->
+    <rect x="164" y="42" width="62" height="58" rx="6" fill="#090d17" stroke="#26324a" stroke-width="1.2"/>
+    <text x="195" y="57" fill="#9fb8cc" font-family="monospace" font-size="8" text-anchor="middle">STRIKES</text>
+    <circle cx="177" cy="78" r="6" fill="#ff003c" filter="url(#glowRed)"/>
+    <circle cx="195" cy="78" r="6" fill="#24141d" stroke="#5a2434" stroke-width="1.2"/>
+    <circle cx="213" cy="78" r="6" fill="#24141d" stroke="#5a2434" stroke-width="1.2"/>
+
+    <!-- Wires Module Bay -->
+    <rect x="18" y="112" width="208" height="98" rx="6" fill="#090d18" stroke="#283854" stroke-width="1.3"/>
+    <!-- Terminals Left & Right -->
+    <g fill="#2b3a55" stroke="#526a92" stroke-width="1">
+      <rect x="26" y="124" width="14" height="12" rx="2"/>
+      <rect x="26" y="145" width="14" height="12" rx="2"/>
+      <rect x="26" y="166" width="14" height="12" rx="2"/>
+      <rect x="26" y="187" width="14" height="12" rx="2"/>
+      <rect x="204" y="124" width="14" height="12" rx="2"/>
+      <rect x="204" y="145" width="14" height="12" rx="2"/>
+      <rect x="204" y="166" width="14" height="12" rx="2"/>
+      <rect x="204" y="187" width="14" height="12" rx="2"/>
+    </g>
+    <!-- 4 Neon Wires -->
+    <path d="M 40 130 C 90 120, 150 140, 204 130" fill="none" stroke="#ff003c" stroke-width="5.5" stroke-linecap="round" filter="url(#glowRed)"/>
+    <path d="M 40 151 C 92 162, 152 142, 204 151" fill="none" stroke="#00f3ff" stroke-width="5.5" stroke-linecap="round" filter="url(#glowCyan)"/>
+    <!-- Cuttable Yellow Wire with Spark -->
+    <path d="M 40 172 C 74 166, 94 176, 114 172" fill="none" stroke="#fcee0a" stroke-width="5.5" stroke-linecap="round"/>
+    <path d="M 130 172 C 154 168, 178 178, 204 172" fill="none" stroke="#fcee0a" stroke-width="5.5" stroke-linecap="round"/>
+    <g stroke="#fcee0a" stroke-width="1.6" stroke-linecap="round">
+      <line x1="122" y1="161" x2="122" y2="167"/>
+      <line x1="122" y1="177" x2="122" y2="183"/>
+      <line x1="115" y1="165" x2="119" y2="169"/>
+      <line x1="125" y1="175" x2="129" y2="179"/>
+    </g>
+    <path d="M 40 193 C 96 202, 148 184, 204 193" fill="none" stroke="#c84bff" stroke-width="5.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- RIGHT PANEL: HOLOGRAPHIC MANUAL BLUEPRINT -->
+  <g transform="translate(360, 74)">
+    <!-- Role Tag -->
+    <rect x="0" y="0" width="96" height="18" rx="3" fill="#072230" stroke="#00f3ff" stroke-width="1"/>
+    <text x="48" y="13" fill="#00f3ff" font-family="sans-serif" font-size="10" font-weight="700" text-anchor="middle">专家手册视角</text>
+    <text x="244" y="13" fill="#00ff9d" font-family="monospace" font-size="10" text-anchor="end">REV 2.4 // CLASSIFIED</text>
+
+    <!-- Holographic Blueprint Card -->
+    <rect x="0" y="24" width="244" height="202" rx="10" fill="url(#holoCard)" stroke="#00f3ff" stroke-width="1.6"/>
+    <!-- Manual Header -->
+    <line x1="14" y1="54" x2="230" y2="54" stroke="#00f3ff" stroke-width="1" opacity="0.45"/>
+    <text x="16" y="45" fill="#e2f1f8" font-family="sans-serif" font-size="12" font-weight="700">《赛博拆弹手册》</text>
+    <text x="228" y="45" fill="#00f3ff" font-family="monospace" font-size="9" text-anchor="end">CH.01-04</text>
+
+    <!-- Rule Flowchart Section -->
+    <g transform="translate(16, 66)">
+      <rect x="0" y="0" width="212" height="50" rx="5" fill="#061423" fill-opacity="0.72" stroke="#00f3ff" stroke-opacity="0.45"/>
+      <rect x="10" y="10" width="54" height="12" rx="2" fill="#ff003c" fill-opacity="0.3" stroke="#ff003c" stroke-width="0.9"/>
+      <text x="37" y="19" fill="#ff99ad" font-family="monospace" font-size="8" text-anchor="middle">IF RED &gt;=2</text>
+      <line x1="64" y1="16" x2="88" y2="16" stroke="#00f3ff" stroke-width="1.4"/>
+      <polygon points="88,13 94,16 88,19" fill="#00f3ff"/>
+      <rect x="96" y="10" width="106" height="12" rx="2" fill="#00ff9d" fill-opacity="0.2" stroke="#00ff9d" stroke-width="0.9"/>
+      <text x="149" y="19" fill="#00ff9d" font-family="monospace" font-size="8" text-anchor="middle">CUT LAST RED</text>
+
+      <rect x="10" y="29" width="76" height="12" rx="2" fill="#fcee0a" fill-opacity="0.2" stroke="#fcee0a" stroke-width="0.9"/>
+      <text x="48" y="38" fill="#fcee0a" font-family="monospace" font-size="8" text-anchor="middle">HOLD STRIP</text>
+      <line x1="86" y1="35" x2="108" y2="35" stroke="#00f3ff" stroke-width="1.4"/>
+      <polygon points="108,32 114,35 108,38" fill="#00f3ff"/>
+      <text x="120" y="38" fill="#e2f1f8" font-family="monospace" font-size="8.5">BLU:4  YEL:5</text>
+    </g>
+
+    <!-- Symbol Sequence Preview -->
+    <g transform="translate(16, 126)">
+      <rect x="0" y="0" width="98" height="84" rx="5" fill="#061423" fill-opacity="0.72" stroke="#00f3ff" stroke-opacity="0.45"/>
+      <text x="10" y="16" fill="#9fb8cc" font-family="monospace" font-size="8">GLYPH ORDER</text>
+      <g stroke="#00f3ff" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <!-- Omega -->
+        <path d="M 18 44 L 22 44 A 8 8 0 1 1 32 44 L 36 44"/>
+        <!-- Delta -->
+        <polygon points="56,30 66,46 46,46"/>
+        <!-- Diamond -->
+        <polygon points="27,54 36,64 27,74 18,64"/>
+        <!-- Crossring -->
+        <circle cx="56" cy="64" r="8"/>
+        <line x1="56" y1="56" x2="56" y2="72"/>
+        <line x1="48" y1="64" x2="64" y2="64"/>
+      </g>
+      <text x="82" y="42" fill="#00ff9d" font-family="monospace" font-size="9">1</text>
+      <text x="82" y="68" fill="#00ff9d" font-family="monospace" font-size="9">2</text>
+    </g>
+
+    <!-- Morse Frequency Table Preview -->
+    <g transform="translate(122, 126)">
+      <rect x="0" y="0" width="106" height="84" rx="5" fill="#061423" fill-opacity="0.72" stroke="#00f3ff" stroke-opacity="0.45"/>
+      <text x="10" y="16" fill="#9fb8cc" font-family="monospace" font-size="8">MORSE // MHz</text>
+      <g font-family="monospace" font-size="9.5">
+        <text x="10" y="34" fill="#fcee0a">NET</text>
+        <text x="96" y="34" fill="#e2f1f8" text-anchor="end">3.505</text>
+        <text x="10" y="50" fill="#fcee0a">ICE</text>
+        <text x="96" y="50" fill="#e2f1f8" text-anchor="end">3.515</text>
+        <text x="10" y="66" fill="#fcee0a">KEY</text>
+        <text x="96" y="66" fill="#e2f1f8" text-anchor="end">3.522</text>
+      </g>
+      <!-- Morse dots/dashes bar -->
+      <rect x="10" y="73" width="14" height="4" rx="2" fill="#00f3ff"/>
+      <circle cx="30" cy="75" r="2.2" fill="#00f3ff"/>
+      <circle cx="40" cy="75" r="2.2" fill="#00f3ff"/>
+      <rect x="48" y="73" width="14" height="4" rx="2" fill="#00f3ff"/>
+      <circle cx="68" cy="75" r="2.2" fill="#00ff9d"/>
+    </g>
+  </g>
+
+  <!-- Bottom Title Bar -->
+  <g transform="translate(36, 314)">
+    <text x="0" y="20" fill="#e2f1f8" font-family="sans-serif" font-size="22" font-weight="800" letter-spacing="3">拆弹协议</text>
+    <text x="120" y="19" fill="#00f3ff" font-family="monospace" font-size="11" letter-spacing="1.5">SPEAK FAST · CUT RIGHT · SURVIVE</text>
+    <text x="568" y="19" fill="#9fb8cc" font-family="monospace" font-size="10" text-anchor="end">4 MODULES · 03:00</text>
+  </g>
+</svg>

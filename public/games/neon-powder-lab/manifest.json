@@ -1,0 +1,42 @@
+{
+  "slug": "neon-powder-lab",
+  "title": "霓虹落沙工坊",
+  "subtitle_en": "NEON POWDER LAB",
+  "summary": "赛博像素物理沙盒！挥洒流沙、高压电弧、液氮、酸液与炸药触发连锁反应，支持双槽蓝图云存档与 6 关物理机关挑战。",
+  "description_md": "## 霓虹落沙工坊 // NEON POWDER LAB\n\n基于 TypedArray 与像素级元胞自动机的 60fps 赛博物理实验室。\n\n- **10 种交互元素**：霓虹沙、导电金属、高压电流、冷却水、等离子火、液氮、赛博酸液、炸药粉、克隆源与橡皮擦，支持结冰、蒸发、电导、腐蚀与连锁爆破；\n- **自由工坊模式**：内置画笔尺寸、暂停/单步、重力反转、3 套一键演示场景，以及 RLE 压缩的双槽位云端蓝图存档；\n- **6 关实验挑战**：在限定预算下搭建导沙槽、高压跨桥、爆破清障、冰桥渡沙、酸蚀水路与克隆反应堆，通关即可结算上榜。",
+  "genre": "experimental",
+  "tags": [
+    "单机",
+    "实验",
+    "物理沙盒",
+    "解压"
+  ],
+  "multiplayer_mode": "solo",
+  "controls": [
+    {
+      "keys": "鼠标拖拽 / 触屏滑动",
+      "desc": "绘制当前元素（右键可直接擦除）"
+    },
+    {
+      "keys": "数字键 1–0 / 滚轮",
+      "desc": "切换 10 种实验元素与调节画笔尺寸"
+    },
+    {
+      "keys": "Space / N / G / C",
+      "desc": "暂停继续、单步推进、重力反转与清屏"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1",
+  "score_label": "实验积分",
+  "score_order": "desc",
+  "score_max": 50000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 20,
+  "ai_credit": "Gemini",
+  "cover_url": "/games/neon-powder-lab/cover.svg"
+}

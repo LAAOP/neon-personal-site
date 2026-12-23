@@ -1,0 +1,3230 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>霓虹落沙工坊 // NEON POWDER LAB</title>
+  <script src="/games/_sdk/neon-game-sdk.js"></script>
+  <style>
+    :root {
+      --ng-primary: #00F3FF;
+      --ng-accent: #FF00FF;
+      --ng-highlight: #FCEE0A;
+      --ng-danger: #FF003C;
+      --ng-success: #00FF9D;
+      --ng-private: #B26BFF;
+      --ng-bg0: #05050A;
+      --ng-bg1: #0b101e;
+      --ng-fg1: #E2F1F8;
+      --ng-fg2: #9fb8cc;
+      --ng-font-display: "Orbitron", "Segoe UI", system-ui, sans-serif;
+      --ng-font-mono: "JetBrains Mono", Consolas, monospace;
+      --panel-bg: rgba(9, 15, 29, 0.88);
+      --panel-border: rgba(0, 243, 255, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--ng-bg0);
+      color: var(--ng-fg1);
+      font-family: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      background-image:
+        radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--ng-primary) 12%, transparent), transparent 42%),
+        radial-gradient(circle at 86% 88%, color-mix(in srgb, var(--ng-accent) 10%, transparent), transparent 46%),
+        linear-gradient(160deg, var(--ng-bg0) 0%, var(--ng-bg1) 100%);
+    }
+
+    /* Top HUD Bar */
+    .topbar {
+      height: 44px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 12px;
+      background: rgba(5, 8, 16, 0.9);
+      border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 30%, transparent);
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      background: var(--ng-primary);
+      box-shadow: 0 0 10px var(--ng-primary);
+      transform: rotate(45deg);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: var(--ng-fg1);
+      white-space: nowrap;
+    }
+
+    .brand-sub {
+      font-family: var(--ng-font-mono);
+      font-size: 10px;
+      color: var(--ng-primary);
+      opacity: 0.8;
+      letter-spacing: 1px;
+      white-space: nowrap;
+    }
+
+    .mode-switch {
+      display: flex;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid color-mix(in srgb, var(--ng-primary) 26%, transparent);
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--ng-fg2);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .mode-btn.active {
+      background: color-mix(in srgb, var(--ng-primary) 22%, transparent);
+      color: var(--ng-primary);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ng-primary) 55%, transparent);
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stat-pill {
+      font-family: var(--ng-font-mono);
+      font-size: 11px;
+      color: var(--ng-fg2);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 4px;
+      padding: 3px 7px;
+      white-space: nowrap;
+    }
+
+    .stat-pill b {
+      color: var(--ng-primary);
+      font-weight: 700;
+    }
+
+    .icon-btn {
+      border: 1px solid color-mix(in srgb, var(--ng-primary) 28%, transparent);
+      background: rgba(12, 20, 36, 0.8);
+      color: var(--ng-fg1);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--ng-primary);
+      color: var(--ng-primary);
+      background: color-mix(in srgb, var(--ng-primary) 12%, transparent);
+    }
+
+    .icon-btn.active {
+      border-color: var(--ng-highlight);
+      color: var(--ng-highlight);
+      background: color-mix(in srgb, var(--ng-highlight) 14%, transparent);
+    }
+
+    .icon-btn.danger:hover {
+      border-color: var(--ng-danger);
+      color: var(--ng-danger);
+      background: color-mix(in srgb, var(--ng-danger) 14%, transparent);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 8px;
+      padding: 8px 10px 10px;
+    }
+
+    /* Stage Container */
+    .stage-wrap {
+      flex: 1;
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      gap: 6px;
+    }
+
+    .challenge-banner {
+      width: 100%;
+      max-width: 1060px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 10px;
+      background: rgba(10, 17, 32, 0.9);
+      border: 1px solid color-mix(in srgb, var(--ng-highlight) 38%, transparent);
+      border-radius: 6px;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .challenge-banner.show {
+      display: flex;
+    }
+
+    .challenge-title {
+      font-weight: 800;
+      color: var(--ng-highlight);
+      white-space: nowrap;
+    }
+
+    .challenge-desc {
+      color: var(--ng-fg1);
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .challenge-meta {
+      font-family: var(--ng-font-mono);
+      font-size: 11px;
+      color: var(--ng-success);
+      white-space: nowrap;
+    }
+
+    .canvas-frame {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .canvas-box {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      max-width: 100%;
+      max-height: 100%;
+      width: 100%;
+      height: auto;
+      background: #04070f;
+      border: 1.5px solid color-mix(in srgb, var(--ng-primary) 46%, transparent);
+      border-radius: 6px;
+      box-shadow:
+        0 0 24px color-mix(in srgb, var(--ng-primary) 16%, transparent),
+        inset 0 0 22px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* Corner HUD Accents */
+    .canvas-box::before,
+    .canvas-box::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      pointer-events: none;
+      z-index: 4;
+    }
+    .canvas-box::before {
+      top: 5px;
+      left: 5px;
+      border-top: 2px solid var(--ng-primary);
+      border-left: 2px solid var(--ng-primary);
+    }
+    .canvas-box::after {
+      bottom: 5px;
+      right: 5px;
+      border-bottom: 2px solid var(--ng-accent);
+      border-right: 2px solid var(--ng-accent);
+    }
+
+    canvas#stage {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .pause-chip {
+      position: absolute;
+      top: 10px;
+      right: 12px;
+      padding: 3px 9px;
+      border-radius: 4px;
+      background: rgba(5, 8, 16, 0.82);
+      border: 1px solid var(--ng-highlight);
+      color: var(--ng-highlight);
+      font-family: var(--ng-font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      display: none;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .pause-chip.show {
+      display: block;
+    }
+
+    .gravity-chip {
+      position: absolute;
+      top: 10px;
+      left: 12px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      background: rgba(5, 8, 16, 0.78);
+      border: 1px solid color-mix(in srgb, var(--ng-accent) 55%, transparent);
+      color: var(--ng-accent);
+      font-size: 11px;
+      font-weight: 700;
+      display: none;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .gravity-chip.show {
+      display: block;
+    }
+
+    .toast {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      background: rgba(8, 14, 28, 0.94);
+      border: 1px solid var(--ng-primary);
+      color: var(--ng-fg1);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 12;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Overlay Modal inside Canvas Box */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 7, 15, 0.8);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 15;
+      padding: 16px;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 390px;
+      background: rgba(10, 17, 32, 0.96);
+      border: 1.5px solid var(--ng-primary);
+      border-radius: 10px;
+      padding: 18px 20px;
+      box-shadow: 0 0 32px color-mix(in srgb, var(--ng-primary) 28%, transparent);
+      text-align: center;
+    }
+
+    .modal-kicker {
+      font-family: var(--ng-font-mono);
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--ng-primary);
+      margin-bottom: 4px;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--ng-fg1);
+      margin: 0 0 6px;
+    }
+
+    .modal-sub {
+      font-size: 12px;
+      color: var(--ng-fg2);
+      margin: 0 0 14px;
+      line-height: 1.5;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .score-cell {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 6px;
+      padding: 7px 4px;
+    }
+
+    .score-cell span {
+      display: block;
+      font-size: 10px;
+      color: var(--ng-fg2);
+      margin-bottom: 2px;
+    }
+
+    .score-cell b {
+      font-family: var(--ng-font-mono);
+      font-size: 14px;
+      color: var(--ng-highlight);
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      border: 1px solid var(--ng-primary);
+      background: color-mix(in srgb, var(--ng-primary) 22%, transparent);
+      color: var(--ng-fg1);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      background: color-mix(in srgb, var(--ng-primary) 36%, transparent);
+      box-shadow: 0 0 14px color-mix(in srgb, var(--ng-primary) 40%, transparent);
+    }
+
+    .secondary-btn {
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ng-fg1);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .secondary-btn:hover {
+      border-color: var(--ng-accent);
+      color: var(--ng-accent);
+    }
+
+    /* Right Control Dock */
+    .dock {
+      width: 224px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: rgba(8, 14, 26, 0.88);
+      border: 1px solid color-mix(in srgb, var(--ng-primary) 26%, transparent);
+      border-radius: 8px;
+      padding: 9px;
+      overflow-y: auto;
+    }
+
+    .dock-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ng-fg2);
+      letter-spacing: 0.4px;
+    }
+
+    .section-head small {
+      font-family: var(--ng-font-mono);
+      font-size: 10px;
+      color: var(--ng-primary);
+      opacity: 0.8;
+    }
+
+    .elem-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .elem-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 7px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--ng-fg1);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      text-align: left;
+      overflow: hidden;
+    }
+
+    .elem-btn:hover:not(:disabled) {
+      border-color: var(--swatch, var(--ng-primary));
+      background: rgba(255, 255, 255, 0.07);
+    }
+
+    .elem-btn.active {
+      border-color: var(--swatch, var(--ng-primary));
+      background: color-mix(in srgb, var(--swatch, var(--ng-primary)) 18%, rgba(8, 12, 24, 0.9));
+      box-shadow: 0 0 10px color-mix(in srgb, var(--swatch, var(--ng-primary)) 32%, transparent);
+    }
+
+    .elem-btn:disabled {
+      opacity: 0.34;
+      cursor: not-allowed;
+    }
+
+    .elem-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: var(--swatch);
+      box-shadow: 0 0 6px var(--swatch);
+      flex-shrink: 0;
+    }
+
+    .elem-label {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .elem-key {
+      font-family: var(--ng-font-mono);
+      font-size: 9px;
+      color: var(--ng-fg2);
+      opacity: 0.7;
+    }
+
+    .elem-budget {
+      position: absolute;
+      right: 4px;
+      bottom: 2px;
+      font-family: var(--ng-font-mono);
+      font-size: 9px;
+      color: var(--ng-highlight);
+      font-weight: 700;
+      display: none;
+    }
+
+    .challenge-mode .elem-budget {
+      display: block;
+    }
+
+    .challenge-mode .elem-key {
+      display: none;
+    }
+
+    .elem-hint {
+      font-size: 11px;
+      color: var(--ng-fg2);
+      background: rgba(255, 255, 255, 0.035);
+      border-left: 2px solid var(--ng-primary);
+      padding: 5px 7px;
+      border-radius: 0 4px 4px 0;
+      line-height: 1.4;
+      min-height: 36px;
+    }
+
+    .brush-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .seg-btn {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ng-fg2);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 4px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      border-color: var(--ng-primary);
+      color: var(--ng-primary);
+      background: color-mix(in srgb, var(--ng-primary) 16%, transparent);
+    }
+
+    .preset-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 5px;
+    }
+
+    .preset-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      background: rgba(255, 255, 255, 0.035);
+      color: var(--ng-fg1);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 6px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .preset-btn:hover {
+      border-color: var(--ng-accent);
+      color: var(--ng-accent);
+      background: color-mix(in srgb, var(--ng-accent) 12%, transparent);
+    }
+
+    .preset-btn span {
+      font-size: 10px;
+      color: var(--ng-fg2);
+    }
+
+    .slot-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 6px 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slot-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+    }
+
+    .slot-status {
+      font-family: var(--ng-font-mono);
+      font-size: 10px;
+      color: var(--ng-fg2);
+    }
+
+    .slot-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .mini-btn {
+      border: 1px solid color-mix(in srgb, var(--ng-primary) 26%, transparent);
+      background: rgba(12, 20, 36, 0.85);
+      color: var(--ng-fg1);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .mini-btn:hover:not(:disabled) {
+      border-color: var(--ng-primary);
+      color: var(--ng-primary);
+    }
+
+    .mini-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+    }
+
+    .lvl-btn {
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ng-fg1);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 4px;
+      border-radius: 5px;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .lvl-btn.active {
+      border-color: var(--ng-highlight);
+      color: var(--ng-highlight);
+      background: color-mix(in srgb, var(--ng-highlight) 16%, transparent);
+    }
+
+    .lvl-btn.cleared {
+      border-color: var(--ng-success);
+      color: var(--ng-success);
+    }
+
+    .lvl-btn.cleared::after {
+      content: "✓";
+      position: absolute;
+      top: 1px;
+      right: 3px;
+      font-size: 9px;
+    }
+
+    .challenge-panel {
+      display: none;
+    }
+
+    .challenge-mode .sandbox-panel {
+      display: none;
+    }
+
+    .challenge-mode .challenge-panel {
+      display: flex;
+    }
+
+    .divider {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.08);
+      margin: 1px 0;
+    }
+
+    .submit-btn {
+      width: 100%;
+      border: 1px solid var(--ng-success);
+      background: color-mix(in srgb, var(--ng-success) 16%, transparent);
+      color: var(--ng-success);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .submit-btn:hover {
+      background: color-mix(in srgb, var(--ng-success) 28%, transparent);
+    }
+
+    /* Compact responsive layout for small screens */
+    @media (max-width: 820px) {
+      .brand-sub, .stat-pill {
+        display: none;
+      }
+      .workspace {
+        flex-direction: column;
+        padding: 6px;
+        gap: 6px;
+      }
+      .dock {
+        width: 100%;
+        max-height: 36vh;
+      }
+      .elem-grid {
+        grid-template-columns: repeat(5, 1fr);
+      }
+      .elem-hint {
+        min-height: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div class="brand-title">霓虹落沙工坊</div>
+      <div class="brand-sub">NEON POWDER LAB</div>
+    </div>
+
+    <div class="mode-switch" role="tablist" aria-label="玩法模式">
+      <button class="mode-btn active" id="btnModeSandbox" type="button">自由工坊</button>
+      <button class="mode-btn" id="btnModeChallenge" type="button">实验挑战 <span id="clearedBadge">0/6</span></button>
+    </div>
+
+    <div class="top-actions">
+      <div class="stat-pill"><b id="fpsText">60</b> FPS · <b id="countText">0</b> 粒子</div>
+      <button class="icon-btn" id="btnPause" type="button" title="暂停/继续 (Space)">暂停</button>
+      <button class="icon-btn" id="btnStep" type="button" title="单步推进 (N)">单步</button>
+      <button class="icon-btn" id="btnGravity" type="button" title="重力反转 (G)">重力↓</button>
+      <button class="icon-btn danger" id="btnClear" type="button" title="清空或重置 (C)">清屏</button>
+      <button class="icon-btn" id="btnMute" type="button" title="音效开关">音效开</button>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <section class="stage-wrap">
+      <div class="challenge-banner" id="challengeBanner">
+        <span class="challenge-title" id="lvlBannerTitle">第 1 关 · 导沙入皿</span>
+        <span class="challenge-desc" id="lvlBannerDesc">用金属搭建导流坡道，将霓虹沙引入右侧发光收集皿</span>
+        <span class="challenge-meta" id="lvlBannerScore">总积分 0</span>
+      </div>
+
+      <div class="canvas-frame">
+        <div class="canvas-box" id="canvasBox">
+          <canvas id="stage" width="960" height="540"></canvas>
+          <div class="gravity-chip" id="gravityChip">↑ 反重力模式</div>
+          <div class="pause-chip" id="pauseChip">PAUSED // 已暂停</div>
+          <div class="toast" id="toast"></div>
+
+          <div class="overlay" id="overlay">
+            <div class="modal-card">
+              <div class="modal-kicker" id="modalKicker">EXPERIMENT COMPLETE</div>
+              <h2 class="modal-title" id="modalTitle">实验通关！</h2>
+              <p class="modal-sub" id="modalSub">收集器已全部充能完毕。</p>
+              <div class="score-grid" id="modalScores">
+                <div class="score-cell"><span>本关得分</span><b id="mLevelScore">0</b></div>
+                <div class="score-cell"><span>材料节约</span><b id="mBudgetBonus">0</b></div>
+                <div class="score-cell"><span>累计积分</span><b id="mTotalScore">0</b></div>
+              </div>
+              <div class="modal-actions" id="modalActions"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="dock" id="dock">
+      <div class="dock-section">
+        <div class="section-head">
+          <span>元素配方</span>
+          <small>键 1–0 · 右键擦除</small>
+        </div>
+        <div class="elem-grid" id="elemGrid"></div>
+        <div class="elem-hint" id="elemHint">霓虹沙：受重力下落并堆积，会在液体中下沉。</div>
+      </div>
+
+      <div class="dock-section">
+        <div class="section-head">
+          <span>画笔尺寸</span>
+          <small>支持滚轮切换</small>
+        </div>
+        <div class="brush-row" id="brushRow">
+          <button class="seg-btn" data-size="0" type="button">小 (S)</button>
+          <button class="seg-btn active" data-size="1" type="button">中 (M)</button>
+          <button class="seg-btn" data-size="2" type="button">大 (L)</button>
+        </div>
+      </div>
+
+      <div class="divider"></div>
+
+      <!-- Sandbox Panels -->
+      <div class="dock-section sandbox-panel">
+        <div class="section-head">
+          <span>一键演示场景</span>
+          <small>3 套实验室</small>
+        </div>
+        <div class="preset-list">
+          <button class="preset-btn" data-preset="fountain" type="button">赛博喷泉 <span>流沙·液氮·电导</span></button>
+          <button class="preset-btn" data-preset="tower" type="button">连锁爆破塔 <span>多层引爆链</span></button>
+          <button class="preset-btn" data-preset="circuit" type="button">霓虹电路 <span>高压脉冲回路</span></button>
+        </div>
+      </div>
+
+      <div class="dock-section sandbox-panel">
+        <div class="section-head">
+          <span>云端蓝图槽位</span>
+          <small>RLE 压缩存档</small>
+        </div>
+        <div class="slot-card">
+          <div class="slot-top">
+            <strong>蓝图槽 #1</strong>
+            <span class="slot-status" id="slotStatus0">空槽位</span>
+          </div>
+          <div class="slot-btns">
+            <button class="mini-btn" id="btnSave0" type="button">保存蓝图</button>
+            <button class="mini-btn" id="btnLoad0" type="button" disabled>读取蓝图</button>
+          </div>
+        </div>
+        <div class="slot-card">
+          <div class="slot-top">
+            <strong>蓝图槽 #2</strong>
+            <span class="slot-status" id="slotStatus1">空槽位</span>
+          </div>
+          <div class="slot-btns">
+            <button class="mini-btn" id="btnSave1" type="button">保存蓝图</button>
+            <button class="mini-btn" id="btnLoad1" type="button" disabled>读取蓝图</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Challenge Panel -->
+      <div class="dock-section challenge-panel">
+        <div class="section-head">
+          <span>物理机关关卡</span>
+          <small id="challengeTotalHint">最高 0 分</small>
+        </div>
+        <div class="level-grid" id="levelGrid"></div>
+        <div class="elem-hint" id="challengeTip">提示：在挑战中用橡皮擦清除自己绘制的元素可退还材料预算！</div>
+        <button class="mini-btn" id="btnResetLevel" type="button">重置本关</button>
+        <button class="submit-btn" id="btnSubmitRun" type="button">结算实验积分上榜</button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+  (function () {
+    'use strict';
+
+    /* ======================== 1. 常量与元素定义 ======================== */
+    var W = 240;
+    var H = 135;
+    var N = W * H;
+
+    var E_EMPTY   = 0;
+    var E_SAND    = 1;
+    var E_METAL   = 2;
+    var E_SPARK   = 3;
+    var E_WATER   = 4;
+    var E_FIRE    = 5;
+    var E_NITRO   = 6;
+    var E_ACID    = 7;
+    var E_POWDER  = 8;
+    var E_CLONER  = 9;
+    var E_ICE     = 10;
+    var E_STEAM   = 11;
+    var E_SMOKE   = 12;
+    var E_BLAST   = 13;
+    var E_BRICK   = 14;
+    var E_BEDROCK = 15;
+    var E_SOURCE  = 16;
+
+    var TOOLS = [
+      { id: E_SAND,   key: '1', name: '霓虹沙',   color: '#00F3FF', desc: '霓虹沙：受重力下落堆积，在液体中会缓缓下沉，可引导至收集皿。' },
+      { id: E_METAL,  key: '2', name: '金属壁',   color: '#94A3B8', desc: '金属壁：稳固静止且能高速传导高压电流，适合搭建导槽与电路。' },
+      { id: E_SPARK,  key: '3', name: '高压电流', color: '#FF00FF', desc: '高压电流：沿金属壁与冷却水高速传导脉冲，可引爆炸药与充能节点。' },
+      { id: E_WATER,  key: '4', name: '冷却水',   color: '#38BDF8', desc: '冷却水：流体，可扑灭火焰生成蒸汽、遇液氮结冰、遇电流导电。' },
+      { id: E_FIRE,   key: '5', name: '等离子火', color: '#FF6B00', desc: '等离子火：向上飘散，瞬间引爆炸药粉，遇水化蒸汽、融化结晶冰。' },
+      { id: E_NITRO,  key: '6', name: '液氮',     color: '#BAE6FD', desc: '液氮：超低温流体，遇冷却水迅速冻结成固体冰桥，并熄灭火焰。' },
+      { id: E_ACID,   key: '7', name: '赛博酸液', color: '#39FF14', desc: '赛博酸液：强腐蚀液体，向下渗透溶解沙粒、金属、冰块与装甲障壁。' },
+      { id: E_POWDER, key: '8', name: '炸药粉',   color: '#FF3355', desc: '炸药粉：不稳定火药颗粒，遇等离子火或高压电流会触发连锁爆破！' },
+      { id: E_CLONER, key: '9', name: '克隆源',   color: '#C084FC', desc: '克隆源：记住首次接触到的活动元素，并源源不断地复制喷涌。' },
+      { id: E_EMPTY,  key: '0', name: '橡皮擦',   color: '#64748B', desc: '橡皮擦：清除画布上的元素；挑战模式中擦除自绘元素可退还预算。' }
+    ];
+
+    var BRUSH_RADII = [2, 5, 9];
+    var elemById = {};
+    for (var ti = 0; ti < TOOLS.length; ti++) elemById[TOOLS[ti].id] = TOOLS[ti];
+
+    /* ======================== 2. 网格 TypedArray ======================== */
+    var cell = new Uint8Array(N);
+    var meta = new Uint8Array(N);
+    var life = new Uint8Array(N);
+    var stamp = new Uint8Array(N);
+    var userMask = new Uint8Array(N);
+    var tickStamp = 1;
+    var simTick = 0;
+
+    /* ======================== 3. 状态与主题 ======================== */
+    var mode = 'sandbox'; // 'sandbox' | 'challenge'
+    var selectedTool = E_SAND;
+    var brushIdx = 1;
+    var paused = false;
+    var hostPaused = false;
+    var gravityDir = 1; // 1 down, -1 up
+    var localMuted = false;
+    var activeCount = 0;
+
+    var fxShockwaves = [];
+    var fxArcs = [];
+    var shakeTimer = 0;
+    var shakePower = 0;
+
+    var themeCfg = {
+      isOverdrive: false,
+      primary: '#00F3FF',
+      accent: '#FF00FF',
+      highlight: '#FCEE0A',
+      danger: '#FF003C',
+      success: '#00FF9D',
+      bg0: '#05050A',
+      lowFx: false,
+      reducedMotion: false
+    };
+
+    var palette32 = {};
+
+    function hexToRgb(hex) {
+      var s = ('' + (hex || '#00F3FF')).replace('#', '').trim();
+      if (s.length === 3) s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+      var n = parseInt(s, 16);
+      if (isNaN(n)) return [0, 243, 255];
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    function packABGR(r, g, b, a) {
+      return (((a === undefined ? 255 : a) & 255) << 24) | ((b & 255) << 16) | ((g & 255) << 8) | (r & 255);
+    }
+
+    function mixRgb(a, b, t) {
+      return [
+        Math.round(a[0] + (b[0] - a[0]) * t),
+        Math.round(a[1] + (b[1] - a[1]) * t),
+        Math.round(a[2] + (b[2] - a[2]) * t)
+      ];
+    }
+
+    function rebuildPalette() {
+      var p = hexToRgb(themeCfg.primary);
+      var ac = hexToRgb(themeCfg.accent);
+      var hi = hexToRgb(themeCfg.highlight);
+      var bg = hexToRgb(themeCfg.bg0);
+
+      palette32.bg = packABGR(Math.max(4, bg[0]), Math.max(6, bg[1]), Math.max(12, bg[2]), 255);
+      palette32.bgGrid = packABGR(
+        Math.min(255, bg[0] + Math.round(p[0] * 0.08)),
+        Math.min(255, bg[1] + Math.round(p[1] * 0.08)),
+        Math.min(255, bg[2] + Math.round(p[2] * 0.08)),
+        255
+      );
+
+      // 4 shades of Neon Sand (theme-responsive!)
+      palette32.sand = [
+        packABGR(p[0], p[1], p[2], 255),
+        packABGR.apply(null, mixRgb(p, hi, 0.35)),
+        packABGR.apply(null, mixRgb(p, hi, 0.72)),
+        packABGR.apply(null, mixRgb(p, [255, 255, 255], 0.25))
+      ];
+      palette32.metal = [
+        packABGR(104, 122, 146, 255),
+        packABGR(126, 145, 170, 255),
+        packABGR(88, 104, 128, 255)
+      ];
+      palette32.metalLive = packABGR.apply(null, mixRgb(ac, [255, 255, 255], 0.45));
+      palette32.metalHot = packABGR.apply(null, mixRgb(hi, ac, 0.4));
+      palette32.spark = [
+        packABGR(255, 255, 255, 255),
+        packABGR(ac[0], ac[1], ac[2], 255),
+        packABGR(hi[0], hi[1], hi[2], 255)
+      ];
+      palette32.water = [
+        packABGR(24, 155, 240, 255),
+        packABGR(42, 182, 255, 255),
+        packABGR(14, 126, 214, 255)
+      ];
+      palette32.waterLive = packABGR(165, 248, 255, 255);
+      palette32.fire = [
+        packABGR(255, 245, 130, 255),
+        packABGR(255, 145, 25, 255),
+        packABGR(255, 55, 45, 255),
+        packABGR(220, 20, 120, 255)
+      ];
+      palette32.nitro = [
+        packABGR(175, 240, 255, 255),
+        packABGR(122, 218, 255, 255),
+        packABGR(216, 248, 255, 255)
+      ];
+      palette32.acid = [
+        packABGR(72, 255, 42, 255),
+        packABGR(130, 255, 68, 255),
+        packABGR(28, 218, 48, 255)
+      ];
+      palette32.powder = [
+        packABGR(214, 38, 66, 255),
+        packABGR(244, 72, 54, 255),
+        packABGR(174, 26, 52, 255)
+      ];
+      palette32.cloner = packABGR(192, 94, 255, 255);
+      palette32.clonerRing = packABGR(245, 180, 255, 255);
+      palette32.ice = [
+        packABGR(165, 232, 255, 255),
+        packABGR(120, 208, 248, 255),
+        packABGR(215, 246, 255, 255)
+      ];
+      palette32.steam = packABGR(198, 224, 242, 255);
+      palette32.smoke = packABGR(86, 98, 122, 255);
+      palette32.blast = packABGR(255, 252, 210, 255);
+      palette32.brick = [
+        packABGR(170, 86, 36, 255),
+        packABGR(142, 66, 28, 255)
+      ];
+      palette32.bedrock = [
+        packABGR(42, 54, 74, 255),
+        packABGR(56, 72, 98, 255)
+      ];
+      palette32.source = packABGR(hi[0], hi[1], hi[2], 255);
+    }
+
+    rebuildPalette();
+
+    /* ======================== 4. 柔和 Web Audio 合成器 ======================== */
+    var audioCtx = null;
+    var lastSoundAt = { draw: 0, spark: 0, boom: 0, acid: 0, freeze: 0 };
+
+    function isMuted() {
+      return localMuted || !!(window.NeonGame && NeonGame.settings && NeonGame.settings.muted);
+    }
+
+    function getMasterVol() {
+      var v = (window.NeonGame && NeonGame.settings && typeof NeonGame.settings.volume === 'number')
+        ? NeonGame.settings.volume : 0.7;
+      return Math.max(0.05, Math.min(1, v));
+    }
+
+    function unlockAudio() {
+      if (isMuted()) return;
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          try { audioCtx = new AC(); } catch (_) { audioCtx = null; }
+        }
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(function () {});
+      }
+    }
+
+    function playNoise(freq, dur, gainVal, type) {
+      if (isMuted() || !audioCtx || audioCtx.state !== 'running') return;
+      try {
+        var now = audioCtx.currentTime;
+        var len = Math.max(1, Math.floor(audioCtx.sampleRate * dur));
+        var buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        var data = buf.getChannelData(0);
+        for (var i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        }
+        var src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        var flt = audioCtx.createBiquadFilter();
+        flt.type = type || 'bandpass';
+        flt.frequency.setValueAtTime(freq, now);
+        flt.Q.setValueAtTime(1.8, now);
+        var g = audioCtx.createGain();
+        var v = gainVal * getMasterVol();
+        g.gain.setValueAtTime(v, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        src.connect(flt);
+        flt.connect(g);
+        g.connect(audioCtx.destination);
+        src.start(now);
+      } catch (_) {}
+    }
+
+    function playTone(freqStart, freqEnd, dur, gainVal, wave) {
+      if (isMuted() || !audioCtx || audioCtx.state !== 'running') return;
+      try {
+        var now = audioCtx.currentTime;
+        var osc = audioCtx.createOscillator();
+        osc.type = wave || 'sine';
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd !== freqStart) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(24, freqEnd), now + dur);
+        }
+        var g = audioCtx.createGain();
+        var v = gainVal * getMasterVol();
+        g.gain.setValueAtTime(v, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.01);
+      } catch (_) {}
+    }
+
+    function sfxDraw(el) {
+      var now = performance.now();
+      if (now - lastSoundAt.draw < 75) return;
+      lastSoundAt.draw = now;
+      if (el === E_SAND || el === E_POWDER) playNoise(2200 + Math.random() * 700, 0.04, 0.032, 'bandpass');
+      else if (el === E_WATER || el === E_NITRO) playNoise(1300 + Math.random() * 500, 0.05, 0.028, 'lowpass');
+      else if (el === E_SPARK) playTone(980 + Math.random() * 420, 420, 0.045, 0.032, 'sawtooth');
+      else if (el === E_FIRE) playNoise(650 + Math.random() * 250, 0.06, 0.035, 'lowpass');
+      else if (el === E_ACID) playTone(520 + Math.random() * 180, 740, 0.045, 0.026, 'triangle');
+      else if (el === E_METAL || el === E_CLONER) playTone(320, 380, 0.03, 0.022, 'triangle');
+    }
+
+    function sfxSpark() {
+      var now = performance.now();
+      if (now - lastSoundAt.spark < 90) return;
+      lastSoundAt.spark = now;
+      playTone(1150 + Math.random() * 650, 520, 0.04, 0.022, 'square');
+    }
+
+    function sfxBoom() {
+      var now = performance.now();
+      if (now - lastSoundAt.boom < 110) return;
+      lastSoundAt.boom = now;
+      playTone(135, 36, 0.24, 0.12, 'sine');
+      playNoise(340, 0.22, 0.075, 'lowpass');
+    }
+
+    function sfxAcid() {
+      var now = performance.now();
+      if (now - lastSoundAt.acid < 110) return;
+      lastSoundAt.acid = now;
+      playNoise(2600 + Math.random() * 800, 0.05, 0.02, 'highpass');
+    }
+
+    function sfxFreeze() {
+      var now = performance.now();
+      if (now - lastSoundAt.freeze < 130) return;
+      lastSoundAt.freeze = now;
+      playTone(1580, 2180, 0.055, 0.022, 'sine');
+    }
+
+    function sfxClearChime() {
+      playTone(523.25, 523.25, 0.14, 0.07, 'triangle');
+      setTimeout(function () { playTone(659.25, 659.25, 0.14, 0.07, 'triangle'); }, 90);
+      setTimeout(function () { playTone(783.99, 1046.5, 0.26, 0.08, 'triangle'); }, 180);
+    }
+
+    /* ======================== 5. 物理辅助与爆炸 ======================== */
+    function idxOf(x, y) { return y * W + x; }
+    function inBounds(x, y) { return x >= 0 && x < W && y >= 0 && y < H; }
+
+    function setCell(x, y, type, m, l, isUser) {
+      if (!inBounds(x, y)) return;
+      var i = y * W + x;
+      cell[i] = type;
+      meta[i] = m !== undefined ? m : (Math.random() * 4) | 0;
+      life[i] = l !== undefined ? l : 0;
+      stamp[i] = tickStamp;
+      userMask[i] = isUser ? 1 : 0;
+    }
+
+    function clearGrid() {
+      cell.fill(0);
+      meta.fill(0);
+      life.fill(0);
+      stamp.fill(0);
+      userMask.fill(0);
+      fxShockwaves.length = 0;
+      fxArcs.length = 0;
+    }
+
+    function swapCells(i1, i2) {
+      var tc = cell[i1], tm = meta[i1], tl = life[i1], tu = userMask[i1];
+      cell[i1] = cell[i2]; meta[i1] = meta[i2]; life[i1] = life[i2]; userMask[i1] = userMask[i2];
+      cell[i2] = tc; meta[i2] = tm; life[i2] = tl; userMask[i2] = tu;
+      stamp[i1] = tickStamp;
+      stamp[i2] = tickStamp;
+    }
+
+    function isLiquid(t) {
+      return t === E_WATER || t === E_NITRO || t === E_ACID;
+    }
+
+    function isGas(t) {
+      return t === E_FIRE || t === E_STEAM || t === E_SMOKE || t === E_BLAST;
+    }
+
+    function isClonable(t) {
+      return t === E_SAND || t === E_SPARK || t === E_WATER || t === E_FIRE ||
+             t === E_NITRO || t === E_ACID || t === E_POWDER;
+    }
+
+    var boomCountTotal = 0;
+    var achUnlocked = {};
+
+    function grantAch(id, title, desc) {
+      if (achUnlocked[id]) return;
+      achUnlocked[id] = true;
+      if (window.NeonGame && NeonGame.achievement) {
+        NeonGame.achievement(id, { title: title, desc: desc });
+      }
+      showToast('解锁成就：' + title);
+    }
+
+    function triggerExplosion(cx, cy, radius) {
+      var r = radius || 10;
+      var r2 = r * r;
+      for (var dy = -r; dy <= r; dy++) {
+        var ny = cy + dy;
+        if (ny < 0 || ny >= H) continue;
+        for (var dx = -r; dx <= r; dx++) {
+          var nx = cx + dx;
+          if (nx < 0 || nx >= W) continue;
+          var d2 = dx * dx + dy * dy;
+          if (d2 > r2) continue;
+          var i = ny * W + nx;
+          var t = cell[i];
+          if (t === E_BEDROCK || t === E_SOURCE || t === E_CLONER) continue;
+          if (t === E_POWDER && d2 > 4) {
+            // 连锁引爆延迟引信
+            life[i] = 2 + ((Math.random() * 3) | 0);
+            continue;
+          }
+          if (t === E_METAL && d2 > r2 * 0.42) {
+            // 金属外圈导电火花而不全毁
+            meta[i] = 15;
+            continue;
+          }
+          if (d2 < r2 * 0.45) {
+            cell[i] = E_BLAST;
+            meta[i] = 0;
+            life[i] = 4 + ((Math.random() * 4) | 0);
+            userMask[i] = 0;
+          } else if (Math.random() < 0.72) {
+            cell[i] = Math.random() < 0.6 ? E_FIRE : E_SMOKE;
+            meta[i] = (Math.random() * 4) | 0;
+            life[i] = 18 + ((Math.random() * 24) | 0);
+            userMask[i] = 0;
+          } else {
+            cell[i] = E_EMPTY;
+            meta[i] = 0;
+            life[i] = 0;
+            userMask[i] = 0;
+          }
+          stamp[i] = tickStamp;
+        }
+      }
+      if (!themeCfg.reducedMotion) {
+        fxShockwaves.push({ x: cx, y: cy, r: 2, maxR: r * 1.9, alpha: 0.95 });
+        shakeTimer = Math.min(12, shakeTimer + 6);
+        shakePower = Math.min(5, shakePower + 2.5);
+      }
+      sfxBoom();
+      if (window.NeonGame && NeonGame.haptic) NeonGame.haptic(45);
+      boomCountTotal++;
+      if (boomCountTotal >= 5) {
+        grantAch('pyro_chain', '爆破专家', '累计触发 5 次连锁爆破反应');
+      }
+    }
+
+    /* ======================== 6. 核心元胞自动机 60fps 步进 ======================== */
+    function stepSimulation() {
+      simTick++;
+      tickStamp++;
+      if (tickStamp > 250) {
+        stamp.fill(0);
+        tickStamp = 1;
+      }
+
+      var g = gravityDir; // 1 down, -1 up
+      var yStart = g > 0 ? H - 1 : 0;
+      var yEnd   = g > 0 ? -1 : H;
+      var yStep  = g > 0 ? -1 : 1;
+      var ltr    = (simTick & 1) === 0;
+      var count  = 0;
+
+      for (var y = yStart; y !== yEnd; y += yStep) {
+        var xStart = ltr ? 0 : W - 1;
+        var xEnd   = ltr ? W : -1;
+        var xStep  = ltr ? 1 : -1;
+
+        for (var x = xStart; x !== xEnd; x += xStep) {
+          var i = y * W + x;
+          var t = cell[i];
+          if (t === E_EMPTY) continue;
+          count++;
+          if (stamp[i] === tickStamp) continue;
+
+          if (t === E_SAND || t === E_POWDER) {
+            // 炸药引信倒计时
+            if (t === E_POWDER && life[i] > 0) {
+              life[i]--;
+              if (life[i] === 0) {
+                triggerExplosion(x, y, 10);
+                continue;
+              }
+            }
+            var ny = y + g;
+            if (ny >= 0 && ny < H) {
+              var below = ny * W + x;
+              var bt = cell[below];
+              if (bt === E_EMPTY || isGas(bt)) {
+                swapCells(i, below);
+                continue;
+              }
+              if (isLiquid(bt) && Math.random() < 0.55) {
+                swapCells(i, below);
+                continue;
+              }
+              var d1 = Math.random() < 0.5 ? -1 : 1;
+              var d2 = -d1;
+              var nx1 = x + d1;
+              if (nx1 >= 0 && nx1 < W) {
+                var diag1 = ny * W + nx1;
+                var dt1 = cell[diag1];
+                if (dt1 === E_EMPTY || isGas(dt1) || (isLiquid(dt1) && Math.random() < 0.35)) {
+                  swapCells(i, diag1);
+                  continue;
+                }
+              }
+              var nx2 = x + d2;
+              if (nx2 >= 0 && nx2 < W) {
+                var diag2 = ny * W + nx2;
+                var dt2 = cell[diag2];
+                if (dt2 === E_EMPTY || isGas(dt2) || (isLiquid(dt2) && Math.random() < 0.35)) {
+                  swapCells(i, diag2);
+                  continue;
+                }
+              }
+              // 霓虹沙在金属导槽或冰桥表面低摩擦顺滑滑移
+              if (t === E_SAND && (bt === E_ICE || bt === E_METAL || bt === E_BEDROCK)) {
+                var sDir = Math.random() < 0.5 ? 1 : -1;
+                var sx1 = x + sDir * 2;
+                if (sx1 >= 0 && sx1 < W && cell[ny * W + sx1] === E_EMPTY && cell[y * W + x + sDir] === E_EMPTY) {
+                  swapCells(i, ny * W + sx1);
+                  continue;
+                }
+                var sx2 = x - sDir * 2;
+                if (sx2 >= 0 && sx2 < W && cell[ny * W + sx2] === E_EMPTY && cell[y * W + x - sDir] === E_EMPTY) {
+                  swapCells(i, ny * W + sx2);
+                  continue;
+                }
+              }
+            }
+          } else if (t === E_METAL) {
+            var m = meta[i];
+            if (m >= 14) {
+              // 导电脉冲向周围 8 邻域传播
+              for (var oy = -1; oy <= 1; oy++) {
+                var my = y + oy;
+                if (my < 0 || my >= H) continue;
+                for (var ox = -1; ox <= 1; ox++) {
+                  if (ox === 0 && oy === 0) continue;
+                  var mx = x + ox;
+                  if (mx < 0 || mx >= W) continue;
+                  var ni = my * W + mx;
+                  var nt = cell[ni];
+                  if (nt === E_METAL && meta[ni] === 0) {
+                    meta[ni] = 15;
+                    stamp[ni] = tickStamp;
+                  } else if (nt === E_WATER && life[ni] === 0) {
+                    life[ni] = 10;
+                    stamp[ni] = tickStamp;
+                  } else if (nt === E_POWDER && life[ni] === 0) {
+                    life[ni] = 1;
+                  } else if (nt === E_ICE && Math.random() < 0.05) {
+                    cell[ni] = E_WATER;
+                    life[ni] = 8;
+                  }
+                }
+              }
+              // 偶发霓虹电弧微粒
+              if (Math.random() < 0.04) {
+                var sy = y - g;
+                if (sy >= 0 && sy < H && cell[sy * W + x] === E_EMPTY) {
+                  setCell(x, sy, E_SPARK, 0, 6, false);
+                }
+              }
+              if (Math.random() < 0.08) sfxSpark();
+            }
+            if (m > 0) meta[i] = m - 1;
+          } else if (t === E_SPARK) {
+            var sl = life[i];
+            if (sl === 0) sl = 10;
+            sl--;
+            if (sl <= 0) {
+              cell[i] = E_EMPTY;
+              life[i] = 0;
+              continue;
+            }
+            life[i] = sl;
+            // 接触邻域反应
+            var absorbed = false;
+            for (var sy2 = -1; sy2 <= 1; sy2++) {
+              var ky = y + sy2;
+              if (ky < 0 || ky >= H) continue;
+              for (var sx2 = -1; sx2 <= 1; sx2++) {
+                if (sx2 === 0 && sy2 === 0) continue;
+                var kx = x + sx2;
+                if (kx < 0 || kx >= W) continue;
+                var ki = ky * W + kx;
+                var kt = cell[ki];
+                if (kt === E_METAL && meta[ki] === 0) {
+                  meta[ki] = 15;
+                  stamp[ki] = tickStamp;
+                  absorbed = true;
+                  sfxSpark();
+                } else if (kt === E_WATER && life[ki] === 0) {
+                  life[ki] = 10;
+                  stamp[ki] = tickStamp;
+                  absorbed = true;
+                  sfxSpark();
+                } else if (kt === E_POWDER && life[ki] === 0) {
+                  life[ki] = 1;
+                  absorbed = true;
+                }
+              }
+            }
+            if (absorbed) {
+              cell[i] = E_EMPTY;
+              life[i] = 0;
+              continue;
+            }
+            // 空中随机电弧跃动
+            var rx = x + ((Math.random() * 3) | 0) - 1;
+            var ry = y + (Math.random() < 0.55 ? g : (((Math.random() * 3) | 0) - 1));
+            if (inBounds(rx, ry) && cell[ry * W + rx] === E_EMPTY) {
+              swapCells(i, ry * W + rx);
+            }
+          } else if (t === E_WATER) {
+            // 导电态传播
+            var wl = life[i];
+            if (wl >= 8) {
+              for (var wy = -1; wy <= 1; wy++) {
+                var wny = y + wy;
+                if (wny < 0 || wny >= H) continue;
+                for (var wx = -1; wx <= 1; wx++) {
+                  if (wx === 0 && wy === 0) continue;
+                  var wnx = x + wx;
+                  if (wnx < 0 || wnx >= W) continue;
+                  var wni = wny * W + wnx;
+                  var wnt = cell[wni];
+                  if (wnt === E_WATER && life[wni] === 0) {
+                    life[wni] = 10;
+                    stamp[wni] = tickStamp;
+                  } else if (wnt === E_METAL && meta[wni] === 0) {
+                    meta[wni] = 15;
+                    stamp[wni] = tickStamp;
+                  } else if (wnt === E_POWDER && life[wni] === 0) {
+                    life[wni] = 1;
+                  }
+                }
+              }
+              if (Math.random() < 0.05) sfxSpark();
+            }
+            if (wl > 0) life[i] = wl - 1;
+
+            // 与火、液氮接触反应
+            var reactedW = false;
+            var dirs4 = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+            for (var d = 0; d < 4; d++) {
+              var ax = x + dirs4[d][0], ay = y + dirs4[d][1];
+              if (!inBounds(ax, ay)) continue;
+              var ai = ay * W + ax;
+              var at = cell[ai];
+              if (at === E_FIRE || at === E_BLAST) {
+                cell[ai] = E_STEAM;
+                life[ai] = 45 + ((Math.random() * 35) | 0);
+                cell[i] = E_STEAM;
+                life[i] = 40 + ((Math.random() * 30) | 0);
+                reactedW = true;
+                break;
+              } else if (at === E_NITRO) {
+                cell[i] = E_ICE;
+                meta[i] = (Math.random() * 3) | 0;
+                life[i] = 0;
+                if (Math.random() < 0.48) {
+                  cell[ai] = E_STEAM;
+                  life[ai] = 28;
+                }
+                sfxFreeze();
+                reactedW = true;
+                break;
+              }
+            }
+            if (reactedW) continue;
+
+            moveLiquid(i, x, y, g, 5);
+          } else if (t === E_NITRO) {
+            // 极寒液氮反应：冻结水、扑灭火、偶发冷雾
+            var reactedN = false;
+            var nDirs = [[0, 1], [0, -1], [-1, 0], [1, 0]];
+            for (var nd = 0; nd < 4; nd++) {
+              var nxn = x + nDirs[nd][0], nyn = y + nDirs[nd][1];
+              if (!inBounds(nxn, nyn)) continue;
+              var nni = nyn * W + nxn;
+              var nnt = cell[nni];
+              if (nnt === E_WATER) {
+                cell[nni] = E_ICE;
+                meta[nni] = (Math.random() * 3) | 0;
+                life[nni] = 0;
+                stamp[nni] = tickStamp;
+                sfxFreeze();
+                if (Math.random() < 0.35) {
+                  cell[i] = E_STEAM;
+                  life[i] = 25;
+                  reactedN = true;
+                  break;
+                }
+              } else if (nnt === E_FIRE || nnt === E_BLAST) {
+                cell[nni] = E_SMOKE;
+                life[nni] = 25;
+                cell[i] = E_STEAM;
+                life[i] = 26;
+                reactedN = true;
+                break;
+              }
+            }
+            if (reactedN) continue;
+            if (Math.random() < 0.008) {
+              var uy = y - g;
+              if (uy >= 0 && uy < H && cell[uy * W + x] === E_EMPTY) {
+                setCell(x, uy, E_STEAM, 1, 20, false);
+              }
+            }
+            moveLiquid(i, x, y, g, 5);
+          } else if (t === E_ACID) {
+            // 赛博酸液腐蚀周围非基岩材料
+            var corroded = false;
+            var aDirs = [[0, g], [-1, 0], [1, 0], [0, -g]];
+            for (var ad = 0; ad < 4; ad++) {
+              var ax2 = x + aDirs[ad][0], ay2 = y + aDirs[ad][1];
+              if (!inBounds(ax2, ay2)) continue;
+              var ai2 = ay2 * W + ax2;
+              var at2 = cell[ai2];
+              if (at2 === E_SAND || at2 === E_METAL || at2 === E_ICE || at2 === E_BRICK || at2 === E_POWDER) {
+                var chance = at2 === E_BRICK ? 0.22 : (at2 === E_METAL ? 0.14 : 0.35);
+                if (Math.random() < chance) {
+                  cell[ai2] = E_SMOKE;
+                  meta[ai2] = 2; // 酸雾
+                  life[ai2] = 18 + ((Math.random() * 14) | 0);
+                  userMask[ai2] = 0;
+                  stamp[ai2] = tickStamp;
+                  sfxAcid();
+                  if (life[i] === 0) life[i] = 2;
+                  life[i]--;
+                  if (life[i] === 0) {
+                    cell[i] = E_EMPTY;
+                    userMask[i] = 0;
+                    corroded = true;
+                  }
+                  break;
+                }
+              } else if (at2 === E_WATER && Math.random() < 0.04) {
+                // 水可缓慢稀释酸液
+                cell[i] = E_STEAM;
+                life[i] = 22;
+                corroded = true;
+                break;
+              }
+            }
+            if (corroded) continue;
+            moveLiquid(i, x, y, g, 4);
+          } else if (t === E_FIRE) {
+            var fl = life[i];
+            if (fl === 0) fl = 22 + ((Math.random() * 24) | 0);
+            fl--;
+            if (fl <= 0) {
+              if (Math.random() < 0.32) {
+                cell[i] = E_SMOKE;
+                meta[i] = 0;
+                life[i] = 20 + ((Math.random() * 18) | 0);
+              } else {
+                cell[i] = E_EMPTY;
+                life[i] = 0;
+              }
+              continue;
+            }
+            life[i] = fl;
+
+            // 点燃周围炸药/融化冰块
+            var fDirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+            var snuffed = false;
+            for (var fd = 0; fd < 4; fd++) {
+              var fx = x + fDirs[fd][0], fy = y + fDirs[fd][1];
+              if (!inBounds(fx, fy)) continue;
+              var fi = fy * W + fx;
+              var ft = cell[fi];
+              if (ft === E_POWDER && life[fi] === 0) {
+                life[fi] = 1;
+              } else if (ft === E_ICE && Math.random() < 0.25) {
+                cell[fi] = E_WATER;
+                meta[fi] = (Math.random() * 3) | 0;
+                life[fi] = 0;
+                stamp[fi] = tickStamp;
+              } else if (ft === E_WATER) {
+                cell[fi] = E_STEAM;
+                life[fi] = 38;
+                cell[i] = E_STEAM;
+                life[i] = 30;
+                snuffed = true;
+                break;
+              }
+            }
+            if (snuffed) continue;
+
+            // 火焰反重力上升飘散
+            var uy2 = y - g;
+            var fxMove = x + (((Math.random() * 3) | 0) - 1);
+            if (inBounds(fxMove, uy2)) {
+              var ti2 = uy2 * W + fxMove;
+              if (cell[ti2] === E_EMPTY || cell[ti2] === E_SMOKE) {
+                swapCells(i, ti2);
+              }
+            }
+          } else if (t === E_BLAST) {
+            if (life[i] <= 1) {
+              cell[i] = Math.random() < 0.65 ? E_FIRE : E_SMOKE;
+              life[i] = 16 + ((Math.random() * 18) | 0);
+            } else {
+              life[i]--;
+            }
+          } else if (t === E_STEAM || t === E_SMOKE) {
+            var gl = life[i];
+            if (gl === 0) gl = 32;
+            gl--;
+            if (gl <= 0) {
+              cell[i] = E_EMPTY;
+              life[i] = 0;
+              continue;
+            }
+            life[i] = gl;
+            var gy = y - g;
+            var gx = x + (((Math.random() * 3) | 0) - 1);
+            if (inBounds(gx, gy) && cell[gy * W + gx] === E_EMPTY) {
+              swapCells(i, gy * W + gx);
+            } else {
+              var sx = x + (Math.random() < 0.5 ? -1 : 1);
+              if (inBounds(sx, y) && cell[y * W + sx] === E_EMPTY) {
+                swapCells(i, y * W + sx);
+              }
+            }
+          } else if (t === E_CLONER) {
+            var stored = meta[i];
+            if (stored === 0) {
+              // 扫描 4 邻域记忆首个活动元素
+              var cDirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+              for (var cd = 0; cd < 4; cd++) {
+                var cx2 = x + cDirs[cd][0], cy2 = y + cDirs[cd][1];
+                if (!inBounds(cx2, cy2)) continue;
+                var ct = cell[cy2 * W + cx2];
+                if (isClonable(ct)) {
+                  meta[i] = ct;
+                  stored = ct;
+                  break;
+                }
+              }
+            } else if ((simTick + x + y) % 3 === 0) {
+              // 定时向空邻格喷涌复制元素
+              var emitDirs = [[0, g], [-1, 0], [1, 0], [0, -g]];
+              for (var ed = 0; ed < 4; ed++) {
+                var ex = x + emitDirs[ed][0], ey = y + emitDirs[ed][1];
+                if (!inBounds(ex, ey)) continue;
+                var ei = ey * W + ex;
+                if (cell[ei] === E_EMPTY) {
+                  setCell(ex, ey, stored, (Math.random() * 4) | 0, stored === E_SPARK ? 12 : (stored === E_FIRE ? 28 : 0), false);
+                  break;
+                } else if (stored === E_SPARK && cell[ei] === E_METAL && meta[ei] === 0) {
+                  meta[ei] = 15;
+                  stamp[ei] = tickStamp;
+                  break;
+                }
+              }
+            }
+          } else if (t === E_SOURCE) {
+            var srcEl = meta[i];
+            var rate = life[i] || 3;
+            if (srcEl > 0 && simTick % rate === 0) {
+              var outY = y + g;
+              if (srcEl === E_SPARK) {
+                // 发射口四周金属立即充能，否则释放火花
+                var powered = false;
+                var sDirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+                for (var sd = 0; sd < 4; sd++) {
+                  var sx3 = x + sDirs[sd][0], sy3 = y + sDirs[sd][1];
+                  if (!inBounds(sx3, sy3)) continue;
+                  var si3 = sy3 * W + sx3;
+                  if (cell[si3] === E_METAL && meta[si3] === 0) {
+                    meta[si3] = 15;
+                    stamp[si3] = tickStamp;
+                    powered = true;
+                  }
+                }
+                if (!powered && inBounds(x, outY) && cell[outY * W + x] === E_EMPTY) {
+                  setCell(x, outY, E_SPARK, 0, 12, false);
+                }
+              } else if (inBounds(x, outY) && cell[outY * W + x] === E_EMPTY) {
+                setCell(x, outY, srcEl, (Math.random() * 4) | 0, srcEl === E_FIRE ? 30 : 0, false);
+              }
+            }
+          }
+        }
+      }
+
+      activeCount = count;
+
+      // 更新特效冲击波
+      for (var s = fxShockwaves.length - 1; s >= 0; s--) {
+        var sw = fxShockwaves[s];
+        sw.r += 1.45;
+        sw.alpha *= 0.86;
+        if (sw.r >= sw.maxR || sw.alpha < 0.05) fxShockwaves.splice(s, 1);
+      }
+      if (shakeTimer > 0) shakeTimer--;
+
+      if (mode === 'challenge') {
+        evaluateChallengeGoals();
+      }
+    }
+
+    function moveLiquid(i, x, y, g, disp) {
+      var ny = y + g;
+      if (ny >= 0 && ny < H) {
+        var below = ny * W + x;
+        var bt = cell[below];
+        if (bt === E_EMPTY || isGas(bt)) {
+          swapCells(i, below);
+          return;
+        }
+        var d1 = Math.random() < 0.5 ? -1 : 1;
+        var nx1 = x + d1;
+        if (nx1 >= 0 && nx1 < W) {
+          var dg1 = ny * W + nx1;
+          if (cell[dg1] === E_EMPTY || isGas(cell[dg1])) {
+            swapCells(i, dg1);
+            return;
+          }
+        }
+        var nx2 = x - d1;
+        if (nx2 >= 0 && nx2 < W) {
+          var dg2 = ny * W + nx2;
+          if (cell[dg2] === E_EMPTY || isGas(cell[dg2])) {
+            swapCells(i, dg2);
+            return;
+          }
+        }
+      }
+      // 水平流动扩散
+      var dir = Math.random() < 0.5 ? -1 : 1;
+      for (var step = 1; step <= disp; step++) {
+        var tx = x + dir * step;
+        if (tx < 0 || tx >= W) break;
+        var ti = y * W + tx;
+        var tt = cell[ti];
+        if (tt === E_EMPTY || isGas(tt)) {
+          swapCells(i, ti);
+          return;
+        }
+        if (tt !== cell[i]) break;
+      }
+      dir = -dir;
+      for (var step2 = 1; step2 <= disp; step2++) {
+        var tx2 = x + dir * step2;
+        if (tx2 < 0 || tx2 >= W) break;
+        var ti2 = y * W + tx2;
+        var tt2 = cell[ti2];
+        if (tt2 === E_EMPTY || isGas(tt2)) {
+          swapCells(i, ti2);
+          return;
+        }
+        if (tt2 !== cell[i]) break;
+      }
+    }
+
+    /* ======================== 7. 预设演示场景（3 套） ======================== */
+    function drawRectGrid(x0, y0, x1, y1, type, m, l) {
+      for (var y = y0; y <= y1; y++) {
+        for (var x = x0; x <= x1; x++) {
+          setCell(x, y, type, m, l, false);
+        }
+      }
+    }
+
+    function drawLineGrid(x0, y0, x1, y1, thick, type, m) {
+      var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+      var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+      var err = dx - dy;
+      while (true) {
+        for (var oy = -thick; oy <= thick; oy++) {
+          for (var ox = -thick; ox <= thick; ox++) {
+            if (ox * ox + oy * oy <= thick * thick + 1) {
+              setCell(x0 + ox, y0 + oy, type, m, 0, false);
+            }
+          }
+        }
+        if (x0 === x1 && y0 === y1) break;
+        var e2 = 2 * err;
+        if (e2 > -dy) { err -= dy; x0 += sx; }
+        if (e2 < dx)  { err += dx; y0 += sy; }
+      }
+    }
+
+    function loadPreset(name) {
+      clearGrid();
+      gravityDir = 1;
+      updateGravityUI();
+
+      if (name === 'fountain') {
+        // 赛博喷泉：流沙 + 液氮 + 水冰反应 + 金属脉冲槽
+        drawRectGrid(36, 12, 46, 15, E_CLONER, E_NITRO, 0);
+        drawRectGrid(114, 10, 126, 13, E_CLONER, E_SAND, 0);
+        drawRectGrid(192, 12, 202, 15, E_CLONER, E_WATER, 0);
+
+        // 阶梯金属导槽
+        drawLineGrid(26, 46, 86, 62, 2, E_METAL, 0);
+        drawLineGrid(214, 46, 154, 62, 2, E_METAL, 0);
+        drawLineGrid(82, 86, 158, 86, 2, E_METAL, 0);
+        // 中央底部实验皿
+        drawLineGrid(44, 118, 196, 118, 2, E_METAL, 0);
+        drawLineGrid(44, 96, 44, 118, 2, E_METAL, 0);
+        drawLineGrid(196, 96, 196, 118, 2, E_METAL, 0);
+        // 底部脉冲电流源
+        setCell(44, 116, E_CLONER, E_SPARK, 0, false);
+        showToast('已加载预设：赛博喷泉');
+      } else if (name === 'tower') {
+        // 连锁爆破塔：多层炸药舱 + 导电引线 + 沙水倾泻
+        drawRectGrid(70, 122, 170, 126, E_BEDROCK, 0, 0);
+        // 3 层塔架
+        for (var floor = 0; floor < 3; floor++) {
+          var fy = 98 - floor * 26;
+          drawRectGrid(82 + floor * 6, fy, 158 - floor * 6, fy + 2, E_METAL, 0, 0);
+          drawRectGrid(82 + floor * 6, fy - 18, 84 + floor * 6, fy, E_BRICK, 0, 0);
+          drawRectGrid(156 - floor * 6, fy - 18, 158 - floor * 6, fy, E_BRICK, 0, 0);
+          // 舱内填充炸药与霓虹沙
+          drawRectGrid(92 + floor * 6, fy - 11, 148 - floor * 6, fy - 1, E_POWDER, 0, 0);
+          drawRectGrid(96 + floor * 6, fy - 17, 144 - floor * 6, fy - 12, floor === 2 ? E_WATER : E_SAND, 0, 0);
+        }
+        // 顶部额外沙池
+        drawRectGrid(104, 12, 136, 24, E_SAND, 0, 0);
+        // 左侧蜿蜒引线直达底层炸药舱
+        drawLineGrid(26, 118, 72, 118, 1, E_METAL, 0);
+        drawLineGrid(72, 118, 72, 92, 1, E_METAL, 0);
+        drawLineGrid(72, 92, 94, 92, 1, E_METAL, 0);
+        // 左侧脉冲点火器
+        setCell(26, 116, E_SPARK, 0, 12, false);
+        meta[idxOf(26, 118)] = 15;
+        showToast('已加载预设：连锁爆破塔 — 引线已点燃！');
+      } else if (name === 'circuit') {
+        // 霓虹电路：双回路高压导电矩阵 + 冷却水电容
+        // 外框回路
+        drawLineGrid(30, 26, 210, 26, 1, E_METAL, 0);
+        drawLineGrid(210, 26, 210, 108, 1, E_METAL, 0);
+        drawLineGrid(210, 108, 30, 108, 1, E_METAL, 0);
+        drawLineGrid(30, 108, 30, 26, 1, E_METAL, 0);
+        // 内部交叉分支
+        drawLineGrid(30, 66, 92, 66, 1, E_METAL, 0);
+        drawLineGrid(148, 66, 210, 66, 1, E_METAL, 0);
+        drawLineGrid(120, 26, 120, 48, 1, E_METAL, 0);
+        drawLineGrid(120, 86, 120, 108, 1, E_METAL, 0);
+        // 中央冷却水导电电容池
+        drawRectGrid(92, 52, 148, 82, E_BEDROCK, 0, 0);
+        drawRectGrid(95, 55, 145, 79, E_WATER, 0, 0);
+        drawRectGrid(92, 64, 95, 68, E_METAL, 0, 0);
+        drawRectGrid(145, 64, 148, 68, E_METAL, 0, 0);
+        // 两个脉冲振荡源
+        setCell(30, 22, E_SOURCE, E_SPARK, 22, false);
+        setCell(210, 112, E_SOURCE, E_SPARK, 26, false);
+        // 顶部礼花炸药盒（可手动连线引爆）
+        drawRectGrid(56, 40, 74, 48, E_POWDER, 0, 0);
+        drawRectGrid(166, 40, 184, 48, E_POWDER, 0, 0);
+        showToast('已加载预设：霓虹电路 — 试着用金属连线引爆两侧礼花！');
+      }
+    }
+
+    /* ======================== 8. 实验挑战模式（6 关物理机关） ======================== */
+    var currentLevelIdx = 0;
+    var levelClearedFlag = false;
+    var levelStartTime = 0;
+    var runStartTime = 0;
+    var activeGoals = [];
+    var levelBudget = {};
+    var levelBudgetMax = {};
+    var progressData = {
+      cleared: [false, false, false, false, false, false],
+      scores: [0, 0, 0, 0, 0, 0],
+      bestTotal: 0
+    };
+
+    var LEVELS = [
+      {
+        id: 1,
+        name: '导沙入皿',
+        desc: '用金属壁搭建斜坡，将上方倾泻的霓虹沙平稳导入右侧发光收集皿。',
+        tip: '从左侧落沙下方画一条向右下方倾斜的金属导槽，直接连到收集皿上方。',
+        baseScore: 1200,
+        budget: { 2: 520 },
+        setup: function () {
+          // 发射口
+          drawRectGrid(38, 8, 46, 11, E_BEDROCK, 0, 0);
+          setCell(41, 12, E_SOURCE, E_SAND, 2, false);
+          setCell(43, 12, E_SOURCE, E_SAND, 2, false);
+          // 底部隔离障壁（防止平铺）
+          drawRectGrid(114, 72, 120, 134, E_BEDROCK, 0, 0);
+          // 右侧收集皿外壳
+          drawRectGrid(166, 108, 169, 130, E_BEDROCK, 0, 0);
+          drawRectGrid(210, 108, 213, 130, E_BEDROCK, 0, 0);
+          drawRectGrid(166, 127, 213, 130, E_BEDROCK, 0, 0);
+          return [
+            { x: 170, y: 110, w: 40, h: 17, needType: E_SAND, target: 110, value: 0, label: '霓虹沙' }
+          ];
+        }
+      },
+      {
+        id: 2,
+        name: '高压跨桥',
+        desc: '用金属壁架设分叉导线，将左侧脉冲电流同时输送至上下两个电容核心！',
+        tip: '从左侧亮起的金属母线画出 Y 字形金属桥，同时接通右侧上下两根终端线。',
+        baseScore: 1500,
+        budget: { 2: 720, 3: 80 },
+        setup: function () {
+          // 左侧高压发射源 + 母线
+          drawRectGrid(12, 60, 18, 70, E_BEDROCK, 0, 0);
+          setCell(19, 65, E_SOURCE, E_SPARK, 10, false);
+          drawRectGrid(20, 64, 68, 66, E_METAL, 0, 0);
+          // 中央基岩柱（可上下绕行）
+          drawRectGrid(108, 52, 116, 78, E_BEDROCK, 0, 0);
+          // 上右侧终端 + 收集核心
+          drawRectGrid(154, 34, 186, 36, E_METAL, 0, 0);
+          drawRectGrid(186, 24, 214, 26, E_BEDROCK, 0, 0);
+          drawRectGrid(186, 44, 214, 46, E_BEDROCK, 0, 0);
+          // 下右侧终端 + 收集核心
+          drawRectGrid(154, 96, 186, 98, E_METAL, 0, 0);
+          drawRectGrid(186, 86, 214, 88, E_BEDROCK, 0, 0);
+          drawRectGrid(186, 106, 214, 108, E_BEDROCK, 0, 0);
+          return [
+            { x: 186, y: 27, w: 26, h: 17, needType: E_SPARK, target: 45, value: 0, label: '上电容' },
+            { x: 186, y: 89, w: 26, h: 17, needType: E_SPARK, target: 45, value: 0, label: '下电容' }
+          ];
+        }
+      },
+      {
+        id: 3,
+        name: '爆破清障',
+        desc: '炸药粉遇火即爆！炸穿封锁漏斗口的暗橙装甲障壁，释放流沙落入底部收集皿。',
+        tip: '往漏斗中间的暗橙色障壁撒上炸药粉，再点一点等离子火或电流即可破壁！',
+        baseScore: 1700,
+        budget: { 8: 360, 5: 120, 3: 100, 2: 140 },
+        setup: function () {
+          // 顶部流沙发射源
+          setCell(116, 10, E_SOURCE, E_SAND, 2, false);
+          setCell(120, 10, E_SOURCE, E_SAND, 2, false);
+          setCell(124, 10, E_SOURCE, E_SAND, 2, false);
+          // 漏斗壁（不可破坏）
+          drawLineGrid(66, 28, 102, 64, 2, E_BEDROCK, 0);
+          drawLineGrid(174, 28, 138, 64, 2, E_BEDROCK, 0);
+          // 漏斗口暗橙可爆破障壁
+          drawRectGrid(104, 62, 136, 70, E_BRICK, 0, 0);
+          // 预装流沙堆
+          drawRectGrid(96, 44, 144, 60, E_SAND, 0, 0);
+          // 底部收集皿
+          drawRectGrid(92, 106, 95, 130, E_BEDROCK, 0, 0);
+          drawRectGrid(145, 106, 148, 130, E_BEDROCK, 0, 0);
+          drawRectGrid(92, 127, 148, 130, E_BEDROCK, 0, 0);
+          return [
+            { x: 96, y: 108, w: 49, h: 19, needType: E_SAND, target: 140, value: 0, label: '霓虹沙' }
+          ];
+        }
+      },
+      {
+        id: 4,
+        name: '冰桥渡沙',
+        desc: '流沙落入水池会沉底流失！喷洒液氮将水面冻成固体冰桥，让流沙滑向右侧收集皿。',
+        tip: '沿冷却水池顶部轻轻喷洒液氮，冻出一道向右下倾斜的坚冰桥面即可导沙过河！',
+        baseScore: 2000,
+        budget: { 6: 560, 4: 180, 2: 110 },
+        setup: function () {
+          // 左上流沙发射与短斜坡
+          setCell(32, 10, E_SOURCE, E_SAND, 2, false);
+          setCell(35, 10, E_SOURCE, E_SAND, 2, false);
+          drawLineGrid(20, 32, 72, 66, 2, E_BEDROCK, 0);
+          // 水池（不冻结时沙子直接沉底，冻成冰面后沙子沿冰桥滑进右侧收集皿）
+          drawRectGrid(70, 68, 73, 126, E_BEDROCK, 0, 0);
+          drawRectGrid(140, 88, 143, 126, E_BEDROCK, 0, 0);
+          drawRectGrid(70, 123, 143, 126, E_BEDROCK, 0, 0);
+          drawRectGrid(74, 70, 139, 122, E_WATER, 0, 0);
+          // 右侧顺接导槽与收集皿
+          drawLineGrid(140, 88, 166, 102, 2, E_BEDROCK, 0);
+          drawRectGrid(166, 100, 169, 126, E_BEDROCK, 0, 0);
+          drawRectGrid(212, 100, 215, 126, E_BEDROCK, 0, 0);
+          drawRectGrid(166, 123, 215, 126, E_BEDROCK, 0, 0);
+          return [
+            { x: 170, y: 102, w: 42, h: 21, needType: E_SAND, target: 115, value: 0, label: '霓虹沙' }
+          ];
+        }
+      },
+      {
+        id: 5,
+        name: '酸蚀水路',
+        desc: '用赛博酸液腐蚀蓄水舱底部的障壁，释放冷却水灌满导电槽，接通左右高压电极！',
+        tip: '滴洒赛博酸液在中间水池底部的橙色木塞上，水倾泻而下会自动连通两端的金属电极。',
+        baseScore: 2200,
+        budget: { 7: 380, 4: 120, 2: 90 },
+        setup: function () {
+          // 顶部蓄水舱（两侧与底部由基岩围起，中间是可腐蚀障壁）
+          drawRectGrid(82, 14, 85, 54, E_BEDROCK, 0, 0);
+          drawRectGrid(154, 14, 157, 54, E_BEDROCK, 0, 0);
+          drawRectGrid(82, 51, 108, 54, E_BEDROCK, 0, 0);
+          drawRectGrid(132, 51, 157, 54, E_BEDROCK, 0, 0);
+          drawRectGrid(109, 50, 131, 55, E_BRICK, 0, 0);
+          // 舱内满载冷却水
+          drawRectGrid(86, 18, 153, 49, E_WATER, 0, 0);
+
+          // 下方导电槽（基岩围槽，左右各伸入一根金属电极）
+          drawRectGrid(74, 88, 77, 122, E_BEDROCK, 0, 0);
+          drawRectGrid(162, 88, 165, 122, E_BEDROCK, 0, 0);
+          drawRectGrid(74, 119, 165, 122, E_BEDROCK, 0, 0);
+
+          // 左高压输入电极
+          setCell(20, 104, E_SOURCE, E_SPARK, 10, false);
+          drawRectGrid(22, 103, 86, 105, E_METAL, 0, 0);
+
+          // 右输出电极 -> 收集器
+          drawRectGrid(154, 103, 190, 105, E_METAL, 0, 0);
+          drawRectGrid(190, 92, 220, 94, E_BEDROCK, 0, 0);
+          drawRectGrid(190, 114, 220, 116, E_BEDROCK, 0, 0);
+          return [
+            { x: 191, y: 95, w: 28, h: 19, needType: E_SPARK, target: 50, value: 0, label: '高压核心' }
+          ];
+        }
+      },
+      {
+        id: 6,
+        name: '量子反应堆',
+        desc: '终极挑战！用克隆源无限复制霓虹沙灌满左皿，并连通或爆破右侧线路激活高压核心！',
+        tip: '左侧上方放一点克隆源并轻点霓虹沙即可无限落沙；右侧既可用金属绕过障壁，也可炸开障壁直连电流。',
+        baseScore: 2800,
+        budget: { 9: 36, 1: 90, 2: 520, 8: 260, 3: 110, 5: 80 },
+        setup: function () {
+          // 中央主隔墙
+          drawRectGrid(118, 20, 122, 134, E_BEDROCK, 0, 0);
+          // 左侧沙皿
+          drawRectGrid(26, 104, 29, 130, E_BEDROCK, 0, 0);
+          drawRectGrid(86, 104, 89, 130, E_BEDROCK, 0, 0);
+          drawRectGrid(26, 127, 89, 130, E_BEDROCK, 0, 0);
+
+          // 右侧上方脉冲电源 + 暗橙封锁障壁 + 底部高压核心
+          setCell(140, 24, E_SOURCE, E_SPARK, 10, false);
+          drawRectGrid(142, 23, 198, 25, E_METAL, 0, 0);
+          // 中层封锁层（两侧基岩，中间可爆破障壁）
+          drawRectGrid(123, 66, 158, 70, E_BEDROCK, 0, 0);
+          drawRectGrid(159, 65, 196, 71, E_BRICK, 0, 0);
+          drawRectGrid(197, 66, 239, 70, E_BEDROCK, 0, 0);
+          // 底部高压核心与电极
+          drawRectGrid(172, 92, 175, 106, E_METAL, 0, 0);
+          drawRectGrid(158, 105, 206, 107, E_BEDROCK, 0, 0);
+          drawRectGrid(158, 127, 206, 129, E_BEDROCK, 0, 0);
+          return [
+            { x: 30, y: 106, w: 56, h: 21, needType: E_SAND, target: 150, value: 0, label: '霓虹沙皿' },
+            { x: 162, y: 108, w: 40, h: 19, needType: E_SPARK, target: 55, value: 0, label: '高压核心' }
+          ];
+        }
+      }
+    ];
+
+    function loadChallengeLevel(index) {
+      currentLevelIdx = Math.max(0, Math.min(LEVELS.length - 1, index));
+      var lvl = LEVELS[currentLevelIdx];
+      clearGrid();
+      gravityDir = 1;
+      updateGravityUI();
+      paused = false;
+      updatePauseUI();
+      hideOverlay();
+
+      levelClearedFlag = false;
+      levelStartTime = performance.now();
+      if (!runStartTime) runStartTime = levelStartTime;
+
+      activeGoals = lvl.setup();
+      levelBudget = {};
+      levelBudgetMax = {};
+      for (var k in lvl.budget) {
+        levelBudget[k] = lvl.budget[k];
+        levelBudgetMax[k] = lvl.budget[k];
+      }
+
+      // 自动选中本关首个可用材料
+      var firstAvail = E_METAL;
+      for (var i = 0; i < TOOLS.length; i++) {
+        var tid = TOOLS[i].id;
+        if (tid !== E_EMPTY && levelBudget[tid] > 0) {
+          firstAvail = tid;
+          break;
+        }
+      }
+      selectTool(firstAvail);
+      refreshChallengeUI();
+      showToast('已载入第 ' + lvl.id + ' 关：' + lvl.name);
+    }
+
+    function evaluateChallengeGoals() {
+      if (levelClearedFlag || !activeGoals.length) return;
+      var allDone = true;
+
+      for (var gIdx = 0; gIdx < activeGoals.length; gIdx++) {
+        var goal = activeGoals[gIdx];
+        if (goal.needType === E_SAND) {
+          var cnt = 0;
+          for (var y = goal.y; y < goal.y + goal.h; y++) {
+            for (var x = goal.x; x < goal.x + goal.w; x++) {
+              if (inBounds(x, y) && cell[y * W + x] === E_SAND) cnt++;
+            }
+          }
+          goal.value = Math.max(goal.value, cnt);
+        } else if (goal.needType === E_SPARK) {
+          // 区域内或边缘 2px 内有活跃电流或充能金属/充能水即可累计充能
+          var charge = 0;
+          var x0 = Math.max(0, goal.x - 2), x1 = Math.min(W - 1, goal.x + goal.w + 1);
+          var y0 = Math.max(0, goal.y - 2), y1 = Math.min(H - 1, goal.y + goal.h + 1);
+          for (var sy = y0; sy <= y1; sy++) {
+            for (var sx = x0; sx <= x1; sx++) {
+              var ci = sy * W + sx;
+              var ct = cell[ci];
+              if (ct === E_SPARK || (ct === E_METAL && meta[ci] >= 12) || (ct === E_WATER && life[ci] >= 7)) {
+                charge++;
+              }
+            }
+          }
+          if (charge > 0) {
+            goal.value = Math.min(goal.target, goal.value + Math.min(3, Math.ceil(charge * 0.45)));
+          }
+        }
+        if (goal.value < goal.target) allDone = false;
+      }
+
+      if (allDone) {
+        onChallengeLevelCleared();
+      }
+    }
+
+    function computeTotalScore() {
+      var sum = 0;
+      for (var i = 0; i < progressData.scores.length; i++) sum += (progressData.scores[i] || 0);
+      return sum;
+    }
+
+    function countCleared() {
+      var c = 0;
+      for (var i = 0; i < progressData.cleared.length; i++) if (progressData.cleared[i]) c++;
+      return c;
+    }
+
+    function onChallengeLevelCleared() {
+      levelClearedFlag = true;
+      var lvl = LEVELS[currentLevelIdx];
+      var elapsedSec = Math.max(1, (performance.now() - levelStartTime) / 1000);
+
+      // 计算节约材料奖励
+      var remSum = 0, maxSum = 0;
+      for (var k in levelBudgetMax) {
+        remSum += (levelBudget[k] || 0);
+        maxSum += levelBudgetMax[k];
+      }
+      var budgetRatio = maxSum > 0 ? remSum / maxSum : 0;
+      var budgetBonus = Math.round(budgetRatio * 800);
+      var speedBonus = Math.max(0, Math.round((45 - elapsedSec) * 14));
+      var levelScore = lvl.baseScore + budgetBonus + speedBonus;
+
+      progressData.cleared[currentLevelIdx] = true;
+      if (levelScore > (progressData.scores[currentLevelIdx] || 0)) {
+        progressData.scores[currentLevelIdx] = levelScore;
+      }
+      var totalScore = computeTotalScore();
+      if (totalScore > progressData.bestTotal) progressData.bestTotal = totalScore;
+
+      sfxClearChime();
+      if (window.NeonGame && NeonGame.haptic) NeonGame.haptic(70);
+
+      if (countCleared() === 1) {
+        grantAch('first_lab_clear', '初级物理学家', '完成首个霓虹落沙实验挑战');
+      }
+      if (countCleared() === LEVELS.length) {
+        grantAch('master_lab_clear', '首席量子工程师', '通关全部 6 关霓虹落沙物理机关');
+      }
+
+      saveCloudState(true);
+      refreshChallengeUI();
+
+      var allCleared = countCleared() === LEVELS.length;
+      if (allCleared) {
+        submitChallengeScore(totalScore, true);
+      }
+
+      var isLast = currentLevelIdx === LEVELS.length - 1;
+      showModal({
+        kicker: allCleared ? 'ALL 6 LABS CLEARED' : ('LAB 0' + lvl.id + ' // CLEARED'),
+        title: allCleared ? '全部 6 关实验通关！' : ('第 ' + lvl.id + ' 关通关：' + lvl.name),
+        sub: allCleared
+          ? '你的总实验积分已自动提交排行榜！可以重刷更高材料节约分，或前往自由工坊创作。'
+          : ('耗时 ' + elapsedSec.toFixed(1) + ' 秒 · 速度加分 +' + speedBonus + ' · 已自动云端保存进度。'),
+        levelScore: levelScore,
+        budgetBonus: budgetBonus,
+        totalScore: totalScore,
+        actions: isLast
+          ? [
+              { label: '重玩本关', cls: 'secondary-btn', fn: function () { loadChallengeLevel(currentLevelIdx); } },
+              { label: '结算提交上榜', cls: 'primary-btn', fn: function () { submitChallengeScore(computeTotalScore(), false); hideOverlay(); } },
+              { label: '返回自由工坊', cls: 'secondary-btn', fn: function () { setMode('sandbox'); hideOverlay(); } }
+            ]
+          : [
+              { label: '下一关 →', cls: 'primary-btn', fn: function () { loadChallengeLevel(currentLevelIdx + 1); } },
+              { label: '重玩刷高分', cls: 'secondary-btn', fn: function () { loadChallengeLevel(currentLevelIdx); } }
+            ]
+      });
+    }
+
+    function submitChallengeScore(score, silentToast) {
+      var finalScore = Math.max(0, Math.min(50000, Math.round(score)));
+      if (finalScore <= 0) {
+        showToast('请先至少通关 1 个挑战关卡再结算上榜');
+        return;
+      }
+      var durMs = Math.max(1000, Math.round(performance.now() - (runStartTime || levelStartTime || performance.now())));
+      if (window.NeonGame) {
+        NeonGame.submitScore(finalScore, { mode: 'challenge', durationMs: durMs })
+          .then(function (res) {
+            if (!silentToast) {
+              var msg = '已提交实验积分 ' + finalScore;
+              if (res && res.isNewBest) msg += '（刷新个人纪录！）';
+              showToast(msg);
+            }
+          })
+          .catch(function () {
+            if (!silentToast) showToast('积分已记录（离线模式）');
+          });
+        NeonGame.gameOver({
+          score: finalScore,
+          mode: 'challenge',
+          cleared: countCleared(),
+          totalLevels: LEVELS.length,
+          win: countCleared() === LEVELS.length
+        });
+      }
+    }
+
+    /* ======================== 9. 紧凑 RLE 编码 & 云端双蓝图槽 ======================== */
+    var blueprintSlots = [null, null];
+
+    function encodeGridRLE() {
+      // 跳过瞬态烟雾/蒸汽/冲击波以保持蓝图整洁且超高压缩率
+      var parts = [];
+      var prev = -1;
+      var run = 0;
+
+      for (var i = 0; i < N; i++) {
+        var c = cell[i];
+        var val = 0;
+        if (c === E_STEAM || c === E_SMOKE || c === E_BLAST) {
+          val = 0;
+        } else if (c === E_CLONER) {
+          val = (E_CLONER << 4) | (meta[i] & 15);
+        } else if (c === E_SOURCE) {
+          val = (E_SOURCE << 4) | (meta[i] & 15);
+        } else {
+          val = (c & 15) << 4;
+        }
+
+        if (val === prev) {
+          run++;
+        } else {
+          if (run > 0) {
+            parts.push(prev.toString(36) + (run > 1 ? '.' + run.toString(36) : ''));
+          }
+          prev = val;
+          run = 1;
+        }
+      }
+      if (run > 0) {
+        parts.push(prev.toString(36) + (run > 1 ? '.' + run.toString(36) : ''));
+      }
+      return parts.join(',');
+    }
+
+    function decodeGridRLE(str) {
+      if (!str || typeof str !== 'string') return false;
+      clearGrid();
+      var parts = str.split(',');
+      var idx = 0;
+      for (var p = 0; p < parts.length && idx < N; p++) {
+        var seg = parts[p];
+        if (!seg) continue;
+        var dot = seg.indexOf('.');
+        var val = dot >= 0 ? parseInt(seg.slice(0, dot), 36) : parseInt(seg, 36);
+        var cnt = dot >= 0 ? parseInt(seg.slice(dot + 1), 36) : 1;
+        if (isNaN(val) || isNaN(cnt) || cnt <= 0) continue;
+        var c = (val >> 4) & 31;
+        var m = val & 15;
+        var end = Math.min(N, idx + cnt);
+        for (; idx < end; idx++) {
+          cell[idx] = c;
+          if (c === E_CLONER || c === E_SOURCE) {
+            meta[idx] = m;
+            life[idx] = c === E_SOURCE ? 3 : 0;
+          } else if (c === E_METAL) {
+            meta[idx] = 0;
+            life[idx] = 0;
+          } else {
+            meta[idx] = (idx * 7 + p) & 3;
+            life[idx] = c === E_FIRE ? 28 : (c === E_SPARK ? 10 : 0);
+          }
+        }
+      }
+      return true;
+    }
+
+    function saveCloudState(silent) {
+      if (!window.NeonGame || !NeonGame.save) return;
+      var payload = {
+        v: 1,
+        slots: blueprintSlots,
+        progress: progressData
+      };
+      var approxLen = JSON.stringify(payload).length;
+      if (approxLen > 48000) {
+        showToast('蓝图过于复杂，请适当精简后再保存');
+        return;
+      }
+      NeonGame.save('canvas_slots', payload)
+        .then(function () {
+          if (!silent) showToast('云端存档同步成功（' + (approxLen / 1024).toFixed(1) + ' KB）');
+        })
+        .catch(function () {
+          if (!silent) showToast('云端同步受限，已保留在当前会话');
+        });
+    }
+
+    function loadCloudState() {
+      if (!window.NeonGame || !NeonGame.load) return;
+      NeonGame.load('canvas_slots')
+        .then(function (data) {
+          if (!data || typeof data !== 'object') return;
+          if (Array.isArray(data.slots)) {
+            blueprintSlots[0] = data.slots[0] || null;
+            blueprintSlots[1] = data.slots[1] || null;
+          }
+          if (data.progress && typeof data.progress === 'object') {
+            if (Array.isArray(data.progress.cleared)) {
+              for (var i = 0; i < 6; i++) progressData.cleared[i] = !!data.progress.cleared[i];
+            }
+            if (Array.isArray(data.progress.scores)) {
+              for (var j = 0; j < 6; j++) progressData.scores[j] = +data.progress.scores[j] || 0;
+            }
+            progressData.bestTotal = +data.progress.bestTotal || computeTotalScore();
+          }
+          refreshSlotUI();
+          refreshChallengeUI();
+        })
+        .catch(function () {});
+    }
+
+    function saveBlueprint(slotIdx) {
+      var rle = encodeGridRLE();
+      if (rle.length > 15000) {
+        showToast('当前画布噪点过多，压缩后超出单槽上限');
+        return;
+      }
+      var d = new Date();
+      var hh = ('0' + d.getHours()).slice(-2);
+      var mm = ('0' + d.getMinutes()).slice(-2);
+      blueprintSlots[slotIdx] = {
+        rle: rle,
+        g: gravityDir,
+        count: activeCount,
+        at: hh + ':' + mm
+      };
+      refreshSlotUI();
+      saveCloudState(false);
+      grantAch('architect_save', '蓝图架构师', '将自建物理沙盒蓝图保存至云端槽位');
+    }
+
+    function loadBlueprint(slotIdx) {
+      var slot = blueprintSlots[slotIdx];
+      if (!slot || !slot.rle) {
+        showToast('蓝图槽 #' + (slotIdx + 1) + ' 为空');
+        return;
+      }
+      decodeGridRLE(slot.rle);
+      gravityDir = slot.g === -1 ? -1 : 1;
+      updateGravityUI();
+      showToast('已读取蓝图槽 #' + (slotIdx + 1) + '（' + slot.at + '）');
+    }
+
+    /* ======================== 10. Canvas 高速像素渲染 ======================== */
+    var stageCanvas = document.getElementById('stage');
+    var stageCtx = stageCanvas.getContext('2d', { alpha: false });
+    var simCanvas = document.createElement('canvas');
+    simCanvas.width = W;
+    simCanvas.height = H;
+    var simCtx = simCanvas.getContext('2d', { alpha: false });
+    var imgData = simCtx.createImageData(W, H);
+    var buf32 = new Uint32Array(imgData.data.buffer);
+
+    var glowCanvas = document.createElement('canvas');
+    glowCanvas.width = 60;
+    glowCanvas.height = 34;
+    var glowCtx = glowCanvas.getContext('2d');
+
+    function renderFrame() {
+      var bg = palette32.bg;
+      var bgGrid = palette32.bgGrid;
+      var sandP = palette32.sand;
+      var metalP = palette32.metal;
+      var waterP = palette32.water;
+      var fireP = palette32.fire;
+      var nitroP = palette32.nitro;
+      var acidP = palette32.acid;
+      var powderP = palette32.powder;
+      var sparkP = palette32.spark;
+      var iceP = palette32.ice;
+      var brickP = palette32.brick;
+      var bedrockP = palette32.bedrock;
+
+      var pulse = (simTick >> 2) & 1;
+
+      for (var y = 0; y < H; y++) {
+        var rowOff = y * W;
+        var isGridRow = (y % 15) === 0;
+        for (var x = 0; x < W; x++) {
+          var i = rowOff + x;
+          var t = cell[i];
+          if (t === E_EMPTY) {
+            buf32[i] = (isGridRow || (x % 15) === 0) ? bgGrid : bg;
+            continue;
+          }
+          var m = meta[i];
+          if (t === E_SAND) {
+            buf32[i] = sandP[m & 3];
+          } else if (t === E_METAL) {
+            if (m >= 13) buf32[i] = palette32.metalLive;
+            else if (m >= 11) buf32[i] = palette32.metalHot;
+            else buf32[i] = metalP[(x + y) % 3];
+          } else if (t === E_SPARK) {
+            buf32[i] = sparkP[(simTick + i) % 3];
+          } else if (t === E_WATER) {
+            buf32[i] = life[i] >= 7 ? palette32.waterLive : waterP[(m + ((simTick >> 3) & 1)) % 3];
+          } else if (t === E_FIRE) {
+            var fi = life[i] > 22 ? 0 : (life[i] > 12 ? 1 : (life[i] > 5 ? 2 : 3));
+            buf32[i] = fireP[fi];
+          } else if (t === E_NITRO) {
+            buf32[i] = nitroP[(m + pulse) % 3];
+          } else if (t === E_ACID) {
+            buf32[i] = acidP[(m + pulse) % 3];
+          } else if (t === E_POWDER) {
+            buf32[i] = life[i] > 0 ? palette32.blast : powderP[m % 3];
+          } else if (t === E_CLONER) {
+            buf32[i] = ((x + y + pulse) & 1) === 0 ? palette32.cloner : palette32.clonerRing;
+          } else if (t === E_ICE) {
+            buf32[i] = iceP[m % 3];
+          } else if (t === E_STEAM) {
+            buf32[i] = palette32.steam;
+          } else if (t === E_SMOKE) {
+            buf32[i] = m === 2 ? packABGR(70, 185, 86, 255) : palette32.smoke;
+          } else if (t === E_BLAST) {
+            buf32[i] = palette32.blast;
+          } else if (t === E_BRICK) {
+            buf32[i] = brickP[((x >> 2) + (y >> 1)) & 1];
+          } else if (t === E_BEDROCK) {
+            buf32[i] = bedrockP[((x >> 2) ^ (y >> 2)) & 1];
+          } else if (t === E_SOURCE) {
+            buf32[i] = pulse ? palette32.source : palette32.metalLive;
+          }
+        }
+      }
+
+      simCtx.putImageData(imgData, 0, 0);
+
+      var sw = stageCanvas.width;
+      var sh = stageCanvas.height;
+      var sx = sw / W;
+      var sy = sh / H;
+
+      stageCtx.save();
+      // 震屏微抖动
+      if (shakeTimer > 0 && !themeCfg.reducedMotion) {
+        var ox = (Math.random() - 0.5) * shakePower * 2;
+        var oy = (Math.random() - 0.5) * shakePower * 2;
+        stageCtx.translate(ox, oy);
+      }
+
+      // 主像素画布高清邻近缩放
+      stageCtx.imageSmoothingEnabled = false;
+      stageCtx.drawImage(simCanvas, 0, 0, sw, sh);
+
+      // 柔和赛博微光 Bloom（非低特效模式）
+      if (!themeCfg.lowFx && !themeCfg.reducedMotion) {
+        glowCtx.clearRect(0, 0, glowCanvas.width, glowCanvas.height);
+        glowCtx.drawImage(simCanvas, 0, 0, glowCanvas.width, glowCanvas.height);
+        stageCtx.save();
+        stageCtx.globalCompositeOperation = 'lighter';
+        stageCtx.globalAlpha = 0.22;
+        stageCtx.imageSmoothingEnabled = true;
+        stageCtx.drawImage(glowCanvas, 0, 0, sw, sh);
+        stageCtx.restore();
+      }
+
+      // 挑战收集器叠加 UI
+      if (mode === 'challenge' && activeGoals.length) {
+        for (var g = 0; g < activeGoals.length; g++) {
+          var goal = activeGoals[g];
+          var gx = goal.x * sx, gy = goal.y * sy, gw = goal.w * sx, gh = goal.h * sy;
+          var pct = Math.min(1, goal.value / Math.max(1, goal.target));
+          var col = goal.needType === E_SAND ? themeCfg.primary : themeCfg.accent;
+          if (pct >= 1) col = themeCfg.success;
+
+          stageCtx.save();
+          stageCtx.fillStyle = col;
+          stageCtx.globalAlpha = 0.12 + pct * 0.14;
+          stageCtx.fillRect(gx, gy, gw, gh);
+
+          stageCtx.globalAlpha = 0.92;
+          stageCtx.strokeStyle = col;
+          stageCtx.lineWidth = 2;
+          stageCtx.setLineDash(pct >= 1 ? [] : [6, 4]);
+          stageCtx.strokeRect(gx + 1, gy + 1, gw - 2, gh - 2);
+          stageCtx.setLineDash([]);
+
+          // 顶部进度条与标签
+          var barY = Math.max(8, gy - 16);
+          stageCtx.fillStyle = 'rgba(5, 8, 18, 0.84)';
+          stageCtx.fillRect(gx, barY, gw, 13);
+          stageCtx.fillStyle = col;
+          stageCtx.fillRect(gx + 1, barY + 1, Math.max(0, (gw - 2) * pct), 11);
+
+          stageCtx.fillStyle = '#FFFFFF';
+          stageCtx.font = '700 10px "JetBrains Mono", Consolas, monospace';
+          stageCtx.textAlign = 'center';
+          stageCtx.textBaseline = 'middle';
+          stageCtx.fillText(goal.label + ' ' + Math.round(pct * 100) + '%', gx + gw * 0.5, barY + 6.5);
+          stageCtx.restore();
+        }
+      }
+
+      // 爆炸冲击波圆环
+      for (var k = 0; k < fxShockwaves.length; k++) {
+        var wave = fxShockwaves[k];
+        stageCtx.save();
+        stageCtx.strokeStyle = themeCfg.highlight;
+        stageCtx.globalAlpha = wave.alpha;
+        stageCtx.lineWidth = 2.5;
+        stageCtx.beginPath();
+        stageCtx.arc(wave.x * sx, wave.y * sy, wave.r * sx, 0, Math.PI * 2);
+        stageCtx.stroke();
+        stageCtx.restore();
+      }
+
+      // 鼠标画笔预览圈
+      if (pointer.inside) {
+        var rad = BRUSH_RADII[brushIdx] * sx;
+        var pTool = pointer.erasing ? elemById[E_EMPTY] : elemById[selectedTool];
+        stageCtx.save();
+        stageCtx.strokeStyle = pTool ? pTool.color : themeCfg.primary;
+        stageCtx.lineWidth = 1.6;
+        stageCtx.globalAlpha = 0.88;
+        stageCtx.beginPath();
+        stageCtx.arc(pointer.gx * sx + sx * 0.5, pointer.gy * sy + sy * 0.5, Math.max(4, rad), 0, Math.PI * 2);
+        stageCtx.stroke();
+        stageCtx.restore();
+      }
+
+      stageCtx.restore();
+    }
+
+    /* ======================== 11. 绘画与触控交互 ======================== */
+    var pointer = { down: false, inside: false, erasing: false, gx: 0, gy: 0, lastX: -1, lastY: -1 };
+
+    function clientToGrid(clientX, clientY) {
+      var rect = stageCanvas.getBoundingClientRect();
+      var x = Math.floor(((clientX - rect.left) / Math.max(1, rect.width)) * W);
+      var y = Math.floor(((clientY - rect.top) / Math.max(1, rect.height)) * H);
+      return {
+        x: Math.max(0, Math.min(W - 1, x)),
+        y: Math.max(0, Math.min(H - 1, y))
+      };
+    }
+
+    function paintDisc(cx, cy, toolId) {
+      var r = BRUSH_RADII[brushIdx];
+      var r2 = r * r;
+      var isSpray = (toolId === E_SAND || toolId === E_WATER || toolId === E_FIRE ||
+                     toolId === E_NITRO || toolId === E_ACID || toolId === E_POWDER || toolId === E_SPARK);
+      var changed = false;
+
+      for (var dy = -r; dy <= r; dy++) {
+        var ny = cy + dy;
+        if (ny < 0 || ny >= H) continue;
+        for (var dx = -r; dx <= r; dx++) {
+          var nx = cx + dx;
+          if (nx < 0 || nx >= W) continue;
+          if (dx * dx + dy * dy > r2) continue;
+
+          var i = ny * W + nx;
+          var cur = cell[i];
+
+          if (toolId === E_EMPTY) {
+            if (cur === E_EMPTY) continue;
+            if (mode === 'challenge' && (cur === E_BEDROCK || cur === E_SOURCE || cur === E_BRICK)) continue;
+            if (mode === 'challenge' && userMask[i] === 1 && levelBudget[cur] !== undefined) {
+              levelBudget[cur] = Math.min(levelBudgetMax[cur], levelBudget[cur] + 1);
+            }
+            cell[i] = E_EMPTY;
+            meta[i] = 0;
+            life[i] = 0;
+            userMask[i] = 0;
+            changed = true;
+            continue;
+          }
+
+          if (isSpray && r > 2 && Math.random() < 0.45) continue;
+
+          if (mode === 'challenge') {
+            if (cur === E_BEDROCK || cur === E_SOURCE || cur === E_BRICK) continue;
+            if (!levelBudget[toolId] || levelBudget[toolId] <= 0) continue;
+            if (cur === toolId) continue;
+            // 若覆盖自己已画元素，先退还旧材料预算
+            if (cur !== E_EMPTY && userMask[i] === 1 && levelBudget[cur] !== undefined) {
+              levelBudget[cur] = Math.min(levelBudgetMax[cur], levelBudget[cur] + 1);
+            }
+            levelBudget[toolId]--;
+          } else {
+            // 自由模式下避免意外覆盖克隆源除非橡皮擦
+            if (cur === E_CLONER && toolId !== E_CLONER) continue;
+          }
+
+          var initMeta = (toolId === E_CLONER || toolId === E_METAL) ? 0 : ((Math.random() * 4) | 0);
+          var initLife = toolId === E_FIRE ? (22 + ((Math.random() * 18) | 0))
+            : (toolId === E_SPARK ? 12 : (toolId === E_ACID ? 3 : 0));
+          setCell(nx, ny, toolId, initMeta, initLife, true);
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        sfxDraw(toolId);
+        if (mode === 'challenge') refreshBudgetBadges();
+      }
+    }
+
+    function paintStroke(x0, y0, x1, y1, toolId) {
+      var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+      var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+      var err = dx - dy;
+      while (true) {
+        paintDisc(x0, y0, toolId);
+        if (x0 === x1 && y0 === y1) break;
+        var e2 = 2 * err;
+        if (e2 > -dy) { err -= dy; x0 += sx; }
+        if (e2 < dx)  { err += dx; y0 += sy; }
+      }
+    }
+
+    stageCanvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+    stageCanvas.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      unlockAudio();
+      stageCanvas.setPointerCapture(e.pointerId);
+      var g = clientToGrid(e.clientX, e.clientY);
+      pointer.down = true;
+      pointer.inside = true;
+      pointer.erasing = e.button === 2;
+      pointer.gx = g.x;
+      pointer.gy = g.y;
+      pointer.lastX = g.x;
+      pointer.lastY = g.y;
+      paintDisc(g.x, g.y, pointer.erasing ? E_EMPTY : selectedTool);
+    });
+
+    stageCanvas.addEventListener('pointermove', function (e) {
+      var g = clientToGrid(e.clientX, e.clientY);
+      pointer.inside = true;
+      pointer.gx = g.x;
+      pointer.gy = g.y;
+      if (!pointer.down) return;
+      paintStroke(pointer.lastX, pointer.lastY, g.x, g.y, pointer.erasing ? E_EMPTY : selectedTool);
+      pointer.lastX = g.x;
+      pointer.lastY = g.y;
+    });
+
+    function endPointer() {
+      pointer.down = false;
+      pointer.erasing = false;
+    }
+
+    stageCanvas.addEventListener('pointerup', endPointer);
+    stageCanvas.addEventListener('pointercancel', endPointer);
+    stageCanvas.addEventListener('pointerleave', function () {
+      pointer.inside = false;
+      pointer.down = false;
+    });
+
+    stageCanvas.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      var next = brushIdx + (e.deltaY < 0 ? 1 : -1);
+      setBrush(Math.max(0, Math.min(2, next)));
+    }, { passive: false });
+
+    /* ======================== 12. DOM UI 绑定 ======================== */
+    var workspaceEl = document.getElementById('workspace');
+    var elemGridEl = document.getElementById('elemGrid');
+    var elemHintEl = document.getElementById('elemHint');
+    var brushRowEl = document.getElementById('brushRow');
+    var levelGridEl = document.getElementById('levelGrid');
+    var challengeBannerEl = document.getElementById('challengeBanner');
+    var lvlBannerTitleEl = document.getElementById('lvlBannerTitle');
+    var lvlBannerDescEl = document.getElementById('lvlBannerDesc');
+    var lvlBannerScoreEl = document.getElementById('lvlBannerScore');
+    var challengeTipEl = document.getElementById('challengeTip');
+    var challengeTotalHintEl = document.getElementById('challengeTotalHint');
+    var clearedBadgeEl = document.getElementById('clearedBadge');
+    var pauseChipEl = document.getElementById('pauseChip');
+    var gravityChipEl = document.getElementById('gravityChip');
+    var btnPauseEl = document.getElementById('btnPause');
+    var btnGravityEl = document.getElementById('btnGravity');
+    var btnClearEl = document.getElementById('btnClear');
+    var btnMuteEl = document.getElementById('btnMute');
+    var btnModeSandboxEl = document.getElementById('btnModeSandbox');
+    var btnModeChallengeEl = document.getElementById('btnModeChallenge');
+    var fpsTextEl = document.getElementById('fpsText');
+    var countTextEl = document.getElementById('countText');
+    var toastEl = document.getElementById('toast');
+    var overlayEl = document.getElementById('overlay');
+
+    var toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        toastEl.classList.remove('show');
+      }, 2400);
+    }
+
+    function showModal(cfg) {
+      document.getElementById('modalKicker').textContent = cfg.kicker;
+      document.getElementById('modalTitle').textContent = cfg.title;
+      document.getElementById('modalSub').textContent = cfg.sub;
+      document.getElementById('mLevelScore').textContent = cfg.levelScore;
+      document.getElementById('mBudgetBonus').textContent = '+' + cfg.budgetBonus;
+      document.getElementById('mTotalScore').textContent = cfg.totalScore;
+      var actWrap = document.getElementById('modalActions');
+      actWrap.innerHTML = '';
+      for (var i = 0; i < cfg.actions.length; i++) {
+        (function (a) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = a.cls;
+          b.textContent = a.label;
+          b.addEventListener('click', a.fn);
+          actWrap.appendChild(b);
+        })(cfg.actions[i]);
+      }
+      overlayEl.classList.add('show');
+    }
+
+    function hideOverlay() {
+      overlayEl.classList.remove('show');
+    }
+
+    // 渲染 10 元素按钮
+    var elemBtnMap = {};
+    for (var i = 0; i < TOOLS.length; i++) {
+      (function (tool) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'elem-btn' + (tool.id === selectedTool ? ' active' : '');
+        btn.style.setProperty('--swatch', tool.color);
+        btn.innerHTML =
+          '<span class="elem-dot"></span>' +
+          '<span class="elem-label">' + tool.name + '</span>' +
+          '<span class="elem-key">' + tool.key + '</span>' +
+          '<span class="elem-budget" id="bud_' + tool.id + '"></span>';
+        btn.addEventListener('click', function () {
+          unlockAudio();
+          selectTool(tool.id);
+        });
+        elemGridEl.appendChild(btn);
+        elemBtnMap[tool.id] = btn;
+      })(TOOLS[i]);
+    }
+
+    // 渲染 6 关切换按钮
+    var levelBtns = [];
+    for (var li = 0; li < LEVELS.length; li++) {
+      (function (idx) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'lvl-btn';
+        b.textContent = '第 ' + (idx + 1) + ' 关';
+        b.addEventListener('click', function () {
+          unlockAudio();
+          loadChallengeLevel(idx);
+        });
+        levelGridEl.appendChild(b);
+        levelBtns.push(b);
+      })(li);
+    }
+
+    function selectTool(id) {
+      if (mode === 'challenge' && id !== E_EMPTY && !(levelBudgetMax[id] > 0)) return;
+      selectedTool = id;
+      for (var k in elemBtnMap) {
+        elemBtnMap[k].classList.toggle('active', +k === id);
+      }
+      if (elemById[id]) elemHintEl.textContent = elemById[id].desc;
+    }
+
+    function setBrush(idx) {
+      brushIdx = idx;
+      var btns = brushRowEl.querySelectorAll('.seg-btn');
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].classList.toggle('active', i === idx);
+      }
+    }
+
+    function updatePauseUI() {
+      var isP = paused || hostPaused;
+      pauseChipEl.classList.toggle('show', isP);
+      btnPauseEl.textContent = isP ? '继续' : '暂停';
+      btnPauseEl.classList.toggle('active', isP);
+    }
+
+    function updateGravityUI() {
+      var inv = gravityDir < 0;
+      gravityChipEl.classList.toggle('show', inv);
+      btnGravityEl.textContent = inv ? '重力↑' : '重力↓';
+      btnGravityEl.classList.toggle('active', inv);
+    }
+
+    function updateMuteUI() {
+      var m = isMuted();
+      btnMuteEl.textContent = m ? '静音' : '音效开';
+      btnMuteEl.classList.toggle('active', m);
+    }
+
+    function refreshSlotUI() {
+      for (var s = 0; s < 2; s++) {
+        var slot = blueprintSlots[s];
+        var st = document.getElementById('slotStatus' + s);
+        var ld = document.getElementById('btnLoad' + s);
+        if (slot && slot.rle) {
+          st.textContent = slot.at + ' · ' + (slot.rle.length / 1024).toFixed(1) + 'KB';
+          ld.disabled = false;
+        } else {
+          st.textContent = '空槽位';
+          ld.disabled = true;
+        }
+      }
+    }
+
+    function refreshBudgetBadges() {
+      for (var i = 0; i < TOOLS.length; i++) {
+        var tid = TOOLS[i].id;
+        var btn = elemBtnMap[tid];
+        var budEl = document.getElementById('bud_' + tid);
+        if (mode === 'challenge') {
+          if (tid === E_EMPTY) {
+            btn.disabled = false;
+            budEl.textContent = '退还';
+          } else if (levelBudgetMax[tid] > 0) {
+            btn.disabled = false;
+            budEl.textContent = '' + (levelBudget[tid] || 0);
+          } else {
+            btn.disabled = true;
+            budEl.textContent = '—';
+          }
+        } else {
+          btn.disabled = false;
+          budEl.textContent = '';
+        }
+      }
+    }
+
+    function refreshChallengeUI() {
+      var cleared = countCleared();
+      var total = computeTotalScore();
+      clearedBadgeEl.textContent = cleared + '/6';
+      lvlBannerScoreEl.textContent = '总积分 ' + total;
+      challengeTotalHintEl.textContent = '累计 ' + total + ' 分';
+
+      var lvl = LEVELS[currentLevelIdx];
+      lvlBannerTitleEl.textContent = '第 ' + lvl.id + ' 关 · ' + lvl.name;
+      lvlBannerDescEl.textContent = lvl.desc;
+      challengeTipEl.textContent = '提示：' + lvl.tip;
+
+      for (var i = 0; i < levelBtns.length; i++) {
+        levelBtns[i].classList.toggle('active', i === currentLevelIdx);
+        levelBtns[i].classList.toggle('cleared', !!progressData.cleared[i]);
+      }
+      refreshBudgetBadges();
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      var isCh = mode === 'challenge';
+      workspaceEl.classList.toggle('challenge-mode', isCh);
+      challengeBannerEl.classList.toggle('show', isCh);
+      btnModeSandboxEl.classList.toggle('active', !isCh);
+      btnModeChallengeEl.classList.toggle('active', isCh);
+      btnClearEl.textContent = isCh ? '重置' : '清屏';
+      btnGravityEl.disabled = isCh;
+      hideOverlay();
+
+      if (isCh) {
+        // 默认打开第一个未通关关卡
+        var target = 0;
+        for (var i = 0; i < LEVELS.length; i++) {
+          if (!progressData.cleared[i]) { target = i; break; }
+        }
+        loadChallengeLevel(target);
+      } else {
+        activeGoals = [];
+        refreshBudgetBadges();
+        loadPreset('fountain');
+      }
+    }
+
+    // 按钮事件
+    btnModeSandboxEl.addEventListener('click', function () { unlockAudio(); setMode('sandbox'); });
+    btnModeChallengeEl.addEventListener('click', function () { unlockAudio(); setMode('challenge'); });
+
+    btnPauseEl.addEventListener('click', function () {
+      unlockAudio();
+      paused = !paused;
+      hostPaused = false;
+      updatePauseUI();
+    });
+
+    document.getElementById('btnStep').addEventListener('click', function () {
+      unlockAudio();
+      if (!paused) {
+        paused = true;
+        updatePauseUI();
+      }
+      stepSimulation();
+      renderFrame();
+    });
+
+    btnGravityEl.addEventListener('click', function () {
+      if (mode === 'challenge') {
+        showToast('实验挑战模式下重力保持锁定');
+        return;
+      }
+      unlockAudio();
+      gravityDir = -gravityDir;
+      updateGravityUI();
+      if (window.NeonGame && NeonGame.haptic) NeonGame.haptic(25);
+      showToast(gravityDir < 0 ? '反重力场已启动 ↑' : '正常重力已恢复 ↓');
+    });
+
+    btnClearEl.addEventListener('click', function () {
+      unlockAudio();
+      if (mode === 'challenge') {
+        loadChallengeLevel(currentLevelIdx);
+      } else {
+        clearGrid();
+        showToast('画布已清空');
+      }
+    });
+
+    btnMuteEl.addEventListener('click', function () {
+      localMuted = !localMuted;
+      if (!localMuted) unlockAudio();
+      updateMuteUI();
+    });
+
+    brushRowEl.addEventListener('click', function (e) {
+      var b = e.target.closest('.seg-btn');
+      if (!b) return;
+      unlockAudio();
+      setBrush(+b.getAttribute('data-size'));
+    });
+
+    var presetBtns = document.querySelectorAll('.preset-btn');
+    for (var pi = 0; pi < presetBtns.length; pi++) {
+      presetBtns[pi].addEventListener('click', function () {
+        unlockAudio();
+        loadPreset(this.getAttribute('data-preset'));
+      });
+    }
+
+    document.getElementById('btnSave0').addEventListener('click', function () { unlockAudio(); saveBlueprint(0); });
+    document.getElementById('btnLoad0').addEventListener('click', function () { unlockAudio(); loadBlueprint(0); });
+    document.getElementById('btnSave1').addEventListener('click', function () { unlockAudio(); saveBlueprint(1); });
+    document.getElementById('btnLoad1').addEventListener('click', function () { unlockAudio(); loadBlueprint(1); });
+
+    document.getElementById('btnResetLevel').addEventListener('click', function () {
+      unlockAudio();
+      loadChallengeLevel(currentLevelIdx);
+    });
+    document.getElementById('btnSubmitRun').addEventListener('click', function () {
+      unlockAudio();
+      submitChallengeScore(computeTotalScore(), false);
+    });
+
+    // 键盘快捷键
+    window.addEventListener('keydown', function (e) {
+      var k = e.key;
+      if (k >= '1' && k <= '9') {
+        var idx = parseInt(k, 10) - 1;
+        if (TOOLS[idx]) selectTool(TOOLS[idx].id);
+      } else if (k === '0') {
+        selectTool(E_EMPTY);
+      } else if (k === ' ') {
+        e.preventDefault();
+        paused = !paused;
+        hostPaused = false;
+        updatePauseUI();
+      } else if (k === 'n' || k === 'N') {
+        if (!paused) { paused = true; updatePauseUI(); }
+        stepSimulation();
+        renderFrame();
+      } else if (k === 'g' || k === 'G') {
+        if (mode === 'sandbox') {
+          gravityDir = -gravityDir;
+          updateGravityUI();
+        }
+      } else if (k === 'c' || k === 'C') {
+        if (mode === 'challenge') loadChallengeLevel(currentLevelIdx);
+        else clearGrid();
+      } else if (k === '[') {
+        setBrush(Math.max(0, brushIdx - 1));
+      } else if (k === ']') {
+        setBrush(Math.min(2, brushIdx + 1));
+      }
+    });
+
+    /* ======================== 13. NeonGame SDK v2 接入 ======================== */
+    function applySettings(s) {
+      if (!s) return;
+      themeCfg.lowFx = !!s.lowFx;
+      themeCfg.reducedMotion = !!s.reducedMotion;
+      if (s.theme) {
+        themeCfg.primary = s.theme.primary || themeCfg.primary;
+        themeCfg.accent = s.theme.accent || themeCfg.accent;
+        themeCfg.highlight = s.theme.highlight || themeCfg.highlight;
+        themeCfg.danger = s.theme.danger || themeCfg.danger;
+        themeCfg.success = s.theme.success || themeCfg.success;
+        themeCfg.bg0 = s.theme.bg0 || themeCfg.bg0;
+        var pLow = ('' + themeCfg.primary).toLowerCase();
+        themeCfg.isOverdrive = pLow.indexOf('#ff') === 0 || pLow.indexOf('#e') === 0;
+      }
+      // 更新霓虹沙按钮指示色以呼应主题
+      if (elemBtnMap[E_SAND]) {
+        elemBtnMap[E_SAND].style.setProperty('--swatch', themeCfg.primary);
+        elemById[E_SAND].color = themeCfg.primary;
+      }
+      rebuildPalette();
+      updateMuteUI();
+    }
+
+    if (window.NeonGame) {
+      NeonGame.ready({ title: '霓虹落沙工坊', version: '1.0.0' });
+      applySettings(NeonGame.settings);
+
+      NeonGame.on('settings', function (s) {
+        applySettings(s);
+      });
+
+      NeonGame.on('pause', function () {
+        hostPaused = true;
+        updatePauseUI();
+      });
+
+      NeonGame.on('resume', function () {
+        hostPaused = false;
+        updatePauseUI();
+      });
+
+      NeonGame.on('restart', function () {
+        hostPaused = false;
+        paused = false;
+        updatePauseUI();
+        if (mode === 'challenge') loadChallengeLevel(currentLevelIdx);
+        else loadPreset('fountain');
+      });
+
+      loadCloudState();
+    }
+
+    /* ======================== 14. 主循环 60fps ======================== */
+    var frames = 0;
+    var lastFpsAt = performance.now();
+
+    function mainLoop(now) {
+      if (!paused && !hostPaused) {
+        stepSimulation();
+      }
+      renderFrame();
+
+      frames++;
+      if (now - lastFpsAt >= 500) {
+        var fps = Math.round((frames * 1000) / Math.max(1, now - lastFpsAt));
+        fpsTextEl.textContent = '' + Math.min(60, fps);
+        countTextEl.textContent = '' + activeCount;
+        frames = 0;
+        lastFpsAt = now;
+      }
+
+      window.requestAnimationFrame(mainLoop);
+    }
+
+    // 初始加载赛博喷泉演示，立即呈现动态赛博物理效果
+    loadPreset('fountain');
+    refreshSlotUI();
+    refreshChallengeUI();
+    updateMuteUI();
+    window.requestAnimationFrame(mainLoop);
+  })();
+  </script>
+</body>
+</html>

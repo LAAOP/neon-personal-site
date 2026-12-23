@@ -1,0 +1,3260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>棱镜协议 // PRISM PROTOCOL</title>
+<style>
+  :root {
+    --ng-primary: #00F3FF;
+    --ng-accent: #FF00FF;
+    --ng-highlight: #FCEE0A;
+    --ng-danger: #FF003C;
+    --ng-success: #00FF9D;
+    --ng-private: #B26BFF;
+    --ng-bg0: #05050A;
+    --ng-bg1: #0b101e;
+    --ng-fg1: #E2F1F8;
+    --ng-fg2: #9fb8cc;
+    --ng-font-display: "Orbitron", "Segoe UI", "PingFang SC", "Microsoft YaHei", monospace;
+    --ng-font-mono: "JetBrains Mono", Consolas, "PingFang SC", "Microsoft YaHei", monospace;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--ng-bg0);
+    color: var(--ng-fg1);
+    font-family: var(--ng-font-mono);
+  }
+
+  body {
+    display: flex;
+    flex-direction: column;
+    background-image:
+      radial-gradient(ellipse at 25% 20%, color-mix(in srgb, var(--ng-primary) 10%, transparent), transparent 55%),
+      radial-gradient(ellipse at 80% 85%, color-mix(in srgb, var(--ng-accent) 9%, transparent), transparent 50%),
+      linear-gradient(160deg, var(--ng-bg0) 0%, var(--ng-bg1) 100%);
+  }
+
+  /* 顶部 HUD 栏 */
+  .hud-bar {
+    flex: 0 0 auto;
+    height: 48px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: color-mix(in srgb, var(--ng-bg1) 88%, #000 12%);
+    border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 30%, transparent);
+    box-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
+    z-index: 10;
+  }
+
+  .hud-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .brand-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border: 1px solid color-mix(in srgb, var(--ng-primary) 50%, transparent);
+    background: color-mix(in srgb, var(--ng-primary) 10%, transparent);
+    border-radius: 4px;
+    font-family: var(--ng-font-display);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--ng-primary);
+    white-space: nowrap;
+  }
+
+  .brand-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ng-primary);
+    box-shadow: 0 0 8px var(--ng-primary);
+  }
+
+  .mode-tabs {
+    display: flex;
+    border: 1px solid color-mix(in srgb, var(--ng-fg2) 28%, transparent);
+    border-radius: 4px;
+    overflow: hidden;
+    background: rgba(0, 0, 0, 0.25);
+  }
+
+  .mode-tab {
+    border: none;
+    background: transparent;
+    color: var(--ng-fg2);
+    font-family: var(--ng-font-mono);
+    font-size: 12px;
+    padding: 5px 10px;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+
+  .mode-tab.active {
+    background: color-mix(in srgb, var(--ng-primary) 22%, transparent);
+    color: var(--ng-primary);
+    font-weight: 700;
+  }
+
+  .level-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent);
+    font-size: 12px;
+    color: var(--ng-fg1);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .level-badge:hover {
+    border-color: var(--ng-primary);
+    background: color-mix(in srgb, var(--ng-primary) 12%, transparent);
+  }
+
+  .level-code {
+    color: var(--ng-highlight);
+    font-weight: 700;
+  }
+
+  .stat-chip {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid color-mix(in srgb, var(--ng-fg2) 18%, transparent);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .stat-label {
+    color: var(--ng-fg2);
+    font-size: 11px;
+  }
+
+  .stat-val {
+    color: var(--ng-fg1);
+    font-weight: 700;
+  }
+
+  .stat-val.accent { color: var(--ng-primary); }
+  .stat-val.success { color: var(--ng-success); }
+  .stat-val.gold { color: var(--ng-highlight); }
+
+  .hud-btn {
+    border: 1px solid color-mix(in srgb, var(--ng-primary) 35%, transparent);
+    background: color-mix(in srgb, var(--ng-bg1) 70%, #000 30%);
+    color: var(--ng-fg1);
+    font-family: var(--ng-font-mono);
+    font-size: 12px;
+    padding: 5px 9px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .hud-btn:hover:not(:disabled) {
+    border-color: var(--ng-primary);
+    background: color-mix(in srgb, var(--ng-primary) 18%, transparent);
+    color: #fff;
+  }
+
+  .hud-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .hud-btn.hint-btn {
+    border-color: color-mix(in srgb, var(--ng-highlight) 55%, transparent);
+    color: var(--ng-highlight);
+  }
+
+  .hud-btn.hint-btn:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ng-highlight) 18%, transparent);
+  }
+
+  /* 主工作区 */
+  .workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    padding: 10px 12px;
+    gap: 12px;
+    position: relative;
+  }
+
+  .board-stage {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--ng-bg0) 80%, #000 20%);
+    border: 1px solid color-mix(in srgb, var(--ng-primary) 26%, transparent);
+    box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.65);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #opticsCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  /* 顶部浮动轻提示 */
+  .stage-toast {
+    position: absolute;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%) translateY(10px);
+    padding: 6px 14px;
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--ng-bg1) 92%, #000 8%);
+    border: 1px solid var(--ng-primary);
+    color: var(--ng-fg1);
+    font-size: 12px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    white-space: nowrap;
+    max-width: 92%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stage-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* 关卡简报角标 */
+  .stage-subbar {
+    position: absolute;
+    top: 8px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    pointer-events: none;
+    font-size: 11px;
+    color: var(--ng-fg2);
+    letter-spacing: 0.5px;
+  }
+
+  .stage-tip-badge {
+    padding: 2px 8px;
+    border-radius: 3px;
+    background: rgba(5, 8, 18, 0.72);
+    border: 1px solid color-mix(in srgb, var(--ng-fg2) 20%, transparent);
+  }
+
+  /* 右侧工具盘 */
+  .side-panel {
+    flex: 0 0 232px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .panel-card {
+    background: color-mix(in srgb, var(--ng-bg1) 86%, #000 14%);
+    border: 1px solid color-mix(in srgb, var(--ng-primary) 24%, transparent);
+    border-radius: 8px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: var(--ng-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 18%, transparent);
+    padding-bottom: 5px;
+  }
+
+  .tool-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .tool-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 9px;
+    border-radius: 6px;
+    border: 1px solid color-mix(in srgb, var(--ng-fg2) 22%, transparent);
+    background: rgba(0, 0, 0, 0.28);
+    color: var(--ng-fg1);
+    cursor: pointer;
+    transition: all 0.14s;
+    text-align: left;
+    font-family: var(--ng-font-mono);
+  }
+
+  .tool-item:hover:not(.empty) {
+    border-color: var(--ng-primary);
+    background: color-mix(in srgb, var(--ng-primary) 12%, transparent);
+  }
+
+  .tool-item.active {
+    border-color: var(--ng-primary);
+    background: color-mix(in srgb, var(--ng-primary) 20%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--ng-primary) 28%, transparent);
+  }
+
+  .tool-item.empty {
+    opacity: 0.42;
+    cursor: default;
+  }
+
+  .tool-item.erase-tool.active {
+    border-color: var(--ng-danger);
+    background: color-mix(in srgb, var(--ng-danger) 20%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--ng-danger) 28%, transparent);
+  }
+
+  .tool-icon {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tool-meta {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .tool-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ng-fg1);
+  }
+
+  .tool-desc {
+    font-size: 10px;
+    color: var(--ng-fg2);
+    margin-top: 1px;
+  }
+
+  .tool-count {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ng-highlight);
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.35);
+    min-width: 32px;
+    text-align: center;
+  }
+
+  /* 混色图例 */
+  .mix-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+
+  .mix-row {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .swatch {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex: 0 0 9px;
+    box-shadow: 0 0 6px currentColor;
+  }
+
+  .help-lines {
+    font-size: 10.5px;
+    color: var(--ng-fg2);
+    line-height: 1.55;
+  }
+
+  .help-lines strong {
+    color: var(--ng-fg1);
+  }
+
+  .inf-end-btn {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 5px;
+    border: 1px solid color-mix(in srgb, var(--ng-accent) 55%, transparent);
+    background: color-mix(in srgb, var(--ng-accent) 16%, transparent);
+    color: var(--ng-fg1);
+    font-family: var(--ng-font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: none;
+  }
+
+  .inf-end-btn:hover {
+    background: color-mix(in srgb, var(--ng-accent) 28%, transparent);
+  }
+
+  /* 弹层遮罩 */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 6, 14, 0.82);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+
+  .overlay.show {
+    display: flex;
+  }
+
+  .modal-card {
+    width: 100%;
+    max-width: 520px;
+    background: color-mix(in srgb, var(--ng-bg1) 94%, #000 6%);
+    border: 1px solid color-mix(in srgb, var(--ng-primary) 55%, transparent);
+    border-radius: 10px;
+    padding: 22px 24px;
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.7), 0 0 28px color-mix(in srgb, var(--ng-primary) 16%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .modal-card.wide {
+    max-width: 660px;
+  }
+
+  .modal-kicker {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--ng-primary);
+    font-weight: 700;
+  }
+
+  .modal-title {
+    font-family: var(--ng-font-display);
+    font-size: 24px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 1px;
+  }
+
+  .modal-desc {
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--ng-fg2);
+  }
+
+  .feature-pills {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+
+  .feature-pill {
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.34);
+    border: 1px solid color-mix(in srgb, var(--ng-primary) 22%, transparent);
+    font-size: 11.5px;
+    color: var(--ng-fg1);
+  }
+
+  .feature-pill span {
+    display: block;
+    color: var(--ng-primary);
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+
+  .modal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .btn-primary {
+    flex: 1 1 auto;
+    padding: 10px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--ng-primary);
+    background: color-mix(in srgb, var(--ng-primary) 24%, transparent);
+    color: #fff;
+    font-family: var(--ng-font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-primary:hover {
+    background: color-mix(in srgb, var(--ng-primary) 38%, transparent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--ng-primary) 40%, transparent);
+  }
+
+  .btn-secondary {
+    padding: 10px 14px;
+    border-radius: 6px;
+    border: 1px solid color-mix(in srgb, var(--ng-fg2) 38%, transparent);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--ng-fg1);
+    font-family: var(--ng-font-mono);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .btn-secondary:hover {
+    border-color: var(--ng-fg1);
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .clear-stars {
+    font-size: 32px;
+    letter-spacing: 6px;
+    color: var(--ng-highlight);
+    text-shadow: 0 0 14px color-mix(in srgb, var(--ng-highlight) 55%, transparent);
+  }
+
+  .clear-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+
+  .clear-stat-box {
+    padding: 10px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid color-mix(in srgb, var(--ng-primary) 20%, transparent);
+    text-align: center;
+  }
+
+  .clear-stat-box .k {
+    font-size: 11px;
+    color: var(--ng-fg2);
+  }
+
+  .clear-stat-box .v {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ng-primary);
+    margin-top: 3px;
+  }
+
+  /* 选关网格 */
+  .level-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    max-height: 55vh;
+    overflow-y: auto;
+  }
+
+  .lvl-tile {
+    padding: 10px 8px;
+    border-radius: 6px;
+    border: 1px solid color-mix(in srgb, var(--ng-fg2) 25%, transparent);
+    background: rgba(0, 0, 0, 0.35);
+    color: var(--ng-fg1);
+    cursor: pointer;
+    text-align: center;
+    font-family: var(--ng-font-mono);
+    transition: all 0.14s;
+  }
+
+  .lvl-tile:hover {
+    border-color: var(--ng-primary);
+    background: color-mix(in srgb, var(--ng-primary) 16%, transparent);
+  }
+
+  .lvl-tile.current {
+    border-color: var(--ng-highlight);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--ng-highlight) 30%, transparent);
+  }
+
+  .lvl-tile.cleared {
+    border-color: color-mix(in srgb, var(--ng-success) 55%, transparent);
+    background: color-mix(in srgb, var(--ng-success) 10%, rgba(0, 0, 0, 0.35));
+  }
+
+  .lvl-tile .num {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ng-primary);
+  }
+
+  .lvl-tile .nm {
+    font-size: 10.5px;
+    color: var(--ng-fg1);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lvl-tile .st {
+    font-size: 11px;
+    color: var(--ng-highlight);
+    margin-top: 4px;
+    min-height: 15px;
+  }
+
+  /* 响应式适配窄屏/触屏 */
+  @media (max-width: 820px) {
+    .hud-bar {
+      height: auto;
+      flex-wrap: wrap;
+      padding: 6px 8px;
+    }
+    .brand-pill { display: none; }
+    .workspace {
+      flex-direction: column;
+      padding: 6px 8px;
+      gap: 6px;
+    }
+    .side-panel {
+      flex: 0 0 auto;
+      flex-direction: row;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    .panel-card {
+      flex: 0 0 auto;
+      min-width: 210px;
+    }
+    .level-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>
+</head>
+<body>
+  <!-- 顶部 HUD -->
+  <header class="hud-bar">
+    <div class="hud-group">
+      <div class="brand-pill"><span class="brand-dot"></span>棱镜协议</div>
+      <div class="mode-tabs" role="tablist" aria-label="游戏模式">
+        <button class="mode-tab active" id="tabCampaign" type="button">主线 15 关</button>
+        <button class="mode-tab" id="tabInfinite" type="button">无限随机</button>
+      </div>
+      <button class="level-badge" id="btnLevelSelect" type="button" title="切换关卡">
+        <span class="level-code" id="hudLevelCode">LV.01</span>
+        <span id="hudLevelName">初次折射</span>
+      </button>
+    </div>
+
+    <div class="hud-group">
+      <div class="stat-chip">
+        <span class="stat-label">节点</span>
+        <span class="stat-val success" id="hudTargets">0/1</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">步数</span>
+        <span class="stat-val" id="hudMoves">0</span>
+      </div>
+      <div class="stat-chip">
+        <span class="stat-label">积分</span>
+        <span class="stat-val gold" id="hudScore">0</span>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <button class="hud-btn hint-btn" id="btnHint" type="button" title="高亮一个正确器件位置 (H)">提示</button>
+      <button class="hud-btn" id="btnUndo" type="button" title="撤销上一步 (Z)">撤销</button>
+      <button class="hud-btn" id="btnReset" type="button" title="清空当前布置 (R)">重置</button>
+      <button class="hud-btn" id="btnSound" type="button" title="音效开关">音效:开</button>
+      <button class="hud-btn" id="btnPause" type="button" title="暂停 (Esc)">暂停</button>
+    </div>
+  </header>
+
+  <!-- 主工作区 -->
+  <main class="workspace">
+    <section class="board-stage" id="boardStage">
+      <canvas id="opticsCanvas"></canvas>
+      <div class="stage-subbar">
+        <span class="stage-tip-badge" id="stageHintBar">目标：将激光引导至所有六边形接收节点</span>
+        <span class="stage-tip-badge" id="stageGridInfo">网格 7×5</span>
+      </div>
+      <div class="stage-toast" id="stageToast"></div>
+    </section>
+
+    <aside class="side-panel">
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>光学器件盘</span>
+          <span id="toolRemainLabel">可用</span>
+        </div>
+        <div class="tool-list" id="toolList"></div>
+        <button class="inf-end-btn" id="btnEndInfinite" type="button">结束无限挑战并结算</button>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-title">
+          <span>光谱混色法则</span>
+          <span>C·M·Y</span>
+        </div>
+        <div class="mix-grid">
+          <div class="mix-row"><span class="swatch" style="background:#7C7BFF;color:#7C7BFF"></span>青+红=蓝紫</div>
+          <div class="mix-row"><span class="swatch" style="background:#00FF9D;color:#00FF9D"></span>青+黄=翠绿</div>
+          <div class="mix-row"><span class="swatch" style="background:#FF4A3D;color:#FF4A3D"></span>红+黄=炽红</div>
+          <div class="mix-row"><span class="swatch" style="background:#FFFFFF;color:#FFFFFF"></span>三色=白光</div>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-title"><span>操作速查</span></div>
+        <div class="help-lines">
+          <strong>点击空位</strong>：放置已选器件<br>
+          <strong>点击镜/棱镜</strong>：旋转 90°<br>
+          <strong>右键 / 回收工具</strong>：取回器件<br>
+          <strong>点击染色器</strong>：直接取回
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 标题引导弹层 -->
+  <div class="overlay show" id="titleOverlay">
+    <div class="modal-card">
+      <div class="modal-kicker">PRISM PROTOCOL // 赛博光学解谜</div>
+      <div class="modal-title">棱镜协议</div>
+      <p class="modal-desc">
+        部署反射镜、分光棱镜与染色晶体，驾驭三原色混光与量子传送门，让每一枚六边形接收器同时锁定精确光谱。
+      </p>
+      <div class="feature-pills">
+        <div class="feature-pill"><span>15 关主线协议</span>步步递进，每关附带精准 1 步提示</div>
+        <div class="feature-pill"><span>无限随机模式</span>逆向光路构造，每局 100% 必有解</div>
+        <div class="feature-pill"><span>精确光学追踪</span>半透分光、滤色染色、三色合白光</div>
+        <div class="feature-pill"><span>跨端即刻上手</span>鼠标左右键与触屏点选全兼容</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btnStartCampaign" type="button">进入主线关卡</button>
+        <button class="btn-secondary" id="btnStartInfinite" type="button">无限随机模式</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 过关结算弹层 -->
+  <div class="overlay" id="clearOverlay">
+    <div class="modal-card">
+      <div class="modal-kicker" id="clearKicker">PROTOCOL DECODED // 光路锁定</div>
+      <div class="modal-title" id="clearTitle">关卡破译成功</div>
+      <div class="clear-stars" id="clearStars">★★★</div>
+      <div class="clear-stats">
+        <div class="clear-stat-box"><div class="k">本关步数</div><div class="v" id="clearMoves">0</div></div>
+        <div class="clear-stat-box"><div class="k">本关得分</div><div class="v" id="clearLevelScore">0</div></div>
+        <div class="clear-stat-box"><div class="k">累计积分</div><div class="v" id="clearTotalScore">0</div></div>
+      </div>
+      <p class="modal-desc" id="clearNote">所有能量接收节点已同步共振。</p>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btnNextLevel" type="button">下一关</button>
+        <button class="btn-secondary" id="btnReplayLevel" type="button">重玩本关</button>
+        <button class="btn-secondary" id="btnClearLevels" type="button">选关列表</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 选关弹层 -->
+  <div class="overlay" id="levelOverlay">
+    <div class="modal-card wide">
+      <div class="modal-kicker">CAMPAIGN MATRIX // 主线协议列表</div>
+      <div class="modal-title">选择关卡（共 15 关）</div>
+      <div class="level-grid" id="levelGrid"></div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btnCloseLevels" type="button">返回棋盘</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 暂停弹层 -->
+  <div class="overlay" id="pauseOverlay">
+    <div class="modal-card">
+      <div class="modal-kicker">SYSTEM SUSPENDED // 协议暂停</div>
+      <div class="modal-title">光学阵列已休眠</div>
+      <p class="modal-desc">所有激光束已安全挂起，随时可以恢复校准或重置当前棋盘。</p>
+      <div class="modal-actions">
+        <button class="btn-primary" id="btnResume" type="button">继续破译</button>
+        <button class="btn-secondary" id="btnPauseReset" type="button">重置本关</button>
+        <button class="btn-secondary" id="btnPauseLevels" type="button">切换关卡</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/games/_sdk/neon-game-sdk.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    /* =====================================================================
+     * 1. 基础光学常量与色彩模型（C=1, M=2, Y=4 按位叠加混色）
+     * ===================================================================== */
+    var DIR = { U: 0, R: 1, D: 2, L: 3 };
+    var DX = [0, 1, 0, -1];
+    var DY = [-1, 0, 1, 0];
+    // '/' (rot=0): U->R, R->U, D->L, L->D
+    var REFLECT_SLASH = [1, 0, 3, 2];
+    // '\' (rot=1): U->L, R->D, D->R, L->U
+    var REFLECT_BACK = [3, 2, 1, 0];
+
+    var COL = {
+      C: 1,
+      M: 2,
+      CM: 3,
+      Y: 4,
+      CY: 5,
+      MY: 6,
+      W: 7
+    };
+
+    var COLOR_INFO = {
+      1: { hex: '#00F3FF', core: '#E6FFFF', name: '青色', short: '青' },
+      2: { hex: '#FF2AE6', core: '#FFE6FD', name: '洋红', short: '红' },
+      3: { hex: '#7C7BFF', core: '#ECECFF', name: '蓝紫', short: '蓝紫' },
+      4: { hex: '#FCEE0A', core: '#FFFFE0', name: '黄色', short: '黄' },
+      5: { hex: '#00FF9D', core: '#E4FFF4', name: '翠绿', short: '翠绿' },
+      6: { hex: '#FF4A3D', core: '#FFE7E4', name: '炽红', short: '炽红' },
+      7: { hex: '#FFFFFF', core: '#FFFFFF', name: '白光', short: '白光' }
+    };
+
+    var PORTAL_COLORS = {
+      A: '#B26BFF',
+      B: '#00FF9D'
+    };
+
+    var TOOL_DEFS = [
+      { type: 'mirror', name: '反射镜', desc: '90° 折射光束 (/ \\)', rotatable: true, key: '1' },
+      { type: 'splitter', name: '分光棱镜', desc: '直行 + 90° 分束', rotatable: true, key: '2' },
+      { type: 'filter_C', name: '青色染色器', desc: '将光束染为青色', rotatable: false, color: 1, key: '3' },
+      { type: 'filter_M', name: '洋红染色器', desc: '将光束染为洋红', rotatable: false, color: 2, key: '4' },
+      { type: 'filter_Y', name: '黄色染色器', desc: '将光束染为黄色', rotatable: false, color: 4, key: '5' }
+    ];
+
+    /* =====================================================================
+     * 2. 15 关精心设计的主线关卡（每关均附带精确解 solution 并自动校验）
+     * ===================================================================== */
+    var CAMPAIGN_LEVELS = [
+      {
+        id: 1, w: 7, h: 5,
+        name: '初次折射',
+        tip: '选择右侧「反射镜」放入空位，点击已放置的镜子可切换 / 与 \\ 朝向。',
+        emitters: [{ x: 0, y: 3, dir: 1, color: 1 }],
+        targets: [{ x: 6, y: 1, need: 1 }],
+        walls: [{ x: 5, y: 3 }, { x: 2, y: 1 }],
+        portals: [],
+        solution: [
+          { x: 3, y: 3, type: 'mirror', rot: 0 },
+          { x: 3, y: 1, type: 'mirror', rot: 0 }
+        ]
+      },
+      {
+        id: 2, w: 7, h: 5,
+        name: '绕障折返',
+        tip: '用 3 面反射镜绕过中央隔离墙，将洋红激光折返命中接收节点。',
+        emitters: [{ x: 0, y: 1, dir: 1, color: 2 }],
+        targets: [{ x: 5, y: 1, need: 2 }],
+        walls: [{ x: 3, y: 0 }, { x: 3, y: 1 }, { x: 3, y: 2 }, { x: 4, y: 1 }],
+        portals: [],
+        solution: [
+          { x: 2, y: 1, type: 'mirror', rot: 1 },
+          { x: 2, y: 3, type: 'mirror', rot: 1 },
+          { x: 5, y: 3, type: 'mirror', rot: 0 }
+        ]
+      },
+      {
+        id: 3, w: 7, h: 5,
+        name: '双线分光',
+        tip: '「分光棱镜」允许一半光束直穿，另一半发生 90° 折射！',
+        emitters: [{ x: 0, y: 2, dir: 1, color: 1 }],
+        targets: [{ x: 5, y: 0, need: 1 }, { x: 4, y: 4, need: 1 }],
+        walls: [{ x: 5, y: 2 }, { x: 2, y: 4 }],
+        portals: [],
+        solution: [
+          { x: 2, y: 2, type: 'splitter', rot: 0 },
+          { x: 2, y: 0, type: 'mirror', rot: 0 },
+          { x: 4, y: 2, type: 'mirror', rot: 1 }
+        ]
+      },
+      {
+        id: 4, w: 8, h: 5,
+        name: '棱镜树阵',
+        tip: '连续使用两枚分光棱镜，将单束黄光展开为三路同步锁定。',
+        emitters: [{ x: 0, y: 2, dir: 1, color: 4 }],
+        targets: [{ x: 2, y: 0, need: 4 }, { x: 5, y: 4, need: 4 }, { x: 6, y: 0, need: 4 }],
+        walls: [{ x: 4, y: 0 }, { x: 3, y: 4 }, { x: 7, y: 2 }],
+        portals: [],
+        solution: [
+          { x: 2, y: 2, type: 'splitter', rot: 0 },
+          { x: 5, y: 2, type: 'splitter', rot: 1 },
+          { x: 6, y: 2, type: 'mirror', rot: 0 }
+        ]
+      },
+      {
+        id: 5, w: 8, h: 5,
+        name: '光谱染色',
+        tip: '「染色器」会改变穿过光束的颜色，注意区分先分光还是先染色！',
+        emitters: [{ x: 0, y: 2, dir: 1, color: 1 }],
+        targets: [{ x: 3, y: 0, need: 1 }, { x: 5, y: 4, need: 2 }],
+        walls: [{ x: 6, y: 2 }, { x: 2, y: 4 }],
+        portals: [],
+        solution: [
+          { x: 3, y: 2, type: 'splitter', rot: 0 },
+          { x: 5, y: 2, type: 'mirror', rot: 1 },
+          { x: 5, y: 3, type: 'filter_M', rot: 0 }
+        ]
+      },
+      {
+        id: 6, w: 8, h: 6,
+        name: '双色混光',
+        tip: '青色 + 洋红同时射入同一节点即可合成「蓝紫」光谱！',
+        emitters: [
+          { x: 0, y: 1, dir: 1, color: 1 },
+          { x: 0, y: 4, dir: 1, color: 2 }
+        ],
+        targets: [
+          { x: 7, y: 1, need: 1 },
+          { x: 6, y: 2, need: 3 }
+        ],
+        walls: [{ x: 6, y: 0 }, { x: 4, y: 3 }],
+        portals: [],
+        solution: [
+          { x: 3, y: 1, type: 'splitter', rot: 1 },
+          { x: 3, y: 2, type: 'mirror', rot: 1 },
+          { x: 6, y: 4, type: 'mirror', rot: 0 }
+        ]
+      },
+      {
+        id: 7, w: 8, h: 6,
+        name: '翠绿合成',
+        tip: '从同一束青光中分出支路染成黄色，再汇合即可点亮「翠绿」核心。',
+        emitters: [{ x: 0, y: 2, dir: 1, color: 1 }],
+        targets: [
+          { x: 6, y: 2, need: 5 },
+          { x: 7, y: 0, need: 4 }
+        ],
+        walls: [{ x: 3, y: 1 }, { x: 4, y: 1 }, { x: 5, y: 1 }, { x: 4, y: 4 }],
+        portals: [],
+        solution: [
+          { x: 2, y: 2, type: 'splitter', rot: 0 },
+          { x: 2, y: 0, type: 'mirror', rot: 0 },
+          { x: 4, y: 0, type: 'filter_Y', rot: 0 },
+          { x: 6, y: 0, type: 'splitter', rot: 1 }
+        ]
+      },
+      {
+        id: 8, w: 8, h: 6,
+        name: '量子跃迁',
+        tip: '光束射入量子传送门 A 后，会按完全相同的方向从另一枚 A 门穿出！',
+        emitters: [{ x: 0, y: 1, dir: 1, color: 1 }],
+        targets: [
+          { x: 7, y: 1, need: 1 },
+          { x: 5, y: 5, need: 2 }
+        ],
+        walls: [
+          { x: 3, y: 0 }, { x: 3, y: 1 }, { x: 3, y: 2 },
+          { x: 3, y: 3 }, { x: 3, y: 4 }, { x: 3, y: 5 }
+        ],
+        portals: [
+          { x: 2, y: 4, pair: 'A' },
+          { x: 4, y: 1, pair: 'A' }
+        ],
+        solution: [
+          { x: 1, y: 1, type: 'mirror', rot: 1 },
+          { x: 1, y: 4, type: 'mirror', rot: 1 },
+          { x: 5, y: 1, type: 'splitter', rot: 1 },
+          { x: 5, y: 3, type: 'filter_M', rot: 0 }
+        ]
+      },
+      {
+        id: 9, w: 9, h: 6,
+        name: '炽红熔炉',
+        tip: '洋红经传送门跃迁至中路，与下路黄光汇合生成高能「炽红」光束。',
+        emitters: [
+          { x: 0, y: 0, dir: 1, color: 2 },
+          { x: 0, y: 5, dir: 1, color: 4 }
+        ],
+        targets: [
+          { x: 7, y: 3, need: 6 },
+          { x: 3, y: 2, need: 2 }
+        ],
+        walls: [{ x: 5, y: 5 }, { x: 4, y: 1 }, { x: 4, y: 2 }, { x: 7, y: 1 }, { x: 8, y: 3 }],
+        portals: [
+          { x: 4, y: 0, pair: 'A' },
+          { x: 4, y: 3, pair: 'A' }
+        ],
+        solution: [
+          { x: 2, y: 0, type: 'splitter', rot: 1 },
+          { x: 2, y: 2, type: 'mirror', rot: 1 },
+          { x: 3, y: 5, type: 'mirror', rot: 0 },
+          { x: 3, y: 4, type: 'mirror', rot: 0 },
+          { x: 7, y: 4, type: 'mirror', rot: 0 }
+        ]
+      },
+      {
+        id: 10, w: 9, h: 6,
+        name: '交叉火力',
+        tip: '两束激光可以在空中直接交叉穿过而互不阻挡，大胆规划立体交错路径！',
+        emitters: [
+          { x: 0, y: 2, dir: 1, color: 1 },
+          { x: 4, y: 0, dir: 2, color: 4 }
+        ],
+        targets: [
+          { x: 8, y: 4, need: 5 },
+          { x: 4, y: 5, need: 3 },
+          { x: 7, y: 0, need: 4 }
+        ],
+        walls: [{ x: 0, y: 4 }, { x: 1, y: 0 }, { x: 5, y: 3 }, { x: 7, y: 2 }, { x: 7, y: 3 }],
+        portals: [],
+        solution: [
+          { x: 4, y: 1, type: 'splitter', rot: 1 },
+          { x: 4, y: 3, type: 'filter_M', rot: 0 },
+          { x: 2, y: 2, type: 'splitter', rot: 1 },
+          { x: 2, y: 5, type: 'mirror', rot: 1 },
+          { x: 6, y: 2, type: 'mirror', rot: 1 },
+          { x: 6, y: 4, type: 'mirror', rot: 1 },
+          { x: 7, y: 1, type: 'splitter', rot: 0 },
+          { x: 8, y: 1, type: 'mirror', rot: 1 }
+        ]
+      },
+      {
+        id: 11, w: 9, h: 6,
+        name: '三原色棱镜',
+        tip: '核心协议考验：将单束青光拆为青、洋红、黄三路，再汇聚合成全光谱「白光」！',
+        emitters: [{ x: 0, y: 3, dir: 1, color: 1 }],
+        targets: [{ x: 8, y: 3, need: 7 }],
+        walls: [{ x: 5, y: 2 }, { x: 6, y: 4 }, { x: 1, y: 1 }, { x: 1, y: 5 }, { x: 7, y: 0 }],
+        portals: [],
+        solution: [
+          { x: 2, y: 3, type: 'splitter', rot: 0 },
+          { x: 4, y: 3, type: 'splitter', rot: 1 },
+          { x: 2, y: 1, type: 'mirror', rot: 0 },
+          { x: 5, y: 1, type: 'filter_M', rot: 0 },
+          { x: 8, y: 1, type: 'mirror', rot: 1 },
+          { x: 4, y: 5, type: 'mirror', rot: 1 },
+          { x: 6, y: 5, type: 'filter_Y', rot: 0 },
+          { x: 8, y: 5, type: 'mirror', rot: 0 }
+        ]
+      },
+      {
+        id: 12, w: 9, h: 7,
+        name: '双重传送',
+        tip: '三座密室被防火墙彻底隔断，借助 A / B 两对量子传送门接力传递并转换光谱。',
+        emitters: [{ x: 0, y: 1, dir: 1, color: 1 }],
+        targets: [
+          { x: 2, y: 0, need: 1 },
+          { x: 3, y: 5, need: 1 },
+          { x: 8, y: 1, need: 2 },
+          { x: 8, y: 2, need: 4 }
+        ],
+        walls: [
+          { x: 0, y: 3 }, { x: 1, y: 3 }, { x: 2, y: 3 }, { x: 3, y: 3 }, { x: 4, y: 3 },
+          { x: 5, y: 3 }, { x: 6, y: 3 }, { x: 7, y: 3 }, { x: 8, y: 3 },
+          { x: 4, y: 0 }, { x: 4, y: 1 }, { x: 4, y: 2 }, { x: 4, y: 5 }
+        ],
+        portals: [
+          { x: 3, y: 1, pair: 'A' },
+          { x: 1, y: 5, pair: 'A' },
+          { x: 6, y: 5, pair: 'B' },
+          { x: 5, y: 1, pair: 'B' }
+        ],
+        solution: [
+          { x: 2, y: 1, type: 'splitter', rot: 0 },
+          { x: 2, y: 5, type: 'splitter', rot: 1 },
+          { x: 2, y: 6, type: 'mirror', rot: 1 },
+          { x: 4, y: 6, type: 'filter_M', rot: 0 },
+          { x: 5, y: 6, type: 'mirror', rot: 0 },
+          { x: 5, y: 5, type: 'mirror', rot: 0 },
+          { x: 6, y: 1, type: 'splitter', rot: 1 },
+          { x: 6, y: 2, type: 'mirror', rot: 1 },
+          { x: 7, y: 2, type: 'filter_Y', rot: 0 }
+        ]
+      },
+      {
+        id: 13, w: 10, h: 7,
+        name: '菱形共振',
+        tip: '左右双光源对射，围绕中心节点构建对称菱形光网，同时完成翠绿与炽红混光。',
+        emitters: [
+          { x: 0, y: 3, dir: 1, color: 1 },
+          { x: 9, y: 3, dir: 3, color: 4 }
+        ],
+        targets: [
+          { x: 5, y: 0, need: 5 },
+          { x: 5, y: 6, need: 6 },
+          { x: 2, y: 0, need: 1 },
+          { x: 7, y: 6, need: 2 }
+        ],
+        walls: [{ x: 5, y: 3 }, { x: 1, y: 1 }, { x: 1, y: 5 }, { x: 8, y: 1 }, { x: 8, y: 5 }],
+        portals: [],
+        solution: [
+          { x: 2, y: 3, type: 'splitter', rot: 0 },
+          { x: 3, y: 3, type: 'splitter', rot: 1 },
+          { x: 3, y: 4, type: 'filter_M', rot: 0 },
+          { x: 3, y: 5, type: 'mirror', rot: 1 },
+          { x: 5, y: 5, type: 'splitter', rot: 1 },
+          { x: 7, y: 5, type: 'mirror', rot: 1 },
+          { x: 4, y: 3, type: 'mirror', rot: 0 },
+          { x: 4, y: 0, type: 'mirror', rot: 0 },
+          { x: 7, y: 3, type: 'splitter', rot: 1 },
+          { x: 7, y: 0, type: 'mirror', rot: 1 },
+          { x: 6, y: 3, type: 'mirror', rot: 0 },
+          { x: 6, y: 6, type: 'mirror', rot: 0 }
+        ]
+      },
+      {
+        id: 14, w: 10, h: 7,
+        name: '棱镜迷城',
+        tip: '提示：尝试将洋红支路反向送入顶部传送门 A，从底部反向穿出后再分束回援！',
+        emitters: [{ x: 0, y: 3, dir: 1, color: 1 }],
+        targets: [
+          { x: 9, y: 3, need: 7 },
+          { x: 0, y: 6, need: 2 }
+        ],
+        walls: [{ x: 1, y: 1 }, { x: 1, y: 5 }, { x: 7, y: 2 }, { x: 7, y: 4 }, { x: 8, y: 0 }, { x: 8, y: 6 }],
+        portals: [
+          { x: 2, y: 0, pair: 'A' },
+          { x: 6, y: 6, pair: 'A' }
+        ],
+        solution: [
+          { x: 3, y: 3, type: 'splitter', rot: 0 },
+          { x: 5, y: 3, type: 'splitter', rot: 1 },
+          { x: 3, y: 1, type: 'filter_M', rot: 0 },
+          { x: 3, y: 0, type: 'mirror', rot: 1 },
+          { x: 4, y: 6, type: 'splitter', rot: 1 },
+          { x: 4, y: 1, type: 'mirror', rot: 0 },
+          { x: 9, y: 1, type: 'mirror', rot: 1 },
+          { x: 5, y: 5, type: 'mirror', rot: 1 },
+          { x: 7, y: 5, type: 'filter_Y', rot: 0 },
+          { x: 9, y: 5, type: 'mirror', rot: 0 }
+        ]
+      },
+      {
+        id: 15, w: 10, h: 7,
+        name: '终极协议',
+        tip: '终极挑战：巧用分光棱镜作为「合束器」，让青光与黄光并轨穿越防火墙狭缝！',
+        emitters: [
+          { x: 0, y: 1, dir: 1, color: 1 },
+          { x: 0, y: 5, dir: 1, color: 4 }
+        ],
+        targets: [
+          { x: 9, y: 3, need: 7 },
+          { x: 9, y: 1, need: 3 },
+          { x: 9, y: 5, need: 5 }
+        ],
+        walls: [
+          { x: 5, y: 0 }, { x: 5, y: 1 }, { x: 5, y: 2 },
+          { x: 5, y: 4 }, { x: 5, y: 5 }, { x: 5, y: 6 },
+          { x: 4, y: 2 }
+        ],
+        portals: [
+          { x: 4, y: 0, pair: 'A' },
+          { x: 6, y: 1, pair: 'A' },
+          { x: 4, y: 6, pair: 'B' },
+          { x: 6, y: 6, pair: 'B' }
+        ],
+        solution: [
+          { x: 2, y: 1, type: 'splitter', rot: 1 },
+          { x: 3, y: 1, type: 'mirror', rot: 0 },
+          { x: 3, y: 0, type: 'mirror', rot: 0 },
+          { x: 2, y: 3, type: 'mirror', rot: 1 },
+          { x: 4, y: 3, type: 'splitter', rot: 0 },
+          { x: 1, y: 5, type: 'splitter', rot: 1 },
+          { x: 1, y: 6, type: 'mirror', rot: 1 },
+          { x: 3, y: 6, type: 'filter_M', rot: 0 },
+          { x: 4, y: 5, type: 'mirror', rot: 0 },
+          { x: 7, y: 3, type: 'splitter', rot: 1 },
+          { x: 7, y: 5, type: 'mirror', rot: 1 },
+          { x: 8, y: 6, type: 'mirror', rot: 0 },
+          { x: 8, y: 4, type: 'splitter', rot: 0 },
+          { x: 9, y: 4, type: 'mirror', rot: 0 },
+          { x: 8, y: 1, type: 'splitter', rot: 0 }
+        ]
+      }
+    ];
+
+    /* =====================================================================
+     * 3. 核心光学追踪引擎（含 (x, y, dir, color) 死循环防护）
+     * ===================================================================== */
+    function cellKey(x, y) { return x + ',' + y; }
+
+    function buildLevelMaps(level) {
+      var walls = {};
+      var emitters = {};
+      var targets = {};
+      var portals = {};
+      var portalPairs = {};
+      var i, it, k;
+      for (i = 0; i < level.walls.length; i++) {
+        it = level.walls[i];
+        walls[cellKey(it.x, it.y)] = true;
+      }
+      for (i = 0; i < level.emitters.length; i++) {
+        it = level.emitters[i];
+        emitters[cellKey(it.x, it.y)] = it;
+      }
+      for (i = 0; i < level.targets.length; i++) {
+        it = level.targets[i];
+        targets[cellKey(it.x, it.y)] = it;
+      }
+      for (i = 0; i < (level.portals || []).length; i++) {
+        it = level.portals[i];
+        k = cellKey(it.x, it.y);
+        portals[k] = it;
+        if (!portalPairs[it.pair]) portalPairs[it.pair] = [];
+        portalPairs[it.pair].push(it);
+      }
+      return { walls: walls, emitters: emitters, targets: targets, portals: portals, portalPairs: portalPairs };
+    }
+
+    function getInventoryFromSolution(solution) {
+      var inv = { mirror: 0, splitter: 0, filter_C: 0, filter_M: 0, filter_Y: 0 };
+      for (var i = 0; i < solution.length; i++) {
+        var t = solution[i].type;
+        if (inv[t] !== undefined) inv[t] += 1;
+      }
+      return inv;
+    }
+
+    function computeParMoves(solution) {
+      var extra = 0;
+      for (var i = 0; i < solution.length; i++) {
+        if (solution[i].rot === 1) extra += 1;
+      }
+      return solution.length + extra + 2;
+    }
+
+    function traceBeams(level, placedMap) {
+      var maps = buildLevelMaps(level);
+      var visited = {};
+      var targetHits = {};
+      var segMap = {};
+      var pulses = [];
+      var hitSparks = [];
+      var cellColorDirs = {};
+      var activePortals = {};
+      var queue = [];
+      var i, em;
+
+      for (i = 0; i < level.targets.length; i++) {
+        targetHits[cellKey(level.targets[i].x, level.targets[i].y)] = 0;
+      }
+
+      function addSeg(x1, y1, x2, y2, color, dir) {
+        var ax = Math.round(x1 * 100) / 100;
+        var ay = Math.round(y1 * 100) / 100;
+        var bx = Math.round(x2 * 100) / 100;
+        var by = Math.round(y2 * 100) / 100;
+        var key = (ax < bx || (ax === bx && ay <= by))
+          ? ax + ',' + ay + ':' + bx + ',' + by
+          : bx + ',' + by + ':' + ax + ',' + ay;
+        if (!segMap[key]) {
+          segMap[key] = { x1: ax, y1: ay, x2: bx, y2: by, mask: 0 };
+        }
+        segMap[key].mask |= color;
+        pulses.push({ x1: ax, y1: ay, x2: bx, y2: by, color: color, dir: dir });
+      }
+
+      function markCellColor(x, y, color, isHoriz) {
+        var k = cellKey(x, y);
+        if (!cellColorDirs[k]) cellColorDirs[k] = { h: 0, v: 0, x: x, y: y };
+        if (isHoriz) cellColorDirs[k].h |= color;
+        else cellColorDirs[k].v |= color;
+      }
+
+      for (i = 0; i < level.emitters.length; i++) {
+        em = level.emitters[i];
+        queue.push({
+          fx: em.x,
+          fy: em.y,
+          x: em.x + DX[em.dir],
+          y: em.y + DY[em.dir],
+          dir: em.dir,
+          color: em.color
+        });
+      }
+
+      var guard = 0;
+      while (queue.length > 0 && guard < 2400) {
+        guard += 1;
+        var ray = queue.shift();
+        var x = ray.x;
+        var y = ray.y;
+        var dir = ray.dir;
+        var color = ray.color;
+        var startX = ray.fx + 0.5;
+        var startY = ray.fy + 0.5;
+
+        // 越出棋盘边界
+        if (x < 0 || x >= level.w || y < 0 || y >= level.h) {
+          addSeg(startX, startY, ray.fx + 0.5 + DX[dir] * 0.5, ray.fy + 0.5 + DY[dir] * 0.5, color, dir);
+          continue;
+        }
+
+        // 死循环防护：(x, y, dir, color) 唯一状态集合
+        var vKey = x + ',' + y + ',' + dir + ',' + color;
+        if (visited[vKey]) continue;
+        visited[vKey] = true;
+
+        var k = cellKey(x, y);
+
+        // 墙壁或发射源外壳阻挡
+        if (maps.walls[k] || maps.emitters[k]) {
+          var stopX = x + 0.5 - DX[dir] * 0.46;
+          var stopY = y + 0.5 - DY[dir] * 0.46;
+          addSeg(startX, startY, stopX, stopY, color, dir);
+          hitSparks.push({ x: stopX, y: stopY, color: color });
+          continue;
+        }
+
+        // 绘制至当前格中心
+        addSeg(startX, startY, x + 0.5, y + 0.5, color, dir);
+        markCellColor(x, y, color, dir === 1 || dir === 3);
+
+        // 目标接收器吸收并累积混色
+        if (maps.targets[k]) {
+          targetHits[k] = (targetHits[k] || 0) | color;
+          continue;
+        }
+
+        // 量子传送门
+        if (maps.portals[k]) {
+          var p = maps.portals[k];
+          activePortals[k] = color;
+          var pairList = maps.portalPairs[p.pair] || [];
+          var partner = null;
+          for (var pi = 0; pi < pairList.length; pi++) {
+            if (pairList[pi].x !== x || pairList[pi].y !== y) {
+              partner = pairList[pi];
+              break;
+            }
+          }
+          if (partner) {
+            activePortals[cellKey(partner.x, partner.y)] = color;
+            queue.push({
+              fx: partner.x,
+              fy: partner.y,
+              x: partner.x + DX[dir],
+              y: partner.y + DY[dir],
+              dir: dir,
+              color: color
+            });
+          }
+          continue;
+        }
+
+        // 玩家放置的光学器件
+        var piece = placedMap[k];
+        if (piece) {
+          if (piece.type === 'mirror') {
+            var nd = piece.rot === 0 ? REFLECT_SLASH[dir] : REFLECT_BACK[dir];
+            queue.push({ fx: x, fy: y, x: x + DX[nd], y: y + DY[nd], dir: nd, color: color });
+            continue;
+          }
+          if (piece.type === 'splitter') {
+            var sd = piece.rot === 0 ? REFLECT_SLASH[dir] : REFLECT_BACK[dir];
+            queue.push({ fx: x, fy: y, x: x + DX[dir], y: y + DY[dir], dir: dir, color: color });
+            queue.push({ fx: x, fy: y, x: x + DX[sd], y: y + DY[sd], dir: sd, color: color });
+            continue;
+          }
+          if (piece.type === 'filter_C' || piece.type === 'filter_M' || piece.type === 'filter_Y') {
+            var nc = piece.type === 'filter_C' ? 1 : (piece.type === 'filter_M' ? 2 : 4);
+            queue.push({ fx: x, fy: y, x: x + DX[dir], y: y + DY[dir], dir: dir, color: nc });
+            continue;
+          }
+        }
+
+        // 空格：沿当前方向直行
+        queue.push({ fx: x, fy: y, x: x + DX[dir], y: y + DY[dir], dir: dir, color: color });
+      }
+
+      // 交叉混色火花点
+      var mixSparks = [];
+      for (var ck in cellColorDirs) {
+        if (!Object.prototype.hasOwnProperty.call(cellColorDirs, ck)) continue;
+        var cd = cellColorDirs[ck];
+        if (cd.h && cd.v && cd.h !== cd.v) {
+          mixSparks.push({ x: cd.x + 0.5, y: cd.y + 0.5, mask: cd.h | cd.v });
+        }
+      }
+
+      // 判定接收器点亮数量
+      var litCount = 0;
+      var hasConflict = false;
+      for (i = 0; i < level.targets.length; i++) {
+        var t = level.targets[i];
+        var hm = targetHits[cellKey(t.x, t.y)] || 0;
+        if (hm === t.need) litCount += 1;
+        else if (hm && (hm & ~t.need)) hasConflict = true;
+      }
+
+      var segments = [];
+      for (var sk in segMap) {
+        if (Object.prototype.hasOwnProperty.call(segMap, sk)) segments.push(segMap[sk]);
+      }
+
+      return {
+        segments: segments,
+        pulses: pulses,
+        hitSparks: hitSparks,
+        mixSparks: mixSparks,
+        targetHits: targetHits,
+        activePortals: activePortals,
+        litCount: litCount,
+        totalTargets: level.targets.length,
+        hasConflict: hasConflict,
+        solved: level.targets.length > 0 && litCount === level.targets.length
+      };
+    }
+
+    function solutionToPlaced(solution) {
+      var m = {};
+      for (var i = 0; i < solution.length; i++) {
+        var s = solution[i];
+        m[cellKey(s.x, s.y)] = { type: s.type, rot: s.rot };
+      }
+      return m;
+    }
+
+    /* =====================================================================
+     * 4. 无限随机模式：逆向光路构造法（100% 保证每关可解且无冗余）
+     * ===================================================================== */
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function pickRand(arr) {
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function generateInfiniteLevel(round) {
+      var w = round <= 2 ? 8 : (round <= 5 ? 9 : 10);
+      var h = round <= 3 ? 6 : 7;
+      var wantSplitters = round >= 2 ? (round >= 6 ? 2 : 1) : 0;
+      var wantFilter = round >= 3;
+      var wantPortal = round >= 4;
+      var primaryColors = [1, 2, 4];
+
+      for (var attempt = 0; attempt < 60; attempt++) {
+        var occupied = {};
+        var pathCells = {};
+        var emitters = [];
+        var targets = [];
+        var portals = [];
+        var solution = [];
+
+        var emY = randInt(1, h - 2);
+        var emColor = pickRand(primaryColors);
+        emitters.push({ x: 0, y: emY, dir: 1, color: emColor });
+        occupied[cellKey(0, emY)] = 'emitter';
+        pathCells[cellKey(0, emY)] = true;
+
+        var splitLeft = wantSplitters;
+        var filterLeft = wantFilter ? 1 : 0;
+        var portalLeft = wantPortal ? 1 : 0;
+
+        // 分支构造队列
+        var branches = [{ x: 0, y: emY, dir: 1, color: emColor, turns: randInt(2, 3), depth: 0 }];
+        var failed = false;
+
+        while (branches.length > 0 && !failed) {
+          var br = branches.shift();
+          var cx = br.x;
+          var cy = br.y;
+          var dir = br.dir;
+          var col = br.color;
+          var turnsLeft = br.turns;
+
+          while (true) {
+            // 计算当前方向最多可走多少格（停在棋盘内）
+            var maxSteps = 0;
+            var tx = cx + DX[dir];
+            var ty = cy + DY[dir];
+            while (tx >= 1 && tx < w && ty >= 0 && ty < h) {
+              var tk = cellKey(tx, ty);
+              if (occupied[tk]) break;
+              maxSteps += 1;
+              tx += DX[dir];
+              ty += DY[dir];
+            }
+
+            if (maxSteps < 1) {
+              failed = true;
+              break;
+            }
+
+            // 决定本段前进几步
+            var stepMin = maxSteps >= 2 ? 2 : 1;
+            var stepMax = Math.min(maxSteps, turnsLeft > 0 ? 4 : maxSteps);
+            var steps = randInt(stepMin, Math.max(stepMin, stepMax));
+            for (var s = 1; s < steps; s++) {
+              pathCells[cellKey(cx + DX[dir] * s, cy + DY[dir] * s)] = true;
+            }
+            cx += DX[dir] * steps;
+            cy += DY[dir] * steps;
+            var ck = cellKey(cx, cy);
+            pathCells[ck] = true;
+
+            // 若可以放传送门（且还有剩余转向）
+            if (portalLeft > 0 && turnsLeft > 0 && br.depth === 0 && cx >= 2 && cx <= w - 3) {
+              // 寻找另一个未占用的出口坐标，确保其前进方向至少有 2 格空位
+              var pFound = null;
+              for (var pt = 0; pt < 16; pt++) {
+                var px = randInt(1, w - 3);
+                var py = randInt(1, h - 2);
+                var pk = cellKey(px, py);
+                if (occupied[pk] || pathCells[pk]) continue;
+                var nx1 = px + DX[dir], ny1 = py + DY[dir];
+                var nx2 = px + DX[dir] * 2, ny2 = py + DY[dir] * 2;
+                if (nx2 >= 1 && nx2 < w && ny2 >= 0 && ny2 < h &&
+                    !occupied[cellKey(nx1, ny1)] && !occupied[cellKey(nx2, ny2)] &&
+                    !pathCells[cellKey(nx1, ny1)] && !pathCells[cellKey(nx2, ny2)]) {
+                  pFound = { x: px, y: py };
+                  break;
+                }
+              }
+              if (pFound) {
+                occupied[ck] = 'portal';
+                occupied[cellKey(pFound.x, pFound.y)] = 'portal';
+                pathCells[cellKey(pFound.x, pFound.y)] = true;
+                portals.push({ x: cx, y: cy, pair: 'A' });
+                portals.push({ x: pFound.x, y: pFound.y, pair: 'A' });
+                cx = pFound.x;
+                cy = pFound.y;
+                portalLeft -= 1;
+                continue;
+              }
+            }
+
+            // 若可以在直线上放染色器
+            if (filterLeft > 0 && turnsLeft > 0 && maxSteps - steps >= 2) {
+              var otherCols = primaryColors.filter(function (c) { return c !== col; });
+              var newCol = pickRand(otherCols);
+              var fType = newCol === 1 ? 'filter_C' : (newCol === 2 ? 'filter_M' : 'filter_Y');
+              occupied[ck] = fType;
+              solution.push({ x: cx, y: cy, type: fType, rot: 0 });
+              col = newCol;
+              filterLeft -= 1;
+              continue;
+            }
+
+            if (turnsLeft <= 0) {
+              // 放置接收器
+              occupied[ck] = 'target';
+              targets.push({ x: cx, y: cy, need: col });
+              break;
+            }
+
+            // 尝试 90° 转向（寻找有效垂直方向）
+            var candRots = Math.random() < 0.5 ? [0, 1] : [1, 0];
+            var chosenRot = -1;
+            var nextDir = -1;
+            for (var rIdx = 0; rIdx < candRots.length; rIdx++) {
+              var r = candRots[rIdx];
+              var nd = r === 0 ? REFLECT_SLASH[dir] : REFLECT_BACK[dir];
+              var nx = cx + DX[nd];
+              var ny = cy + DY[nd];
+              if (nx >= 1 && nx < w && ny >= 0 && ny < h && !occupied[cellKey(nx, ny)]) {
+                chosenRot = r;
+                nextDir = nd;
+                break;
+              }
+            }
+
+            if (chosenRot === -1) {
+              // 无法继续转向，提前落位接收器
+              if (solution.length >= 1) {
+                occupied[ck] = 'target';
+                targets.push({ x: cx, y: cy, need: col });
+                break;
+              } else {
+                failed = true;
+                break;
+              }
+            }
+
+            // 检查是否升级为分光棱镜（需要直行方向也至少空 2 格）
+            var canSplit = splitLeft > 0 && targets.length + branches.length < 3;
+            var straightFree = false;
+            if (canSplit) {
+              var sx1 = cx + DX[dir], sy1 = cy + DY[dir];
+              var sx2 = cx + DX[dir] * 2, sy2 = cy + DY[dir] * 2;
+              if (sx2 >= 1 && sx2 < w && sy2 >= 0 && sy2 < h &&
+                  !occupied[cellKey(sx1, sy1)] && !occupied[cellKey(sx2, sy2)]) {
+                straightFree = true;
+              }
+            }
+
+            if (canSplit && straightFree) {
+              occupied[ck] = 'splitter';
+              solution.push({ x: cx, y: cy, type: 'splitter', rot: chosenRot });
+              splitLeft -= 1;
+              branches.push({
+                x: cx, y: cy, dir: dir, color: col,
+                turns: randInt(0, 1), depth: br.depth + 1
+              });
+            } else {
+              occupied[ck] = 'mirror';
+              solution.push({ x: cx, y: cy, type: 'mirror', rot: chosenRot });
+            }
+
+            dir = nextDir;
+            turnsLeft -= 1;
+          }
+        }
+
+        if (failed || targets.length === 0 || solution.length < 2) continue;
+
+        // 在非路径空位点缀障碍墙，提升谜题空间感
+        var walls = [];
+        var wallGoal = randInt(4, 7);
+        for (var wt = 0; wt < 40 && walls.length < wallGoal; wt++) {
+          var wx = randInt(1, w - 1);
+          var wy = randInt(0, h - 1);
+          var wk = cellKey(wx, wy);
+          if (!occupied[wk] && !pathCells[wk]) {
+            occupied[wk] = 'wall';
+            walls.push({ x: wx, y: wy });
+          }
+        }
+
+        var candLevel = {
+          id: 100 + round,
+          w: w,
+          h: h,
+          name: '无限协议 #' + round,
+          tip: '逆向构造随机光学矩阵：点亮全部接收节点进入下一重协议。',
+          emitters: emitters,
+          targets: targets,
+          walls: walls,
+          portals: portals,
+          solution: solution
+        };
+
+        // 用真实光学引擎校准每个目标的精确需求光谱
+        var sim = traceBeams(candLevel, solutionToPlaced(solution));
+        var validTargets = true;
+        for (var ti = 0; ti < targets.length; ti++) {
+          var hit = sim.targetHits[cellKey(targets[ti].x, targets[ti].y)] || 0;
+          if (!hit) { validTargets = false; break; }
+          targets[ti].need = hit;
+        }
+        if (!validTargets) continue;
+
+        // 空盘必须未解
+        var emptySim = traceBeams(candLevel, {});
+        if (emptySim.solved) continue;
+
+        // 裁剪多余器件，确保每个器件都真正有用
+        for (var si = solution.length - 1; si >= 0; si--) {
+          var testSol = solution.slice(0, si).concat(solution.slice(si + 1));
+          var testSim = traceBeams(candLevel, solutionToPlaced(testSol));
+          if (testSim.solved) {
+            solution.splice(si, 1);
+          }
+        }
+        if (solution.length < 2) continue;
+
+        // 最终双向校验
+        var finalSim = traceBeams(candLevel, solutionToPlaced(solution));
+        var finalEmpty = traceBeams(candLevel, {});
+        if (finalSim.solved && !finalEmpty.solved) {
+          candLevel.solution = solution;
+          return candLevel;
+        }
+      }
+
+      // 绝对兜底（从主线后半段抽取并换色，100% 可解）
+      var fb = JSON.parse(JSON.stringify(CAMPAIGN_LEVELS[(round + 4) % CAMPAIGN_LEVELS.length]));
+      fb.id = 100 + round;
+      fb.name = '无限协议 #' + round;
+      return fb;
+    }
+
+    /* =====================================================================
+     * 5. Web Audio 玻璃折射与赛博和弦合成器
+     * ===================================================================== */
+    var audioCtx = null;
+    var localMuted = false;
+
+    function isAudioMuted() {
+      var sdkMuted = !!(window.NeonGame && window.NeonGame.settings && window.NeonGame.settings.muted);
+      return sdkMuted || localMuted;
+    }
+
+    function getAudioVolume() {
+      var v = window.NeonGame && window.NeonGame.settings && typeof window.NeonGame.settings.volume === 'number'
+        ? window.NeonGame.settings.volume : 0.7;
+      return Math.max(0.05, Math.min(1, v));
+    }
+
+    function ensureAudio() {
+      if (isAudioMuted()) return null;
+      if (!audioCtx) {
+        var Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        try { audioCtx = new Ctx(); } catch (_) { return null; }
+      }
+      if (audioCtx.state === 'suspended') {
+        try { audioCtx.resume(); } catch (_) {}
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, dur, type, gainPeak, delaySec) {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      var t0 = ctx.currentTime + (delaySec || 0);
+      var osc = ctx.createOscillator();
+      var g = ctx.createGain();
+      osc.type = type || 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+      var peak = (gainPeak || 0.14) * getAudioVolume();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    }
+
+    var SFX = {
+      place: function () {
+        playTone(880, 0.14, 'triangle', 0.14, 0);
+        playTone(1320, 0.16, 'sine', 0.10, 0.02);
+      },
+      rotate: function () {
+        playTone(1046, 0.09, 'sine', 0.11, 0);
+        playTone(1568, 0.11, 'triangle', 0.08, 0.025);
+      },
+      remove: function () {
+        playTone(520, 0.11, 'triangle', 0.10, 0);
+        playTone(340, 0.12, 'sine', 0.08, 0.03);
+      },
+      lock: function (count) {
+        var base = 660 + Math.min(count, 5) * 110;
+        playTone(base, 0.18, 'sine', 0.12, 0);
+        playTone(base * 1.5, 0.22, 'triangle', 0.09, 0.04);
+      },
+      conflict: function () {
+        playTone(190, 0.16, 'sawtooth', 0.07, 0);
+      },
+      hint: function () {
+        playTone(740, 0.14, 'sine', 0.10, 0);
+        playTone(988, 0.18, 'sine', 0.10, 0.07);
+      },
+      win: function () {
+        var notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+        for (var i = 0; i < notes.length; i++) {
+          playTone(notes[i], 0.36, i % 2 === 0 ? 'triangle' : 'sine', 0.13, i * 0.075);
+        }
+      }
+    };
+
+    /* =====================================================================
+     * 6. 游戏状态与存档管理
+     * ===================================================================== */
+    var state = {
+      mode: 'campaign', // 'campaign' | 'infinite'
+      levelIndex: 0,
+      infiniteRound: 1,
+      infiniteScore: 0,
+      infiniteStreak: 0,
+      currentLevel: CAMPAIGN_LEVELS[0],
+      placed: {},
+      history: [],
+      selectedTool: 'mirror', // tool type or 'erase'
+      moves: 0,
+      hintsUsed: 0,
+      hintCell: null, // { x, y, type, rot, remove?: true }
+      hoverCell: null,
+      paused: false,
+      clearedThisRun: false,
+      levelStartMs: Date.now(),
+      sessionStartMs: Date.now(),
+      trace: null,
+      targetCharge: {},
+      winParticles: [],
+      saveData: {
+        cleared: {}, // { [levelId]: { stars, bestMoves, score } }
+        bestInfiniteScore: 0,
+        bestInfiniteStreak: 0
+      },
+      unlockedAch: {}
+    };
+
+    function getCampaignTotalScore() {
+      var total = 0;
+      for (var id in state.saveData.cleared) {
+        if (Object.prototype.hasOwnProperty.call(state.saveData.cleared, id)) {
+          total += Number(state.saveData.cleared[id].score || 0);
+        }
+      }
+      return total;
+    }
+
+    function getCurrentScoreDisplay() {
+      return state.mode === 'campaign' ? getCampaignTotalScore() : state.infiniteScore;
+    }
+
+    function persistSave() {
+      if (window.NeonGame && typeof window.NeonGame.save === 'function') {
+        window.NeonGame.save('levels', state.saveData).catch(function () {});
+      }
+    }
+
+    function grantAchievement(id, title, desc) {
+      if (state.unlockedAch[id]) return;
+      state.unlockedAch[id] = true;
+      if (window.NeonGame && typeof window.NeonGame.achievement === 'function') {
+        window.NeonGame.achievement(id, { title: title, desc: desc });
+      }
+    }
+
+    function triggerHaptic(ms) {
+      if (window.NeonGame && typeof window.NeonGame.haptic === 'function') {
+        window.NeonGame.haptic(ms || 20);
+      }
+    }
+
+    /* =====================================================================
+     * 7. DOM 引用与 UI 刷新
+     * ===================================================================== */
+    var canvas = document.getElementById('opticsCanvas');
+    var ctx = canvas.getContext('2d');
+    var boardStage = document.getElementById('boardStage');
+    var toolListEl = document.getElementById('toolList');
+    var hudLevelCode = document.getElementById('hudLevelCode');
+    var hudLevelName = document.getElementById('hudLevelName');
+    var hudTargets = document.getElementById('hudTargets');
+    var hudMoves = document.getElementById('hudMoves');
+    var hudScore = document.getElementById('hudScore');
+    var stageHintBar = document.getElementById('stageHintBar');
+    var stageGridInfo = document.getElementById('stageGridInfo');
+    var stageToast = document.getElementById('stageToast');
+    var btnUndo = document.getElementById('btnUndo');
+    var btnSound = document.getElementById('btnSound');
+    var btnEndInfinite = document.getElementById('btnEndInfinite');
+    var tabCampaign = document.getElementById('tabCampaign');
+    var tabInfinite = document.getElementById('tabInfinite');
+
+    var titleOverlay = document.getElementById('titleOverlay');
+    var clearOverlay = document.getElementById('clearOverlay');
+    var levelOverlay = document.getElementById('levelOverlay');
+    var pauseOverlay = document.getElementById('pauseOverlay');
+    var levelGridEl = document.getElementById('levelGrid');
+
+    var toastTimer = null;
+    function showToast(msg) {
+      stageToast.textContent = msg;
+      stageToast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        stageToast.classList.remove('show');
+      }, 2400);
+    }
+
+    function getRemainingInventory() {
+      var total = getInventoryFromSolution(state.currentLevel.solution);
+      for (var k in state.placed) {
+        if (Object.prototype.hasOwnProperty.call(state.placed, k)) {
+          var t = state.placed[k].type;
+          if (total[t] !== undefined) total[t] = Math.max(0, total[t] - 1);
+        }
+      }
+      return total;
+    }
+
+    function autoSelectAvailableTool() {
+      var rem = getRemainingInventory();
+      if (state.selectedTool === 'erase') return;
+      if (rem[state.selectedTool] > 0) return;
+      for (var i = 0; i < TOOL_DEFS.length; i++) {
+        if (rem[TOOL_DEFS[i].type] > 0) {
+          state.selectedTool = TOOL_DEFS[i].type;
+          return;
+        }
+      }
+    }
+
+    function toolSvgIcon(type) {
+      if (type === 'mirror') {
+        return '<svg viewBox="0 0 28 28" width="22" height="22"><line x1="6" y1="22" x2="22" y2="6" stroke="#00F3FF" stroke-width="3.2" stroke-linecap="round"/><line x1="8" y1="20" x2="20" y2="8" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/></svg>';
+      }
+      if (type === 'splitter') {
+        return '<svg viewBox="0 0 28 28" width="22" height="22"><line x1="6" y1="22" x2="22" y2="6" stroke="#B26BFF" stroke-width="3" stroke-dasharray="4 2.5" stroke-linecap="round"/><circle cx="14" cy="14" r="3.2" fill="none" stroke="#00F3FF" stroke-width="1.5"/></svg>';
+      }
+      if (type === 'filter_C' || type === 'filter_M' || type === 'filter_Y') {
+        var c = type === 'filter_C' ? '#00F3FF' : (type === 'filter_M' ? '#FF2AE6' : '#FCEE0A');
+        return '<svg viewBox="0 0 28 28" width="22" height="22"><polygon points="14,4 24,14 14,24 4,14" fill="' + c + '" fill-opacity="0.28" stroke="' + c + '" stroke-width="2"/><circle cx="14" cy="14" r="3" fill="' + c + '"/></svg>';
+      }
+      return '<svg viewBox="0 0 28 28" width="22" height="22"><path d="M8 8 L20 20 M20 8 L8 20" stroke="#FF003C" stroke-width="2.5" stroke-linecap="round"/></svg>';
+    }
+
+    function renderToolbox() {
+      var rem = getRemainingInventory();
+      var baseInv = getInventoryFromSolution(state.currentLevel.solution);
+      var html = '';
+      var totalAvail = 0;
+
+      for (var i = 0; i < TOOL_DEFS.length; i++) {
+        var td = TOOL_DEFS[i];
+        var maxCount = baseInv[td.type] || 0;
+        if (maxCount <= 0) continue;
+        var left = rem[td.type] || 0;
+        totalAvail += left;
+        var active = state.selectedTool === td.type ? ' active' : '';
+        var empty = left <= 0 ? ' empty' : '';
+        html += '<button type="button" class="tool-item' + active + empty + '" data-tool="' + td.type + '">' +
+          '<span class="tool-icon">' + toolSvgIcon(td.type) + '</span>' +
+          '<span class="tool-meta"><div class="tool-name">' + td.name + '</div><div class="tool-desc">' + td.desc + '</div></span>' +
+          '<span class="tool-count">×' + left + '</span>' +
+          '</button>';
+      }
+
+      var eraseActive = state.selectedTool === 'erase' ? ' active' : '';
+      html += '<button type="button" class="tool-item erase-tool' + eraseActive + '" data-tool="erase">' +
+        '<span class="tool-icon">' + toolSvgIcon('erase') + '</span>' +
+        '<span class="tool-meta"><div class="tool-name">回收器件</div><div class="tool-desc">点击移除或直接右键</div></span>' +
+        '<span class="tool-count" style="color:var(--ng-danger)">X</span>' +
+        '</button>';
+
+      toolListEl.innerHTML = html;
+      document.getElementById('toolRemainLabel').textContent = '余 ' + totalAvail;
+      btnEndInfinite.style.display = state.mode === 'infinite' ? 'block' : 'none';
+
+      var btns = toolListEl.querySelectorAll('.tool-item');
+      for (var b = 0; b < btns.length; b++) {
+        btns[b].addEventListener('click', function () {
+          var t = this.getAttribute('data-tool');
+          if (t !== 'erase' && (rem[t] || 0) <= 0) {
+            showToast('该器件已全部部署，可右键回收后重新摆放');
+            return;
+          }
+          state.selectedTool = t;
+          renderToolbox();
+        });
+      }
+    }
+
+    function updateHud() {
+      var lvl = state.currentLevel;
+      if (state.mode === 'campaign') {
+        hudLevelCode.textContent = 'LV.' + (lvl.id < 10 ? '0' + lvl.id : lvl.id);
+      } else {
+        hudLevelCode.textContent = 'INF-' + state.infiniteRound;
+      }
+      hudLevelName.textContent = lvl.name;
+      hudTargets.textContent = (state.trace ? state.trace.litCount : 0) + '/' + lvl.targets.length;
+      hudMoves.textContent = String(state.moves);
+      hudScore.textContent = String(getCurrentScoreDisplay());
+      stageHintBar.textContent = lvl.tip || '同时点亮全部能量接收节点即可破译协议';
+      stageGridInfo.textContent = '网格 ' + lvl.w + '×' + lvl.h + ' · 目标步数 ≤' + computeParMoves(lvl.solution);
+      btnUndo.disabled = state.history.length === 0;
+      tabCampaign.classList.toggle('active', state.mode === 'campaign');
+      tabInfinite.classList.toggle('active', state.mode === 'infinite');
+      btnSound.textContent = isAudioMuted() ? '音效:关' : '音效:开';
+    }
+
+    function renderLevelGrid() {
+      var html = '';
+      for (var i = 0; i < CAMPAIGN_LEVELS.length; i++) {
+        var lv = CAMPAIGN_LEVELS[i];
+        var rec = state.saveData.cleared[lv.id];
+        var cls = 'lvl-tile';
+        if (state.mode === 'campaign' && state.levelIndex === i) cls += ' current';
+        if (rec) cls += ' cleared';
+        var starsStr = rec ? ('★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars)) : '未破译';
+        html += '<button type="button" class="' + cls + '" data-idx="' + i + '">' +
+          '<div class="num">' + (lv.id < 10 ? '0' + lv.id : lv.id) + '</div>' +
+          '<div class="nm">' + lv.name + '</div>' +
+          '<div class="st">' + starsStr + '</div>' +
+          '</button>';
+      }
+      levelGridEl.innerHTML = html;
+      var tiles = levelGridEl.querySelectorAll('.lvl-tile');
+      for (var j = 0; j < tiles.length; j++) {
+        tiles[j].addEventListener('click', function () {
+          var idx = Number(this.getAttribute('data-idx'));
+          state.mode = 'campaign';
+          levelOverlay.classList.remove('show');
+          pauseOverlay.classList.remove('show');
+          loadCampaignLevel(idx);
+        });
+      }
+    }
+
+    /* =====================================================================
+     * 8. 关卡加载、交互操作与提示系统
+     * ===================================================================== */
+    function loadLevelObject(level) {
+      state.currentLevel = level;
+      state.placed = {};
+      state.history = [];
+      state.moves = 0;
+      state.hintsUsed = 0;
+      state.hintCell = null;
+      state.clearedThisRun = false;
+      state.levelStartMs = Date.now();
+      state.targetCharge = {};
+      state.winParticles = [];
+      state.paused = false;
+
+      // 默认选择首个可用器件
+      var inv = getInventoryFromSolution(level.solution);
+      state.selectedTool = 'mirror';
+      for (var i = 0; i < TOOL_DEFS.length; i++) {
+        if (inv[TOOL_DEFS[i].type] > 0) {
+          state.selectedTool = TOOL_DEFS[i].type;
+          break;
+        }
+      }
+
+      recalculateOptics(false);
+      renderToolbox();
+      updateHud();
+    }
+
+    function loadCampaignLevel(idx) {
+      state.mode = 'campaign';
+      state.levelIndex = Math.max(0, Math.min(CAMPAIGN_LEVELS.length - 1, idx));
+      clearOverlay.classList.remove('show');
+      loadLevelObject(CAMPAIGN_LEVELS[state.levelIndex]);
+    }
+
+    function loadInfiniteRound(round) {
+      state.mode = 'infinite';
+      state.infiniteRound = round;
+      clearOverlay.classList.remove('show');
+      var gen = generateInfiniteLevel(round);
+      loadLevelObject(gen);
+    }
+
+    function clonePlaced(obj) {
+      var out = {};
+      for (var k in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, k)) {
+          out[k] = { type: obj[k].type, rot: obj[k].rot };
+        }
+      }
+      return out;
+    }
+
+    function pushHistory() {
+      state.history.push(clonePlaced(state.placed));
+      if (state.history.length > 80) state.history.shift();
+    }
+
+    function recalculateOptics(playFeedback) {
+      var prevLit = state.trace ? state.trace.litCount : 0;
+      var prevConflict = state.trace ? state.trace.hasConflict : false;
+      state.trace = traceBeams(state.currentLevel, state.placed);
+
+      // 如果玩家已完成了当前提示格，自动清除提示框
+      if (state.hintCell) {
+        var hk = cellKey(state.hintCell.x, state.hintCell.y);
+        var p = state.placed[hk];
+        if (state.hintCell.remove) {
+          if (!p) state.hintCell = null;
+        } else if (p && p.type === state.hintCell.type && p.rot === state.hintCell.rot) {
+          state.hintCell = null;
+        }
+      }
+
+      if (playFeedback) {
+        if (state.trace.litCount > prevLit && !state.trace.solved) {
+          SFX.lock(state.trace.litCount);
+          triggerHaptic(22);
+        } else if (state.trace.hasConflict && !prevConflict) {
+          SFX.conflict();
+        }
+      }
+
+      updateHud();
+
+      if (state.trace.solved && !state.clearedThisRun) {
+        onLevelSolved();
+      }
+    }
+
+    function onLevelSolved() {
+      state.clearedThisRun = true;
+      SFX.win();
+      triggerHaptic(60);
+
+      // 生成礼花光粒子
+      var lvl = state.currentLevel;
+      for (var i = 0; i < lvl.targets.length; i++) {
+        var t = lvl.targets[i];
+        var colHex = (COLOR_INFO[t.need] || COLOR_INFO[1]).hex;
+        for (var p = 0; p < 16; p++) {
+          var ang = (Math.PI * 2 * p) / 16 + Math.random() * 0.25;
+          var spd = 1.2 + Math.random() * 2.4;
+          state.winParticles.push({
+            x: t.x + 0.5,
+            y: t.y + 0.5,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 1,
+            color: colHex
+          });
+        }
+      }
+
+      var par = computeParMoves(lvl.solution);
+      var stars = 3;
+      if (state.hintsUsed > 0 || state.moves > par) stars = 2;
+      if (state.hintsUsed >= 2 || state.moves > par + 6) stars = 1;
+
+      var baseScore = state.mode === 'campaign' ? (600 + lvl.id * 120) : (900 + state.infiniteRound * 180);
+      var starBonus = stars * 250;
+      var moveBonus = Math.max(0, (par - state.moves) * 35);
+      var levelScore = Math.max(200, baseScore + starBonus + moveBonus - state.hintsUsed * 150);
+
+      var elapsedMs = Math.max(1000, Date.now() - state.levelStartMs);
+
+      if (state.mode === 'campaign') {
+        var prev = state.saveData.cleared[lvl.id];
+        if (!prev || levelScore > prev.score || stars > prev.stars) {
+          state.saveData.cleared[lvl.id] = {
+            stars: prev ? Math.max(prev.stars, stars) : stars,
+            bestMoves: prev ? Math.min(prev.bestMoves, state.moves) : state.moves,
+            score: prev ? Math.max(prev.score, levelScore) : levelScore
+          };
+        }
+        persistSave();
+
+        var totalCamp = getCampaignTotalScore();
+        if (window.NeonGame && typeof window.NeonGame.submitScore === 'function') {
+          window.NeonGame.submitScore(totalCamp, { mode: 'campaign', durationMs: elapsedMs }).catch(function () {});
+        }
+
+        // 成就判定
+        if (lvl.id === 1) {
+          grantAchievement('first_refraction', '初次折射', '完成《棱镜协议》第 1 关光学校准');
+        }
+        for (var ti = 0; ti < lvl.targets.length; ti++) {
+          if (lvl.targets[ti].need === 3 || lvl.targets[ti].need === 5 || lvl.targets[ti].need === 6) {
+            grantAchievement('prism_mixer', '光谱调色师', '首次完成双色激光混光合成');
+          }
+          if (lvl.targets[ti].need === 7) {
+            grantAchievement('white_light', '全光谱共振', '成功汇聚三原色合成纯白激光');
+          }
+        }
+        var clearedCount = Object.keys(state.saveData.cleared).length;
+        if (clearedCount >= CAMPAIGN_LEVELS.length) {
+          grantAchievement('campaign_master', '棱镜架构师', '通关《棱镜协议》全部 15 关主线');
+        }
+
+        setTimeout(function () {
+          showClearModal(stars, levelScore, totalCamp, lvl.id === CAMPAIGN_LEVELS.length);
+        }, 560);
+      } else {
+        state.infiniteStreak += 1;
+        state.infiniteScore += levelScore;
+        if (state.infiniteScore > (state.saveData.bestInfiniteScore || 0)) {
+          state.saveData.bestInfiniteScore = state.infiniteScore;
+        }
+        if (state.infiniteStreak > (state.saveData.bestInfiniteStreak || 0)) {
+          state.saveData.bestInfiniteStreak = state.infiniteStreak;
+        }
+        persistSave();
+
+        if (window.NeonGame && typeof window.NeonGame.submitScore === 'function') {
+          window.NeonGame.submitScore(state.infiniteScore, { mode: 'infinite', durationMs: elapsedMs }).catch(function () {});
+        }
+        if (state.infiniteStreak >= 3) {
+          grantAchievement('infinite_runner', '无尽光路', '在无限随机模式连续破译 3 重协议');
+        }
+
+        setTimeout(function () {
+          showClearModal(stars, levelScore, state.infiniteScore, false);
+        }, 560);
+      }
+    }
+
+    function showClearModal(stars, levelScore, totalScore, isCampaignFinale) {
+      document.getElementById('clearStars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      document.getElementById('clearMoves').textContent = String(state.moves);
+      document.getElementById('clearLevelScore').textContent = '+' + levelScore;
+      document.getElementById('clearTotalScore').textContent = String(totalScore);
+
+      var btnNext = document.getElementById('btnNextLevel');
+      if (state.mode === 'campaign') {
+        if (isCampaignFinale) {
+          document.getElementById('clearKicker').textContent = 'ALL PROTOCOLS DECODED // 全主线通关';
+          document.getElementById('clearTitle').textContent = '全部 15 关主线已破译！';
+          document.getElementById('clearNote').textContent = '你已掌握全部光学折射、混色与量子跃迁协议，已上报最终总积分，欢迎进入无限随机模式继续挑战！';
+          btnNext.textContent = '进入无限随机模式';
+          if (window.NeonGame && typeof window.NeonGame.gameOver === 'function') {
+            window.NeonGame.gameOver({
+              score: totalScore,
+              mode: 'campaign',
+              victory: true,
+              durationMs: Date.now() - state.sessionStartMs
+            });
+          }
+        } else {
+          document.getElementById('clearKicker').textContent = 'PROTOCOL DECODED // 关卡破译';
+          document.getElementById('clearTitle').textContent = '第 ' + state.currentLevel.id + ' 关 · ' + state.currentLevel.name + ' 通过';
+          document.getElementById('clearNote').textContent = state.hintsUsed === 0
+            ? '零提示精准破译！所有接收节点已锁定共振频率。'
+            : '节点同步完成，无提示过关可冲击三星评价！';
+          btnNext.textContent = '下一关';
+        }
+      } else {
+        document.getElementById('clearKicker').textContent = 'INFINITE STREAK #' + state.infiniteStreak + ' // 无限协议';
+        document.getElementById('clearTitle').textContent = '随机矩阵 #' + state.infiniteRound + ' 破译成功';
+        document.getElementById('clearNote').textContent = '连胜 ' + state.infiniteStreak + ' 关！系统已准备好下一座更高维度的随机光学矩阵。';
+        btnNext.textContent = '继续下一重协议';
+      }
+
+      clearOverlay.classList.add('show');
+    }
+
+    function showOneStepHint() {
+      if (state.clearedThisRun || state.paused) return;
+      var sol = state.currentLevel.solution;
+      var solMap = solutionToPlaced(sol);
+      var i, s, k, cur;
+
+      // 1. 优先找尚未正确摆放的标准解坐标
+      for (i = 0; i < sol.length; i++) {
+        s = sol[i];
+        k = cellKey(s.x, s.y);
+        cur = state.placed[k];
+        if (!cur || cur.type !== s.type || cur.rot !== s.rot) {
+          state.hintCell = { x: s.x, y: s.y, type: s.type, rot: s.rot };
+          state.hintsUsed += 1;
+          SFX.hint();
+          triggerHaptic(18);
+          var tName = '器件';
+          for (var j = 0; j < TOOL_DEFS.length; j++) {
+            if (TOOL_DEFS[j].type === s.type) tName = TOOL_DEFS[j].name;
+          }
+          var dirStr = (s.type === 'mirror' || s.type === 'splitter') ? (s.rot === 0 ? '（/ 朝向）' : '（\\ 朝向）') : '';
+          showToast('提示：在 (' + (s.x + 1) + ', ' + (s.y + 1) + ') 放置「' + tName + '」' + dirStr);
+          return;
+        }
+      }
+
+      // 2. 若标准解都在位，提示移除多余干扰器件
+      for (var pk in state.placed) {
+        if (Object.prototype.hasOwnProperty.call(state.placed, pk) && !solMap[pk]) {
+          var parts = pk.split(',');
+          state.hintCell = { x: Number(parts[0]), y: Number(parts[1]), remove: true };
+          state.hintsUsed += 1;
+          SFX.hint();
+          showToast('提示：右键回收高亮位置的多余干扰器件');
+          return;
+        }
+      }
+    }
+
+    function handleCellInteraction(gx, gy, isRightClick) {
+      if (state.paused || state.clearedThisRun) return;
+      var lvl = state.currentLevel;
+      if (gx < 0 || gx >= lvl.w || gy < 0 || gy >= lvl.h) return;
+
+      var maps = buildLevelMaps(lvl);
+      var k = cellKey(gx, gy);
+
+      // 固定格不可操作
+      if (maps.walls[k] || maps.emitters[k] || maps.targets[k] || maps.portals[k]) {
+        return;
+      }
+
+      var existing = state.placed[k];
+
+      // 右键 或 处于回收模式 -> 回收已有器件
+      if (isRightClick || state.selectedTool === 'erase') {
+        if (existing) {
+          pushHistory();
+          delete state.placed[k];
+          state.moves += 1;
+          SFX.remove();
+          triggerHaptic(15);
+          if (state.selectedTool !== 'erase') autoSelectAvailableTool();
+          renderToolbox();
+          recalculateOptics(true);
+        }
+        return;
+      }
+
+      // 左键点击已有器件：可旋转器件旋转 90°，染色器直接取回
+      if (existing) {
+        if (existing.type === 'mirror' || existing.type === 'splitter') {
+          pushHistory();
+          existing.rot = (existing.rot + 1) % 2;
+          state.moves += 1;
+          SFX.rotate();
+          triggerHaptic(14);
+          recalculateOptics(true);
+        } else {
+          pushHistory();
+          delete state.placed[k];
+          state.moves += 1;
+          SFX.remove();
+          triggerHaptic(15);
+          renderToolbox();
+          recalculateOptics(true);
+        }
+        return;
+      }
+
+      // 左键点击空位 -> 放置当前所选器件
+      var rem = getRemainingInventory();
+      var placeType = state.selectedTool;
+      if (!placeType || (rem[placeType] || 0) <= 0) {
+        autoSelectAvailableTool();
+        placeType = state.selectedTool;
+      }
+      if (!placeType || placeType === 'erase' || (rem[placeType] || 0) <= 0) {
+        showToast('可用器件已用尽：点击已有器件旋转，或右键回收重新布置');
+        return;
+      }
+
+      // 若该格恰好有提示且器件类型一致，直接一步到位设定正确朝向，体验超顺滑！
+      var initRot = 0;
+      if (state.hintCell && !state.hintCell.remove &&
+          state.hintCell.x === gx && state.hintCell.y === gy &&
+          state.hintCell.type === placeType) {
+        initRot = state.hintCell.rot;
+      }
+
+      pushHistory();
+      state.placed[k] = { type: placeType, rot: initRot };
+      state.moves += 1;
+      SFX.place();
+      triggerHaptic(18);
+      autoSelectAvailableTool();
+      renderToolbox();
+      recalculateOptics(true);
+    }
+
+    function undoMove() {
+      if (state.paused || state.clearedThisRun || state.history.length === 0) return;
+      state.placed = state.history.pop();
+      state.moves = Math.max(0, state.moves - 1);
+      SFX.remove();
+      autoSelectAvailableTool();
+      renderToolbox();
+      recalculateOptics(false);
+    }
+
+    function resetBoard() {
+      if (state.paused) return;
+      if (Object.keys(state.placed).length === 0 && !state.clearedThisRun) return;
+      pushHistory();
+      state.placed = {};
+      state.moves = 0;
+      state.hintCell = null;
+      state.clearedThisRun = false;
+      clearOverlay.classList.remove('show');
+      SFX.remove();
+      autoSelectAvailableTool();
+      renderToolbox();
+      recalculateOptics(false);
+      showToast('棋盘已重置');
+    }
+
+    /* =====================================================================
+     * 9. 高清 Canvas 光学渲染器（支持双主题 / lowFx / reducedMotion）
+     * ===================================================================== */
+    var layout = { ox: 0, oy: 0, cell: 56, bw: 400, bh: 300, cssW: 800, cssH: 500, dpr: 1 };
+
+    function getTheme() {
+      var s = window.NeonGame && window.NeonGame.settings;
+      return (s && s.theme) || {
+        primary: '#00F3FF', accent: '#FF00FF', highlight: '#FCEE0A',
+        danger: '#FF003C', success: '#00FF9D', private: '#B26BFF',
+        bg0: '#05050A', bg1: '#0b101e', fg1: '#E2F1F8', fg2: '#9fb8cc'
+      };
+    }
+
+    function isLowFx() {
+      return !!(window.NeonGame && window.NeonGame.settings && window.NeonGame.settings.lowFx);
+    }
+
+    function isReducedMotion() {
+      return !!(window.NeonGame && window.NeonGame.settings && window.NeonGame.settings.reducedMotion);
+    }
+
+    function resizeCanvas() {
+      var rect = boardStage.getBoundingClientRect();
+      var dpr = isLowFx() ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+      var cssW = Math.max(300, Math.floor(rect.width));
+      var cssH = Math.max(200, Math.floor(rect.height));
+      if (canvas.width !== Math.floor(cssW * dpr) || canvas.height !== Math.floor(cssH * dpr)) {
+        canvas.width = Math.floor(cssW * dpr);
+        canvas.height = Math.floor(cssH * dpr);
+      }
+      layout.cssW = cssW;
+      layout.cssH = cssH;
+      layout.dpr = dpr;
+    }
+
+    function computeBoardGeometry() {
+      var lvl = state.currentLevel;
+      var padX = 28;
+      var padTop = 36;
+      var padBot = 28;
+      var availW = Math.max(120, layout.cssW - padX * 2);
+      var availH = Math.max(120, layout.cssH - padTop - padBot);
+      var cell = Math.floor(Math.min(availW / lvl.w, availH / lvl.h));
+      cell = Math.max(28, Math.min(cell, 86));
+      layout.cell = cell;
+      layout.bw = cell * lvl.w;
+      layout.bh = cell * lvl.h;
+      layout.ox = Math.floor((layout.cssW - layout.bw) / 2);
+      layout.oy = Math.floor(padTop + (availH - layout.bh) / 2);
+    }
+
+    function screenToGrid(clientX, clientY) {
+      var rect = canvas.getBoundingClientRect();
+      var sx = clientX - rect.left;
+      var sy = clientY - rect.top;
+      var gx = Math.floor((sx - layout.ox) / layout.cell);
+      var gy = Math.floor((sy - layout.oy) / layout.cell);
+      if (gx < 0 || gx >= state.currentLevel.w || gy < 0 || gy >= state.currentLevel.h) return null;
+      return { x: gx, y: gy };
+    }
+
+    function drawHexagon(cx, cy, r) {
+      ctx.beginPath();
+      for (var i = 0; i < 6; i++) {
+        var a = (Math.PI / 3) * i - Math.PI / 6;
+        var px = cx + Math.cos(a) * r;
+        var py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    function renderFrame(nowMs) {
+      var t = nowMs * 0.001;
+      var theme = getTheme();
+      var lowFx = isLowFx();
+      var reduced = isReducedMotion();
+      var lvl = state.currentLevel;
+
+      resizeCanvas();
+      computeBoardGeometry();
+
+      ctx.save();
+      ctx.scale(layout.dpr, layout.dpr);
+
+      // 背景清屏
+      ctx.fillStyle = theme.bg0;
+      ctx.fillRect(0, 0, layout.cssW, layout.cssH);
+
+      // 背景柔和网格点阵
+      ctx.fillStyle = theme.primary;
+      ctx.globalAlpha = 0.06;
+      var bgStep = 32;
+      for (var bx = bgStep; bx < layout.cssW; bx += bgStep) {
+        for (var by = bgStep; by < layout.cssH; by += bgStep) {
+          ctx.fillRect(bx, by, 1.5, 1.5);
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      var ox = layout.ox;
+      var oy = layout.oy;
+      var cell = layout.cell;
+      var bw = layout.bw;
+      var bh = layout.bh;
+
+      // 棋盘底板
+      ctx.fillStyle = theme.bg1;
+      ctx.globalAlpha = 0.85;
+      ctx.fillRect(ox, oy, bw, bh);
+      ctx.globalAlpha = 1;
+
+      // 棋盘内部网格线
+      ctx.strokeStyle = theme.primary;
+      ctx.globalAlpha = 0.14;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (var gx = 0; gx <= lvl.w; gx++) {
+        var lx = ox + gx * cell + 0.5;
+        ctx.moveTo(lx, oy);
+        ctx.lineTo(lx, oy + bh);
+      }
+      for (var gy = 0; gy <= lvl.h; gy++) {
+        var ly = oy + gy * cell + 0.5;
+        ctx.moveTo(ox, ly);
+        ctx.lineTo(ox + bw, ly);
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // 赛博 HUD 四角外框
+      var brk = 14;
+      ctx.strokeStyle = theme.primary;
+      ctx.globalAlpha = 0.65;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ox - 5, oy + brk); ctx.lineTo(ox - 5, oy - 5); ctx.lineTo(ox + brk, oy - 5);
+      ctx.moveTo(ox + bw - brk, oy - 5); ctx.lineTo(ox + bw + 5, oy - 5); ctx.lineTo(ox + bw + 5, oy + brk);
+      ctx.moveTo(ox - 5, oy + bh - brk); ctx.lineTo(ox - 5, oy + bh + 5); ctx.lineTo(ox + brk, oy + bh + 5);
+      ctx.moveTo(ox + bw - brk, oy + bh + 5); ctx.lineTo(ox + bw + 5, oy + bh + 5); ctx.lineTo(ox + bw + 5, oy + bh - brk);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // 悬停格子高亮
+      if (state.hoverCell && !state.paused && !state.clearedThisRun) {
+        var hx = state.hoverCell.x;
+        var hy = state.hoverCell.y;
+        ctx.fillStyle = state.selectedTool === 'erase' ? theme.danger : theme.primary;
+        ctx.globalAlpha = 0.13;
+        ctx.fillRect(ox + hx * cell + 1, oy + hy * cell + 1, cell - 2, cell - 2);
+        ctx.strokeStyle = state.selectedTool === 'erase' ? theme.danger : theme.primary;
+        ctx.globalAlpha = 0.65;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(ox + hx * cell + 1.5, oy + hy * cell + 1.5, cell - 3, cell - 3);
+        ctx.globalAlpha = 1;
+      }
+
+      // 1. 绘制障碍墙
+      for (var wi = 0; wi < lvl.walls.length; wi++) {
+        var wObj = lvl.walls[wi];
+        var wx = ox + wObj.x * cell;
+        var wy = oy + wObj.y * cell;
+        var pad = Math.max(3, cell * 0.08);
+        ctx.fillStyle = '#0d1526';
+        ctx.fillRect(wx + pad, wy + pad, cell - pad * 2, cell - pad * 2);
+        ctx.strokeStyle = theme.fg2;
+        ctx.globalAlpha = 0.35;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(wx + pad, wy + pad, cell - pad * 2, cell - pad * 2);
+        // 对角警戒暗纹
+        ctx.beginPath();
+        ctx.moveTo(wx + pad + 4, wy + cell - pad - 4);
+        ctx.lineTo(wx + cell - pad - 4, wy + pad + 4);
+        ctx.moveTo(wx + pad + 4, wy + pad + 4);
+        ctx.lineTo(wx + cell - pad - 4, wy + cell - pad - 4);
+        ctx.globalAlpha = 0.18;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+
+      // 2. 绘制量子传送门（在光束底层）
+      var portals = lvl.portals || [];
+      for (var pi = 0; pi < portals.length; pi++) {
+        var pt = portals[pi];
+        var pcx = ox + (pt.x + 0.5) * cell;
+        var pcy = oy + (pt.y + 0.5) * cell;
+        var pCol = PORTAL_COLORS[pt.pair] || theme.private;
+        var isLit = !!(state.trace && state.trace.activePortals[cellKey(pt.x, pt.y)]);
+        var pr = cell * 0.34;
+        ctx.save();
+        ctx.translate(pcx, pcy);
+        if (!reduced) ctx.rotate(t * (isLit ? 2.2 : 0.9) * (pt.pair === 'A' ? 1 : -1));
+        ctx.strokeStyle = pCol;
+        ctx.lineWidth = isLit ? 2.6 : 1.8;
+        if (!lowFx) { ctx.shadowColor = pCol; ctx.shadowBlur = isLit ? 14 : 6; }
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(0, 0, pr, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = isLit ? 0.35 : 0.16;
+        ctx.fillStyle = pCol;
+        ctx.beginPath();
+        ctx.arc(0, 0, pr * 0.72, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 ' + Math.max(10, Math.floor(cell * 0.23)) + 'px ' + theme.fontMono;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pt.pair, pcx, pcy);
+      }
+
+      // 3. 绘制多层霓虹激光束
+      if (state.trace) {
+        var segs = state.trace.segments;
+        ctx.save();
+        ctx.lineCap = 'round';
+        // 外层宽光晕
+        if (!lowFx) {
+          for (var s1 = 0; s1 < segs.length; s1++) {
+            var sg = segs[s1];
+            var ci = COLOR_INFO[sg.mask] || COLOR_INFO[1];
+            ctx.strokeStyle = ci.hex;
+            ctx.globalAlpha = 0.24;
+            ctx.lineWidth = Math.max(8, cell * 0.21);
+            ctx.shadowColor = ci.hex;
+            ctx.shadowBlur = 16;
+            ctx.beginPath();
+            ctx.moveTo(ox + sg.x1 * cell, oy + sg.y1 * cell);
+            ctx.lineTo(ox + sg.x2 * cell, oy + sg.y2 * cell);
+            ctx.stroke();
+          }
+        }
+        // 中层主激光
+        ctx.shadowBlur = lowFx ? 0 : 8;
+        ctx.globalAlpha = 0.95;
+        for (var s2 = 0; s2 < segs.length; s2++) {
+          var sg2 = segs[s2];
+          var ci2 = COLOR_INFO[sg2.mask] || COLOR_INFO[1];
+          ctx.strokeStyle = ci2.hex;
+          ctx.shadowColor = ci2.hex;
+          ctx.lineWidth = Math.max(3.5, cell * 0.085);
+          ctx.beginPath();
+          ctx.moveTo(ox + sg2.x1 * cell, oy + sg2.y1 * cell);
+          ctx.lineTo(ox + sg2.x2 * cell, oy + sg2.y2 * cell);
+          ctx.stroke();
+        }
+        // 内层高亮白芯
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha = 0.92;
+        for (var s3 = 0; s3 < segs.length; s3++) {
+          var sg3 = segs[s3];
+          var ci3 = COLOR_INFO[sg3.mask] || COLOR_INFO[1];
+          ctx.strokeStyle = ci3.core;
+          ctx.lineWidth = Math.max(1.4, cell * 0.032);
+          ctx.beginPath();
+          ctx.moveTo(ox + sg3.x1 * cell, oy + sg3.y1 * cell);
+          ctx.lineTo(ox + sg3.x2 * cell, oy + sg3.y2 * cell);
+          ctx.stroke();
+        }
+
+        // 光束流动能量脉冲点
+        if (!reduced && !lowFx) {
+          var pls = state.trace.pulses;
+          var phase = (t * 2.1) % 1;
+          for (var pl = 0; pl < pls.length; pl++) {
+            var pSeg = pls[pl];
+            var px = ox + (pSeg.x1 + (pSeg.x2 - pSeg.x1) * phase) * cell;
+            var py = oy + (pSeg.y1 + (pSeg.y2 - pSeg.y1) * phase) * cell;
+            var pci = COLOR_INFO[pSeg.color] || COLOR_INFO[1];
+            ctx.fillStyle = pci.core;
+            ctx.globalAlpha = 0.78;
+            ctx.beginPath();
+            ctx.arc(px, py, Math.max(2, cell * 0.05), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 交叉混色能量火花
+        var ms = state.trace.mixSparks;
+        for (var mi = 0; mi < ms.length; mi++) {
+          var sp = ms[mi];
+          var mci = COLOR_INFO[sp.mask] || COLOR_INFO[7];
+          var mx = ox + sp.x * cell;
+          var my = oy + sp.y * cell;
+          var sr = cell * (reduced ? 0.13 : (0.11 + 0.04 * Math.sin(t * 7 + mi)));
+          ctx.fillStyle = mci.hex;
+          ctx.globalAlpha = 0.85;
+          if (!lowFx) { ctx.shadowColor = mci.hex; ctx.shadowBlur = 12; }
+          ctx.beginPath();
+          ctx.moveTo(mx, my - sr);
+          ctx.lineTo(mx + sr, my);
+          ctx.lineTo(mx, my + sr);
+          ctx.lineTo(mx - sr, my);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // 墙壁撞击火花
+        var hs = state.trace.hitSparks;
+        for (var hi = 0; hi < hs.length; hi++) {
+          var hsp = hs[hi];
+          var hci = COLOR_INFO[hsp.color] || COLOR_INFO[1];
+          ctx.fillStyle = hci.core;
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath();
+          ctx.arc(ox + hsp.x * cell, oy + hsp.y * cell, Math.max(2.5, cell * 0.055), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // 4. 绘制激光发射源
+      for (var ei = 0; ei < lvl.emitters.length; ei++) {
+        var em = lvl.emitters[ei];
+        var ecx = ox + (em.x + 0.5) * cell;
+        var ecy = oy + (em.y + 0.5) * cell;
+        var eci = COLOR_INFO[em.color] || COLOR_INFO[1];
+        var rotAng = (em.dir - 1) * (Math.PI / 2);
+
+        ctx.save();
+        ctx.translate(ecx, ecy);
+        ctx.rotate(rotAng);
+        var er = cell * 0.36;
+        ctx.fillStyle = '#0c182c';
+        ctx.strokeStyle = eci.hex;
+        ctx.lineWidth = 2.2;
+        if (!lowFx) { ctx.shadowColor = eci.hex; ctx.shadowBlur = 10; }
+        ctx.beginPath();
+        ctx.moveTo(-er, -er * 0.78);
+        ctx.lineTo(er * 0.48, -er * 0.78);
+        ctx.lineTo(er, 0);
+        ctx.lineTo(er * 0.48, er * 0.78);
+        ctx.lineTo(-er, er * 0.78);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 内部能量核心
+        ctx.fillStyle = eci.hex;
+        ctx.globalAlpha = 0.45;
+        ctx.fillRect(-er * 0.62, -er * 0.36, er * 0.85, er * 0.72);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = eci.core;
+        ctx.beginPath();
+        ctx.arc(er * 0.62, 0, Math.max(3, cell * 0.07), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 5. 绘制目标接收器（支持多色需求环 + 充能旋转动画 + 过载告警）
+      for (var ti = 0; ti < lvl.targets.length; ti++) {
+        var tg = lvl.targets[ti];
+        var tk = cellKey(tg.x, tg.y);
+        var hitMask = state.trace ? (state.trace.targetHits[tk] || 0) : 0;
+        var isLit = hitMask === tg.need;
+        var isConflict = hitMask !== 0 && !!(hitMask & ~tg.need);
+        var prevCh = state.targetCharge[tk] || 0;
+        var goalCh = isLit ? 1 : 0;
+        var ch = reduced ? goalCh : (prevCh + (goalCh - prevCh) * 0.14);
+        state.targetCharge[tk] = ch;
+
+        var tcx = ox + (tg.x + 0.5) * cell;
+        var tcy = oy + (tg.y + 0.5) * cell;
+        var tci = COLOR_INFO[tg.need] || COLOR_INFO[1];
+        var tr = cell * 0.38;
+
+        ctx.save();
+        ctx.translate(tcx, tcy);
+
+        // 底座六边形
+        drawHexagon(0, 0, tr);
+        ctx.fillStyle = '#081220';
+        ctx.fill();
+        ctx.lineWidth = isLit ? 2.8 : 2;
+        ctx.strokeStyle = isConflict ? theme.danger : tci.hex;
+        if (!lowFx && (isLit || isConflict)) {
+          ctx.shadowColor = isConflict ? theme.danger : tci.hex;
+          ctx.shadowBlur = isLit ? 16 : 12;
+        }
+        ctx.stroke();
+
+        // 拆解所需三原色分段外环（让玩家直观看到需要哪些基础色）
+        var comps = [];
+        if (tg.need & 1) comps.push(1);
+        if (tg.need & 2) comps.push(2);
+        if (tg.need & 4) comps.push(4);
+        var ringR = tr * 0.78;
+        var segArc = (Math.PI * 2) / comps.length;
+        var rotOff = (!reduced && isLit) ? t * 1.6 : 0;
+        for (var ciIdx = 0; ciIdx < comps.length; ciIdx++) {
+          var bit = comps[ciIdx];
+          var hasBit = !!(hitMask & bit);
+          ctx.beginPath();
+          ctx.arc(0, 0, ringR, rotOff + ciIdx * segArc + 0.12, rotOff + (ciIdx + 1) * segArc - 0.12);
+          ctx.strokeStyle = COLOR_INFO[bit].hex;
+          ctx.lineWidth = hasBit ? 3.5 : 2;
+          ctx.globalAlpha = hasBit ? 1 : 0.38;
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+
+        // 内部充能核
+        if (ch > 0.02) {
+          drawHexagon(0, 0, tr * 0.62 * (0.5 + 0.5 * ch));
+          ctx.fillStyle = tci.hex;
+          ctx.globalAlpha = 0.42 * ch;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
+        // 中心光谱短标签
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = isConflict ? theme.danger : (isLit ? '#FFFFFF' : tci.hex);
+        ctx.font = '700 ' + Math.max(9, Math.floor(cell * 0.20)) + 'px ' + theme.fontMono;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(isConflict ? '色偏!' : tci.short, 0, 0.5);
+        ctx.restore();
+      }
+
+      // 6. 绘制玩家已放置的光学器件
+      for (var pk in state.placed) {
+        if (!Object.prototype.hasOwnProperty.call(state.placed, pk)) continue;
+        var parts = pk.split(',');
+        var px = Number(parts[0]);
+        var py = Number(parts[1]);
+        drawOpticalPiece(ox + (px + 0.5) * cell, oy + (py + 0.5) * cell, cell, state.placed[pk], false, lowFx, theme);
+      }
+
+      // 7. 绘制 1 步提示全息预览框
+      if (state.hintCell && !state.clearedThisRun) {
+        var hc = state.hintCell;
+        var hcx = ox + (hc.x + 0.5) * cell;
+        var hcy = oy + (hc.y + 0.5) * cell;
+        var pulseA = reduced ? 0.8 : (0.45 + 0.45 * Math.sin(t * 5.5));
+        ctx.save();
+        ctx.strokeStyle = hc.remove ? theme.danger : theme.highlight;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([5, 4]);
+        ctx.globalAlpha = pulseA;
+        ctx.strokeRect(ox + hc.x * cell + 3, oy + hc.y * cell + 3, cell - 6, cell - 6);
+        ctx.setLineDash([]);
+        if (!hc.remove) {
+          ctx.globalAlpha = pulseA * 0.72;
+          drawOpticalPiece(hcx, hcy, cell, { type: hc.type, rot: hc.rot }, true, true, theme);
+        }
+        ctx.restore();
+      }
+
+      // 8. 过关光粒子动画
+      if (state.winParticles.length > 0 && !reduced) {
+        for (var wp = state.winParticles.length - 1; wp >= 0; wp--) {
+          var ptc = state.winParticles[wp];
+          ptc.x += ptc.vx * 0.016;
+          ptc.y += ptc.vy * 0.016;
+          ptc.life -= 0.018;
+          if (ptc.life <= 0) {
+            state.winParticles.splice(wp, 1);
+            continue;
+          }
+          ctx.fillStyle = ptc.color;
+          ctx.globalAlpha = ptc.life;
+          ctx.beginPath();
+          ctx.arc(ox + ptc.x * cell, oy + ptc.y * cell, 3 * ptc.life, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
+      window.requestAnimationFrame(renderFrame);
+    }
+
+    function drawOpticalPiece(cx, cy, cell, piece, isGhost, lowFx, theme) {
+      var r = cell * 0.34;
+      ctx.save();
+      ctx.translate(cx, cy);
+
+      if (piece.type === 'mirror') {
+        // 底座淡框
+        ctx.strokeStyle = theme.primary;
+        ctx.globalAlpha = isGhost ? 0.5 : 0.22;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-r, -r, r * 2, r * 2);
+        ctx.globalAlpha = 1;
+
+        var s = piece.rot === 0 ? -1 : 1; // rot=0 -> '/' (bl to tr)
+        // 镜背金属托架
+        ctx.strokeStyle = '#334d68';
+        ctx.lineWidth = Math.max(6, cell * 0.13);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.85, -s * r * 0.85);
+        ctx.lineTo(r * 0.85, s * r * 0.85);
+        ctx.stroke();
+
+        // 镜面霓虹反射层
+        ctx.strokeStyle = isGhost ? theme.highlight : '#00F3FF';
+        ctx.lineWidth = Math.max(3, cell * 0.065);
+        if (!lowFx && !isGhost) { ctx.shadowColor = '#00F3FF'; ctx.shadowBlur = 10; }
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.82, -s * r * 0.82);
+        ctx.lineTo(r * 0.82, s * r * 0.82);
+        ctx.stroke();
+
+        // 高光白线
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.65, -s * r * 0.65);
+        ctx.lineTo(r * 0.65, s * r * 0.65);
+        ctx.stroke();
+      } else if (piece.type === 'splitter') {
+        var sp = piece.rot === 0 ? -1 : 1;
+        // 外框菱形提示半透棱镜
+        ctx.strokeStyle = isGhost ? theme.highlight : '#B26BFF';
+        ctx.fillStyle = isGhost ? 'rgba(252,238,10,0.12)' : 'rgba(178,107,255,0.16)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -r);
+        ctx.lineTo(r, 0);
+        ctx.lineTo(0, r);
+        ctx.lineTo(-r, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 半透半反虚线晶面
+        ctx.strokeStyle = isGhost ? theme.highlight : '#E3CCFF';
+        ctx.lineWidth = Math.max(3, cell * 0.068);
+        ctx.setLineDash([5, 4]);
+        if (!lowFx && !isGhost) { ctx.shadowColor = '#B26BFF'; ctx.shadowBlur = 10; }
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.85, -sp * r * 0.85);
+        ctx.lineTo(r * 0.85, sp * r * 0.85);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 中央分光核
+        ctx.fillStyle = '#00F3FF';
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(2.5, cell * 0.06), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (piece.type === 'filter_C' || piece.type === 'filter_M' || piece.type === 'filter_Y') {
+        var colBit = piece.type === 'filter_C' ? 1 : (piece.type === 'filter_M' ? 2 : 4);
+        var fci = COLOR_INFO[colBit];
+        var fr = r * 0.88;
+        ctx.fillStyle = fci.hex;
+        ctx.globalAlpha = isGhost ? 0.25 : 0.28;
+        ctx.beginPath();
+        ctx.arc(0, 0, fr, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = fci.hex;
+        ctx.lineWidth = 2.4;
+        if (!lowFx && !isGhost) { ctx.shadowColor = fci.hex; ctx.shadowBlur = 10; }
+        ctx.beginPath();
+        ctx.moveTo(0, -fr);
+        ctx.lineTo(fr, 0);
+        ctx.lineTo(0, fr);
+        ctx.lineTo(-fr, 0);
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = fci.core;
+        ctx.font = '700 ' + Math.max(10, Math.floor(cell * 0.22)) + 'px ' + theme.fontMono;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(fci.short, 0, 0.5);
+      }
+
+      ctx.restore();
+    }
+
+    /* =====================================================================
+     * 10. 事件绑定（鼠标 + 触屏 + 键盘快捷键）
+     * ===================================================================== */
+    canvas.addEventListener('pointermove', function (e) {
+      state.hoverCell = screenToGrid(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('pointerleave', function () {
+      state.hoverCell = null;
+    });
+
+    canvas.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+    });
+
+    canvas.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      ensureAudio();
+      var g = screenToGrid(e.clientX, e.clientY);
+      if (!g) return;
+      state.hoverCell = g;
+      handleCellInteraction(g.x, g.y, e.button === 2);
+    });
+
+    document.getElementById('btnStartCampaign').addEventListener('click', function () {
+      ensureAudio();
+      titleOverlay.classList.remove('show');
+      // 自动跳到第一个尚未通关的主线关
+      var nextIdx = 0;
+      for (var i = 0; i < CAMPAIGN_LEVELS.length; i++) {
+        if (!state.saveData.cleared[CAMPAIGN_LEVELS[i].id]) {
+          nextIdx = i;
+          break;
+        }
+      }
+      loadCampaignLevel(nextIdx);
+    });
+
+    document.getElementById('btnStartInfinite').addEventListener('click', function () {
+      ensureAudio();
+      titleOverlay.classList.remove('show');
+      state.infiniteScore = 0;
+      state.infiniteStreak = 0;
+      state.sessionStartMs = Date.now();
+      loadInfiniteRound(1);
+    });
+
+    tabCampaign.addEventListener('click', function () {
+      ensureAudio();
+      titleOverlay.classList.remove('show');
+      if (state.mode !== 'campaign') loadCampaignLevel(state.levelIndex);
+    });
+
+    tabInfinite.addEventListener('click', function () {
+      ensureAudio();
+      titleOverlay.classList.remove('show');
+      if (state.mode !== 'infinite') {
+        state.infiniteScore = 0;
+        state.infiniteStreak = 0;
+        state.sessionStartMs = Date.now();
+        loadInfiniteRound(1);
+      }
+    });
+
+    document.getElementById('btnLevelSelect').addEventListener('click', function () {
+      renderLevelGrid();
+      levelOverlay.classList.add('show');
+    });
+
+    document.getElementById('btnCloseLevels').addEventListener('click', function () {
+      levelOverlay.classList.remove('show');
+    });
+
+    document.getElementById('btnHint').addEventListener('click', function () {
+      ensureAudio();
+      showOneStepHint();
+    });
+
+    btnUndo.addEventListener('click', function () {
+      ensureAudio();
+      undoMove();
+    });
+
+    document.getElementById('btnReset').addEventListener('click', function () {
+      ensureAudio();
+      resetBoard();
+    });
+
+    btnSound.addEventListener('click', function () {
+      localMuted = !localMuted;
+      if (!localMuted) ensureAudio();
+      updateHud();
+    });
+
+    function togglePause(forcePause) {
+      if (titleOverlay.classList.contains('show') || clearOverlay.classList.contains('show')) return;
+      state.paused = typeof forcePause === 'boolean' ? forcePause : !state.paused;
+      pauseOverlay.classList.toggle('show', state.paused);
+    }
+
+    document.getElementById('btnPause').addEventListener('click', function () { togglePause(); });
+    document.getElementById('btnResume').addEventListener('click', function () { togglePause(false); });
+    document.getElementById('btnPauseReset').addEventListener('click', function () {
+      togglePause(false);
+      resetBoard();
+    });
+    document.getElementById('btnPauseLevels').addEventListener('click', function () {
+      togglePause(false);
+      renderLevelGrid();
+      levelOverlay.classList.add('show');
+    });
+
+    document.getElementById('btnNextLevel').addEventListener('click', function () {
+      ensureAudio();
+      clearOverlay.classList.remove('show');
+      if (state.mode === 'campaign') {
+        if (state.levelIndex + 1 < CAMPAIGN_LEVELS.length) {
+          loadCampaignLevel(state.levelIndex + 1);
+        } else {
+          state.infiniteScore = 0;
+          state.infiniteStreak = 0;
+          loadInfiniteRound(1);
+        }
+      } else {
+        loadInfiniteRound(state.infiniteRound + 1);
+      }
+    });
+
+    document.getElementById('btnReplayLevel').addEventListener('click', function () {
+      ensureAudio();
+      clearOverlay.classList.remove('show');
+      loadLevelObject(state.currentLevel);
+    });
+
+    document.getElementById('btnClearLevels').addEventListener('click', function () {
+      clearOverlay.classList.remove('show');
+      renderLevelGrid();
+      levelOverlay.classList.add('show');
+    });
+
+    btnEndInfinite.addEventListener('click', function () {
+      if (state.mode !== 'infinite') return;
+      var finalScore = state.infiniteScore;
+      var dur = Date.now() - state.sessionStartMs;
+      if (window.NeonGame && typeof window.NeonGame.submitScore === 'function' && finalScore > 0) {
+        window.NeonGame.submitScore(finalScore, { mode: 'infinite', durationMs: dur }).catch(function () {});
+      }
+      if (window.NeonGame && typeof window.NeonGame.gameOver === 'function') {
+        window.NeonGame.gameOver({
+          score: finalScore,
+          mode: 'infinite',
+          streak: state.infiniteStreak,
+          durationMs: dur
+        });
+      }
+      showToast('本次无限挑战已结算：连破 ' + state.infiniteStreak + ' 关，总积分 ' + finalScore);
+      state.infiniteScore = 0;
+      state.infiniteStreak = 0;
+      loadInfiniteRound(1);
+    });
+
+    window.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (levelOverlay.classList.contains('show')) {
+          levelOverlay.classList.remove('show');
+        } else {
+          togglePause();
+        }
+        return;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (titleOverlay.classList.contains('show')) {
+          e.preventDefault();
+          document.getElementById('btnStartCampaign').click();
+          return;
+        }
+        if (clearOverlay.classList.contains('show')) {
+          e.preventDefault();
+          document.getElementById('btnNextLevel').click();
+          return;
+        }
+      }
+      if (state.paused || titleOverlay.classList.contains('show') || levelOverlay.classList.contains('show')) return;
+
+      if (e.key === 'h' || e.key === 'H') showOneStepHint();
+      else if (e.key === 'z' || e.key === 'Z') undoMove();
+      else if (e.key === 'r' || e.key === 'R') resetBoard();
+      else if (e.key === 'x' || e.key === 'X' || e.key === 'Backspace' || e.key === 'Delete') {
+        state.selectedTool = state.selectedTool === 'erase' ? 'mirror' : 'erase';
+        autoSelectAvailableTool();
+        renderToolbox();
+      } else if (e.key >= '1' && e.key <= '5') {
+        var idx = Number(e.key) - 1;
+        var td = TOOL_DEFS[idx];
+        var rem = getRemainingInventory();
+        if (td && (rem[td.type] || 0) > 0) {
+          state.selectedTool = td.type;
+          renderToolbox();
+        }
+      }
+    });
+
+    window.addEventListener('resize', resizeCanvas);
+
+    /* =====================================================================
+     * 11. NeonGame SDK v2 完整接入与启动
+     * ===================================================================== */
+    function initSdk() {
+      if (!window.NeonGame) return;
+
+      NeonGame.on('settings', function () {
+        updateHud();
+        resizeCanvas();
+      });
+
+      NeonGame.on('pause', function () {
+        togglePause(true);
+      });
+
+      NeonGame.on('resume', function () {
+        togglePause(false);
+      });
+
+      NeonGame.on('restart', function () {
+        pauseOverlay.classList.remove('show');
+        clearOverlay.classList.remove('show');
+        levelOverlay.classList.remove('show');
+        titleOverlay.classList.remove('show');
+        state.paused = false;
+        if (state.mode === 'campaign') loadCampaignLevel(state.levelIndex);
+        else loadInfiniteRound(state.infiniteRound);
+      });
+
+      NeonGame.load('levels').then(function (data) {
+        if (data && typeof data === 'object') {
+          if (data.cleared && typeof data.cleared === 'object') state.saveData.cleared = data.cleared;
+          if (typeof data.bestInfiniteScore === 'number') state.saveData.bestInfiniteScore = data.bestInfiniteScore;
+          if (typeof data.bestInfiniteStreak === 'number') state.saveData.bestInfiniteStreak = data.bestInfiniteStreak;
+          updateHud();
+        }
+      }).catch(function () {});
+
+      NeonGame.ready({ title: '棱镜协议', version: '1.0.0' });
+    }
+
+    // 初始化棋盘并启动渲染循环
+    loadCampaignLevel(0);
+    initSdk();
+    window.requestAnimationFrame(renderFrame);
+  })();
+  </script>
+</body>
+</html>

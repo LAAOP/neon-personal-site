@@ -1,0 +1,47 @@
+{
+  "slug": "defuse-protocol",
+  "title": "拆弹协议",
+  "subtitle_en": "DEFUSE PROTOCOL",
+  "summary": "一人面对倒计时炸弹、队友翻阅加密拆弹手册的非对称合作派对游戏！口述彩线、按钮、符号与摩斯暗号，在归零前合力拆弹。",
+  "description_md": "## 拆弹协议 // DEFUSE PROTOCOL\n\n致敬经典信息差合作拆弹玩法的赛博朋克多人派对游戏！\n\n- **2–4 人防偷看联机**：房主（拆弹手）只看得到定时炸弹与 4 个交互模块，其余队友（拆弹专家）只看得到《赛博拆弹手册》与快捷战术呼号；服务端按座位严格隔离私有状态，彻底杜绝偷看。\n- **4 大核心拆弹模块**：霓虹彩线剪断、赛博按钮短按/长按光条、2×2 象形符号序列键盘、摩斯脉冲频率调谐器，考验团队沟通与临场反应。\n- **单人双视角练习**：支持 1 人随时按 `Tab` 键在「炸弹本体」与「拆弹手册」间无缝切换，提供入门（3 模块）/ 标准（4 模块）/ 极限（5 模块）三种难度。\n- **断线重连与双主题**：完整接入 NeonGame SDK v2 快照恢复、`NETRUNNER` / `OVERDRIVE` 双主题配色与 Web Audio 赛博合成音效。",
+  "genre": "party",
+  "tags": [
+    "多人派对",
+    "合作",
+    "联机",
+    "解谜"
+  ],
+  "controls": [
+    {
+      "keys": "鼠标点击 / 触屏长按",
+      "desc": "剪断彩线、短按或长按赛博按钮、按序点亮符号及调谐频率"
+    },
+    {
+      "keys": "Tab 键 / 顶部切换钮",
+      "desc": "单人模式下在「炸弹本体」与「拆弹手册」之间快速切换"
+    },
+    {
+      "keys": "战术呼号栏",
+      "desc": "联机专家可一键发送简短拆弹指令并勾选本地情报笔记"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-4",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 4,
+  "recommended_players": 2,
+  "fixed_players": 0,
+  "allow_bot_fill": 0,
+  "score_label": "拆弹积分",
+  "score_order": "desc",
+  "score_max": 20000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 15,
+  "ai_credit": "Gemini",
+  "cover_url": "/games/defuse-protocol/cover.svg"
+}

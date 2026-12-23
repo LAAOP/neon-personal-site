@@ -1,0 +1,42 @@
+{
+  "slug": "neon-pulse",
+  "title": "脉冲节拍",
+  "subtitle_en": "NEON PULSE",
+  "summary": "零外链程序化合成音游！跟随三首原创 Synthwave 乐曲，在四条透视霓虹轨道上踩点击打、长按连击，冲击全连与 S 级评分。",
+  "description_md": "## 脉冲节拍 // NEON PULSE\n\n零外链、100% 程序化 Web Audio 合成的 4 轨赛博音乐节奏游戏：所有鼓点、贝斯与主旋律均由 `AudioContext` 实时合成，谱面音符严格贴合鼓点与旋律生成，做到「听到的就是打到的」。\n\n### 三首完整可玩曲目\n- **霓虹雨夜 // NEON RAIN**（入门 · 108 BPM · 约 1 分 07 秒）：柔和琶音 + 4/4 底鼓军鼓，适合初次踩点。\n- **神经漫游 // CYBER DRIFT**（进阶 · 126 BPM · 约 59 秒）：律动 Synthwave Bass 与切分音符，加入少量长按条。\n- **黑墙超频 // OVERDRIVE CORE**（极限 · 144 BPM · 约 1 分 00 秒）：双押、密集折返阶梯与长按尾判。\n\n### 核心玩法与判定\n- 4 条透视霓虹轨道下落音符，键盘 `D / F / J / K`（兼容方向键 `← ↓ ↑ →`）与触屏多点 4 轨感应区均可游玩。\n- 判定窗口：`PERFECT`（±55ms，300 分）、`GOOD`（±115ms，150 分）、`MISS`（断连）；长按条持续加分，尾判提前松手会断连。\n- 连击倍率随连击数提升，最高 ×4；背景动态频谱、轨道激光束与判定爆裂光环实时响应音频。\n- 支持暂停/继续（同步挂起与恢复音频时钟）与 `-50ms ~ +50ms` 延迟校准。\n- 结算展示节奏得分、准确率、最大连击、Perfect / Good / Miss 统计与 `S / A / B / C` 评级；每首曲目通过 SDK 记录最高分、最高连击、评级与全连标记，达成全连 FC 或 S 评级触发成就与震动反馈。\n\n### 操作说明\n- `D / F / J / K` 或 `← ↓ ↑ →` 敲击对应轨道；\n- 触屏或鼠标点击/按住画面下方 4 条宽大感应轨（支持多点触控）；\n- `Esc / P` 暂停或继续；主题、音量与静音实时跟随站点设置。",
+  "genre": "arcade",
+  "tags": [
+    "单机",
+    "街机",
+    "音游",
+    "音乐"
+  ],
+  "controls": [
+    {
+      "keys": "D / F / J / K 或 ← ↓ ↑ →",
+      "desc": "四条轨道打击，长按条需持续按住至尾端"
+    },
+    {
+      "keys": "触屏 / 鼠标点击下方 4 轨",
+      "desc": "多点触控感应区，可同时按住多条轨道"
+    },
+    {
+      "keys": "Esc / P",
+      "desc": "暂停或继续演奏，音频时钟同步挂起恢复"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1",
+  "multiplayer_mode": "solo",
+  "score_label": "节奏得分",
+  "score_order": "desc",
+  "score_max": 999999,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 14,
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/neon-pulse/cover.svg"
+}

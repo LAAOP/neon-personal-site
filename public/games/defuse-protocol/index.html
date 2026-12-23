@@ -1,0 +1,3811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>拆弹协议 // DEFUSE PROTOCOL</title>
+  <style>
+    :root {
+      --ng-primary: #00F3FF;
+      --ng-accent: #FF00FF;
+      --ng-highlight: #FCEE0A;
+      --ng-danger: #FF003C;
+      --ng-success: #00FF9D;
+      --ng-private: #B26BFF;
+      --ng-bg0: #05050A;
+      --ng-bg1: #0b101e;
+      --ng-fg1: #E2F1F8;
+      --ng-fg2: #9fb8cc;
+      --ng-font-display: "Orbitron", "Segoe UI", monospace;
+      --ng-font-mono: "JetBrains Mono", "Consolas", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--ng-bg0);
+      color: var(--ng-fg1);
+      font-family: var(--ng-font-mono);
+    }
+
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 10px;
+      gap: 7px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    /* TOP HUD */
+    .hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(11, 16, 30, 0.88);
+      border: 1px solid rgba(0, 243, 255, 0.28);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .hud-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand {
+      font-family: var(--ng-font-display);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--ng-fg1);
+      white-space: nowrap;
+    }
+
+    .role-pill {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid var(--ng-primary);
+      color: var(--ng-primary);
+      background: rgba(0, 243, 255, 0.08);
+      white-space: nowrap;
+    }
+
+    .role-pill.defuser {
+      border-color: var(--ng-danger);
+      color: var(--ng-danger);
+      background: rgba(255, 0, 60, 0.12);
+    }
+
+    .role-pill.expert {
+      border-color: var(--ng-success);
+      color: var(--ng-success);
+      background: rgba(0, 255, 157, 0.1);
+    }
+
+    .role-pill.spectator {
+      border-color: var(--ng-private);
+      color: var(--ng-private);
+      background: rgba(178, 107, 255, 0.12);
+    }
+
+    .hud-center {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .timer-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 12px;
+      border-radius: 6px;
+      background: #060910;
+      border: 1.5px solid rgba(0, 243, 255, 0.5);
+      font-family: var(--ng-font-display);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: var(--ng-primary);
+      text-shadow: 0 0 10px rgba(0, 243, 255, 0.55);
+      min-width: 108px;
+      justify-content: center;
+      transition: color 0.2s, border-color 0.2s;
+    }
+
+    .timer-box.warn {
+      color: var(--ng-highlight);
+      border-color: var(--ng-highlight);
+      text-shadow: 0 0 10px rgba(252, 238, 10, 0.55);
+    }
+
+    .timer-box.crit {
+      color: var(--ng-danger);
+      border-color: var(--ng-danger);
+      text-shadow: 0 0 12px rgba(255, 0, 60, 0.85);
+      animation: critBlink 0.6s infinite alternate;
+    }
+
+    @keyframes critBlink {
+      from { box-shadow: 0 0 4px rgba(255, 0, 60, 0.25); }
+      to { box-shadow: 0 0 14px rgba(255, 0, 60, 0.8); }
+    }
+
+    .strikes-box {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(159, 184, 204, 0.22);
+    }
+
+    .strike-led {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 0, 60, 0.45);
+      background: rgba(255, 0, 60, 0.08);
+      color: rgba(255, 0, 60, 0.35);
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    .strike-led.lit {
+      background: var(--ng-danger);
+      color: #fff;
+      border-color: #ff6688;
+      box-shadow: 0 0 10px var(--ng-danger);
+    }
+
+    .prog-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 5px;
+      background: rgba(0, 255, 157, 0.09);
+      border: 1px solid rgba(0, 255, 157, 0.38);
+      color: var(--ng-success);
+      white-space: nowrap;
+    }
+
+    .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      border: 1px solid var(--ng-primary);
+      background: rgba(0, 243, 255, 0.1);
+      color: var(--ng-primary);
+      transition: background 0.15s, color 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--ng-primary);
+      color: var(--ng-bg0);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .btn.accent {
+      border-color: var(--ng-highlight);
+      color: var(--ng-highlight);
+      background: rgba(252, 238, 10, 0.1);
+    }
+
+    .btn.accent:hover:not(:disabled) {
+      background: var(--ng-highlight);
+      color: #05050a;
+    }
+
+    .btn.danger {
+      border-color: var(--ng-danger);
+      color: var(--ng-danger);
+      background: rgba(255, 0, 60, 0.1);
+    }
+
+    .btn.danger:hover:not(:disabled) {
+      background: var(--ng-danger);
+      color: #fff;
+    }
+
+    .btn.success {
+      border-color: var(--ng-success);
+      color: var(--ng-success);
+      background: rgba(0, 255, 157, 0.1);
+    }
+
+    .btn.success:hover:not(:disabled) {
+      background: var(--ng-success);
+      color: #05050a;
+    }
+
+    .btn.ghost {
+      border-color: rgba(159, 184, 204, 0.35);
+      color: var(--ng-fg2);
+      background: transparent;
+    }
+
+    .btn.ghost:hover:not(:disabled) {
+      border-color: var(--ng-fg1);
+      color: var(--ng-fg1);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .btn.active-tab {
+      background: var(--ng-primary);
+      color: var(--ng-bg0);
+      border-color: var(--ng-primary);
+    }
+
+    /* COMMS / CALLOUT BANNER */
+    .comms-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(11, 16, 30, 0.82);
+      border: 1px solid rgba(159, 184, 204, 0.22);
+      font-size: 12px;
+      flex-shrink: 0;
+      min-height: 30px;
+    }
+
+    .comms-msg {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+
+    .comms-tag {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 3px;
+      background: rgba(252, 238, 10, 0.16);
+      color: var(--ng-highlight);
+      border: 1px solid rgba(252, 238, 10, 0.45);
+      flex-shrink: 0;
+    }
+
+    .comms-text {
+      color: var(--ng-fg1);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .comms-text.flash {
+      color: var(--ng-highlight);
+      font-weight: 700;
+    }
+
+    .seats-strip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .seat-chip {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(159, 184, 204, 0.28);
+      color: var(--ng-fg2);
+      background: rgba(255, 255, 255, 0.03);
+      white-space: nowrap;
+    }
+
+    .seat-chip.me {
+      border-color: var(--ng-primary);
+      color: var(--ng-primary);
+      font-weight: 700;
+    }
+
+    .seat-chip.defuser-seat {
+      border-color: rgba(255, 0, 60, 0.55);
+      color: #ff6e8d;
+    }
+
+    /* MAIN VIEWPORT */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .view-panel {
+      width: 100%;
+      height: 100%;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 0;
+    }
+
+    .view-panel.active {
+      display: flex;
+    }
+
+    /* BOMB VIEW */
+    .chassis-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, rgba(24, 33, 54, 0.94), rgba(11, 16, 30, 0.94));
+      border: 1px solid rgba(255, 0, 60, 0.35);
+      flex-shrink: 0;
+    }
+
+    .spec-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .spec-plate {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 5px;
+      background: #070b14;
+      border: 1px solid rgba(159, 184, 204, 0.28);
+      font-size: 12px;
+    }
+
+    .spec-lbl {
+      color: var(--ng-fg2);
+      font-size: 10px;
+      letter-spacing: 0.5px;
+    }
+
+    .spec-val {
+      color: var(--ng-fg1);
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+
+    .spec-val.serial {
+      color: var(--ng-highlight);
+      font-size: 14px;
+      letter-spacing: 1.8px;
+    }
+
+    .bat-cells {
+      display: inline-flex;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .bat-cell {
+      width: 10px;
+      height: 15px;
+      border-radius: 2px;
+      background: var(--ng-success);
+      box-shadow: 0 0 6px rgba(0, 255, 157, 0.55);
+      position: relative;
+    }
+
+    .bat-cell::before {
+      content: "";
+      position: absolute;
+      top: -2px;
+      left: 2px;
+      width: 6px;
+      height: 2px;
+      background: #c8ffea;
+    }
+
+    .ind-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #2b3447;
+      border: 1px solid #596985;
+    }
+
+    .ind-dot.lit {
+      background: var(--ng-primary);
+      border-color: #ffffff;
+      box-shadow: 0 0 9px var(--ng-primary);
+    }
+
+    .modules-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: minmax(0, 1fr);
+      gap: 9px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .modules-grid.count-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .modules-grid.count-5 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    @media (max-width: 760px) {
+      .modules-grid,
+      .modules-grid.count-3,
+      .modules-grid.count-5 {
+        grid-template-columns: 1fr;
+        grid-auto-rows: auto;
+      }
+    }
+
+    .mod-card {
+      display: flex;
+      flex-direction: column;
+      border-radius: 9px;
+      background: linear-gradient(160deg, rgba(16, 23, 40, 0.94), rgba(8, 12, 22, 0.96));
+      border: 1.5px solid rgba(0, 243, 255, 0.3);
+      padding: 9px 11px;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.25s, box-shadow 0.25s;
+      min-height: 165px;
+    }
+
+    .mod-card.defused {
+      border-color: var(--ng-success);
+      box-shadow: inset 0 0 24px rgba(0, 255, 157, 0.12);
+    }
+
+    .mod-card.strike-flash {
+      border-color: var(--ng-danger);
+      box-shadow: 0 0 18px rgba(255, 0, 60, 0.65), inset 0 0 24px rgba(255, 0, 60, 0.28);
+      animation: shakeMod 0.32s ease;
+    }
+
+    @keyframes shakeMod {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      50% { transform: translateX(5px); }
+      75% { transform: translateX(-3px); }
+    }
+
+    .mod-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      border-bottom: 1px solid rgba(159, 184, 204, 0.16);
+      padding-bottom: 5px;
+      flex-shrink: 0;
+    }
+
+    .mod-title {
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: var(--ng-fg1);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mod-code {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(0, 243, 255, 0.14);
+      color: var(--ng-primary);
+    }
+
+    .mod-led {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--ng-fg2);
+    }
+
+    .mod-led-bulb {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #293347;
+      border: 1px solid #596c8c;
+    }
+
+    .mod-card.defused .mod-led {
+      color: var(--ng-success);
+    }
+
+    .mod-card.defused .mod-led-bulb {
+      background: var(--ng-success);
+      border-color: #d8ffef;
+      box-shadow: 0 0 10px var(--ng-success);
+    }
+
+    .mod-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      width: 100%;
+    }
+
+    /* MODULE A: WIRES */
+    .wires-rack {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      gap: 7px;
+      padding: 2px 0;
+    }
+
+    .wire-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .wire-row:hover:not(.cut):not(.locked) {
+      background: rgba(0, 243, 255, 0.08);
+      border-color: rgba(0, 243, 255, 0.35);
+    }
+
+    .wire-row.cut, .wire-row.locked {
+      cursor: default;
+    }
+
+    .wire-term {
+      width: 44px;
+      height: 22px;
+      border-radius: 4px;
+      background: #1a2438;
+      border: 1px solid #3c4f72;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--ng-fg1);
+      flex-shrink: 0;
+      gap: 2px;
+    }
+
+    .wire-term-r {
+      width: 16px;
+      height: 20px;
+      border-radius: 3px;
+      background: #1a2438;
+      border: 1px solid #3c4f72;
+      flex-shrink: 0;
+    }
+
+    .wire-line-wrap {
+      flex: 1;
+      height: 16px;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    .wire-bar {
+      width: 100%;
+      height: 8px;
+      border-radius: 4px;
+      position: relative;
+      transition: transform 0.15s;
+    }
+
+    .wire-row:hover:not(.cut):not(.locked) .wire-bar {
+      transform: scaleY(1.2);
+    }
+
+    .wire-row.cut .wire-bar {
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+
+    .wire-half {
+      display: none;
+      position: absolute;
+      top: 4px;
+      height: 7px;
+      border-radius: 3px;
+    }
+
+    .wire-row.cut .wire-half {
+      display: block;
+    }
+
+    .wire-half.left {
+      left: 0;
+      width: 39%;
+      transform: rotate(-4deg);
+    }
+
+    .wire-half.right {
+      right: 0;
+      width: 39%;
+      transform: rotate(5deg);
+    }
+
+    .wire-cut-tag {
+      display: none;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--ng-fg2);
+      background: #0b101e;
+      padding: 0 5px;
+      border-radius: 3px;
+      border: 1px dashed rgba(159, 184, 204, 0.35);
+    }
+
+    .wire-row.cut .wire-cut-tag {
+      display: block;
+    }
+
+    /* Wire color palettes */
+    .wc-red { background: linear-gradient(90deg, #ff1e4c, #ff5575, #ff1e4c); box-shadow: 0 0 10px rgba(255, 30, 76, 0.55); }
+    .wc-blue { background: linear-gradient(90deg, #00b8ff, #42f5ff, #00b8ff); box-shadow: 0 0 10px rgba(0, 210, 255, 0.55); }
+    .wc-yellow { background: linear-gradient(90deg, #e6cf00, #fff459, #e6cf00); box-shadow: 0 0 10px rgba(252, 238, 10, 0.5); }
+    .wc-white { background: linear-gradient(90deg, #cfd9e8, #ffffff, #cfd9e8); box-shadow: 0 0 8px rgba(255, 255, 255, 0.45); }
+    .wc-purple { background: linear-gradient(90deg, #a134ff, #d580ff, #a134ff); box-shadow: 0 0 10px rgba(180, 75, 255, 0.55); }
+
+    /* MODULE B: BUTTON */
+    .btn-mod-wrap {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 4px;
+    }
+
+    .cyber-btn-outer {
+      width: 122px;
+      height: 122px;
+      border-radius: 50%;
+      background: #0a0f1d;
+      border: 3px solid #2b3c5e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.8);
+      flex-shrink: 0;
+    }
+
+    .cyber-big-btn {
+      width: 102px;
+      height: 102px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.45);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-family: inherit;
+      font-weight: 900;
+      touch-action: none;
+      transition: transform 0.08s, box-shadow 0.15s;
+    }
+
+    .cyber-big-btn.pressed {
+      transform: scale(0.93);
+    }
+
+    .cyber-big-btn .btn-word {
+      font-size: 22px;
+      letter-spacing: 2px;
+      line-height: 1.1;
+    }
+
+    .cyber-big-btn .btn-col-hint {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .cb-red { background: radial-gradient(circle at 35% 30%, #ff6b86, #cc0030); color: #fff; box-shadow: 0 0 22px rgba(255, 0, 60, 0.55); }
+    .cb-blue { background: radial-gradient(circle at 35% 30%, #66f5ff, #0077cc); color: #fff; box-shadow: 0 0 22px rgba(0, 195, 255, 0.55); }
+    .cb-yellow { background: radial-gradient(circle at 35% 30%, #fff78c, #d4a600); color: #121212; box-shadow: 0 0 22px rgba(252, 238, 10, 0.5); }
+    .cb-white { background: radial-gradient(circle at 35% 30%, #ffffff, #b8c7dc); color: #0c1424; box-shadow: 0 0 18px rgba(226, 241, 248, 0.5); }
+
+    .hold-strip-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hold-strip-label {
+      font-size: 10px;
+      color: var(--ng-fg2);
+      letter-spacing: 0.5px;
+    }
+
+    .hold-strip {
+      width: 34px;
+      height: 104px;
+      border-radius: 6px;
+      background: #080c16;
+      border: 1.5px solid #2b3c5e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 900;
+      color: rgba(159, 184, 204, 0.35);
+      transition: background 0.15s, box-shadow 0.15s, color 0.15s;
+    }
+
+    .hold-strip.lit-blue { background: #00d9ff; color: #041320; border-color: #9bf4ff; box-shadow: 0 0 18px #00d9ff; }
+    .hold-strip.lit-yellow { background: #fcee0a; color: #1a1600; border-color: #fff9a6; box-shadow: 0 0 18px #fcee0a; }
+    .hold-strip.lit-red { background: #ff003c; color: #ffffff; border-color: #ff8aa4; box-shadow: 0 0 18px #ff003c; }
+    .hold-strip.lit-white { background: #eef6ff; color: #0b1424; border-color: #ffffff; box-shadow: 0 0 18px #ffffff; }
+
+    .btn-tip {
+      font-size: 10px;
+      color: var(--ng-fg2);
+      text-align: center;
+      max-width: 96px;
+      line-height: 1.35;
+    }
+
+    /* MODULE C: KEYPAD */
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 82px);
+      gap: 10px;
+    }
+
+    .key-btn {
+      width: 82px;
+      height: 66px;
+      border-radius: 8px;
+      background: linear-gradient(180deg, #1b2740, #0f1628);
+      border: 1.5px solid #3a5178;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      position: relative;
+      color: var(--ng-fg1);
+      transition: border-color 0.15s, transform 0.1s, background 0.15s;
+    }
+
+    .key-btn:hover:not(.pressed-ok):not(:disabled) {
+      border-color: var(--ng-primary);
+      background: linear-gradient(180deg, #213454, #121c33);
+    }
+
+    .key-btn:active:not(:disabled) {
+      transform: scale(0.95);
+    }
+
+    .key-btn.pressed-ok {
+      border-color: var(--ng-success);
+      background: rgba(0, 255, 157, 0.15);
+      cursor: default;
+    }
+
+    .key-btn.pressed-bad {
+      border-color: var(--ng-danger);
+      background: rgba(255, 0, 60, 0.22);
+    }
+
+    .key-led {
+      position: absolute;
+      top: 5px;
+      right: 6px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #27334d;
+    }
+
+    .key-btn.pressed-ok .key-led {
+      background: var(--ng-success);
+      box-shadow: 0 0 8px var(--ng-success);
+    }
+
+    .key-svg {
+      width: 34px;
+      height: 34px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .key-btn.pressed-ok .key-svg {
+      stroke: var(--ng-success);
+    }
+
+    /* MODULE D: MORSE */
+    .morse-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      padding: 2px 4px;
+    }
+
+    .morse-lamp-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      background: #070b14;
+      border: 1px solid #283a59;
+    }
+
+    .morse-emitter {
+      width: 58px;
+      height: 28px;
+      border-radius: 14px;
+      background: #1c190d;
+      border: 2px solid #4a411f;
+      box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.8);
+      transition: background 0.04s, box-shadow 0.04s, border-color 0.04s;
+      flex-shrink: 0;
+    }
+
+    .morse-emitter.on {
+      background: #fff275;
+      border-color: #ffffff;
+      box-shadow: 0 0 22px #fcee0a, 0 0 8px #ffffff;
+    }
+
+    .morse-meta {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .morse-pips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      color: var(--ng-fg2);
+    }
+
+    .morse-pip {
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(159, 184, 204, 0.25);
+    }
+
+    .morse-pip.cur {
+      border-color: var(--ng-highlight);
+      color: var(--ng-highlight);
+      background: rgba(252, 238, 10, 0.14);
+      font-weight: 700;
+    }
+
+    .morse-wave {
+      height: 10px;
+      border-radius: 3px;
+      background: #0d1424;
+      border: 1px solid rgba(0, 243, 255, 0.2);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      padding: 0 4px;
+      gap: 3px;
+    }
+
+    .morse-pulse-bar {
+      height: 5px;
+      width: 100%;
+      border-radius: 2px;
+      background: rgba(252, 238, 10, 0.15);
+      transition: background 0.04s;
+    }
+
+    .morse-pulse-bar.on {
+      background: var(--ng-highlight);
+      box-shadow: 0 0 8px var(--ng-highlight);
+    }
+
+    .tuner-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .freq-display {
+      min-width: 120px;
+      text-align: center;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: #060b14;
+      border: 1.5px solid var(--ng-primary);
+      color: var(--ng-primary);
+      font-family: var(--ng-font-display);
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 1px;
+    }
+
+    .tuner-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* MANUAL VIEW */
+    .manual-shell {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      border-radius: 9px;
+      background: rgba(9, 17, 30, 0.94);
+      border: 1.5px solid rgba(0, 243, 255, 0.4);
+      padding: 9px 11px;
+      overflow: hidden;
+    }
+
+    .manual-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid rgba(0, 243, 255, 0.22);
+      padding-bottom: 7px;
+      flex-shrink: 0;
+    }
+
+    .manual-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      background: rgba(0, 243, 255, 0.06);
+      color: var(--ng-fg2);
+      transition: all 0.15s;
+    }
+
+    .tab-btn.active {
+      background: var(--ng-primary);
+      color: var(--ng-bg0);
+      border-color: var(--ng-primary);
+    }
+
+    .tab-btn.focus-rec {
+      border-color: var(--ng-highlight);
+      box-shadow: 0 0 8px rgba(252, 238, 10, 0.25);
+    }
+
+    .scratchpad {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px dashed rgba(0, 243, 255, 0.28);
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+
+    .sp-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .sp-lbl {
+      color: var(--ng-fg2);
+      font-size: 10px;
+    }
+
+    .sp-pill {
+      font-family: inherit;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(159, 184, 204, 0.3);
+      background: transparent;
+      color: var(--ng-fg2);
+      cursor: pointer;
+    }
+
+    .sp-pill.on {
+      border-color: var(--ng-highlight);
+      background: rgba(252, 238, 10, 0.2);
+      color: var(--ng-highlight);
+    }
+
+    .manual-content {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding-right: 4px;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+
+    .manual-content::-webkit-scrollbar,
+    .modules-grid::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .manual-content::-webkit-scrollbar-thumb,
+    .modules-grid::-webkit-scrollbar-thumb {
+      background: rgba(0, 243, 255, 0.32);
+      border-radius: 3px;
+    }
+
+    .man-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .man-grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .man-card {
+      padding: 10px 12px;
+      border-radius: 7px;
+      background: rgba(6, 13, 24, 0.8);
+      border: 1px solid rgba(0, 243, 255, 0.24);
+    }
+
+    .man-card h3 {
+      margin: 0 0 8px 0;
+      font-size: 13px;
+      color: var(--ng-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .rule-list {
+      margin: 0;
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .rule-list li {
+      padding: 3px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.02);
+      border-left: 2px solid rgba(0, 243, 255, 0.3);
+    }
+
+    .rule-list li.note-match {
+      border-left-color: var(--ng-highlight);
+      background: rgba(252, 238, 10, 0.09);
+    }
+
+    .hl-act {
+      color: var(--ng-success);
+      font-weight: 800;
+    }
+
+    .hl-cond {
+      color: var(--ng-highlight);
+      font-weight: 700;
+    }
+
+    .strip-table {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 7px;
+      margin-top: 6px;
+    }
+
+    .strip-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 9px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(159, 184, 204, 0.2);
+      font-weight: 700;
+    }
+
+    .strip-swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+
+    .keypad-cols {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    @media (max-width: 640px) {
+      .keypad-cols {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .kp-col {
+      background: rgba(6, 13, 24, 0.85);
+      border: 1px solid rgba(0, 243, 255, 0.28);
+      border-radius: 7px;
+      padding: 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .kp-col-hd {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--ng-primary);
+      border-bottom: 1px solid rgba(0, 243, 255, 0.2);
+      width: 100%;
+      text-align: center;
+      padding-bottom: 3px;
+    }
+
+    .kp-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 3px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 11px;
+    }
+
+    .kp-item svg {
+      width: 24px;
+      height: 24px;
+      stroke: var(--ng-fg1);
+      fill: none;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .morse-tables {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 720px) {
+      .morse-tables {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .morse-word-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .morse-word-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(0, 243, 255, 0.22);
+      font-size: 12px;
+    }
+
+    .morse-alpha-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .morse-alpha-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 7px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(159, 184, 204, 0.16);
+      font-size: 11px;
+    }
+
+    /* EXPERT CALLOUT DOCK (MP ONLY) */
+    .expert-dock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 7px;
+      border-top: 1px solid rgba(0, 243, 255, 0.22);
+      flex-shrink: 0;
+    }
+
+    .quick-pings {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+
+    .ping-form {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ping-input {
+      background: #060b14;
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      color: var(--ng-fg1);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      width: 148px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .ping-input:focus {
+      border-color: var(--ng-highlight);
+    }
+
+    /* MP PUBLIC STATUS STRIP FOR EXPERTS / SPECTATORS */
+    .mp-mod-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mp-mod-badge {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(159, 184, 204, 0.3);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--ng-fg2);
+    }
+
+    .mp-mod-badge.done {
+      border-color: var(--ng-success);
+      color: var(--ng-success);
+      background: rgba(0, 255, 157, 0.12);
+      font-weight: 700;
+    }
+
+    /* SPECTATOR VIEW */
+    .spectator-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      border-radius: 10px;
+      background: rgba(11, 16, 30, 0.9);
+      border: 1.5px solid rgba(178, 107, 255, 0.4);
+      padding: 20px;
+      text-align: center;
+    }
+
+    /* OVERLAYS */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(4, 6, 12, 0.84);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 520px;
+      border-radius: 12px;
+      background: linear-gradient(160deg, rgba(16, 24, 42, 0.98), rgba(7, 11, 22, 0.98));
+      border: 1.5px solid var(--ng-primary);
+      box-shadow: 0 0 36px rgba(0, 243, 255, 0.2);
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-card.danger-card {
+      border-color: var(--ng-danger);
+      box-shadow: 0 0 40px rgba(255, 0, 60, 0.35);
+    }
+
+    .modal-card.success-card {
+      border-color: var(--ng-success);
+      box-shadow: 0 0 40px rgba(0, 255, 157, 0.3);
+    }
+
+    .modal-title {
+      font-family: var(--ng-font-display);
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 1.5px;
+      margin: 0;
+    }
+
+    .modal-sub {
+      font-size: 12.5px;
+      color: var(--ng-fg2);
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    .diff-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .diff-opt {
+      padding: 10px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1.5px solid rgba(159, 184, 204, 0.28);
+      color: var(--ng-fg1);
+      cursor: pointer;
+      font-family: inherit;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s;
+    }
+
+    .diff-opt strong { font-size: 13px; }
+    .diff-opt span { font-size: 10.5px; color: var(--ng-fg2); }
+
+    .diff-opt.selected {
+      border-color: var(--ng-primary);
+      background: rgba(0, 243, 255, 0.14);
+      box-shadow: 0 0 12px rgba(0, 243, 255, 0.22);
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      padding: 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(159, 184, 204, 0.2);
+      text-align: center;
+    }
+
+    .stat-box .sv {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ng-primary);
+    }
+
+    .stat-box .sl {
+      font-size: 10px;
+      color: var(--ng-fg2);
+      margin-top: 2px;
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .btn-lg {
+      padding: 9px 18px;
+      font-size: 13px;
+    }
+
+    body.low-fx *, body.reduced-motion * {
+      animation: none !important;
+      transition: none !important;
+      box-shadow: none !important;
+      text-shadow: none !important;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="bgCanvas"></canvas>
+
+  <div class="app">
+    <!-- TOP HUD -->
+    <div class="hud">
+      <div class="hud-left">
+        <span class="brand">拆弹协议</span>
+        <span class="role-pill" id="rolePill">SOLO 练习</span>
+      </div>
+
+      <div class="hud-center">
+        <div class="timer-box" id="timerBox">03:00</div>
+        <div class="strikes-box" title="失误容错（满 3 次引爆）">
+          <span class="strike-led" id="strike0">✕</span>
+          <span class="strike-led" id="strike1">✕</span>
+          <span class="strike-led" id="strike2">✕</span>
+        </div>
+        <div class="prog-pill" id="progPill">已解除 0 / 4</div>
+      </div>
+
+      <div class="hud-right" id="hudActions">
+        <button class="btn accent" id="btnToggleView" type="button">📖 拆弹手册 (Tab)</button>
+        <button class="btn ghost" id="btnSoloMenu" type="button">难度 / 重开</button>
+      </div>
+    </div>
+
+    <!-- COMMS & TEAMMATES BAR -->
+    <div class="comms-bar">
+      <div class="comms-msg">
+        <span class="comms-tag" id="commsTag">SYS</span>
+        <span class="comms-text" id="commsText">系统就绪：单人可按 Tab 切换炸弹与手册，联机自动分配防偷看身份。</span>
+      </div>
+      <div class="seats-strip" id="seatsStrip"></div>
+    </div>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="workspace">
+      <!-- BOMB VIEW (Solo Bomb or MP Defuser ONLY) -->
+      <div class="view-panel" id="bombView"></div>
+
+      <!-- MANUAL VIEW (Solo Manual or MP Expert ONLY) -->
+      <div class="view-panel" id="manualView"></div>
+
+      <!-- SPECTATOR / WAITING VIEW -->
+      <div class="view-panel" id="spectatorView"></div>
+    </div>
+  </div>
+
+  <!-- START / DIFFICULTY OVERLAY (SOLO) -->
+  <div class="overlay show" id="startOverlay">
+    <div class="modal-card">
+      <h1 class="modal-title" style="color: var(--ng-primary);">拆弹协议 // DEFUSE PROTOCOL</h1>
+      <p class="modal-sub">
+        赛博非对称合作拆弹行动！联机模式下房主为<strong>拆弹手</strong>（仅见炸弹），队友为<strong>拆弹专家</strong>（仅见手册），服务端严格防偷看。单人练习可按 <strong>Tab</strong> 随时切换双视角。
+      </p>
+      <div class="diff-grid" id="diffGrid">
+        <button class="diff-opt" data-diff="easy" type="button">
+          <strong>入门演练</strong>
+          <span>3 模块 · 210 秒</span>
+        </button>
+        <button class="diff-opt selected" data-diff="normal" type="button">
+          <strong>标准协议</strong>
+          <span>4 模块 · 180 秒</span>
+        </button>
+        <button class="diff-opt" data-diff="hard" type="button">
+          <strong>极限红区</strong>
+          <span>5 模块 · 180 秒</span>
+        </button>
+      </div>
+      <div class="stat-row" id="soloStatsRow">
+        <div class="stat-box"><div class="sv" id="statBest">0</div><div class="sl">最高积分</div></div>
+        <div class="stat-box"><div class="sv" id="statWins">0</div><div class="sl">成功拆弹</div></div>
+        <div class="stat-box"><div class="sv" id="statZero">0</div><div class="sl">零失误通关</div></div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn success btn-lg" id="btnStartSolo" type="button">启动拆弹任务</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE OVERLAY -->
+  <div class="overlay" id="pauseOverlay">
+    <div class="modal-card">
+      <h2 class="modal-title" style="color: var(--ng-highlight);">任务已暂停 // PAUSED</h2>
+      <p class="modal-sub">单人练习计时已冻结。点击下方按钮或由宿主恢复继续拆弹。</p>
+      <div class="modal-actions">
+        <button class="btn success btn-lg" id="btnResume" type="button">继续拆弹</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULT OVERLAY -->
+  <div class="overlay" id="resultOverlay">
+    <div class="modal-card" id="resultCard">
+      <h2 class="modal-title" id="resultTitle">拆弹成功</h2>
+      <p class="modal-sub" id="resultDesc"></p>
+      <div class="stat-row">
+        <div class="stat-box"><div class="sv" id="resScore">0</div><div class="sl">本局积分</div></div>
+        <div class="stat-box"><div class="sv" id="resTime">00:00</div><div class="sl">剩余时间</div></div>
+        <div class="stat-box"><div class="sv" id="resStrikes">0 / 3</div><div class="sl">失误次数</div></div>
+      </div>
+      <div class="modal-actions" id="resultActions">
+        <button class="btn ghost" id="btnResultDiff" type="button">切换难度</button>
+        <button class="btn success btn-lg" id="btnResultAgain" type="button">再来一局</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/games/_sdk/neon-game-sdk.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. SHARED CONSTANTS & DETERMINISTIC PUZZLE DEFINITIONS
+      //    (Single source of truth for Solver AND Manual UI)
+      // ============================================================
+
+      var WIRE_COLORS = [
+        { id: 'red',    name: '红', css: 'wc-red',    hex: '#ff2a55' },
+        { id: 'blue',   name: '蓝', css: 'wc-blue',   hex: '#00d9ff' },
+        { id: 'yellow', name: '黄', css: 'wc-yellow', hex: '#fcee0a' },
+        { id: 'white',  name: '白', css: 'wc-white',  hex: '#eef6ff' },
+        { id: 'purple', name: '紫', css: 'wc-purple', hex: '#c84bff' }
+      ];
+
+      var BTN_COLORS = [
+        { id: 'red',    name: '红', css: 'cb-red',    stripCss: 'lit-red',    digit: '1', hex: '#ff003c' },
+        { id: 'blue',   name: '蓝', css: 'cb-blue',   stripCss: 'lit-blue',   digit: '4', hex: '#00d9ff' },
+        { id: 'yellow', name: '黄', css: 'cb-yellow', stripCss: 'lit-yellow', digit: '5', hex: '#fcee0a' },
+        { id: 'white',  name: '白', css: 'cb-white',  stripCss: 'lit-white',  digit: '7', hex: '#eef6ff' }
+      ];
+
+      var BTN_LABELS = ['中止', '引爆', '按住', '执行'];
+      var IND_LABELS = ['CORE', 'NET', 'VOLT', 'SYNC'];
+
+      // 12 crisp inline SVG cyber glyphs (guaranteed identical on all OS/browsers)
+      var GLYPHS = {
+        OMEGA:     { name: '欧米茄', svg: '<path d="M5 25h5a8 8 0 1 1 12 0h5"/>' },
+        TRIDENT:   { name: '三叉戟', svg: '<path d="M16 5v22M8 7v7a8 8 0 0 0 16 0V7"/>' },
+        DELTA:     { name: '三角阵', svg: '<polygon points="16,5 27,25 5,25"/><circle cx="16" cy="19" r="2.2"/>' },
+        SHIELD:    { name: '竖杠环', svg: '<circle cx="16" cy="16" r="8"/><path d="M16 4v24"/>' },
+        DIAMOND:   { name: '双菱形', svg: '<polygon points="16,4 27,16 16,28 5,16"/><polygon points="16,10 21,16 16,22 11,16"/>' },
+        BOLT:      { name: '锯齿电', svg: '<polyline points="18,4 9,17 17,17 14,28 23,15 15,15"/>' },
+        STAR:      { name: '五芒星', svg: '<polygon points="16,4 19.2,12 27.5,12.5 21,18 23,26.5 16,22 9,26.5 11,18 4.5,12.5 12.8,12"/>' },
+        CROSSRING: { name: '十字靶', svg: '<circle cx="16" cy="16" r="9"/><path d="M16 4v24M4 16h24"/>' },
+        HEX:       { name: '六边核', svg: '<polygon points="16,4 26,10 26,22 16,28 6,22 6,10"/><circle cx="16" cy="16" r="3"/>' },
+        INFINITY:  { name: '无限环', svg: '<path d="M10 11a5 5 0 1 0 0 10c4 0 8-10 12-10a5 5 0 1 1 0 10c-4 0-8-10-12-10z"/>' },
+        LAMBDA:    { name: '折角人', svg: '<path d="M8 26L17 6M14 14L24 26M11 6h6"/>' },
+        HOURGLASS: { name: '双沙漏', svg: '<polygon points="7,5 25,5 16,16"/><polygon points="7,27 25,27 16,16"/>' }
+      };
+
+      // Pairwise intersection of any two columns is <= 2, so any 4 symbols uniquely identify 1 column!
+      var KEYPAD_COLUMNS = [
+        ['OMEGA', 'DELTA', 'BOLT', 'SHIELD', 'STAR', 'HEX'],
+        ['TRIDENT', 'OMEGA', 'CROSSRING', 'DIAMOND', 'LAMBDA', 'STAR'],
+        ['INFINITY', 'HOURGLASS', 'DIAMOND', 'TRIDENT', 'HEX', 'BOLT'],
+        ['LAMBDA', 'SHIELD', 'HOURGLASS', 'CROSSRING', 'INFINITY', 'DELTA']
+      ];
+
+      // International Morse Code (100% standard)
+      var MORSE_CODE = {
+        A: '.-',   B: '-...', C: '-.-.', E: '.',
+        H: '....', I: '..',   K: '-.-',  M: '--',
+        N: '-.',   O: '---',  P: '.--.', R: '.-.',
+        S: '...',  T: '-',    U: '..-',  X: '-..-',
+        Y: '-.--'
+      };
+
+      var MORSE_WORDS = [
+        { word: 'NET', freq: '3.505' },
+        { word: 'ICE', freq: '3.515' },
+        { word: 'KEY', freq: '3.522' },
+        { word: 'SYS', freq: '3.535' },
+        { word: 'BOT', freq: '3.545' },
+        { word: 'CPU', freq: '3.555' },
+        { word: 'RAM', freq: '3.575' },
+        { word: 'HEX', freq: '3.592' }
+      ];
+
+      var DIFF_CONFIG = {
+        easy:   { label: '入门演练', time: 210, types: ['wires', 'button', 'keypad'], baseScore: 3000 },
+        normal: { label: '标准协议', time: 180, types: ['wires', 'button', 'keypad', 'morse'], baseScore: 5000 },
+        hard:   { label: '极限红区', time: 180, types: ['wires', 'button', 'keypad', 'morse', 'wires5'], baseScore: 7500 }
+      };
+
+      var CHAPTERS = [
+        { id: 'wires',  code: '01', name: '霓虹彩线' },
+        { id: 'button', code: '02', name: '赛博按钮' },
+        { id: 'keypad', code: '03', name: '符号序列' },
+        { id: 'morse',  code: '04', name: '摩斯调谐' }
+      ];
+
+      // ============================================================
+      // 2. PURE SOLVER LOGIC (Matches Manual Rules 1-to-1)
+      // ============================================================
+
+      function serialIsOdd(serial) {
+        var last = parseInt(String(serial || '0').slice(-1), 10);
+        return (last % 2) === 1;
+      }
+
+      function solveWires(wires, serial) {
+        var n = wires.length;
+        var odd = serialIsOdd(serial);
+        var count = { red: 0, blue: 0, yellow: 0, white: 0, purple: 0 };
+        var lastIdx = { red: -1, blue: -1, yellow: -1, white: -1, purple: -1 };
+        for (var i = 0; i < n; i++) {
+          var c = wires[i].color;
+          count[c] = (count[c] || 0) + 1;
+          lastIdx[c] = i;
+        }
+        var lastColor = wires[n - 1].color;
+        if (n === 4) {
+          if (count.red >= 2 && odd) return lastIdx.red;
+          if (lastColor === 'yellow' && count.red === 0) return 0;
+          if (count.blue === 1) return 0;
+          if (count.yellow >= 2) return 3;
+          return 1;
+        }
+        // n === 5
+        if (lastColor === 'purple' && odd) return 3;
+        if (count.red === 1 && count.yellow >= 2) return 0;
+        if (count.purple === 0) return 1;
+        if (count.white >= 2) return 4;
+        return 0;
+      }
+
+      function solveButtonAction(mod, bomb) {
+        var lit = !!(bomb.indicator && bomb.indicator.lit);
+        var ind = bomb.indicator ? bomb.indicator.label : '';
+        if (mod.color === 'blue' && mod.label === '中止') return 'hold';
+        if (bomb.batteries >= 2 && mod.label === '引爆') return 'tap';
+        if (mod.color === 'white' && lit && ind === 'CORE') return 'hold';
+        if (bomb.batteries >= 3 && lit && ind === 'NET') return 'tap';
+        if (mod.color === 'yellow') return 'hold';
+        if (mod.color === 'red' && mod.label === '按住') return 'tap';
+        return 'hold';
+      }
+
+      function getStripDigit(stripColor) {
+        for (var i = 0; i < BTN_COLORS.length; i++) {
+          if (BTN_COLORS[i].id === stripColor) return BTN_COLORS[i].digit;
+        }
+        return '4';
+      }
+
+      function getWireMeta(colorId) {
+        for (var i = 0; i < WIRE_COLORS.length; i++) {
+          if (WIRE_COLORS[i].id === colorId) return WIRE_COLORS[i];
+        }
+        return WIRE_COLORS[0];
+      }
+
+      function getBtnMeta(colorId) {
+        for (var i = 0; i < BTN_COLORS.length; i++) {
+          if (BTN_COLORS[i].id === colorId) return BTN_COLORS[i];
+        }
+        return BTN_COLORS[0];
+      }
+
+      // ============================================================
+      // 3. PUZZLE GENERATOR
+      // ============================================================
+
+      function randInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      function pick(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      function shuffle(arr) {
+        var a = arr.slice();
+        for (var i = a.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+      }
+
+      function generateSerial() {
+        var letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        var a = letters[randInt(0, letters.length - 1)];
+        var b = letters[randInt(0, letters.length - 1)];
+        var d1 = randInt(1, 9);
+        var d2 = randInt(0, 9);
+        var c = letters[randInt(0, letters.length - 1)];
+        var lastD = randInt(0, 9);
+        return a + b + '-' + d1 + d2 + c + lastD;
+      }
+
+      function generateBomb(types) {
+        var serial = generateSerial();
+        var batteries = randInt(1, 4);
+        var indicator = {
+          label: pick(IND_LABELS),
+          lit: Math.random() < 0.65
+        };
+
+        var modules = [];
+        for (var i = 0; i < types.length; i++) {
+          var kind = types[i];
+          var code = 'MOD-' + String.fromCharCode(65 + i);
+          if (kind === 'wires' || kind === 'wires5') {
+            var count = (kind === 'wires5') ? 5 : (Math.random() < 0.5 ? 4 : 5);
+            var wires = [];
+            for (var w = 0; w < count; w++) {
+              wires.push({ color: pick(WIRE_COLORS).id, cut: false });
+            }
+            var targetIdx = solveWires(wires, serial);
+            modules.push({
+              id: 'm' + i,
+              code: code,
+              type: 'wires',
+              name: '霓虹彩线',
+              defused: false,
+              wires: wires,
+              targetIdx: targetIdx
+            });
+          } else if (kind === 'button') {
+            var bMod = {
+              id: 'm' + i,
+              code: code,
+              type: 'button',
+              name: '赛博按钮',
+              defused: false,
+              color: pick(BTN_COLORS).id,
+              label: pick(BTN_LABELS),
+              stripColor: pick(BTN_COLORS).id
+            };
+            bMod.expectedAction = solveButtonAction(bMod, { batteries: batteries, indicator: indicator });
+            bMod.releaseDigit = getStripDigit(bMod.stripColor);
+            modules.push(bMod);
+          } else if (kind === 'keypad') {
+            var colIdx = randInt(0, KEYPAD_COLUMNS.length - 1);
+            var col = KEYPAD_COLUMNS[colIdx];
+            var pickedIdx = shuffle([0, 1, 2, 3, 4, 5]).slice(0, 4);
+            pickedIdx.sort(function (a, b) { return a - b; });
+            var solution = pickedIdx.map(function (idx) { return col[idx]; });
+            var display = shuffle(solution);
+            modules.push({
+              id: 'm' + i,
+              code: code,
+              type: 'keypad',
+              name: '符号序列',
+              defused: false,
+              colIdx: colIdx,
+              display: display,
+              solution: solution,
+              step: 0
+            });
+          } else if (kind === 'morse') {
+            var entry = pick(MORSE_WORDS);
+            modules.push({
+              id: 'm' + i,
+              code: code,
+              type: 'morse',
+              name: '摩斯调谐',
+              defused: false,
+              word: entry.word,
+              targetFreq: entry.freq,
+              freqIdx: randInt(0, MORSE_WORDS.length - 1)
+            });
+          }
+        }
+
+        return {
+          serial: serial,
+          batteries: batteries,
+          indicator: indicator,
+          modules: modules
+        };
+      }
+
+      // ============================================================
+      // 4. WEB AUDIO SYNTHESIZER (Zero dependencies)
+      // ============================================================
+
+      var audioCtx = null;
+      function getAudio() {
+        if (NeonGame.settings.muted) return null;
+        if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+          try {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          } catch (_) {
+            return null;
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+      }
+
+      function playTone(freq, dur, type, vol, slideTo) {
+        var ctx = getAudio();
+        if (!ctx) return;
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        var v = Math.max(0.01, (vol || 0.14) * (NeonGame.settings.volume || 0.7));
+        osc.type = type || 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + dur);
+        }
+        gain.gain.setValueAtTime(v, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      function sfxTick(urgent) {
+        playTone(urgent ? 1280 : 880, urgent ? 0.045 : 0.03, 'square', urgent ? 0.09 : 0.045);
+      }
+
+      function sfxSnip() {
+        playTone(1450, 0.06, 'sawtooth', 0.14, 320);
+        setTimeout(function () { playTone(620, 0.05, 'triangle', 0.08, 200); }, 35);
+      }
+
+      function sfxClick() {
+        playTone(680, 0.04, 'triangle', 0.1, 860);
+      }
+
+      function sfxCharge() {
+        playTone(220, 0.22, 'sine', 0.1, 440);
+      }
+
+      function sfxDefuse() {
+        playTone(523.25, 0.12, 'triangle', 0.16);
+        setTimeout(function () { playTone(659.25, 0.12, 'triangle', 0.16); }, 85);
+        setTimeout(function () { playTone(783.99, 0.22, 'triangle', 0.18); }, 170);
+      }
+
+      function sfxVictory() {
+        var notes = [523.25, 659.25, 783.99, 1046.5];
+        for (var i = 0; i < notes.length; i++) {
+          (function (f, d) {
+            setTimeout(function () { playTone(f, 0.26, 'triangle', 0.18); }, d);
+          })(notes[i], i * 110);
+        }
+      }
+
+      function sfxStrike() {
+        playTone(195, 0.18, 'sawtooth', 0.2, 130);
+        setTimeout(function () { playTone(150, 0.26, 'sawtooth', 0.22, 95); }, 140);
+      }
+
+      function sfxExplode() {
+        playTone(110, 0.7, 'sawtooth', 0.28, 28);
+        setTimeout(function () { playTone(75, 0.9, 'square', 0.22, 22); }, 90);
+      }
+
+      function sfxRadio() {
+        playTone(1180, 0.05, 'sine', 0.08);
+        setTimeout(function () { playTone(1480, 0.07, 'sine', 0.08); }, 65);
+      }
+
+      function sfxMorseDot(isDash) {
+        playTone(740, isDash ? 0.16 : 0.06, 'sine', 0.055);
+      }
+
+      // ============================================================
+      // 5. APPLICATION STATE
+      // ============================================================
+
+      var state = {
+        mode: 'solo',          // 'solo' | 'mp'
+        soloDiff: 'normal',
+        soloView: 'bomb',      // 'bomb' | 'manual'
+        myRole: 'solo',        // 'solo' | 'defuser' | 'expert' | 'spectator'
+        activeChapter: 'wires',
+        focusChapter: null,
+        paused: false,
+        status: 'idle',        // 'idle' | 'playing' | 'defused' | 'exploded' | 'waiting' | 'closed'
+
+        // Public game metrics
+        roundNo: 0,
+        seq: 0,
+        defuserSeat: 0,
+        totalSec: 180,
+        remainingSec: 180,
+        lastTickTs: 0,
+        lastWholeSec: 180,
+        strikes: 0,
+        maxStrikes: 3,
+        totalModules: 4,
+        defusedCount: 0,
+        moduleSummary: [],
+        recentLogs: [],
+        startedAt: 0,
+
+        // Private bomb data (ONLY populated in solo or MP defuser!)
+        bomb: null,
+
+        // Local UI helpers
+        morseAudioOn: false,
+        expertNotes: { odd: '', bat: '', ind: '' },
+        lastBroadcastTs: 0,
+        mpInitRound: -1,
+        matchFinishedSentRound: -1,
+        soloStats: { bestScore: 0, wins: 0, games: 0, zeroStrikeWins: 0 }
+      };
+
+      // Button hold tracking
+      var holdState = {
+        activeModId: null,
+        downTs: 0,
+        lit: false,
+        timerId: null
+      };
+
+      // Morse animation state (driven cleanly from rAF)
+      var morseAnim = {
+        startTs: 0,
+        lastOn: false
+      };
+
+      // Background canvas particles & FX
+      var fx = {
+        particles: [],
+        shakeAmp: 0,
+        flashColor: null,
+        flashAlpha: 0
+      };
+
+      // DOM refs
+      var bgCanvas = document.getElementById('bgCanvas');
+      var bgCtx = bgCanvas.getContext('2d');
+      var rolePill = document.getElementById('rolePill');
+      var timerBox = document.getElementById('timerBox');
+      var progPill = document.getElementById('progPill');
+      var hudActions = document.getElementById('hudActions');
+      var btnToggleView = document.getElementById('btnToggleView');
+      var btnSoloMenu = document.getElementById('btnSoloMenu');
+      var commsTag = document.getElementById('commsTag');
+      var commsText = document.getElementById('commsText');
+      var seatsStrip = document.getElementById('seatsStrip');
+      var bombView = document.getElementById('bombView');
+      var manualView = document.getElementById('manualView');
+      var spectatorView = document.getElementById('spectatorView');
+      var startOverlay = document.getElementById('startOverlay');
+      var pauseOverlay = document.getElementById('pauseOverlay');
+      var resultOverlay = document.getElementById('resultOverlay');
+      var resultCard = document.getElementById('resultCard');
+      var resultTitle = document.getElementById('resultTitle');
+      var resultDesc = document.getElementById('resultDesc');
+      var resScore = document.getElementById('resScore');
+      var resTime = document.getElementById('resTime');
+      var resStrikes = document.getElementById('resStrikes');
+      var resultActions = document.getElementById('resultActions');
+      var strikeEls = [
+        document.getElementById('strike0'),
+        document.getElementById('strike1'),
+        document.getElementById('strike2')
+      ];
+
+      // ============================================================
+      // 6. HELPERS & FORMATTING
+      // ============================================================
+
+      function formatTime(sec) {
+        var s = Math.max(0, Math.ceil(sec));
+        var m = Math.floor(s / 60);
+        var r = s % 60;
+        return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+      }
+
+      function escHtml(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function getSeatIndex(seatObj) {
+        if (!seatObj) return -1;
+        if (typeof seatObj.seatIndex === 'number') return seatObj.seatIndex;
+        if (typeof seatObj.seat === 'number') return seatObj.seat;
+        return -1;
+      }
+
+      function getOccupiedSeats(info) {
+        if (!info || !Array.isArray(info.seats)) return [];
+        var out = [];
+        for (var i = 0; i < info.seats.length; i++) {
+          var s = info.seats[i];
+          var idx = getSeatIndex(s);
+          if (idx >= 0) out.push({ seatIndex: idx, nickname: s.nickname || ('玩家 ' + (idx + 1)), isBot: !!s.isBot });
+        }
+        out.sort(function (a, b) { return a.seatIndex - b.seatIndex; });
+        return out;
+      }
+
+      function getSeatNickname(seatIdx) {
+        var info = NeonGame.room.info;
+        if (!info || !Array.isArray(info.seats)) return '座位 ' + (seatIdx + 1);
+        for (var i = 0; i < info.seats.length; i++) {
+          if (getSeatIndex(info.seats[i]) === seatIdx) {
+            return info.seats[i].nickname || ('玩家 ' + (seatIdx + 1));
+          }
+        }
+        return '座位 ' + (seatIdx + 1);
+      }
+
+      function setComms(tag, text, highlight) {
+        commsTag.textContent = tag || 'SYS';
+        commsText.textContent = text || '';
+        commsText.className = highlight ? 'comms-text flash' : 'comms-text';
+      }
+
+      function pushLog(tag, text) {
+        state.recentLogs.push({ tag: tag, text: text, ts: Date.now() });
+        if (state.recentLogs.length > 8) state.recentLogs.shift();
+        setComms(tag, text, true);
+      }
+
+      function triggerFx(color, count, shake) {
+        fx.flashColor = color;
+        fx.flashAlpha = 0.28;
+        if (shake) fx.shakeAmp = shake;
+        if (NeonGame.settings.lowFx || NeonGame.settings.reducedMotion) return;
+        var w = bgCanvas.width || 640;
+        var h = bgCanvas.height || 360;
+        for (var i = 0; i < (count || 18); i++) {
+          var ang = Math.random() * Math.PI * 2;
+          var spd = 1.5 + Math.random() * 5.5;
+          fx.particles.push({
+            x: w * 0.5,
+            y: h * 0.5,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            r: 2 + Math.random() * 3.5,
+            alpha: 1,
+            color: color
+          });
+        }
+      }
+
+      // ============================================================
+      // 7. HUD & ROLE VIEW RENDERING (STRICT ANTI-PEEK ENFORCEMENT)
+      // ============================================================
+
+      function updateHud() {
+        var isMp = state.mode === 'mp';
+        // Role badge
+        rolePill.className = 'role-pill';
+        if (!isMp) {
+          rolePill.textContent = 'SOLO · ' + DIFF_CONFIG[state.soloDiff].label;
+        } else if (state.myRole === 'defuser') {
+          rolePill.className = 'role-pill defuser';
+          rolePill.textContent = '联机 · 拆弹手 (防偷看)';
+        } else if (state.myRole === 'expert') {
+          rolePill.className = 'role-pill expert';
+          rolePill.textContent = '联机 · 拆弹专家 (仅手册)';
+        } else {
+          rolePill.className = 'role-pill spectator';
+          rolePill.textContent = '联机 · 观察员';
+        }
+
+        // Timer
+        timerBox.textContent = formatTime(state.remainingSec);
+        timerBox.className = 'timer-box';
+        if (state.remainingSec <= 30 && state.status === 'playing') {
+          timerBox.className = 'timer-box crit';
+        } else if (state.remainingSec <= 60 && state.status === 'playing') {
+          timerBox.className = 'timer-box warn';
+        }
+
+        // Strikes
+        for (var i = 0; i < 3; i++) {
+          strikeEls[i].className = i < state.strikes ? 'strike-led lit' : 'strike-led';
+        }
+
+        // Progress
+        progPill.textContent = '已解除 ' + state.defusedCount + ' / ' + state.totalModules;
+
+        // Top right buttons: STRICTLY hide Manual/Bomb toggle in multiplayer!
+        if (isMp) {
+          btnToggleView.style.display = 'none';
+          btnSoloMenu.style.display = 'none';
+        } else {
+          btnToggleView.style.display = 'inline-block';
+          btnSoloMenu.style.display = 'inline-block';
+          btnToggleView.textContent = state.soloView === 'bomb'
+            ? '📖 拆弹手册 (Tab)'
+            : '💣 炸弹本体 (Tab)';
+        }
+
+        // Teammates chips
+        seatsStrip.innerHTML = '';
+        if (isMp && NeonGame.room.info) {
+          var seats = getOccupiedSeats(NeonGame.room.info);
+          var mySeat = NeonGame.room.info.mySeat;
+          for (var si = 0; si < seats.length; si++) {
+            var s = seats[si];
+            var chip = document.createElement('span');
+            var isDef = s.seatIndex === state.defuserSeat;
+            chip.className = 'seat-chip' + (s.seatIndex === mySeat ? ' me' : '') + (isDef ? ' defuser-seat' : '');
+            chip.textContent = (isDef ? '💣' : '📖') + ' ' + s.nickname;
+            seatsStrip.appendChild(chip);
+          }
+        } else {
+          var soloChip = document.createElement('span');
+          soloChip.className = 'seat-chip me';
+          soloChip.textContent = NeonGame.settings.player.nickname || '本地特工';
+          seatsStrip.appendChild(soloChip);
+        }
+      }
+
+      function renderActiveView() {
+        bombView.classList.remove('active');
+        manualView.classList.remove('active');
+        spectatorView.classList.remove('active');
+
+        if (state.mode === 'mp') {
+          if (state.status === 'waiting') {
+            bombView.innerHTML = '';
+            manualView.innerHTML = '';
+            spectatorView.classList.add('active');
+            renderSpectatorPanel('等待联机房主启动拆弹行动...', '开局后系统将按座位自动分配「拆弹手」与「拆弹专家」，双方视图严格隔离。');
+            return;
+          }
+          if (state.myRole === 'defuser') {
+            // ANTI-PEEK: Defuser DOM NEVER contains manual content!
+            manualView.innerHTML = '';
+            spectatorView.innerHTML = '';
+            bombView.classList.add('active');
+            renderBombPanel();
+            return;
+          }
+          if (state.myRole === 'expert') {
+            // ANTI-PEEK: Expert DOM NEVER contains bomb content!
+            bombView.innerHTML = '';
+            spectatorView.innerHTML = '';
+            manualView.classList.add('active');
+            renderManualPanel();
+            return;
+          }
+          // Spectator
+          bombView.innerHTML = '';
+          manualView.innerHTML = '';
+          spectatorView.classList.add('active');
+          renderSpectatorPanel('战术观察室 // SPECTATOR', '当前为旁观席位，仅展示公共拆弹进度与电台呼号。');
+          return;
+        }
+
+        // Solo mode: switch cleanly between Bomb and Manual
+        spectatorView.innerHTML = '';
+        if (state.soloView === 'manual') {
+          manualView.classList.add('active');
+          renderManualPanel();
+        } else {
+          bombView.classList.add('active');
+          renderBombPanel();
+        }
+      }
+
+      function renderSpectatorPanel(title, desc) {
+        var modBadges = '';
+        for (var i = 0; i < state.moduleSummary.length; i++) {
+          var m = state.moduleSummary[i];
+          modBadges += '<span class="mp-mod-badge ' + (m.defused ? 'done' : '') + '">'
+            + escHtml(m.code || ('MOD-' + (i + 1))) + ' · ' + escHtml(m.name)
+            + (m.defused ? ' ✓' : ' · 待拆') + '</span>';
+        }
+        spectatorView.innerHTML =
+          '<div class="spectator-box">' +
+            '<h2 style="margin:0;color:var(--ng-private);font-family:var(--ng-font-display);">' + escHtml(title) + '</h2>' +
+            '<p style="margin:0;color:var(--ng-fg2);font-size:13px;max-width:460px;">' + escHtml(desc) + '</p>' +
+            (modBadges ? '<div class="mp-mod-strip">' + modBadges + '</div>' : '') +
+          '</div>';
+      }
+
+      // ============================================================
+      // 8. BOMB VIEW RENDERER & INTERACTIONS
+      // ============================================================
+
+      function renderBombPanel() {
+        if (!state.bomb) {
+          bombView.innerHTML = '<div class="spectator-box"><p style="color:var(--ng-fg2);">正在同步炸弹硬件参数...</p></div>';
+          return;
+        }
+
+        var b = state.bomb;
+        var batHtml = '';
+        for (var bi = 0; bi < b.batteries; bi++) batHtml += '<span class="bat-cell"></span>';
+
+        var indLit = b.indicator && b.indicator.lit;
+        var indLbl = b.indicator ? b.indicator.label : 'NONE';
+
+        var gridCls = 'modules-grid';
+        if (b.modules.length === 3) gridCls += ' count-3';
+        else if (b.modules.length >= 5) gridCls += ' count-5';
+
+        var modsHtml = '';
+        for (var i = 0; i < b.modules.length; i++) {
+          modsHtml += renderModuleCardHtml(b.modules[i]);
+        }
+
+        bombView.innerHTML =
+          '<div class="chassis-bar">' +
+            '<div class="spec-group">' +
+              '<div class="spec-plate"><span class="spec-lbl">序列号 SN</span><span class="spec-val serial">' + escHtml(b.serial) + '</span></div>' +
+              '<div class="spec-plate"><span class="spec-lbl">电池</span><span class="bat-cells">' + batHtml + '</span><span class="spec-val">' + b.batteries + ' 节</span></div>' +
+              '<div class="spec-plate"><span class="spec-lbl">指示灯</span><span class="ind-dot ' + (indLit ? 'lit' : '') + '"></span><span class="spec-val">' + escHtml(indLbl) + '</span><span class="spec-lbl">' + (indLit ? '[常亮]' : '[熄灭]') + '</span></div>' +
+            '</div>' +
+            '<div class="spec-lbl">向专家清晰报出上方硬件铭牌</div>' +
+          '</div>' +
+          '<div class="' + gridCls + '" id="modulesGrid">' + modsHtml + '</div>';
+
+        bindBombEvents();
+      }
+
+      function renderModuleCardHtml(mod) {
+        var inner = '';
+        if (mod.type === 'wires') {
+          var rows = '';
+          for (var i = 0; i < mod.wires.length; i++) {
+            var w = mod.wires[i];
+            var meta = getWireMeta(w.color);
+            var cls = 'wire-row' + (w.cut ? ' cut' : '') + (mod.defused ? ' locked' : '');
+            rows +=
+              '<div class="' + cls + '" data-mod="' + mod.id + '" data-wire="' + i + '">' +
+                '<div class="wire-term"><span>' + (i + 1) + '#</span><span style="color:' + meta.hex + ';">' + meta.name + '</span></div>' +
+                '<div class="wire-line-wrap">' +
+                  '<div class="wire-bar ' + meta.css + '"></div>' +
+                  '<div class="wire-half left ' + meta.css + '"></div>' +
+                  '<div class="wire-half right ' + meta.css + '"></div>' +
+                  '<div class="wire-cut-tag">已剪断</div>' +
+                '</div>' +
+                '<div class="wire-term-r"></div>' +
+              '</div>';
+          }
+          inner = '<div class="wires-rack">' + rows + '</div>';
+        } else if (mod.type === 'button') {
+          var bMeta = getBtnMeta(mod.color);
+          inner =
+            '<div class="btn-mod-wrap">' +
+              '<div class="cyber-btn-outer">' +
+                '<button type="button" class="cyber-big-btn ' + bMeta.css + '" data-mod-btn="' + mod.id + '"' + (mod.defused ? ' disabled' : '') + '>' +
+                  '<span class="btn-word">' + escHtml(mod.label) + '</span>' +
+                  '<span class="btn-col-hint">' + bMeta.name + '色</span>' +
+                '</button>' +
+              '</div>' +
+              '<div class="hold-strip-col">' +
+                '<span class="hold-strip-label">蓄力光条</span>' +
+                '<div class="hold-strip" id="strip-' + mod.id + '">—</div>' +
+                '<span class="btn-tip">短按立即松开<br>长按看光条色</span>' +
+              '</div>' +
+            '</div>';
+        } else if (mod.type === 'keypad') {
+          var keys = '';
+          for (var k = 0; k < mod.display.length; k++) {
+            var gid = mod.display[k];
+            var g = GLYPHS[gid];
+            var pressedOk = false;
+            for (var s = 0; s < mod.step; s++) {
+              if (mod.solution[s] === gid) pressedOk = true;
+            }
+            keys +=
+              '<button type="button" class="key-btn ' + (pressedOk ? 'pressed-ok' : '') + '" data-mod-key="' + mod.id + '" data-glyph="' + gid + '"' + (mod.defused || pressedOk ? ' disabled' : '') + '>' +
+                '<span class="key-led"></span>' +
+                '<svg class="key-svg" viewBox="0 0 32 32">' + g.svg + '</svg>' +
+              '</button>';
+          }
+          inner = '<div class="keypad-grid">' + keys + '</div>';
+        } else if (mod.type === 'morse') {
+          var curFreq = MORSE_WORDS[mod.freqIdx] ? MORSE_WORDS[mod.freqIdx].freq : MORSE_WORDS[0].freq;
+          inner =
+            '<div class="morse-wrap">' +
+              '<div class="morse-lamp-row">' +
+                '<div class="morse-emitter" id="morseLamp-' + mod.id + '"></div>' +
+                '<div class="morse-meta">' +
+                  '<div class="morse-pips">' +
+                    '<span>循环信号</span>' +
+                    '<span class="morse-pip" id="mpip-' + mod.id + '-0">字1</span>' +
+                    '<span class="morse-pip" id="mpip-' + mod.id + '-1">字2</span>' +
+                    '<span class="morse-pip" id="mpip-' + mod.id + '-2">字3</span>' +
+                    '<span class="morse-pip" id="mpip-' + mod.id + '-gap">停顿</span>' +
+                  '</div>' +
+                  '<div class="morse-wave"><div class="morse-pulse-bar" id="mbar-' + mod.id + '"></div></div>' +
+                '</div>' +
+              '</div>' +
+              '<div class="tuner-row">' +
+                '<button type="button" class="btn" data-morse-step="-1" data-mod="' + mod.id + '"' + (mod.defused ? ' disabled' : '') + '>◀ 降频</button>' +
+                '<div class="freq-display" id="freqDisp-' + mod.id + '">' + curFreq + ' MHz</div>' +
+                '<button type="button" class="btn" data-morse-step="1" data-mod="' + mod.id + '"' + (mod.defused ? ' disabled' : '') + '>升频 ▶</button>' +
+              '</div>' +
+              '<div class="tuner-actions">' +
+                '<button type="button" class="btn success" data-morse-tx="' + mod.id + '"' + (mod.defused ? ' disabled' : '') + '>📡 发射确认 (TX)</button>' +
+                '<button type="button" class="btn ghost" data-morse-audio="1">' + (state.morseAudioOn ? '🔊 蜂鸣开' : '🔇 蜂鸣关') + '</button>' +
+              '</div>' +
+            '</div>';
+        }
+
+        return (
+          '<div class="mod-card ' + (mod.defused ? 'defused' : '') + '" id="card-' + mod.id + '">' +
+            '<div class="mod-head">' +
+              '<div class="mod-title"><span class="mod-code">' + escHtml(mod.code) + '</span><span>' + escHtml(mod.name) + '</span></div>' +
+              '<div class="mod-led"><span>' + (mod.defused ? '已解除' : '待拆解') + '</span><span class="mod-led-bulb"></span></div>' +
+            '</div>' +
+            '<div class="mod-body">' + inner + '</div>' +
+          '</div>'
+        );
+      }
+
+      function findMod(modId) {
+        if (!state.bomb) return null;
+        for (var i = 0; i < state.bomb.modules.length; i++) {
+          if (state.bomb.modules[i].id === modId) return state.bomb.modules[i];
+        }
+        return null;
+      }
+
+      function canOperateBomb() {
+        if (state.paused || state.status !== 'playing' || !state.bomb) return false;
+        if (state.mode === 'mp' && state.myRole !== 'defuser') return false;
+        return true;
+      }
+
+      function bindBombEvents() {
+        // 1. Wires click
+        var wireRows = bombView.querySelectorAll('[data-wire]');
+        for (var i = 0; i < wireRows.length; i++) {
+          wireRows[i].addEventListener('click', function () {
+            if (!canOperateBomb()) return;
+            var modId = this.getAttribute('data-mod');
+            var wIdx = parseInt(this.getAttribute('data-wire'), 10);
+            handleWireCut(modId, wIdx);
+          });
+        }
+
+        // 2. Cyber Button pointerdown / pointerup
+        var bigBtns = bombView.querySelectorAll('[data-mod-btn]');
+        for (var b = 0; b < bigBtns.length; b++) {
+          var btnEl = bigBtns[b];
+          btnEl.addEventListener('pointerdown', function (ev) {
+            if (!canOperateBomb()) return;
+            var modId = this.getAttribute('data-mod-btn');
+            var mod = findMod(modId);
+            if (!mod || mod.defused) return;
+            try { this.setPointerCapture(ev.pointerId); } catch (_) {}
+            this.classList.add('pressed');
+            sfxClick();
+            startButtonHold(mod);
+          });
+          var finishHold = function () {
+            if (!holdState.activeModId) return;
+            this.classList.remove('pressed');
+            endButtonHold();
+          };
+          btnEl.addEventListener('pointerup', finishHold);
+          btnEl.addEventListener('pointercancel', finishHold);
+        }
+
+        // 3. Keypad click
+        var keyBtns = bombView.querySelectorAll('[data-mod-key]');
+        for (var k = 0; k < keyBtns.length; k++) {
+          keyBtns[k].addEventListener('click', function () {
+            if (!canOperateBomb()) return;
+            var modId = this.getAttribute('data-mod-key');
+            var gid = this.getAttribute('data-glyph');
+            handleKeypadPress(modId, gid, this);
+          });
+        }
+
+        // 4. Morse tuner & TX
+        var stepBtns = bombView.querySelectorAll('[data-morse-step]');
+        for (var s = 0; s < stepBtns.length; s++) {
+          stepBtns[s].addEventListener('click', function () {
+            if (!canOperateBomb()) return;
+            var mod = findMod(this.getAttribute('data-mod'));
+            if (!mod || mod.defused) return;
+            var delta = parseInt(this.getAttribute('data-morse-step'), 10);
+            mod.freqIdx = (mod.freqIdx + delta + MORSE_WORDS.length) % MORSE_WORDS.length;
+            sfxClick();
+            var disp = document.getElementById('freqDisp-' + mod.id);
+            if (disp) disp.textContent = MORSE_WORDS[mod.freqIdx].freq + ' MHz';
+          });
+        }
+
+        var txBtns = bombView.querySelectorAll('[data-morse-tx]');
+        for (var t = 0; t < txBtns.length; t++) {
+          txBtns[t].addEventListener('click', function () {
+            if (!canOperateBomb()) return;
+            var mod = findMod(this.getAttribute('data-morse-tx'));
+            if (!mod || mod.defused) return;
+            var chosen = MORSE_WORDS[mod.freqIdx].freq;
+            if (chosen === mod.targetFreq) {
+              markModuleDefused(mod, '摩斯频率 ' + chosen + ' MHz 匹配成功！');
+            } else {
+              registerStrike(mod, '频率 ' + chosen + ' MHz 错误，信号不匹配！');
+            }
+          });
+        }
+
+        var audioBtns = bombView.querySelectorAll('[data-morse-audio]');
+        for (var a = 0; a < audioBtns.length; a++) {
+          audioBtns[a].addEventListener('click', function () {
+            state.morseAudioOn = !state.morseAudioOn;
+            this.textContent = state.morseAudioOn ? '🔊 蜂鸣开' : '🔇 蜂鸣关';
+            sfxClick();
+          });
+        }
+      }
+
+      function handleWireCut(modId, wireIdx) {
+        var mod = findMod(modId);
+        if (!mod || mod.defused) return;
+        var wire = mod.wires[wireIdx];
+        if (!wire || wire.cut) return;
+        wire.cut = true;
+        sfxSnip();
+        NeonGame.haptic(25);
+        if (wireIdx === mod.targetIdx) {
+          markModuleDefused(mod, '正确剪断第 ' + (wireIdx + 1) + ' 根彩线！');
+        } else {
+          registerStrike(mod, '剪错了第 ' + (wireIdx + 1) + ' 根彩线！');
+        }
+      }
+
+      function startButtonHold(mod) {
+        clearHoldTimer();
+        holdState.activeModId = mod.id;
+        holdState.downTs = Date.now();
+        holdState.lit = false;
+        holdState.timerId = setTimeout(function () {
+          if (holdState.activeModId !== mod.id) return;
+          holdState.lit = true;
+          sfxCharge();
+          var stripEl = document.getElementById('strip-' + mod.id);
+          if (stripEl) {
+            var meta = getBtnMeta(mod.stripColor);
+            stripEl.className = 'hold-strip ' + meta.stripCss;
+            stripEl.textContent = meta.name;
+          }
+        }, 350);
+      }
+
+      function clearHoldTimer() {
+        if (holdState.timerId) {
+          clearTimeout(holdState.timerId);
+          holdState.timerId = null;
+        }
+      }
+
+      function endButtonHold() {
+        clearHoldTimer();
+        var mod = findMod(holdState.activeModId);
+        var wasLit = holdState.lit;
+        holdState.activeModId = null;
+        holdState.lit = false;
+
+        if (!mod || mod.defused || !canOperateBomb()) return;
+
+        var stripEl = document.getElementById('strip-' + mod.id);
+        if (stripEl) {
+          stripEl.className = 'hold-strip';
+          stripEl.textContent = '—';
+        }
+
+        if (!wasLit) {
+          // TAP
+          if (mod.expectedAction === 'tap') {
+            markModuleDefused(mod, '赛博按钮短按确认解除！');
+          } else {
+            registerStrike(mod, '该按钮规则要求长按并观察蓄力光条！');
+          }
+        } else {
+          // HOLD RELEASE
+          if (mod.expectedAction === 'tap') {
+            registerStrike(mod, '该按钮规则要求短按并立即松开！');
+            return;
+          }
+          var tNow = formatTime(state.remainingSec);
+          var tGrace = formatTime(state.remainingSec + 0.25);
+          var targetDigit = mod.releaseDigit;
+          if (tNow.indexOf(targetDigit) >= 0 || tGrace.indexOf(targetDigit) >= 0) {
+            markModuleDefused(mod, '在 ' + tNow + ' 精准松开光条按钮！');
+          } else {
+            registerStrike(mod, '在 ' + tNow + ' 松开错误（需倒计时包含对应数字）！');
+          }
+        }
+      }
+
+      function handleKeypadPress(modId, gid, btnEl) {
+        var mod = findMod(modId);
+        if (!mod || mod.defused) return;
+        if (mod.solution[mod.step] === gid) {
+          mod.step += 1;
+          sfxClick();
+          NeonGame.haptic(18);
+          if (mod.step >= mod.solution.length) {
+            markModuleDefused(mod, '符号序列 4 键依次点亮完成！');
+          } else {
+            renderBombPanel();
+            if (state.mode === 'mp' && NeonGame.room.info && NeonGame.room.info.isHost) {
+              hostPersistSnapshot(false);
+            }
+          }
+        } else {
+          if (btnEl) {
+            btnEl.classList.add('pressed-bad');
+            setTimeout(function () { btnEl.classList.remove('pressed-bad'); }, 350);
+          }
+          registerStrike(mod, '符号点击顺序错误！');
+        }
+      }
+
+      // ============================================================
+      // 9. MODULE RESOLUTION, STRIKES & MATCH END
+      // ============================================================
+
+      function syncSummaryFromBomb() {
+        if (!state.bomb) return;
+        var out = [];
+        var cnt = 0;
+        for (var i = 0; i < state.bomb.modules.length; i++) {
+          var m = state.bomb.modules[i];
+          if (m.defused) cnt += 1;
+          out.push({ id: m.id, code: m.code, type: m.type, name: m.name, defused: !!m.defused });
+        }
+        state.moduleSummary = out;
+        state.totalModules = out.length;
+        state.defusedCount = cnt;
+      }
+
+      function markModuleDefused(mod, msg) {
+        mod.defused = true;
+        syncSummaryFromBomb();
+        sfxDefuse();
+        NeonGame.haptic(45);
+        triggerFx(NeonGame.settings.theme.success || '#00FF9D', 22, 0);
+        pushLog('解除', mod.code + ' ' + mod.name + '：' + msg);
+        updateHud();
+        renderBombPanel();
+
+        if (state.defusedCount >= state.totalModules) {
+          finishGame(true);
+        } else if (state.mode === 'mp' && NeonGame.room.info && NeonGame.room.info.isHost) {
+          hostPersistSnapshot(true);
+        }
+      }
+
+      function registerStrike(mod, reason) {
+        state.strikes += 1;
+        sfxStrike();
+        NeonGame.haptic(90);
+        triggerFx(NeonGame.settings.theme.danger || '#FF003C', 26, 9);
+        pushLog('警报', '失误 ' + state.strikes + '/' + state.maxStrikes + ' · ' + reason);
+        updateHud();
+        renderBombPanel();
+
+        var card = document.getElementById('card-' + mod.id);
+        if (card) {
+          card.classList.add('strike-flash');
+          setTimeout(function () { card.classList.remove('strike-flash'); }, 380);
+        }
+
+        if (state.strikes >= state.maxStrikes) {
+          finishGame(false, '失误满 3 次，高能核心引爆！');
+        } else if (state.mode === 'mp' && NeonGame.room.info && NeonGame.room.info.isHost) {
+          hostPersistSnapshot(true);
+        }
+      }
+
+      function calcScore(won) {
+        if (!won) return Math.min(20000, state.defusedCount * 450);
+        var base = state.mode === 'mp' ? 5500 : DIFF_CONFIG[state.soloDiff].baseScore;
+        var timeBonus = Math.round(Math.max(0, state.remainingSec) * 55);
+        var safetyBonus = Math.max(0, state.maxStrikes - state.strikes) * 1400;
+        return Math.min(20000, base + timeBonus + safetyBonus);
+      }
+
+      function finishGame(won, failReason) {
+        if (state.status === 'defused' || state.status === 'exploded') return;
+        clearHoldTimer();
+        state.status = won ? 'defused' : 'exploded';
+        var score = calcScore(won);
+        var durationMs = Math.max(1500, Date.now() - (state.startedAt || Date.now()));
+
+        if (won) {
+          sfxVictory();
+          NeonGame.haptic(80);
+          triggerFx(NeonGame.settings.theme.success || '#00FF9D', 45, 0);
+          pushLog('胜利', '全部模块已安全解除！剩余 ' + formatTime(state.remainingSec));
+        } else {
+          sfxExplode();
+          NeonGame.haptic(220);
+          triggerFx(NeonGame.settings.theme.danger || '#FF003C', 60, 16);
+          pushLog('引爆', failReason || '倒计时归零，炸弹引爆！');
+        }
+
+        // Save personal stats & unlock achievements
+        state.soloStats.games = (state.soloStats.games || 0) + 1;
+        if (won) {
+          state.soloStats.wins = (state.soloStats.wins || 0) + 1;
+          if (state.strikes === 0) state.soloStats.zeroStrikeWins = (state.soloStats.zeroStrikeWins || 0) + 1;
+          if (score > (state.soloStats.bestScore || 0)) state.soloStats.bestScore = score;
+          NeonGame.achievement('first_defuse', { title: '拆弹新星', desc: '成功解除一枚赛博定时炸弹' });
+          if (state.strikes === 0) {
+            NeonGame.achievement('zero_strike', { title: '外科手术级拆弹', desc: '零失误完成整场拆弹任务' });
+          }
+          if (state.remainingSec <= 15) {
+            NeonGame.achievement('clutch_defuse', { title: '极限绝杀', desc: '在最后 15 秒内完成拆弹' });
+          }
+          if (state.mode === 'mp') {
+            NeonGame.achievement('coop_team', { title: '默契电台', desc: '在联机合作模式中成功拆弹' });
+          }
+        }
+        NeonGame.save('stats', state.soloStats).catch(function () {});
+
+        updateHud();
+
+        if (state.mode === 'mp') {
+          var info = NeonGame.room.info;
+          if (info && info.isHost && state.matchFinishedSentRound !== state.roundNo) {
+            state.matchFinishedSentRound = state.roundNo;
+            hostPersistSnapshot(true);
+            var seats = getOccupiedSeats(info);
+            var winnerSeats = won ? seats.map(function (s) { return s.seatIndex; }) : [];
+            var scoresMap = {};
+            for (var i = 0; i < seats.length; i++) {
+              scoresMap[String(seats[i].seatIndex)] = score;
+            }
+            var summary = won
+              ? ('全员协同拆弹成功！剩余 ' + formatTime(state.remainingSec) + '，失误 ' + state.strikes + ' 次')
+              : (failReason || '倒计时归零，拆弹任务失败');
+            NeonGame.room.finishMatch({
+              winnerSeats: winnerSeats,
+              scores: scoresMap,
+              summary: summary
+            }).catch(function () {});
+          }
+          showResultOverlay(won, score, failReason);
+        } else {
+          var soloSummary = won
+            ? ('成功拆解 ' + state.totalModules + ' 个模块 · 剩余 ' + formatTime(state.remainingSec))
+            : (failReason || '倒计时归零 · 炸弹引爆');
+          NeonGame.submitScore(score, { mode: state.soloDiff, durationMs: durationMs }).catch(function () {});
+          NeonGame.gameOver({ score: score, mode: state.soloDiff, durationMs: durationMs, summary: soloSummary });
+          showResultOverlay(won, score, failReason);
+        }
+      }
+
+      function showResultOverlay(won, score, failReason) {
+        resultCard.className = 'modal-card ' + (won ? 'success-card' : 'danger-card');
+        resultTitle.style.color = won ? 'var(--ng-success)' : 'var(--ng-danger)';
+        resultTitle.textContent = won ? '拆弹成功 // DEFUSED' : '炸弹引爆 // DETONATED';
+        resultDesc.textContent = won
+          ? (state.mode === 'mp'
+              ? '出色配合！所有模块均已安全解除，可以在房间栏发起「再来一局」。'
+              : '漂亮！你成功解除了所有模块，刷新了拆弹纪录。')
+          : (failReason || '倒计时归零，核心过载引爆。总结沟通话术再挑战一次！');
+        resScore.textContent = String(score);
+        resTime.textContent = formatTime(state.remainingSec);
+        resStrikes.textContent = state.strikes + ' / ' + state.maxStrikes;
+
+        if (state.mode === 'mp') {
+          resultActions.innerHTML = '<button class="btn ghost btn-lg" id="btnCloseMpRes" type="button">关闭面板查看终局</button>';
+          document.getElementById('btnCloseMpRes').onclick = function () {
+            resultOverlay.classList.remove('show');
+          };
+        } else {
+          resultActions.innerHTML =
+            '<button class="btn ghost" id="btnResultDiff" type="button">切换难度</button>' +
+            '<button class="btn success btn-lg" id="btnResultAgain" type="button">再来一局</button>';
+          document.getElementById('btnResultDiff').onclick = function () {
+            resultOverlay.classList.remove('show');
+            showSoloStartOverlay();
+          };
+          document.getElementById('btnResultAgain').onclick = function () {
+            resultOverlay.classList.remove('show');
+            startSoloGame(state.soloDiff);
+          };
+        }
+        resultOverlay.classList.add('show');
+      }
+
+      // ============================================================
+      // 10. MANUAL VIEW RENDERER (SOLO MANUAL OR MP EXPERT ONLY)
+      // ============================================================
+
+      function renderManualPanel() {
+        // Double guard: NEVER render manual for MP Defuser!
+        if (state.mode === 'mp' && state.myRole !== 'expert') {
+          manualView.innerHTML = '';
+          return;
+        }
+
+        var tabsHtml = '';
+        for (var i = 0; i < CHAPTERS.length; i++) {
+          var ch = CHAPTERS[i];
+          var isAct = state.activeChapter === ch.id;
+          var isFocus = state.mode === 'mp' && state.focusChapter === ch.id;
+          tabsHtml +=
+            '<button type="button" class="tab-btn ' + (isAct ? 'active' : '') + (isFocus ? ' focus-rec' : '') + '" data-ch="' + ch.id + '">' +
+              ch.code + ' ' + ch.name + (isFocus ? ' ★' : '') +
+            '</button>';
+        }
+
+        var mpStatusHtml = '';
+        if (state.mode === 'mp') {
+          var badges = '';
+          for (var m = 0; m < state.moduleSummary.length; m++) {
+            var ms = state.moduleSummary[m];
+            badges += '<span class="mp-mod-badge ' + (ms.defused ? 'done' : '') + '">'
+              + escHtml(ms.code) + ' ' + escHtml(ms.name) + (ms.defused ? ' ✓' : '') + '</span>';
+          }
+          mpStatusHtml = '<div class="mp-mod-strip">' + badges + '</div>';
+        }
+
+        var n = state.expertNotes;
+        var scratchHtml =
+          '<div class="scratchpad">' +
+            '<span class="sp-lbl">情报笔记（按队友口述勾选）：</span>' +
+            '<span class="sp-group"><span class="sp-lbl">末位</span>' +
+              '<button type="button" class="sp-pill ' + (n.odd === 'odd' ? 'on' : '') + '" data-note="odd:odd">奇</button>' +
+              '<button type="button" class="sp-pill ' + (n.odd === 'even' ? 'on' : '') + '" data-note="odd:even">偶</button>' +
+            '</span>' +
+            '<span class="sp-group"><span class="sp-lbl">电池</span>' +
+              '<button type="button" class="sp-pill ' + (n.bat === '1' ? 'on' : '') + '" data-note="bat:1">1</button>' +
+              '<button type="button" class="sp-pill ' + (n.bat === '2' ? 'on' : '') + '" data-note="bat:2">2</button>' +
+              '<button type="button" class="sp-pill ' + (n.bat === '3' ? 'on' : '') + '" data-note="bat:3">3</button>' +
+              '<button type="button" class="sp-pill ' + (n.bat === '4' ? 'on' : '') + '" data-note="bat:4">4</button>' +
+            '</span>' +
+            '<span class="sp-group"><span class="sp-lbl">常亮灯</span>' +
+              '<button type="button" class="sp-pill ' + (n.ind === 'CORE' ? 'on' : '') + '" data-note="ind:CORE">CORE</button>' +
+              '<button type="button" class="sp-pill ' + (n.ind === 'NET' ? 'on' : '') + '" data-note="ind:NET">NET</button>' +
+              '<button type="button" class="sp-pill ' + (n.ind === 'OTHER' ? 'on' : '') + '" data-note="ind:OTHER">无/其他</button>' +
+            '</span>' +
+          '</div>';
+
+        var chapterBody = renderChapterBodyHtml(state.activeChapter);
+
+        var calloutDockHtml = '';
+        if (state.mode === 'mp' && state.myRole === 'expert') {
+          var pings = getQuickPingsForChapter(state.activeChapter);
+          var pingBtns = '';
+          for (var p = 0; p < pings.length; p++) {
+            pingBtns += '<button type="button" class="btn accent" data-ping="' + escHtml(pings[p]) + '">' + escHtml(pings[p]) + '</button>';
+          }
+          calloutDockHtml =
+            '<div class="expert-dock">' +
+              '<div class="quick-pings">' + pingBtns + '</div>' +
+              '<form class="ping-form" id="pingForm">' +
+                '<input class="ping-input" id="pingInput" type="text" maxlength="24" placeholder="自定义呼号(≤24字)" />' +
+                '<button type="submit" class="btn success">发送</button>' +
+              '</form>' +
+            '</div>';
+        }
+
+        manualView.innerHTML =
+          '<div class="manual-shell">' +
+            '<div class="manual-top">' +
+              '<div class="manual-tabs">' + tabsHtml + '</div>' +
+              mpStatusHtml +
+            '</div>' +
+            scratchHtml +
+            '<div class="manual-content">' + chapterBody + '</div>' +
+            calloutDockHtml +
+          '</div>';
+
+        bindManualEvents();
+      }
+
+      function renderChapterBodyHtml(chId) {
+        var n = state.expertNotes;
+        var isOdd = n.odd === 'odd';
+        var batNum = parseInt(n.bat, 10) || 0;
+
+        if (chId === 'wires') {
+          return (
+            '<div class="man-grid-2">' +
+              '<div class="man-card">' +
+                '<h3><span>4 根彩线拆解规则</span><span style="font-size:10px;color:var(--ng-fg2);">从上到下命中第一条</span></h3>' +
+                '<ol class="rule-list">' +
+                  '<li class="' + (isOdd ? 'note-match' : '') + '">如果 <span class="hl-cond">红线 ≥ 2 根</span> 且 <span class="hl-cond">序列号末位为奇数</span> → 剪 <span class="hl-act">最后一根红线</span>。</li>' +
+                  '<li>否则，如果 <span class="hl-cond">第 4 根（最后）是黄线</span> 且 <span class="hl-cond">没有红线</span> → 剪 <span class="hl-act">第 1 根线</span>。</li>' +
+                  '<li>否则，如果 <span class="hl-cond">蓝线恰好有 1 根</span> → 剪 <span class="hl-act">第 1 根线</span>。</li>' +
+                  '<li>否则，如果 <span class="hl-cond">黄线 ≥ 2 根</span> → 剪 <span class="hl-act">第 4 根线（最后）</span>。</li>' +
+                  '<li>否则 → 剪 <span class="hl-act">第 2 根线</span>。</li>' +
+                '</ol>' +
+              '</div>' +
+              '<div class="man-card">' +
+                '<h3><span>5 根彩线拆解规则</span><span style="font-size:10px;color:var(--ng-fg2);">从上到下命中第一条</span></h3>' +
+                '<ol class="rule-list">' +
+                  '<li class="' + (isOdd ? 'note-match' : '') + '">如果 <span class="hl-cond">第 5 根（最后）是紫线</span> 且 <span class="hl-cond">序列号末位为奇数</span> → 剪 <span class="hl-act">第 4 根线</span>。</li>' +
+                  '<li>否则，如果 <span class="hl-cond">红线恰好 1 根</span> 且 <span class="hl-cond">黄线 ≥ 2 根</span> → 剪 <span class="hl-act">第 1 根线</span>。</li>' +
+                  '<li>否则，如果 <span class="hl-cond">没有紫线</span> → 剪 <span class="hl-act">第 2 根线</span>。</li>' +
+                  '<li>否则，如果 <span class="hl-cond">白线 ≥ 2 根</span> → 剪 <span class="hl-act">第 5 根线（最后）</span>。</li>' +
+                  '<li>否则 → 剪 <span class="hl-act">第 1 根线</span>。</li>' +
+                '</ol>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        if (chId === 'button') {
+          return (
+            '<div class="man-grid-2">' +
+              '<div class="man-card">' +
+                '<h3><span>步骤 1：判断短按或长按</span><span style="font-size:10px;color:var(--ng-fg2);">命中第一条</span></h3>' +
+                '<ol class="rule-list">' +
+                  '<li>如果按钮是 <span class="hl-cond">蓝色</span> 且文字为 <span class="hl-cond">「中止」</span> → <span class="hl-act">长按（看右侧光条）</span>。</li>' +
+                  '<li class="' + (batNum >= 2 ? 'note-match' : '') + '">否则，如果 <span class="hl-cond">电池 ≥ 2 节</span> 且文字为 <span class="hl-cond">「引爆」</span> → <span class="hl-act">短按立即松开</span>。</li>' +
+                  '<li class="' + (n.ind === 'CORE' ? 'note-match' : '') + '">否则，如果按钮是 <span class="hl-cond">白色</span> 且有 <span class="hl-cond">常亮 CORE 灯</span> → <span class="hl-act">长按</span>。</li>' +
+                  '<li class="' + (batNum >= 3 && n.ind === 'NET' ? 'note-match' : '') + '">否则，如果 <span class="hl-cond">电池 ≥ 3 节</span> 且有 <span class="hl-cond">常亮 NET 灯</span> → <span class="hl-act">短按立即松开</span>。</li>' +
+                  '<li>否则，如果按钮是 <span class="hl-cond">黄色</span> → <span class="hl-act">长按（看右侧光条）</span>。</li>' +
+                  '<li>否则，如果按钮是 <span class="hl-cond">红色</span> 且文字为 <span class="hl-cond">「按住」</span> → <span class="hl-act">短按立即松开</span>。</li>' +
+                  '<li>否则 → <span class="hl-act">长按（看右侧光条）</span>。</li>' +
+                '</ol>' +
+              '</div>' +
+              '<div class="man-card">' +
+                '<h3><span>步骤 2：长按光条松开时机</span></h3>' +
+                '<p style="margin:0 0 8px 0;color:var(--ng-fg2);font-size:12px;">长按超过 0.4 秒右侧光条亮起后，当倒计时 <strong style="color:var(--ng-fg1);">MM:SS 任意一位</strong> 出现对应数字时松开：</p>' +
+                '<div class="strip-table">' +
+                  '<div class="strip-row"><span class="strip-swatch"><span class="swatch-dot" style="background:#00d9ff;"></span>蓝色光条</span><span class="hl-act">含数字 4</span></div>' +
+                  '<div class="strip-row"><span class="strip-swatch"><span class="swatch-dot" style="background:#fcee0a;"></span>黄色光条</span><span class="hl-act">含数字 5</span></div>' +
+                  '<div class="strip-row"><span class="strip-swatch"><span class="swatch-dot" style="background:#ff003c;"></span>红色光条</span><span class="hl-act">含数字 1</span></div>' +
+                  '<div class="strip-row"><span class="strip-swatch"><span class="swatch-dot" style="background:#eef6ff;"></span>白色光条</span><span class="hl-act">含数字 7</span></div>' +
+                '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }
+
+        if (chId === 'keypad') {
+          var roman = ['序列列 I', '序列列 II', '序列列 III', '序列列 IV'];
+          var colsHtml = '';
+          for (var c = 0; c < KEYPAD_COLUMNS.length; c++) {
+            var items = '';
+            for (var r = 0; r < KEYPAD_COLUMNS[c].length; r++) {
+              var gid = KEYPAD_COLUMNS[c][r];
+              var g = GLYPHS[gid];
+              items +=
+                '<div class="kp-item">' +
+                  '<span style="color:var(--ng-fg2);font-size:10px;">#' + (r + 1) + '</span>' +
+                  '<svg viewBox="0 0 32 32">' + g.svg + '</svg>' +
+                  '<span style="color:var(--ng-fg1);font-size:10.5px;">' + g.name + '</span>' +
+                '</div>';
+            }
+            colsHtml += '<div class="kp-col"><div class="kp-col-hd">' + roman[c] + '</div>' + items + '</div>';
+          }
+          return (
+            '<div style="margin-bottom:7px;font-size:12px;color:var(--ng-fg2);">找到唯一一列<strong>同时包含炸弹上全部 4 个符号</strong>的序列列，然后让拆弹手按该列<strong>从上到下（#1 → #6）</strong>的顺序依次点击！</div>' +
+            '<div class="keypad-cols">' + colsHtml + '</div>'
+          );
+        }
+
+        // Morse
+        var wordsHtml = '';
+        for (var wi = 0; wi < MORSE_WORDS.length; wi++) {
+          var mw = MORSE_WORDS[wi];
+          var codeStr = mw.word.split('').map(function (ch) { return MORSE_CODE[ch]; }).join(' / ');
+          wordsHtml +=
+            '<div class="morse-word-item">' +
+              '<div><strong style="color:var(--ng-highlight);">' + mw.word + '</strong> <span style="color:var(--ng-fg2);font-size:10.5px;">' + codeStr + '</span></div>' +
+              '<span class="hl-act">' + mw.freq + ' MHz</span>' +
+            '</div>';
+        }
+        var alphaKeys = Object.keys(MORSE_CODE).sort();
+        var alphaHtml = '';
+        for (var ai = 0; ai < alphaKeys.length; ai++) {
+          var ak = alphaKeys[ai];
+          alphaHtml += '<div class="morse-alpha-item"><strong>' + ak + '</strong><span style="color:var(--ng-primary);">' + MORSE_CODE[ak].replace(/\./g, '·').replace(/-/g, '—') + '</span></div>';
+        }
+
+        return (
+          '<div class="morse-tables">' +
+            '<div class="man-card">' +
+              '<h3><span>暗号词 → 目标频率对照表</span></h3>' +
+              '<div class="morse-word-grid">' + wordsHtml + '</div>' +
+            '</div>' +
+            '<div class="man-card">' +
+              '<h3><span>摩斯字母表（短点 · / 长划 —）</span></h3>' +
+              '<div class="morse-alpha-grid">' + alphaHtml + '</div>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function getQuickPingsForChapter(chId) {
+        if (chId === 'wires') return ['报序列号末位！', '剪第 1 根！', '剪第 2 根！', '剪第 4 根！', '剪最后一根！', '剪最后红线！'];
+        if (chId === 'button') return ['报电池数与指示灯！', '短按立即松开！', '长按看光条色！', '含 4 松开！', '含 5 松开！', '含 1 松开！', '含 7 松开！'];
+        if (chId === 'keypad') return ['口述 4 个符号！', '按我顺序依次点！', '确认第 1 个符号！'];
+        return ['读出 3 组闪码！', '调 3.505 NET', '调 3.515 ICE', '调 3.522 KEY', '调 3.535 SYS', '调 3.545 BOT', '调 3.555 CPU', '调 3.575 RAM', '调 3.592 HEX'];
+      }
+
+      function bindManualEvents() {
+        var tabBtns = manualView.querySelectorAll('[data-ch]');
+        for (var i = 0; i < tabBtns.length; i++) {
+          tabBtns[i].addEventListener('click', function () {
+            state.activeChapter = this.getAttribute('data-ch');
+            sfxClick();
+            renderManualPanel();
+          });
+        }
+
+        var noteBtns = manualView.querySelectorAll('[data-note]');
+        for (var n = 0; n < noteBtns.length; n++) {
+          noteBtns[n].addEventListener('click', function () {
+            var parts = this.getAttribute('data-note').split(':');
+            var k = parts[0], v = parts[1];
+            state.expertNotes[k] = state.expertNotes[k] === v ? '' : v;
+            sfxClick();
+            renderManualPanel();
+          });
+        }
+
+        var pingBtns = manualView.querySelectorAll('[data-ping]');
+        for (var p = 0; p < pingBtns.length; p++) {
+          pingBtns[p].addEventListener('click', function () {
+            sendExpertCallout(this.getAttribute('data-ping'));
+          });
+        }
+
+        var form = document.getElementById('pingForm');
+        if (form) {
+          form.addEventListener('submit', function (ev) {
+            ev.preventDefault();
+            var inp = document.getElementById('pingInput');
+            if (!inp) return;
+            var txt = inp.value.trim().slice(0, 24);
+            if (!txt) return;
+            if (sendExpertCallout(txt)) inp.value = '';
+          });
+        }
+      }
+
+      function sendExpertCallout(text) {
+        if (state.mode !== 'mp' || !NeonGame.room.isMultiplayer) return false;
+        var now = Date.now();
+        if (now - state.lastBroadcastTs < 650) {
+          setComms('电台', '发送过快，请稍候 0.6 秒再呼号', false);
+          return false;
+        }
+        state.lastBroadcastTs = now;
+        sfxRadio();
+        NeonGame.room.broadcast('callout', {
+          text: String(text || '').slice(0, 28),
+          chapter: state.activeChapter,
+          ts: now
+        }).catch(function () {});
+        var mySeat = NeonGame.room.info ? NeonGame.room.info.mySeat : -1;
+        pushLog('呼号', getSeatNickname(mySeat) + '：' + text);
+        return true;
+      }
+
+      // ============================================================
+      // 11. MORSE SIGNAL LAMP TIMELINE ENGINE
+      // ============================================================
+
+      function buildMorseTimeline(word) {
+        // Returns array of { on: boolean, dur: ms, letterIdx: number (-1 for word pause) }
+        var segs = [];
+        var DOT = 210;
+        var DASH = 620;
+        var INTRA = 210;
+        var INTER = 640;
+        var PAUSE = 1450;
+
+        for (var i = 0; i < word.length; i++) {
+          var code = MORSE_CODE[word[i]] || '.';
+          for (var j = 0; j < code.length; j++) {
+            segs.push({ on: true, dur: code[j] === '-' ? DASH : DOT, letterIdx: i, isDash: code[j] === '-' });
+            if (j < code.length - 1) {
+              segs.push({ on: false, dur: INTRA, letterIdx: i, isDash: false });
+            }
+          }
+          if (i < word.length - 1) {
+            segs.push({ on: false, dur: INTER, letterIdx: -2, isDash: false });
+          } else {
+            segs.push({ on: false, dur: PAUSE, letterIdx: -1, isDash: false });
+          }
+        }
+        var total = 0;
+        for (var k = 0; k < segs.length; k++) {
+          segs[k].start = total;
+          total += segs[k].dur;
+          segs[k].end = total;
+        }
+        return { segs: segs, total: total };
+      }
+
+      function updateMorseLamps(nowTs) {
+        if (!state.bomb || state.status !== 'playing') return;
+        if (state.mode === 'solo' && state.soloView !== 'bomb') return;
+        if (state.mode === 'mp' && state.myRole !== 'defuser') return;
+
+        for (var i = 0; i < state.bomb.modules.length; i++) {
+          var mod = state.bomb.modules[i];
+          if (mod.type !== 'morse') continue;
+          var lamp = document.getElementById('morseLamp-' + mod.id);
+          var bar = document.getElementById('mbar-' + mod.id);
+          if (!lamp) continue;
+          if (mod.defused) {
+            lamp.classList.remove('on');
+            if (bar) bar.classList.remove('on');
+            continue;
+          }
+          if (!mod._timeline) mod._timeline = buildMorseTimeline(mod.word);
+          var tl = mod._timeline;
+          var elapsed = (nowTs - morseAnim.startTs) % tl.total;
+          var curSeg = tl.segs[0];
+          for (var s = 0; s < tl.segs.length; s++) {
+            if (elapsed >= tl.segs[s].start && elapsed < tl.segs[s].end) {
+              curSeg = tl.segs[s];
+              break;
+            }
+          }
+          var isOn = !!curSeg.on;
+          if (isOn !== mod._lastOn) {
+            mod._lastOn = isOn;
+            if (isOn) {
+              lamp.classList.add('on');
+              if (bar) bar.classList.add('on');
+              if (state.morseAudioOn) sfxMorseDot(curSeg.isDash);
+            } else {
+              lamp.classList.remove('on');
+              if (bar) bar.classList.remove('on');
+            }
+          }
+          // Update letter pips
+          for (var li = 0; li < 3; li++) {
+            var pip = document.getElementById('mpip-' + mod.id + '-' + li);
+            if (pip) pip.className = curSeg.letterIdx === li ? 'morse-pip cur' : 'morse-pip';
+          }
+          var gapPip = document.getElementById('mpip-' + mod.id + '-gap');
+          if (gapPip) gapPip.className = curSeg.letterIdx === -1 ? 'morse-pip cur' : 'morse-pip';
+        }
+      }
+
+      // ============================================================
+      // 12. MULTIPLAYER SYNC & SNAPSHOT ISOLATION (NeonGame.room)
+      // ============================================================
+
+      function buildPublicState() {
+        return {
+          roundNo: state.roundNo,
+          seq: state.seq,
+          status: state.status,
+          defuserSeat: state.defuserSeat,
+          totalModules: state.totalModules,
+          defusedCount: state.defusedCount,
+          moduleSummary: state.moduleSummary,
+          strikes: state.strikes,
+          maxStrikes: state.maxStrikes,
+          totalSec: state.totalSec,
+          remainingSec: Math.round(state.remainingSec * 10) / 10,
+          startedAt: state.startedAt,
+          syncedAt: Date.now(),
+          recentLogs: state.recentLogs.slice(-6)
+        };
+      }
+
+      function buildPrivateStates(info) {
+        // STRICT ANTI-PEEK ISOLATION:
+        // Only defuserSeat gets the bomb object; all other seats get expert manual access only!
+        var priv = {};
+        var defKey = String(state.defuserSeat);
+        priv[defKey] = {
+          role: 'defuser',
+          bomb: state.bomb
+        };
+
+        var expertChapters = ['wires', 'button', 'keypad', 'morse'];
+        var expIdx = 0;
+        var seats = getOccupiedSeats(info);
+        var seen = {};
+        seen[defKey] = true;
+
+        for (var i = 0; i < seats.length; i++) {
+          var sIdx = seats[i].seatIndex;
+          var key = String(sIdx);
+          if (seen[key]) continue;
+          seen[key] = true;
+          priv[key] = {
+            role: 'expert',
+            manualAccess: true,
+            focusChapter: expertChapters[expIdx % expertChapters.length],
+            expertIndex: expIdx
+          };
+          expIdx += 1;
+        }
+        // Also populate remaining possible seat slots 0..3 as expert (never bomb!)
+        for (var slot = 0; slot < 4; slot++) {
+          var sk = String(slot);
+          if (!seen[sk]) {
+            priv[sk] = {
+              role: 'expert',
+              manualAccess: true,
+              focusChapter: expertChapters[expIdx % expertChapters.length],
+              expertIndex: expIdx
+            };
+            expIdx += 1;
+          }
+        }
+        return priv;
+      }
+
+      function hostStartRound(info, roundNo) {
+        state.mode = 'mp';
+        state.mpInitRound = roundNo;
+        state.matchFinishedSentRound = -1;
+        state.roundNo = roundNo;
+        state.seq = 1;
+        state.defuserSeat = (typeof info.hostSeat === 'number' && info.hostSeat >= 0) ? info.hostSeat : 0;
+        state.myRole = info.mySeat === state.defuserSeat ? 'defuser' : (info.mySeat >= 0 ? 'expert' : 'spectator');
+        state.status = 'playing';
+        state.paused = false;
+        state.totalSec = 180;
+        state.remainingSec = 180;
+        state.lastWholeSec = 180;
+        state.lastTickTs = Date.now();
+        state.startedAt = Date.now();
+        state.strikes = 0;
+        state.maxStrikes = 3;
+        state.recentLogs = [];
+        state.expertNotes = { odd: '', bat: '', ind: '' };
+        morseAnim.startTs = performance.now();
+
+        // Generate 4 core modules
+        state.bomb = generateBomb(['wires', 'button', 'keypad', 'morse']);
+        syncSummaryFromBomb();
+        pushLog('行动', '第 ' + roundNo + ' 局启动！拆弹手请向专家报出序列号、电池与指示灯。');
+
+        startOverlay.classList.remove('show');
+        resultOverlay.classList.remove('show');
+        pauseOverlay.classList.remove('show');
+
+        var pub = buildPublicState();
+        var priv = buildPrivateStates(info);
+
+        // If for any reason host is not defuser, drop local bomb immediately after saving snapshot
+        NeonGame.room.saveSnapshot({ publicState: pub, privateStates: priv }).catch(function () {});
+        NeonGame.room.broadcast('progress', { publicState: pub }).catch(function () {});
+
+        if (state.myRole !== 'defuser') {
+          state.bomb = null;
+        }
+
+        updateHud();
+        renderActiveView();
+      }
+
+      function hostPersistSnapshot(doBroadcast) {
+        var info = NeonGame.room.info;
+        if (!info || !info.isHost) return;
+        state.seq += 1;
+        var pub = buildPublicState();
+        var priv = buildPrivateStates(info);
+        NeonGame.room.saveSnapshot({ publicState: pub, privateStates: priv }).catch(function () {});
+        if (doBroadcast) {
+          var now = Date.now();
+          state.lastBroadcastTs = now;
+          NeonGame.room.broadcast('progress', { publicState: pub }).catch(function () {});
+        }
+      }
+
+      function applyPublicState(pub, fromEvent) {
+        if (!pub || typeof pub !== 'object') return;
+        var pubRound = Number(pub.roundNo || 0);
+        var pubSeq = Number(pub.seq || 0);
+        if (pubRound === state.roundNo && pubSeq < state.seq) return;
+
+        var prevDefused = state.defusedCount;
+        var prevStrikes = state.strikes;
+
+        state.roundNo = pubRound || state.roundNo;
+        state.seq = pubSeq;
+        state.defuserSeat = typeof pub.defuserSeat === 'number' ? pub.defuserSeat : state.defuserSeat;
+        state.totalModules = Number(pub.totalModules || 4);
+        state.defusedCount = Number(pub.defusedCount || 0);
+        state.moduleSummary = Array.isArray(pub.moduleSummary) ? pub.moduleSummary : [];
+        state.strikes = Number(pub.strikes || 0);
+        state.maxStrikes = Number(pub.maxStrikes || 3);
+        state.totalSec = Number(pub.totalSec || 180);
+        state.startedAt = Number(pub.startedAt || Date.now());
+        state.status = pub.status || 'playing';
+
+        // Recompute live remaining seconds accurately on reconnect
+        var rem = Number(pub.remainingSec);
+        if (!Number.isFinite(rem)) rem = state.totalSec;
+        if (state.status === 'playing' && pub.syncedAt) {
+          var elapsed = Math.max(0, (Date.now() - Number(pub.syncedAt)) / 1000);
+          rem = Math.max(0, rem - elapsed);
+        }
+        state.remainingSec = rem;
+        state.lastWholeSec = Math.ceil(rem);
+        state.lastTickTs = Date.now();
+
+        if (Array.isArray(pub.recentLogs) && pub.recentLogs.length) {
+          state.recentLogs = pub.recentLogs.slice(-8);
+          var lastLog = state.recentLogs[state.recentLogs.length - 1];
+          setComms(lastLog.tag, lastLog.text, true);
+        }
+
+        if (fromEvent && state.myRole !== 'defuser') {
+          if (state.defusedCount > prevDefused) {
+            sfxDefuse();
+            triggerFx(NeonGame.settings.theme.success || '#00FF9D', 18, 0);
+          } else if (state.strikes > prevStrikes) {
+            sfxStrike();
+            triggerFx(NeonGame.settings.theme.danger || '#FF003C', 20, 6);
+          }
+        }
+
+        if (state.status === 'defused' || state.status === 'exploded') {
+          var won = state.status === 'defused';
+          if (fromEvent) {
+            if (won) sfxVictory(); else sfxExplode();
+          }
+          showResultOverlay(won, calcScore(won));
+        } else {
+          resultOverlay.classList.remove('show');
+        }
+      }
+
+      function applyRoomInfoState(info) {
+        if (!info) return;
+        state.mode = 'mp';
+        startOverlay.classList.remove('show');
+
+        var snap = info.snapshot || {};
+        var pub = snap.publicState || null;
+        var priv = snap.privateState || null;
+        var roundNo = Number(info.roundNo || 0);
+
+        if (info.status === 'waiting') {
+          state.status = 'waiting';
+          state.bomb = null;
+          state.defuserSeat = (typeof info.hostSeat === 'number' && info.hostSeat >= 0) ? info.hostSeat : 0;
+          state.myRole = info.mySeat === state.defuserSeat ? 'defuser' : (info.mySeat >= 0 ? 'expert' : 'spectator');
+          updateHud();
+          renderActiveView();
+          return;
+        }
+
+        if (info.status === 'playing' && info.isHost) {
+          var snapMatchesRound = pub && Number(pub.roundNo) === roundNo;
+          if (!snapMatchesRound && state.mpInitRound !== roundNo) {
+            hostStartRound(info, roundNo || 1);
+            return;
+          }
+        }
+
+        // Determine role strictly from privateState or seat
+        if (pub) {
+          state.defuserSeat = typeof pub.defuserSeat === 'number' ? pub.defuserSeat : (info.hostSeat >= 0 ? info.hostSeat : 0);
+        } else {
+          state.defuserSeat = (typeof info.hostSeat === 'number' && info.hostSeat >= 0) ? info.hostSeat : 0;
+        }
+
+        if (priv && priv.role === 'defuser' && priv.bomb) {
+          state.myRole = 'defuser';
+          state.bomb = priv.bomb;
+          morseAnim.startTs = morseAnim.startTs || performance.now();
+        } else if (priv && priv.role === 'expert') {
+          state.myRole = 'expert';
+          state.bomb = null;
+          state.focusChapter = priv.focusChapter || null;
+          if (state.focusChapter && state.seq === 0) state.activeChapter = state.focusChapter;
+        } else if (info.mySeat === state.defuserSeat) {
+          state.myRole = 'defuser';
+        } else if (info.mySeat >= 0) {
+          state.myRole = 'expert';
+          state.bomb = null;
+        } else {
+          state.myRole = 'spectator';
+          state.bomb = null;
+        }
+
+        if (pub && (!roundNo || Number(pub.roundNo) === roundNo)) {
+          applyPublicState(pub, false);
+        } else if (info.status === 'playing') {
+          state.status = 'playing';
+          state.roundNo = roundNo || 1;
+          state.lastTickTs = Date.now();
+        }
+
+        updateHud();
+        renderActiveView();
+      }
+
+      // ============================================================
+      // 13. SOLO MODE FLOW
+      // ============================================================
+
+      function showSoloStartOverlay() {
+        document.getElementById('statBest').textContent = String(state.soloStats.bestScore || 0);
+        document.getElementById('statWins').textContent = String(state.soloStats.wins || 0);
+        document.getElementById('statZero').textContent = String(state.soloStats.zeroStrikeWins || 0);
+        var opts = document.querySelectorAll('.diff-opt');
+        for (var i = 0; i < opts.length; i++) {
+          opts[i].classList.toggle('selected', opts[i].getAttribute('data-diff') === state.soloDiff);
+        }
+        startOverlay.classList.add('show');
+      }
+
+      function startSoloGame(diff) {
+        if (NeonGame.room.isMultiplayer) return;
+        state.mode = 'solo';
+        state.myRole = 'solo';
+        state.soloDiff = DIFF_CONFIG[diff] ? diff : 'normal';
+        var cfg = DIFF_CONFIG[state.soloDiff];
+
+        state.status = 'playing';
+        state.paused = false;
+        state.soloView = 'bomb';
+        state.totalSec = cfg.time;
+        state.remainingSec = cfg.time;
+        state.lastWholeSec = cfg.time;
+        state.lastTickTs = Date.now();
+        state.startedAt = Date.now();
+        state.strikes = 0;
+        state.maxStrikes = 3;
+        state.recentLogs = [];
+        state.expertNotes = { odd: '', bat: '', ind: '' };
+        morseAnim.startTs = performance.now();
+
+        state.bomb = generateBomb(cfg.types);
+        syncSummaryFromBomb();
+
+        startOverlay.classList.remove('show');
+        pauseOverlay.classList.remove('show');
+        resultOverlay.classList.remove('show');
+
+        pushLog('任务', '单人演练启动（' + cfg.label + '）· 按 Tab 切换炸弹本体与拆弹手册');
+        sfxClick();
+        updateHud();
+        renderActiveView();
+      }
+
+      function toggleSoloView() {
+        if (state.mode !== 'solo' || NeonGame.room.isMultiplayer) return;
+        if (state.status !== 'playing') return;
+        clearHoldTimer();
+        holdState.activeModId = null;
+        state.soloView = state.soloView === 'bomb' ? 'manual' : 'bomb';
+        sfxClick();
+        updateHud();
+        renderActiveView();
+      }
+
+      // ============================================================
+      // 14. MAIN ANIMATION LOOP (Timer + Morse Lamp + Cyber Canvas)
+      // ============================================================
+
+      function resizeBgCanvas() {
+        var dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+        bgCanvas.width = Math.max(320, Math.floor(window.innerWidth * dpr));
+        bgCanvas.height = Math.max(180, Math.floor(window.innerHeight * dpr));
+        bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function drawBackground(nowTs) {
+        var w = window.innerWidth;
+        var h = window.innerHeight;
+        var t = NeonGame.settings.theme;
+        var lowFx = NeonGame.settings.lowFx || NeonGame.settings.reducedMotion;
+
+        bgCtx.save();
+        if (fx.shakeAmp > 0.2 && !lowFx) {
+          var sx = (Math.random() - 0.5) * fx.shakeAmp;
+          var sy = (Math.random() - 0.5) * fx.shakeAmp;
+          bgCtx.translate(sx, sy);
+          fx.shakeAmp *= 0.86;
+        } else {
+          fx.shakeAmp = 0;
+        }
+
+        bgCtx.fillStyle = t.bg0 || '#05050A';
+        bgCtx.fillRect(0, 0, w, h);
+
+        // Subtle perspective cyber grid
+        bgCtx.strokeStyle = 'rgba(0, 243, 255, 0.055)';
+        bgCtx.lineWidth = 1;
+        var gridSize = 36;
+        var drift = lowFx ? 0 : ((nowTs * 0.012) % gridSize);
+        bgCtx.beginPath();
+        for (var x = 0; x < w; x += gridSize) {
+          bgCtx.moveTo(x, 0);
+          bgCtx.lineTo(x, h);
+        }
+        for (var y = drift; y < h; y += gridSize) {
+          bgCtx.moveTo(0, y);
+          bgCtx.lineTo(w, y);
+        }
+        bgCtx.stroke();
+
+        // Danger red vignette under 30s
+        if (state.status === 'playing' && state.remainingSec <= 30 && !lowFx) {
+          var pulse = 0.08 + 0.08 * Math.sin(nowTs * 0.01);
+          bgCtx.fillStyle = 'rgba(255, 0, 60, ' + pulse.toFixed(3) + ')';
+          bgCtx.fillRect(0, 0, w, h);
+        }
+
+        // Flash overlay
+        if (fx.flashAlpha > 0.01 && fx.flashColor) {
+          bgCtx.globalAlpha = fx.flashAlpha;
+          bgCtx.fillStyle = fx.flashColor;
+          bgCtx.fillRect(0, 0, w, h);
+          bgCtx.globalAlpha = 1;
+          fx.flashAlpha *= 0.88;
+        }
+
+        // Particles
+        for (var i = fx.particles.length - 1; i >= 0; i--) {
+          var p = fx.particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.96;
+          p.vy *= 0.96;
+          p.alpha -= 0.025;
+          if (p.alpha <= 0) {
+            fx.particles.splice(i, 1);
+            continue;
+          }
+          bgCtx.globalAlpha = p.alpha;
+          bgCtx.fillStyle = p.color;
+          bgCtx.beginPath();
+          bgCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          bgCtx.fill();
+        }
+        bgCtx.globalAlpha = 1;
+        bgCtx.restore();
+      }
+
+      function tickLoop(nowTs) {
+        if (state.status === 'playing' && !state.paused) {
+          var now = Date.now();
+          var dt = Math.min(0.5, Math.max(0, (now - state.lastTickTs) / 1000));
+          state.lastTickTs = now;
+          state.remainingSec = Math.max(0, state.remainingSec - dt);
+
+          var whole = Math.ceil(state.remainingSec);
+          if (whole !== state.lastWholeSec) {
+            state.lastWholeSec = whole;
+            updateHud();
+            if (whole > 0) {
+              if (whole <= 15) {
+                sfxTick(true);
+              } else if (whole <= 30) {
+                sfxTick(true);
+              } else {
+                sfxTick(false);
+              }
+            }
+          }
+
+          if (state.remainingSec <= 0) {
+            // In MP, only host triggers authoritative explosion; non-host displays 00:00 waiting briefly
+            if (state.mode === 'solo' || (NeonGame.room.info && NeonGame.room.info.isHost)) {
+              finishGame(false, '倒计时归零，炸弹引爆！');
+            }
+          }
+        } else {
+          state.lastTickTs = Date.now();
+        }
+
+        updateMorseLamps(nowTs);
+        drawBackground(nowTs);
+        requestAnimationFrame(tickLoop);
+      }
+
+      // ============================================================
+      // 15. EVENT BINDINGS & SDK v2 LIFECYCLE
+      // ============================================================
+
+      btnToggleView.addEventListener('click', toggleSoloView);
+      btnSoloMenu.addEventListener('click', function () {
+        if (NeonGame.room.isMultiplayer) return;
+        state.paused = true;
+        showSoloStartOverlay();
+      });
+
+      var diffOpts = document.querySelectorAll('.diff-opt');
+      for (var di = 0; di < diffOpts.length; di++) {
+        diffOpts[di].addEventListener('click', function () {
+          state.soloDiff = this.getAttribute('data-diff');
+          sfxClick();
+          var all = document.querySelectorAll('.diff-opt');
+          for (var j = 0; j < all.length; j++) {
+            all[j].classList.toggle('selected', all[j].getAttribute('data-diff') === state.soloDiff);
+          }
+        });
+      }
+
+      document.getElementById('btnStartSolo').addEventListener('click', function () {
+        startSoloGame(state.soloDiff);
+      });
+
+      document.getElementById('btnResume').addEventListener('click', function () {
+        state.paused = false;
+        state.lastTickTs = Date.now();
+        pauseOverlay.classList.remove('show');
+      });
+
+      window.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Tab') {
+          if (state.mode === 'solo' && !NeonGame.room.isMultiplayer && state.status === 'playing' && !state.paused) {
+            ev.preventDefault();
+            toggleSoloView();
+          }
+        } else if (ev.key === 'Escape') {
+          if (state.mode === 'solo' && state.status === 'playing') {
+            state.paused = !state.paused;
+            state.lastTickTs = Date.now();
+            pauseOverlay.classList.toggle('show', state.paused);
+          }
+        }
+      });
+
+      window.addEventListener('resize', resizeBgCanvas);
+
+      // NeonGame SDK v1 Events
+      function applySettings() {
+        document.body.classList.toggle('low-fx', !!NeonGame.settings.lowFx);
+        document.body.classList.toggle('reduced-motion', !!NeonGame.settings.reducedMotion);
+        updateHud();
+      }
+
+      NeonGame.on('settings', applySettings);
+      NeonGame.on('pause', function () {
+        if (state.mode === 'solo' && state.status === 'playing') {
+          state.paused = true;
+          pauseOverlay.classList.add('show');
+        }
+      });
+      NeonGame.on('resume', function () {
+        state.paused = false;
+        state.lastTickTs = Date.now();
+        pauseOverlay.classList.remove('show');
+      });
+      NeonGame.on('restart', function () {
+        if (!NeonGame.room.isMultiplayer) {
+          startSoloGame(state.soloDiff);
+        }
+      });
+
+      // NeonGame SDK v2 Room Events
+      NeonGame.room.on('state', function (info) {
+        applyRoomInfoState(info);
+      });
+
+      NeonGame.room.on('start', function (info) {
+        if (!info) return;
+        state.mode = 'mp';
+        state.seq = 0;
+        startOverlay.classList.remove('show');
+        resultOverlay.classList.remove('show');
+        if (info.isHost) {
+          hostStartRound(info, Number(info.roundNo || 1));
+        } else {
+          // Non-host Expert immediately opens Manual without waiting
+          state.defuserSeat = (typeof info.hostSeat === 'number' && info.hostSeat >= 0) ? info.hostSeat : 0;
+          state.myRole = info.mySeat === state.defuserSeat ? 'defuser' : (info.mySeat >= 0 ? 'expert' : 'spectator');
+          state.bomb = null;
+          state.status = 'playing';
+          state.roundNo = Number(info.roundNo || 1);
+          state.remainingSec = 180;
+          state.lastTickTs = Date.now();
+          state.strikes = 0;
+          state.defusedCount = 0;
+          state.expertNotes = { odd: '', bat: '', ind: '' };
+          pushLog('行动', '联机拆弹开始！你是拆弹专家，请立刻引导拆弹手！');
+          updateHud();
+          renderActiveView();
+        }
+      });
+
+      NeonGame.room.on('rematch', function (info) {
+        if (!info) return;
+        state.mode = 'mp';
+        state.seq = 0;
+        resultOverlay.classList.remove('show');
+        var nextRound = Number(info.roundNo || (state.roundNo + 1));
+        if (info.isHost) {
+          hostStartRound(info, nextRound);
+        } else {
+          state.defuserSeat = (typeof info.hostSeat === 'number' && info.hostSeat >= 0) ? info.hostSeat : 0;
+          state.myRole = info.mySeat === state.defuserSeat ? 'defuser' : (info.mySeat >= 0 ? 'expert' : 'spectator');
+          state.bomb = null;
+          state.status = 'playing';
+          state.roundNo = nextRound;
+          state.remainingSec = 180;
+          state.lastTickTs = Date.now();
+          state.strikes = 0;
+          state.defusedCount = 0;
+          state.expertNotes = { odd: '', bat: '', ind: '' };
+          pushLog('重赛', '第 ' + nextRound + ' 局重新启动！');
+          updateHud();
+          renderActiveView();
+        }
+      });
+
+      NeonGame.room.on('event', function (ev) {
+        if (!ev) return;
+        var d = ev.data || {};
+        if (ev.type === 'progress' && d.publicState) {
+          applyPublicState(d.publicState, true);
+          updateHud();
+          if (state.myRole === 'expert' || state.myRole === 'spectator') {
+            renderActiveView();
+          }
+        } else if (ev.type === 'callout' && d.text) {
+          var sender = getSeatNickname(Number(ev.fromSeat));
+          sfxRadio();
+          pushLog('呼号', sender + '：' + String(d.text).slice(0, 32));
+        }
+      });
+
+      NeonGame.room.on('closed', function () {
+        state.status = 'closed';
+        clearHoldTimer();
+        pushLog('房间', '联机房间已关闭，当前进入只读结束态。');
+        updateHud();
+      });
+
+      // ============================================================
+      // 16. BOOTSTRAP
+      // ============================================================
+
+      resizeBgCanvas();
+      applySettings();
+      NeonGame.load('stats').then(function (saved) {
+        if (saved && typeof saved === 'object') {
+          state.soloStats = Object.assign(state.soloStats, saved);
+        }
+        if (!NeonGame.room.isMultiplayer) {
+          showSoloStartOverlay();
+        }
+      }).catch(function () {});
+
+      updateHud();
+      requestAnimationFrame(tickLoop);
+      NeonGame.ready({ title: '拆弹协议', version: '1.0.0' });
+    })();
+  </script>
+</body>
+</html>
