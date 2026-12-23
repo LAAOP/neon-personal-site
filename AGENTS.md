@@ -83,8 +83,10 @@ Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-smoke.db, ./data/ci-s
 # 3. 跑团 AI 防共振与安全回归测试
 node --test scripts/test-trpg-ai-anti-resonance.mjs scripts/test-trpg-ai-regression.mjs
 
-# 4. 游戏厅（单机 + 联机房间）端到端回归测试
-node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs
+# 4. 游戏厅（单机 + 联机 + 全量内置游戏体检与 E2E）端到端回归测试
+node scripts/verify-arcade-games.mjs
+# 新增或外部 Agent 交付的游戏请额外跑严格模式：node scripts/verify-arcade-games.mjs --strict <slug>
+node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs
 
 # 5. 开源软件推荐与赛博聊天室安全/SSE 回归测试
 node --test scripts/test-oss.mjs scripts/test-lounge.mjs

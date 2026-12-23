@@ -37,9 +37,13 @@ jobs:
         run: |
           node --test scripts/test-trpg-ai-anti-resonance.mjs scripts/test-trpg-ai-regression.mjs
 
-      - name: Run Arcade Stage 1-5, Multiplayer & Sprint 15 Steam UI regression tests
+      - name: Verify all built-in Arcade games (static lint, JS syntax, manifest & cover SVG)
         run: |
-          node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs
+          node scripts/verify-arcade-games.mjs
+
+      - name: Run Arcade Stage 1-5, Multiplayer, Sprint 15 Steam UI & Built-in Games E2E tests
+        run: |
+          node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs
 
       - name: Run Sprint 14 OSS Radar & Cyber Lounge security & SSE regression tests
         run: |

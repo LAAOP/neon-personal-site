@@ -13,14 +13,14 @@ process.env.SESSION_SECRET = 'test-arcade-steam-secret-0123456789';
 process.env.ADMIN_USER = 'admin';
 process.env.ADMIN_PASSWORD = 'steam-admin-password-123';
 
-test('Sprint 15: all 20 builtin manifests have Chinese titles, Gemini creator, and unique safe 16:9 SVG covers', () => {
+test('Sprint 15: all builtin manifests have Chinese titles, valid creator, and unique safe 16:9 SVG covers', () => {
   const dirs = fs
     .readdirSync(BUILTIN_GAMES_DIR, { withFileTypes: true })
     .filter((d) => d.isDirectory() && !d.name.startsWith('_'))
     .map((d) => d.name)
     .sort();
 
-  assert.equal(dirs.length, 20, `expected 20 builtin games, found ${dirs.length}`);
+  assert.ok(dirs.length >= 20, `expected at least 20 builtin games, found ${dirs.length}`);
 
   const coverHashes = new Set();
   for (const slug of dirs) {
@@ -31,7 +31,10 @@ test('Sprint 15: all 20 builtin manifests have Chinese titles, Gemini creator, a
     assert.equal(m.slug, slug);
     assert.ok(m.title && !m.title.includes('//'), `${slug} title should be clean Chinese without //: ${m.title}`);
     assert.ok(typeof m.subtitle_en === 'string' && m.subtitle_en.length > 0, `${slug} missing subtitle_en`);
-    assert.equal(m.ai_credit, 'Gemini', `${slug} ai_credit should default to Gemini`);
+    assert.ok(
+      typeof m.ai_credit === 'string' && m.ai_credit.trim().length > 0 && m.ai_credit !== 'NEON ARCADE',
+      `${slug} ai_credit should be a valid creator (not legacy NEON ARCADE), got: ${m.ai_credit}`
+    );
     assert.ok(
       Array.from(String(m.summary || '')).length >= 25 && Array.from(String(m.summary || '')).length <= 120,
       `${slug} summary length out of range`
@@ -157,8 +160,14 @@ test(
       const mpSort = await (await fetch(`${base}/api/arcade/games?sort=multiplayer`)).json();
       assert.notEqual(mpSort.games[0].slug, 'neon-snake');
 
+      const expectedPublishedCount = fs
+        .readdirSync(BUILTIN_GAMES_DIR, { withFileTypes: true })
+        .filter((d) => d.isDirectory() && !d.name.startsWith('_'))
+        .map((d) => JSON.parse(fs.readFileSync(path.join(BUILTIN_GAMES_DIR, d.name, 'manifest.json'), 'utf8')))
+        .filter((m) => !m.status || m.status === 'published').length;
+
       const nameSort = await (await fetch(`${base}/api/arcade/games?sort=name`)).json();
-      assert.equal(nameSort.games.length, 19); // 19 published (sdk-test is hidden)
+      assert.equal(nameSort.games.length, expectedPublishedCount);
       assert.ok(Array.isArray(nameSort.games[0].controls), 'list item should expose controls for hover preview');
 
       // 逗号分组 genre 筛选（如 派对休闲 = casual,party）
