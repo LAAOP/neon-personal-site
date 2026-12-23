@@ -13939,3 +13939,1243 @@ body.arcade-player-open .cyber-footer {
     min-width: 84px;
   }
 }
+
+/* Sprint 15 · 站长游戏仓库创建者快捷芯片 */
+.arcade-creator-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.arcade-creator-chips .chip-btn {
+  padding: 3px 9px;
+  font-size: 0.74rem;
+}
+
+/* ==========================================================================
+   Sprint 15 · Steam 商店风格游戏厅（NEON ARCADE STOREFRONT）
+   全变量驱动：完整兼容 NETRUNNER / OVERDRIVE / [data-fx="low"] / reduced-motion
+   ========================================================================== */
+
+/* 1. 顶部精选推荐 · 最常玩大横幅舞台 */
+.arcade-featured-stage {
+  margin-bottom: 20px;
+}
+
+.arcade-featured-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.arcade-featured-head .arcade-sub-kicker {
+  margin-bottom: 0;
+}
+
+.arcade-featured-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--fg-3);
+}
+
+.arcade-featured-counter {
+  color: var(--c-primary);
+  font-weight: 700;
+}
+
+.arcade-hero-viewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: 410px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-0);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 42%, var(--border));
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--bg-0) 72%, transparent);
+  outline: none;
+}
+
+.arcade-hero-viewport:focus-visible {
+  border-color: var(--c-primary);
+  box-shadow: var(--glow-primary);
+}
+
+.arcade-hero-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease, filter 0.25s ease;
+}
+
+.arcade-hero-viewport:hover .arcade-hero-img,
+.arcade-hero-viewport:focus-within .arcade-hero-img {
+  transform: scale(1.025);
+  filter: brightness(0.68);
+}
+
+.arcade-hero-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, transparent 42%, color-mix(in srgb, var(--bg-0) 86%, transparent) 100%),
+    linear-gradient(90deg, color-mix(in srgb, var(--bg-0) 52%, transparent) 0%, transparent 45%);
+}
+
+/* 克制的四角赛博 HUD 切角 */
+.arcade-hud-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-color: var(--c-primary);
+  opacity: 0.72;
+  z-index: 3;
+}
+
+.arcade-hud-corner.tl {
+  top: 10px;
+  left: 10px;
+  border-top: 2px solid var(--c-primary);
+  border-left: 2px solid var(--c-primary);
+}
+
+.arcade-hud-corner.tr {
+  top: 10px;
+  right: 10px;
+  border-top: 2px solid var(--c-primary);
+  border-right: 2px solid var(--c-primary);
+}
+
+.arcade-hud-corner.bl {
+  bottom: 10px;
+  left: 10px;
+  border-bottom: 2px solid var(--c-primary);
+  border-left: 2px solid var(--c-primary);
+}
+
+.arcade-hud-corner.br {
+  bottom: 10px;
+  right: 10px;
+  border-bottom: 2px solid var(--c-primary);
+  border-right: 2px solid var(--c-primary);
+}
+
+/* 左右轮播箭头 */
+.arcade-hero-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+  width: 38px;
+  height: 54px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 45%, var(--border));
+  background: color-mix(in srgb, var(--bg-0) 76%, transparent);
+  color: var(--fg-1);
+  font-size: 1.5rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+.arcade-hero-nav.prev {
+  left: 14px;
+}
+
+.arcade-hero-nav.next {
+  right: 14px;
+}
+
+.arcade-hero-nav:hover,
+.arcade-hero-nav:focus-visible {
+  background: color-mix(in srgb, var(--c-primary) 22%, var(--bg-1));
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}
+
+/* 默认极简左下角标（不遮挡封面主视觉） */
+.arcade-hero-minimal {
+  position: absolute;
+  left: 22px;
+  right: 70px;
+  bottom: 18px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.arcade-hero-minimal-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.arcade-rank-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--c-highlight);
+  background: color-mix(in srgb, var(--bg-0) 84%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-highlight) 65%, var(--border));
+}
+
+.arcade-hero-mp-pill,
+.arcade-hero-play-pill,
+.arcade-hero-genre-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.73rem;
+  color: var(--fg-1);
+  background: color-mix(in srgb, var(--bg-0) 78%, transparent);
+  border: 1px solid var(--border);
+}
+
+.arcade-hero-mp-pill {
+  color: var(--c-primary);
+  border-color: color-mix(in srgb, var(--c-primary) 50%, var(--border));
+}
+
+.arcade-hero-minimal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 2.2vw, 1.85rem);
+  font-weight: 800;
+  color: var(--fg-1);
+  text-shadow: 0 2px 14px color-mix(in srgb, var(--bg-0) 92%, transparent);
+}
+
+/* 悬停 / 聚焦平滑浮现的深色毛玻璃详情层 */
+.arcade-hero-hover-card {
+  position: absolute;
+  left: 64px;
+  right: 64px;
+  bottom: 20px;
+  max-width: 680px;
+  z-index: 4;
+  padding: 18px 20px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-0) 88%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 52%, var(--border));
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.arcade-hero-viewport:hover .arcade-hero-hover-card,
+.arcade-hero-viewport:focus-within .arcade-hero-hover-card {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.arcade-hero-viewport:hover .arcade-hero-minimal,
+.arcade-hero-viewport:focus-within .arcade-hero-minimal {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.arcade-hero-hover-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.arcade-hero-hover-title-block {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.arcade-hero-hover-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--fg-1);
+}
+
+.arcade-hero-subtitle-en {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  color: var(--fg-3);
+}
+
+.arcade-hero-hover-summary {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--fg-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.arcade-hero-hover-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.arcade-hero-hover-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--fg-2);
+}
+
+.arcade-hero-hover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+/* 触屏 / 移动端常驻信息条（桌面默认隐藏） */
+.arcade-hero-touch-bar {
+  display: none;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--deck-glass);
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.arcade-hero-touch-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.arcade-hero-touch-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.arcade-hero-touch-info p {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--fg-2);
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.arcade-hero-touch-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 底部 5 张迷你封面缩略图条 */
+.arcade-hero-thumbs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.arcade-hero-thumb {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--deck-glass);
+  color: var(--fg-2);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.arcade-hero-thumb:hover,
+.arcade-hero-thumb.active {
+  border-color: var(--c-primary);
+  color: var(--fg-1);
+  background: color-mix(in srgb, var(--c-primary) 10%, var(--deck-glass));
+}
+
+.arcade-hero-thumb.active {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-primary) 50%, transparent);
+}
+
+.arcade-hero-thumb-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--bg-0);
+  display: grid;
+  place-items: center;
+}
+
+.arcade-hero-thumb-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.arcade-hero-thumb-rank {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--c-highlight);
+  background: color-mix(in srgb, var(--bg-0) 82%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-highlight) 45%, var(--border));
+}
+
+.arcade-hero-thumb-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 2px;
+}
+
+/* 2. 中段：排序分栏 Tab + 紧凑筛选面板 + 激活胶囊条 */
+.arcade-catalog-controls {
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.arcade-sort-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.arcade-sort-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.arcade-sort-tab {
+  position: relative;
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--fg-2);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.arcade-sort-tab:hover {
+  color: var(--fg-1);
+  background: color-mix(in srgb, var(--c-primary) 6%, transparent);
+}
+
+.arcade-sort-tab.active {
+  color: var(--c-primary);
+  background: var(--deck-glass);
+  border-color: var(--border);
+}
+
+.arcade-sort-tab.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--c-primary);
+}
+
+.arcade-filter-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--deck-glass);
+}
+
+.arcade-filter-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.arcade-filter-label {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--fg-3);
+  margin-right: 2px;
+}
+
+.arcade-players-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.arcade-search-wrap {
+  flex: 1 1 220px;
+  max-width: 300px;
+  margin-left: auto;
+}
+
+.arcade-search-wrap input[type="search"] {
+  width: 100%;
+}
+
+.arcade-active-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--c-primary) 7%, var(--bg-1));
+  border: 1px dashed color-mix(in srgb, var(--c-primary) 42%, var(--border));
+}
+
+.arcade-active-label {
+  font-size: 0.78rem;
+  color: var(--fg-2);
+}
+
+.arcade-active-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 60%, var(--border));
+  background: color-mix(in srgb, var(--c-primary) 14%, var(--bg-1));
+  color: var(--c-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.arcade-active-pill.is-creator {
+  border-color: color-mix(in srgb, var(--c-accent) 60%, var(--border));
+  background: color-mix(in srgb, var(--c-accent) 14%, var(--bg-1));
+  color: var(--c-accent);
+}
+
+.arcade-active-pill:hover {
+  filter: brightness(1.12);
+}
+
+.arcade-pill-x {
+  font-weight: 800;
+  opacity: 0.85;
+}
+
+.arcade-clear-all-link {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--fg-3);
+  font-size: 0.78rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.arcade-clear-all-link:hover {
+  color: var(--fg-1);
+}
+
+/* 通用标签芯片与创建者芯片 */
+.arcade-tag-chip,
+.arcade-creator-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.arcade-tag-chip {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-2) 72%, transparent);
+  color: var(--fg-2);
+}
+
+.arcade-tag-chip:hover,
+.arcade-tag-chip.active {
+  border-color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-primary) 16%, var(--bg-1));
+  color: var(--c-primary);
+}
+
+.arcade-creator-chip {
+  border: 1px solid color-mix(in srgb, var(--c-accent) 42%, var(--border));
+  background: color-mix(in srgb, var(--c-accent) 10%, var(--bg-1));
+  color: var(--c-accent);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}
+
+.arcade-creator-chip:hover,
+.arcade-creator-chip.active {
+  border-color: var(--c-accent);
+  background: color-mix(in srgb, var(--c-accent) 22%, var(--bg-1));
+  color: var(--fg-1);
+}
+
+/* 3. Steam 商店 66% / 34% 双栏主体 */
+.arcade-steam-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.94fr) minmax(310px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+/* 左侧 66%：宽幅横向条目列表 */
+.arcade-list-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.arcade-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 112px;
+  padding: 10px 14px 10px 11px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  background: var(--deck-glass);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.arcade-row:hover,
+.arcade-row:focus-visible,
+.arcade-row.is-previewing {
+  border-color: color-mix(in srgb, var(--c-primary) 52%, var(--border));
+  border-left-color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-primary) 8%, var(--deck-glass));
+  outline: none;
+}
+
+.arcade-row.is-previewing {
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--c-primary) 14%, transparent);
+}
+
+.arcade-row-thumb {
+  position: relative;
+  width: 184px;
+  height: 104px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--bg-0);
+  border: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.arcade-row-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.25s ease;
+}
+
+.arcade-row:hover .arcade-row-thumb img,
+.arcade-row.is-previewing .arcade-row-thumb img {
+  transform: scale(1.03);
+}
+
+.arcade-row-mp-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--c-primary);
+  background: color-mix(in srgb, var(--bg-0) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 55%, var(--border));
+}
+
+.arcade-row-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.arcade-row-title-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.arcade-row-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--fg-1);
+  white-space: normal;
+  word-break: break-word;
+}
+
+.arcade-featured-star {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: var(--c-highlight);
+  background: color-mix(in srgb, var(--c-highlight) 12%, var(--bg-1));
+  border: 1px solid color-mix(in srgb, var(--c-highlight) 42%, var(--border));
+}
+
+.arcade-row-tags-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.arcade-row-meta-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--fg-3);
+}
+
+.arcade-meta-dot {
+  opacity: 0.55;
+}
+
+.arcade-row-compact-summary,
+.arcade-row-expand-body {
+  display: none;
+}
+
+.arcade-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.arcade-row-btn-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 82px;
+}
+
+.arcade-row-act-btn {
+  width: 100%;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+/* 右侧 34%：Steam 同款粘性实时悬停预览面板 */
+.arcade-hover-preview {
+  position: sticky;
+  top: calc(var(--header-h) + 16px);
+  max-height: calc(100dvh - var(--header-h) - 28px);
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 42%, var(--border));
+  background: var(--deck-glass);
+}
+
+.arcade-preview-empty {
+  text-align: center;
+  padding: 36px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.arcade-preview-empty-ico {
+  font-size: 2rem;
+}
+
+.arcade-preview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.arcade-preview-title-wrap {
+  min-width: 0;
+}
+
+.arcade-preview-title {
+  margin: 0;
+  font-size: 1.18rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--fg-1);
+}
+
+.arcade-preview-subtitle {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  color: var(--fg-3);
+}
+
+.arcade-preview-badges {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.arcade-preview-stat-pill,
+.arcade-preview-mp-pill {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  white-space: nowrap;
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  color: var(--fg-2);
+}
+
+.arcade-preview-mp-pill {
+  color: var(--c-primary);
+  border-color: color-mix(in srgb, var(--c-primary) 48%, var(--border));
+}
+
+.arcade-preview-cover {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg-0);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 35%, var(--border));
+}
+
+.arcade-preview-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.arcade-preview-summary {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.62;
+  color: var(--fg-1);
+}
+
+.arcade-preview-taxo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arcade-preview-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.arcade-preview-creator-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.arcade-preview-genre-meta {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--fg-3);
+}
+
+.arcade-preview-section {
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.arcade-preview-section-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  color: var(--c-primary);
+}
+
+.arcade-preview-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.arcade-preview-ctrl-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--fg-2);
+}
+
+.arcade-preview-ctrl-row kbd {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--fg-1);
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.arcade-preview-ctrl-empty {
+  font-size: 0.78rem;
+  color: var(--fg-3);
+}
+
+.arcade-preview-scores {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.arcade-preview-score-box {
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.arcade-preview-score-box span {
+  font-size: 0.72rem;
+  color: var(--fg-3);
+}
+
+.arcade-preview-score-box strong {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  color: var(--fg-1);
+}
+
+.arcade-preview-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.arcade-preview-cta {
+  width: 100%;
+  justify-content: center;
+  min-height: 40px;
+}
+
+/* 低霓虹与减少动效适配 */
+[data-fx="low"] .arcade-hero-viewport,
+[data-fx="low"] .arcade-row.is-previewing,
+[data-fx="low"] .arcade-hero-thumb.active {
+  box-shadow: none;
+}
+
+[data-fx="low"] .arcade-hero-hover-card {
+  transform: none;
+  backdrop-filter: none;
+  background: color-mix(in srgb, var(--bg-0) 94%, transparent);
+}
+
+[data-fx="low"] .arcade-hero-viewport:hover .arcade-hero-img,
+[data-fx="low"] .arcade-row:hover .arcade-row-thumb img {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcade-hero-img,
+  .arcade-hero-minimal,
+  .arcade-hero-hover-card,
+  .arcade-hero-thumb,
+  .arcade-row,
+  .arcade-row-thumb img {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* 触屏设备：大横幅下方常驻简洁信息条 */
+@media (hover: none) {
+  .arcade-hero-hover-card {
+    display: none;
+  }
+
+  .arcade-hero-touch-bar {
+    display: flex;
+  }
+
+  .arcade-featured-hint {
+    display: none;
+  }
+}
+
+/* 中窄屏（≤ 1139px）：隐藏右侧粘性预览，条目全宽 + 行内 2 行摘要 + 点击展开 */
+@media (max-width: 1139px) {
+  .arcade-steam-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .arcade-hover-preview {
+    display: none;
+  }
+
+  .arcade-row {
+    align-items: start;
+  }
+
+  .arcade-row-compact-summary {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin: 2px 0 0;
+    font-size: 0.82rem;
+    line-height: 1.48;
+    color: var(--fg-2);
+  }
+
+  .arcade-row.is-expanded .arcade-row-compact-summary {
+    display: none;
+  }
+
+  .arcade-row.is-expanded .arcade-row-expand-body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+  }
+
+  .arcade-row-expand-full {
+    margin: 0;
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: var(--fg-1);
+  }
+
+  .arcade-row-expand-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .arcade-row-act-btn {
+    min-height: 44px;
+  }
+}
+
+/* 手机端（≤ 768px / 390×844）：零横向溢出，触控目标 ≥ 44px */
+@media (max-width: 768px) {
+  .arcade-featured-hint {
+    display: none;
+  }
+
+  .arcade-hero-viewport {
+    max-height: 220px;
+  }
+
+  .arcade-hero-hover-card {
+    display: none;
+  }
+
+  .arcade-hero-touch-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .arcade-hero-touch-actions {
+    width: 100%;
+  }
+
+  .arcade-hero-touch-actions .btn {
+    flex: 1;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  .arcade-hero-nav {
+    width: 34px;
+    height: 44px;
+  }
+
+  .arcade-hero-nav.prev {
+    left: 8px;
+  }
+
+  .arcade-hero-nav.next {
+    right: 8px;
+  }
+
+  .arcade-hero-minimal {
+    left: 14px;
+    right: 14px;
+    bottom: 10px;
+  }
+
+  .arcade-hero-minimal-title {
+    font-size: 1.12rem;
+  }
+
+  .arcade-hero-thumbs {
+    gap: 6px;
+  }
+
+  .arcade-hero-thumb {
+    padding: 3px;
+  }
+
+  .arcade-hero-thumb-title {
+    display: none;
+  }
+
+  .arcade-sort-tab {
+    padding: 10px 12px;
+    min-height: 44px;
+    font-size: 0.82rem;
+  }
+
+  .arcade-filter-panel {
+    padding: 10px;
+  }
+
+  .arcade-search-wrap {
+    flex: 1 1 100%;
+    max-width: none;
+    margin-left: 0;
+  }
+
+  .arcade-search-wrap input[type="search"] {
+    min-height: 44px;
+  }
+
+  .arcade-row {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 10px;
+  }
+
+  .arcade-row-thumb {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .arcade-row-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .arcade-row-btn-stack {
+    flex: 1;
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .arcade-row-act-btn {
+    flex: 1;
+    min-height: 44px;
+  }
+
+  .arcade-card-more-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

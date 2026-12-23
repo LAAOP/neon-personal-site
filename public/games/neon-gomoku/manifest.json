@@ -1,13 +1,24 @@
 {
   "slug": "neon-gomoku",
   "title": "霓虹五子棋",
-  "summary": "15×15 赛博霓虹五子棋：支持单人挑战启发式 AI，也支持 2 人在线开房对弈、Bot 补位托管、断线刷新恢复棋盘与再来一局自动交换先后手。",
+  "summary": "人人都会的经典五子棋！在 15×15 霓虹棋盘上轮流落子，边堵对手活三边构筑己方杀棋，率先在任意方向连成五子即可获胜。",
   "description_md": "## 霓虹五子棋 // NEON GOMOKU\n\n在 15×15 霓虹数据矩阵中率先连成五子即可取胜。\n\n- **单人模式**：随时与内置攻防启发式 AI 对弈，结束后按步数结算积分；\n- **2 人联机模式**：Seat 0 执青棋、Seat 1 执洋红棋，房主端权威判局并同步快照，断线刷新不丢棋盘；\n- **Bot 补位与换先**：支持 AI Bot 补位开局；每局结束后点击「再来一局」自动清盘并交换先后手；\n- **主题与触屏适配**：实时响应 `NETRUNNER` / `OVERDRIVE` 双主题配色与触屏点击落子。",
   "genre": "strategy",
-  "tags": ["棋类", "联机", "双人", "策略", "样板"],
+  "tags": [
+    "双人",
+    "棋类",
+    "策略",
+    "联机"
+  ],
   "controls": [
-    { "keys": "鼠标点击 / 触屏", "desc": "在交叉点落子" },
-    { "keys": "R / 重开按钮", "desc": "单机模式下重新开始对局" }
+    {
+      "keys": "鼠标点击 / 触屏",
+      "desc": "在交叉点落子"
+    },
+    {
+      "keys": "R / 重开按钮",
+      "desc": "单机模式下重新开始对局"
+    }
   ],
   "aspect": "1:1",
   "supports_touch": true,
@@ -26,5 +37,7 @@
   "status": "published",
   "featured": true,
   "sort_order": 15,
-  "ai_credit": "NEON ARCADE"
+  "ai_credit": "Gemini",
+  "subtitle_en": "NEON GOMOKU",
+  "cover_url": "/games/neon-gomoku/cover.svg"
 }

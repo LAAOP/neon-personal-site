@@ -1187,7 +1187,7 @@
   <!-- ==================== 6. 游戏厅 // NEON ARCADE ==================== -->
   <section class="view-section" id="view-arcade">
     <div class="container page-pad">
-      <div class="section-head">
+      <div class="section-head arcade-section-head">
         <div>
           <span class="section-kicker">NEON ARCADE // 霓虹游戏厅</span>
           <h2>🕹 游戏厅</h2>
@@ -1196,7 +1196,7 @@
           <span class="arcade-stats-mono" id="arcadeStatsText">正在扫描机台信号…</span>
           <button class="btn btn-ghost btn-sm" id="arcadeJoinCodeBtn" type="button">🔑 房间码加入</button>
           <button class="btn btn-ghost-accent btn-sm" id="arcadeCreateRoomBtn" type="button">🌐 开设联机房</button>
-          <button class="btn btn-primary btn-sm" id="arcadeAddGameBtn" type="button" style="display:none;">+ 接入新游戏</button>
+          <button class="btn btn-ghost-accent btn-sm" id="arcadeAddGameBtn" type="button" style="display:none;">+ 接入新游戏</button>
         </div>
       </div>
 
@@ -1205,6 +1205,9 @@
         <span>🍅 专注进行中，确定要摸鱼吗？</span>
         <button class="arcade-err-close" id="arcadeFocusWarnCloseBtn" type="button" aria-label="关闭提醒">×</button>
       </div>
+
+      <!-- Steam 风格：精选推荐 · 最常玩大横幅舞台（Top 5 轮播） -->
+      <div class="arcade-featured-stage" id="arcadeFeaturedStage" style="display:none;" aria-label="最常玩精选推荐"></div>
 
       <!-- 继续游玩横条（最近玩过的 4 款，无记录自动隐藏） -->
       <div class="arcade-continue-wrap" id="arcadeContinueWrap" style="display:none;">
@@ -1221,21 +1224,43 @@
         <div class="arcade-live-rooms-strip" id="arcadeLiveRoomsStrip"></div>
       </div>
 
-      <!-- 分类频道条 + 搜索与排序 -->
-      <div class="arcade-toolbar">
-        <div class="arcade-genre-bar" id="arcadeGenreBar" role="tablist" aria-label="游戏分类"></div>
-        <div class="arcade-toolbar-right">
-          <input id="arcadeSearchInput" type="search" maxlength="60" placeholder="🔍 搜索机台名称、标签…" aria-label="搜索游戏" />
-          <select id="arcadeSortSelect" aria-label="排序方式">
-            <option value="featured">精选优先</option>
-            <option value="popular">最多游玩</option>
-            <option value="latest">最新上线</option>
-          </select>
+      <!-- Steam 商店风：排序分栏 Tab + 紧凑筛选行 + 激活条件胶囊 -->
+      <div class="arcade-catalog-controls">
+        <div class="arcade-sort-tabs" id="arcadeSortTabs" role="tablist" aria-label="游戏排序方式">
+          <button class="arcade-sort-tab active" type="button" role="tab" aria-selected="true" data-arcade-sort="popular">🔥 最常玩</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-arcade-sort="multiplayer">🌐 联机对战</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-arcade-sort="latest">🆕 最新上线</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-arcade-sort="featured">⭐ 站长推荐</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-arcade-sort="name">🔤 名称排序</button>
         </div>
+
+        <div class="arcade-filter-panel">
+          <div class="arcade-filter-group">
+            <span class="arcade-filter-label">分类</span>
+            <div class="arcade-genre-bar" id="arcadeGenreBar" role="tablist" aria-label="玩法分类筛选"></div>
+          </div>
+          <div class="arcade-filter-group">
+            <span class="arcade-filter-label">人数</span>
+            <div class="arcade-players-bar" id="arcadePlayersModeBar" role="tablist" aria-label="支持人数筛选">
+              <button class="chip-btn active" type="button" role="tab" aria-selected="true" data-arcade-players="all">全部人数</button>
+              <button class="chip-btn" type="button" role="tab" aria-selected="false" data-arcade-players="solo">单人</button>
+              <button class="chip-btn" type="button" role="tab" aria-selected="false" data-arcade-players="duel">双人对战</button>
+              <button class="chip-btn" type="button" role="tab" aria-selected="false" data-arcade-players="party">多人派对</button>
+            </div>
+          </div>
+          <div class="arcade-search-wrap">
+            <input id="arcadeSearchInput" type="search" maxlength="60" placeholder="🔍 搜中文名、英文名、标签、创建者…" aria-label="搜索游戏" />
+          </div>
+        </div>
+
+        <div class="arcade-active-filters" id="arcadeActiveFiltersBar" style="display:none;" aria-live="polite"></div>
       </div>
 
-      <!-- 街机机台卡片网格 -->
-      <div class="arcade-grid" id="arcadeGamesGrid" aria-live="polite"></div>
+      <!-- Steam 商店双栏主体：左侧 66% 条目化列表 + 右侧 34% 实时悬停预览面板 -->
+      <div class="arcade-steam-layout" id="arcadeSteamLayout">
+        <div class="arcade-list-rows" id="arcadeGamesGrid" aria-live="polite"></div>
+        <aside class="arcade-hover-preview cyber-card" id="arcadeHoverPreview" aria-label="游戏详情预览"></aside>
+      </div>
     </div>
   </section>
 
@@ -1591,8 +1616,8 @@
 
             <div class="form-row-2">
               <div class="form-field">
-                <label for="stGameTitle">游戏标题 *</label>
-                <input id="stGameTitle" type="text" maxlength="60" placeholder="如：霓虹打砖块" />
+                <label for="stGameTitle">游戏中文名 *</label>
+                <input id="stGameTitle" type="text" maxlength="60" placeholder="请填清晰中文名，避免中英混排导致难懂" />
               </div>
               <div class="form-field">
                 <label for="stGameSlug">
@@ -1603,12 +1628,29 @@
               </div>
             </div>
 
-            <div class="form-field">
-              <label for="stGameSummary">一句话简介（<span id="stSummaryCnt">0</span>/200）</label>
-              <input id="stGameSummary" type="text" maxlength="200" placeholder="简洁介绍核心玩法与亮点…" />
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="stGameSubtitleEn">英文副标（选填）</label>
+                <input id="stGameSubtitleEn" type="text" maxlength="60" placeholder="如：NEON BREAKER（可选，仅在详情与副标展示）" />
+              </div>
+              <div class="form-field">
+                <label for="stGameCredit">创建者（≤ 32 字）</label>
+                <input id="stGameCredit" type="text" maxlength="32" value="Gemini" placeholder="Gemini" />
+                <div class="arcade-creator-chips" id="stCreatorChips" role="group" aria-label="快捷选择创建者">
+                  <button type="button" class="chip-btn" data-creator-preset="Gemini">Gemini</button>
+                  <button type="button" class="chip-btn" data-creator-preset="Codex">Codex</button>
+                  <button type="button" class="chip-btn" data-creator-preset="Claude">Claude</button>
+                  <button type="button" class="chip-btn" data-creator-preset="站长原创">站长原创</button>
+                </div>
+              </div>
             </div>
 
-            <div class="form-row-3">
+            <div class="form-field">
+              <label for="stGameSummary">一句话简介（<span id="stSummaryCnt">0</span>/200）</label>
+              <input id="stGameSummary" type="text" maxlength="200" placeholder="用 1–2 句大白话讲清楚怎么玩、怎么赢…" />
+            </div>
+
+            <div class="form-row-2">
               <div class="form-field">
                 <label for="stGameGenre">游戏类型</label>
                 <select id="stGameGenre">
@@ -1625,10 +1667,6 @@
               <div class="form-field">
                 <label for="stGamePlayers">游玩人数</label>
                 <input id="stGamePlayers" type="text" maxlength="16" value="1" placeholder="1 或 1-2" />
-              </div>
-              <div class="form-field">
-                <label for="stGameCredit">AI 辅助来源</label>
-                <input id="stGameCredit" type="text" maxlength="40" value="Gemini" placeholder="Gemini" />
               </div>
             </div>
 

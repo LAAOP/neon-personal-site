@@ -1,15 +1,14 @@
 {
   "slug": "cyber-tycoon",
-  "title": "CYBER TYCOON // 霓虹大亨",
-  "summary": "2–4 人快节奏赛博都市大富翁：28 格环形地图含 6 大街区 18 处可升级 LV1→LV3 霓虹大厦、命运/黑客随机协议、对向高速磁悬浮与 EMP 封锁区，支持 25 轮总资产决胜与破产淘汰制。",
+  "title": "霓虹大亨 · 大富翁",
+  "summary": "2–4 人霓虹都市大富翁！掷骰子抢购核心地段、升级摩天大楼并向路过对手收取高额过路费，熬到所有对手破产就能称霸全城。",
   "description_md": "## CYBER TYCOON // 霓虹大亨\n\n2–4 人快节奏赛博都市大富翁地产商战。\n\n- **28 格赛博都市环形图**：6 大街区 18 处可收购升级（LV1→LV3）霓虹大厦，完整集齐街区租金飙升；\n- **丰富事件格**：包含命运/黑客随机协议、对向高速磁悬浮直达站与 EMP 封锁区（支持付 500 解封或赌双数越狱）；\n- **25 轮快节奏决胜**：初始资金 10,000 CR，经过起点 +2,000 CR，现金跌破 0 破产清算，其余对手破产或满 25 轮后按总资产决出大亨；\n- **单机与联机**：支持 2–4 人联机开房与智能 AI Bot 补位。",
   "genre": "strategy",
   "tags": [
-    "大富翁",
-    "棋类",
-    "多人",
-    "联机",
-    "策略"
+    "多人派对",
+    "桌游",
+    "策略",
+    "联机"
   ],
   "controls": [
     {
@@ -42,5 +41,7 @@
   "status": "published",
   "featured": true,
   "sort_order": 95,
-  "ai_credit": "NEON ARCADE"
+  "ai_credit": "Gemini",
+  "subtitle_en": "CYBER TYCOON",
+  "cover_url": "/games/cyber-tycoon/cover.svg"
 }

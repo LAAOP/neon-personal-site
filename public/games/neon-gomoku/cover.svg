@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="NEON GOMOKU // FIVE IN A ROW">
+  <defs>
+    <linearGradient id="bg-gomoku" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050712"/>
+      <stop offset="100%" stop-color="#10142a"/>
+    </linearGradient>
+    <radialGradient id="glow-gomoku" cx="52%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#00F3FF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#FF00AA" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#050712" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-gomoku" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00F3FF" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent-gomoku" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00F3FF"/>
+      <stop offset="100%" stop-color="#FF00AA"/>
+    </linearGradient>
+    <filter id="neon-gomoku" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-gomoku)"/>
+  <rect width="640" height="360" fill="url(#grid-gomoku)"/>
+  <rect width="640" height="360" fill="url(#glow-gomoku)"/>
+  <!-- 赛博 HUD 四角瞄准框 -->
+  <path d="M 18 42 L 18 18 L 42 18 M 598 18 L 622 18 L 622 42 M 18 318 L 18 342 L 42 342 M 598 342 L 622 342 L 622 318" fill="none" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/>
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#00F3FF" stroke-opacity="0.14" stroke-width="1"/>
+  
+        <rect x="160" y="52" width="312" height="264" rx="10" fill="#070c1b" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/>
+        <line x1="176" y1="64" x2="176" y2="304" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="216" y1="64" x2="216" y2="304" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="256" y1="64" x2="256" y2="304" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="296" y1="64" x2="296" y2="304" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="336" y1="64" x2="336" y2="304" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="376" y1="64" x2="376" y2="304" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="416" y1="64" x2="416" y2="304" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="456" y1="64" x2="456" y2="304" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="176" y1="64" x2="456" y2="64" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="176" y1="104" x2="456" y2="104" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="176" y1="144" x2="456" y2="144" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="176" y1="184" x2="456" y2="184" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="176" y1="224" x2="456" y2="224" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="176" y1="264" x2="456" y2="264" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/><line x1="176" y1="304" x2="456" y2="304" stroke="#00F3FF" stroke-opacity="0.28" stroke-width="1.2"/>
+        <line x1="216" y1="264" x2="376" y2="104" stroke="#FCEE0A" stroke-width="4" filter="url(#neon-gomoku)"/>
+        <circle cx="216" cy="264" r="14" fill="#00F3FF" fill-opacity="0.28" stroke="#00F3FF" stroke-width="3" filter="url(#neon-gomoku)"/><circle cx="216" cy="264" r="5" fill="#FFFFFF"/><circle cx="256" cy="224" r="14" fill="#00F3FF" fill-opacity="0.28" stroke="#00F3FF" stroke-width="3" filter="url(#neon-gomoku)"/><circle cx="256" cy="224" r="5" fill="#FFFFFF"/><circle cx="296" cy="184" r="14" fill="#00F3FF" fill-opacity="0.28" stroke="#00F3FF" stroke-width="3" filter="url(#neon-gomoku)"/><circle cx="296" cy="184" r="5" fill="#FFFFFF"/><circle cx="336" cy="144" r="14" fill="#00F3FF" fill-opacity="0.28" stroke="#00F3FF" stroke-width="3" filter="url(#neon-gomoku)"/><circle cx="336" cy="144" r="5" fill="#FFFFFF"/><circle cx="376" cy="104" r="14" fill="#00F3FF" fill-opacity="0.28" stroke="#00F3FF" stroke-width="3" filter="url(#neon-gomoku)"/><circle cx="376" cy="104" r="5" fill="#FFFFFF"/><circle cx="256" cy="144" r="14" fill="#FF00AA" fill-opacity="0.26" stroke="#FF00AA" stroke-width="3"/><circle cx="256" cy="144" r="5" fill="#FF00AA"/><circle cx="296" cy="224" r="14" fill="#FF00AA" fill-opacity="0.26" stroke="#FF00AA" stroke-width="3"/><circle cx="296" cy="224" r="5" fill="#FF00AA"/><circle cx="336" cy="224" r="14" fill="#FF00AA" fill-opacity="0.26" stroke="#FF00AA" stroke-width="3"/><circle cx="336" cy="224" r="5" fill="#FF00AA"/><circle cx="216" cy="184" r="14" fill="#FF00AA" fill-opacity="0.26" stroke="#FF00AA" stroke-width="3"/><circle cx="216" cy="184" r="5" fill="#FF00AA"/><circle cx="376" cy="184" r="14" fill="#FF00AA" fill-opacity="0.26" stroke="#FF00AA" stroke-width="3"/><circle cx="376" cy="184" r="5" fill="#FF00AA"/>
+      
+  <!-- 顶部极简代号条 -->
+  <g opacity="0.82">
+    <rect x="28" y="24" width="12" height="4" fill="#00F3FF"/>
+    <rect x="44" y="24" width="6" height="4" fill="#FF00AA"/>
+    <text x="58" y="30" fill="#FCEE0A" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">NEON GOMOKU // FIVE IN A ROW</text>
+  </g>
+</svg>

@@ -1,13 +1,23 @@
 {
   "slug": "sdk-test",
   "title": "SDK 自检台",
-  "summary": "用于站长逐项测试 NeonGame SDK 通信桥、存取档、排行交分、主题变量同步、虚拟手柄、封面截图与沙箱安全隔离的诊断机台。",
+  "summary": "站长开发专用联机与 SDK v2 通信诊断台，用于一键检验主题同步、计分、存档、截屏与多人房间消息中继。",
   "description_md": "## SDK 自检台\n\n仅站长可见（`status: hidden`），用于验证宿主框架与 `neon-game-sdk.js` 的全部能力以及 `iframe` 沙箱安全边界。",
   "genre": "experimental",
-  "tags": ["SDK", "诊断", "开发工具"],
+  "tags": [
+    "开发工具",
+    "诊断",
+    "SDK"
+  ],
   "controls": [
-    { "keys": "方向键 / A / B", "desc": "测试虚拟手柄与键盘回显" },
-    { "keys": "鼠标点击", "desc": "逐项触发 SDK 诊断按钮" }
+    {
+      "keys": "方向键 / A / B",
+      "desc": "测试虚拟手柄与键盘回显"
+    },
+    {
+      "keys": "鼠标点击",
+      "desc": "逐项触发 SDK 诊断按钮"
+    }
   ],
   "aspect": "16:9",
   "supports_touch": true,
@@ -26,5 +36,7 @@
   "status": "hidden",
   "featured": false,
   "sort_order": 999,
-  "ai_credit": "NEON ARCADE"
+  "ai_credit": "Gemini",
+  "subtitle_en": "NEON SDK DIAGNOSTICS",
+  "cover_url": "/games/sdk-test/cover.svg"
 }

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="NEON DROP 4 // GRAVITY CONNECT">
+  <defs>
+    <linearGradient id="bg-drop4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#060914"/>
+      <stop offset="100%" stop-color="#0f1b33"/>
+    </linearGradient>
+    <radialGradient id="glow-drop4" cx="52%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#00F3FF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#FF0055" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#060914" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-drop4" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00F3FF" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent-drop4" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00F3FF"/>
+      <stop offset="100%" stop-color="#FF0055"/>
+    </linearGradient>
+    <filter id="neon-drop4" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-drop4)"/>
+  <rect width="640" height="360" fill="url(#grid-drop4)"/>
+  <rect width="640" height="360" fill="url(#glow-drop4)"/>
+  <!-- 赛博 HUD 四角瞄准框 -->
+  <path d="M 18 42 L 18 18 L 42 18 M 598 18 L 622 18 L 622 42 M 18 318 L 18 342 L 42 342 M 598 342 L 622 342 L 622 318" fill="none" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/>
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#00F3FF" stroke-opacity="0.14" stroke-width="1"/>
+  
+        <rect x="142" y="68" width="356" height="256" rx="14" fill="#0d1a33" stroke="#00F3FF" stroke-opacity="0.7" stroke-width="2.5"/>
+        <circle cx="176" cy="96" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="224" cy="96" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="272" cy="96" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="320" cy="96" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="368" cy="96" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="416" cy="96" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="464" cy="96" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="176" cy="136" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="224" cy="136" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="272" cy="136" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="320" cy="136" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="368" cy="136" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="416" cy="136" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="464" cy="136" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="176" cy="176" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="224" cy="176" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="272" cy="176" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="320" cy="176" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="368" cy="176" r="14" fill="#00F3FF" fill-opacity="0.32" stroke="#00F3FF" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="368" cy="176" r="6" fill="#00F3FF"/><circle cx="416" cy="176" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="464" cy="176" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="176" cy="216" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="224" cy="216" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="272" cy="216" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="320" cy="216" r="14" fill="#00F3FF" fill-opacity="0.32" stroke="#00F3FF" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="320" cy="216" r="6" fill="#00F3FF"/><circle cx="368" cy="216" r="14" fill="#FF0055" fill-opacity="0.32" stroke="#FF0055" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="368" cy="216" r="6" fill="#FF0055"/><circle cx="416" cy="216" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="464" cy="216" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="176" cy="256" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="224" cy="256" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="272" cy="256" r="14" fill="#00F3FF" fill-opacity="0.32" stroke="#00F3FF" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="272" cy="256" r="6" fill="#00F3FF"/><circle cx="320" cy="256" r="14" fill="#FF0055" fill-opacity="0.32" stroke="#FF0055" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="320" cy="256" r="6" fill="#FF0055"/><circle cx="368" cy="256" r="14" fill="#00F3FF" fill-opacity="0.32" stroke="#00F3FF" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="368" cy="256" r="6" fill="#00F3FF"/><circle cx="416" cy="256" r="14" fill="#FF0055" fill-opacity="0.32" stroke="#FF0055" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="416" cy="256" r="6" fill="#FF0055"/><circle cx="464" cy="256" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="176" cy="296" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/><circle cx="224" cy="296" r="14" fill="#00F3FF" fill-opacity="0.32" stroke="#00F3FF" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="224" cy="296" r="6" fill="#00F3FF"/><circle cx="272" cy="296" r="14" fill="#FF0055" fill-opacity="0.32" stroke="#FF0055" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="272" cy="296" r="6" fill="#FF0055"/><circle cx="320" cy="296" r="14" fill="#00F3FF" fill-opacity="0.32" stroke="#00F3FF" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="320" cy="296" r="6" fill="#00F3FF"/><circle cx="368" cy="296" r="14" fill="#FF0055" fill-opacity="0.32" stroke="#FF0055" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="368" cy="296" r="6" fill="#FF0055"/><circle cx="416" cy="296" r="14" fill="#00F3FF" fill-opacity="0.32" stroke="#00F3FF" stroke-width="3" filter="url(#neon-drop4)"/><circle cx="416" cy="296" r="6" fill="#00F3FF"/><circle cx="464" cy="296" r="14" fill="#050812" stroke="#284066" stroke-width="1.5"/>
+        <!-- 四连胜利斜向激光线 -->
+        <line x1="224" y1="296" x2="368" y2="176" stroke="#FCEE0A" stroke-width="4" stroke-linecap="round" filter="url(#neon-drop4)"/>
+        <!-- 顶部下落中的光片 -->
+        <circle cx="368" cy="44" r="13" fill="#00F3FF" fill-opacity="0.5" stroke="#00F3FF" stroke-width="2.5"/>
+      
+  <!-- 顶部极简代号条 -->
+  <g opacity="0.82">
+    <rect x="28" y="24" width="12" height="4" fill="#00F3FF"/>
+    <rect x="44" y="24" width="6" height="4" fill="#FF0055"/>
+    <text x="58" y="30" fill="#FCEE0A" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">NEON DROP 4 // GRAVITY CONNECT</text>
+  </g>
+</svg>
