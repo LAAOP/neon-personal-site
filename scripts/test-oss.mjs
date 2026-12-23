@@ -11,7 +11,6 @@ import {
   validateLocalImageUrl,
   validateSafeHttpUrl,
 } from '../src/utils/oss.js';
-import { validateAndSanitizeImageBuffer } from '../src/utils/security.js';
 import { renderOssMarkdown } from '../public/js/modules/markdown.js';
 
 // 1x1 合法 PNG（无元数据）
@@ -72,7 +71,15 @@ test('OSS URL & local image path validation blocks javascript:/data:/external co
   assert.equal(parseOssGallery(['/uploads/a.png', '/uploads/b.png']).length, 2);
 });
 
-test('OSS image magic validation rejects forged SVG/HTML and passes real PNG', () => {
+const TMP_OSS_DB = path.resolve(`./data/test-oss-${Date.now()}.db`);
+
+test('OSS image magic validation rejects forged SVG/HTML and passes real PNG', async () => {
+  process.env.DB_PATH = TMP_OSS_DB;
+  process.env.SESSION_SECRET = 'test-oss-secret-0123456789abcdef';
+  process.env.ADMIN_USER = 'admin';
+  process.env.ADMIN_PASSWORD = 'oss-test-password-123';
+  const { validateAndSanitizeImageBuffer } = await import('../src/utils/security.js');
+
   const fakeSvg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>', 'utf8');
   assert.throws(() => validateAndSanitizeImageBuffer(fakeSvg));
 
@@ -122,7 +129,7 @@ test(
   'OSS E2E API: CRUD, search/pagination, SSRF, forged SVG, like dedupe, undo & non-admin 403',
   { skip: !hasNodeSqlite },
   async () => {
-    const tmpDb = path.resolve(`./data/test-oss-${Date.now()}.db`);
+    const tmpDb = TMP_OSS_DB;
     process.env.DB_PATH = tmpDb;
     process.env.SESSION_SECRET = 'test-oss-secret-0123456789abcdef';
     process.env.ADMIN_USER = 'admin';
