@@ -317,3 +317,212 @@ export function renderScriptMarkdown(rawText) {
     toc,
   };
 }
+
+/**
+ * 开源软件推荐详情安全 Markdown 渲染器
+ * - 严格先 escapeHtml 再白名单解析
+ * - 支持 h1–h4、无序/有序列表、引用、表格、分隔线、带一键复制按钮的代码块
+ * - 外链仅允许 http(s):// 且强制 target="_blank" rel="noopener noreferrer"
+ * - 图片仅允许站内 /uploads/、/images/、/media/works/ 路径
+ */
+export function renderOssMarkdown(rawText) {
+  const escaped = escapeHtml(String(rawText || ''));
+  if (!escaped.trim()) {
+    return '<p class="oss-md-empty">暂无详细评测笔记，欢迎直接前往 GitHub 仓库查看官方文档。</p>';
+  }
+
+  const lines = escaped.split(/\r?\n/);
+  const out = [];
+  let inUl = false;
+  let inOl = false;
+  let inQuote = false;
+  let inCode = false;
+  let codeLang = '';
+  let codeLines = [];
+
+  const closeBlocks = () => {
+    if (inUl) {
+      out.push('</ul>');
+      inUl = false;
+    }
+    if (inOl) {
+      out.push('</ol>');
+      inOl = false;
+    }
+    if (inQuote) {
+      out.push('</blockquote>');
+      inQuote = false;
+    }
+  };
+
+  const flushCode = () => {
+    const langTag = codeLang ? `<span class="oss-code-lang">${codeLang}</span>` : '<span class="oss-code-lang">CODE</span>';
+    out.push(
+      `<div class="oss-code-block"><div class="oss-code-head">${langTag}<button type="button" class="btn btn-sm btn-ghost oss-code-copy-btn" data-copy-code="1">复制代码</button></div><pre class="oss-md-pre"><code>${codeLines.join('\n')}</code></pre></div>`
+    );
+    inCode = false;
+    codeLang = '';
+    codeLines = [];
+  };
+
+  const renderInline = (s) => {
+    const codeTokens = [];
+    let str = s.replace(/`([^`]+)`/g, (_, inner) => {
+      const idx = codeTokens.length;
+      codeTokens.push(`<code>${inner}</code>`);
+      return `\u0000OSSCODE_${idx}\u0000`;
+    });
+
+    // 站内图片白名单
+    str = str.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_, alt, url) => {
+      if (/^\/(?:uploads|images|media\/works)\/[A-Za-z0-9._/%-]+$/.test(url) && !url.includes('..')) {
+        return `<figure class="oss-md-figure"><img src="${url}" alt="${alt}" loading="lazy" decoding="async" />${alt ? `<figcaption>${alt}</figcaption>` : ''}</figure>`;
+      }
+      return `<span class="oss-md-blocked">[受限图片已拦截：${alt || 'image'}]</span>`;
+    });
+
+    // 安全外链
+    str = str.replace(
+      /\[([^\]]+)\]\((https?:\/\/[^)\s&"'<>]+(?:&(?!quot;|#39;|lt;|gt;)[^)\s&"'<>]*)*)\)/gi,
+      (_, label, url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`
+    );
+
+    str = str
+      .replace(/~~([^~]+)~~/g, '<del>$1</del>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
+
+    return str.replace(/\u0000OSSCODE_(\d+)\u0000/g, (_, i) => codeTokens[Number(i)] || '');
+  };
+
+  const isTableSep = (line) =>
+    /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(line);
+  const splitCells = (line) =>
+    line
+      .trim()
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((c) => c.trim());
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    const fence = /^```([A-Za-z0-9_+-]*)\s*$/.exec(trimmed);
+    if (fence) {
+      closeBlocks();
+      if (!inCode) {
+        inCode = true;
+        codeLang = fence[1] || '';
+        codeLines = [];
+      } else {
+        flushCode();
+      }
+      continue;
+    }
+
+    if (inCode) {
+      codeLines.push(line);
+      continue;
+    }
+
+    if (!trimmed) {
+      closeBlocks();
+      continue;
+    }
+
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+      closeBlocks();
+      out.push('<hr class="oss-md-hr" />');
+      continue;
+    }
+
+    const heading = /^(#{1,4})\s+(.+)$/.exec(trimmed);
+    if (heading) {
+      closeBlocks();
+      const lv = heading[1].length;
+      out.push(`<h${lv} class="oss-md-h oss-md-h${lv}">${renderInline(heading[2].trim())}</h${lv}>`);
+      continue;
+    }
+
+    if (trimmed.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      closeBlocks();
+      const headers = splitCells(trimmed);
+      i += 1;
+      const rows = [];
+      while (i + 1 < lines.length && lines[i + 1].trim().includes('|') && lines[i + 1].trim() !== '') {
+        i += 1;
+        rows.push(splitCells(lines[i]));
+      }
+      const thead = `<thead><tr>${headers.map((h) => `<th>${renderInline(h)}</th>`).join('')}</tr></thead>`;
+      const tbody = rows.length
+        ? `<tbody>${rows
+            .map((r) => `<tr>${headers.map((_, idx) => `<td>${renderInline(r[idx] || '')}</td>`).join('')}</tr>`)
+            .join('')}</tbody>`
+        : '';
+      out.push(`<div class="works-script-table-wrap"><table class="works-script-table">${thead}${tbody}</table></div>`);
+      continue;
+    }
+
+    if (/^&gt;\s?/.test(trimmed)) {
+      if (inUl) {
+        out.push('</ul>');
+        inUl = false;
+      }
+      if (inOl) {
+        out.push('</ol>');
+        inOl = false;
+      }
+      if (!inQuote) {
+        out.push('<blockquote class="oss-md-quote">');
+        inQuote = true;
+      }
+      out.push(`<p>${renderInline(trimmed.replace(/^&gt;\s?/, ''))}</p>`);
+      continue;
+    }
+
+    const ulMatch = /^[-*+]\s+(.+)$/.exec(trimmed);
+    if (ulMatch) {
+      if (inOl) {
+        out.push('</ol>');
+        inOl = false;
+      }
+      if (inQuote) {
+        out.push('</blockquote>');
+        inQuote = false;
+      }
+      if (!inUl) {
+        out.push('<ul class="oss-md-list">');
+        inUl = true;
+      }
+      out.push(`<li>${renderInline(ulMatch[1])}</li>`);
+      continue;
+    }
+
+    const olMatch = /^\d+\.\s+(.+)$/.exec(trimmed);
+    if (olMatch) {
+      if (inUl) {
+        out.push('</ul>');
+        inUl = false;
+      }
+      if (inQuote) {
+        out.push('</blockquote>');
+        inQuote = false;
+      }
+      if (!inOl) {
+        out.push('<ol class="oss-md-list">');
+        inOl = true;
+      }
+      out.push(`<li>${renderInline(olMatch[1])}</li>`);
+      continue;
+    }
+
+    closeBlocks();
+    out.push(`<p>${renderInline(trimmed)}</p>`);
+  }
+
+  closeBlocks();
+  if (inCode) flushCode();
+  return out.join('\n');
+}

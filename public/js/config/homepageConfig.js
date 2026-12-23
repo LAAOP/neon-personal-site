@@ -5,9 +5,10 @@
 export const HOMEPAGE_CONFIG = {
   // 1. 顶部 HUD 状态栏配置
   hud: {
-    systemId: 'LOOP // NEURAL_OS v2.6',
-    subStatus: 'NETRUNNER_DECK // ONLINE',
-    overdriveStatus: 'BLACKWALL_BREACH // OVERDRIVE',
+    systemId: 'NEON // OS',
+    overdriveSystemId: 'BLACKWALL',
+    subStatus: 'NEON // OS · NETRUNNER_DECK ONLINE',
+    overdriveStatus: 'BLACKWALL_BREACH // OVERDRIVE ACTIVE',
     spectrumBars: 10,
   },
 

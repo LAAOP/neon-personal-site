@@ -706,6 +706,135 @@ export function initDatabase() {
       ON arcade_rooms(game_slug, status);
   `);
 
+  // Sprint 14: 开源软件推荐 (OPEN SOURCE RADAR) 数据表、索引与增量列校验
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS oss_projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name TEXT NOT NULL,
+      tagline TEXT NOT NULL DEFAULT '',
+      description_md TEXT NOT NULL DEFAULT '',
+      repo_url TEXT NOT NULL,
+      homepage_url TEXT NOT NULL DEFAULT '',
+      cover_url TEXT NOT NULL DEFAULT '',
+      gallery_json TEXT NOT NULL DEFAULT '[]',
+      category TEXT NOT NULL DEFAULT '开发效率',
+      tags TEXT NOT NULL DEFAULT '[]',
+      language TEXT NOT NULL DEFAULT '',
+      license TEXT NOT NULL DEFAULT '',
+      stars_count INTEGER NOT NULL DEFAULT 0,
+      featured INTEGER NOT NULL DEFAULT 0,
+      sort_order INTEGER NOT NULL DEFAULT 100,
+      views INTEGER NOT NULL DEFAULT 0,
+      likes INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      deleted_at TEXT DEFAULT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS oss_likes (
+      project_id INTEGER NOT NULL,
+      fingerprint TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(project_id, fingerprint),
+      FOREIGN KEY (project_id) REFERENCES oss_projects(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS oss_views (
+      project_id INTEGER NOT NULL,
+      fingerprint TEXT NOT NULL,
+      day TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(project_id, fingerprint, day),
+      FOREIGN KEY (project_id) REFERENCES oss_projects(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_oss_projects_list
+      ON oss_projects(deleted_at, featured DESC, sort_order ASC, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_oss_projects_cat
+      ON oss_projects(category, deleted_at);
+  `);
+
+  const ossCols = db.prepare('PRAGMA table_info(oss_projects)').all().map((c) => c.name);
+  const ossIncrementalCols = [
+    ['tagline', "TEXT NOT NULL DEFAULT ''"],
+    ['description_md', "TEXT NOT NULL DEFAULT ''"],
+    ['homepage_url', "TEXT NOT NULL DEFAULT ''"],
+    ['cover_url', "TEXT NOT NULL DEFAULT ''"],
+    ['gallery_json', "TEXT NOT NULL DEFAULT '[]'"],
+    ['category', "TEXT NOT NULL DEFAULT '开发效率'"],
+    ['tags', "TEXT NOT NULL DEFAULT '[]'"],
+    ['language', "TEXT NOT NULL DEFAULT ''"],
+    ['license', "TEXT NOT NULL DEFAULT ''"],
+    ['stars_count', 'INTEGER NOT NULL DEFAULT 0'],
+    ['featured', 'INTEGER NOT NULL DEFAULT 0'],
+    ['sort_order', 'INTEGER NOT NULL DEFAULT 100'],
+    ['views', 'INTEGER NOT NULL DEFAULT 0'],
+    ['likes', 'INTEGER NOT NULL DEFAULT 0'],
+    ['updated_at', "TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))"],
+    ['deleted_at', 'TEXT DEFAULT NULL'],
+  ];
+  for (const [col, def] of ossIncrementalCols) {
+    if (!ossCols.includes(col)) {
+      db.exec(`ALTER TABLE oss_projects ADD COLUMN ${col} ${def};`);
+    }
+  }
+
+  // Sprint 14: 赛博聊天室 (CYBER LOUNGE) 消息、禁言与风控审计三表
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS lounge_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      channel TEXT NOT NULL DEFAULT 'general',
+      user_id INTEGER NOT NULL,
+      username TEXT NOT NULL,
+      nickname TEXT NOT NULL,
+      avatar_color TEXT NOT NULL DEFAULT '#00F3FF',
+      user_role TEXT NOT NULL DEFAULT 'user',
+      content TEXT NOT NULL,
+      links_json TEXT NOT NULL DEFAULT '[]',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      deleted_at TEXT DEFAULT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS lounge_mutes (
+      user_id INTEGER PRIMARY KEY,
+      muted_until INTEGER NOT NULL,
+      reason TEXT NOT NULL DEFAULT '',
+      muted_by INTEGER,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
+    );
+
+    CREATE TABLE IF NOT EXISTS lounge_audit_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
+      username TEXT NOT NULL DEFAULT '',
+      nickname TEXT NOT NULL DEFAULT '',
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      snippet TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_lounge_messages_chan
+      ON lounge_messages(channel, deleted_at, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_lounge_audit_created
+      ON lounge_audit_logs(id DESC);
+  `);
+
+  const loungeMsgCols = db.prepare('PRAGMA table_info(lounge_messages)').all().map((c) => c.name);
+  const loungeMsgIncrementalCols = [
+    ['channel', "TEXT NOT NULL DEFAULT 'general'"],
+    ['avatar_color', "TEXT NOT NULL DEFAULT '#00F3FF'"],
+    ['user_role', "TEXT NOT NULL DEFAULT 'user'"],
+    ['links_json', "TEXT NOT NULL DEFAULT '[]'"],
+    ['deleted_at', 'TEXT DEFAULT NULL'],
+  ];
+  for (const [col, def] of loungeMsgIncrementalCols) {
+    if (!loungeMsgCols.includes(col)) {
+      db.exec(`ALTER TABLE lounge_messages ADD COLUMN ${col} ${def};`);
+    }
+  }
+
   // 初始化站点统计
   db.prepare(
     `INSERT OR IGNORE INTO site_stats (key, value) VALUES ('total_visits', 0)`

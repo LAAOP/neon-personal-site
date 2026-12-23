@@ -55,9 +55,15 @@ export function setOverdriveMode(nextState, withShockEffect = true) {
     mechBtn.classList.toggle('active', overdriveActive);
     mechBtn.setAttribute('aria-pressed', String(overdriveActive));
   }
-  const subLabel = $('#navSystemSub');
-  if (subLabel) {
-    subLabel.textContent = overdriveActive
+  const sysTitle = $('#navSystemId');
+  if (sysTitle) {
+    sysTitle.textContent = overdriveActive
+      ? HOMEPAGE_CONFIG.hud.overdriveSystemId || 'BLACKWALL'
+      : HOMEPAGE_CONFIG.hud.systemId || 'NEON // OS';
+  }
+  const brandBtn = $('#brandHomeBtn') || $('.brand-wrap');
+  if (brandBtn) {
+    brandBtn.title = overdriveActive
       ? HOMEPAGE_CONFIG.hud.overdriveStatus
       : HOMEPAGE_CONFIG.hud.subStatus;
   }
@@ -81,6 +87,8 @@ export function toggleOverdriveMode() {
  */
 function startTopHudLoop() {
   const clockEl = $('#hudClock');
+  const clockHmsEl = $('#hudClockHms');
+  const clockMsEl = $('#hudClockMs');
   const specContainer = $('#hudSpectrumBars');
   const barCount = HOMEPAGE_CONFIG.hud.spectrumBars || 10;
 
@@ -102,12 +110,19 @@ function startTopHudLoop() {
     if (document.hidden || ts - lastUiUpdate < 42) return;
     lastUiUpdate = ts;
 
-    // 1. 精确到毫秒的赛博实时时钟 HH:MM:SS.mmm
-    if (clockEl) {
+    // 1. 精确到毫秒的赛博实时时钟 HH:MM:SS(.mmm)，≤1200px 由 CSS 隐藏毫秒段
+    if (clockHmsEl || clockEl) {
       const now = new Date();
       const pad2 = (n) => String(n).padStart(2, '0');
       const pad3 = (n) => String(n).padStart(3, '0');
-      clockEl.textContent = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}.${pad3(now.getMilliseconds())}`;
+      const hms = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+      const ms = `.${pad3(now.getMilliseconds())}`;
+      if (clockHmsEl && clockMsEl) {
+        if (clockHmsEl.textContent !== hms) clockHmsEl.textContent = hms;
+        clockMsEl.textContent = ms;
+      } else if (clockEl) {
+        clockEl.textContent = `${hms}${ms}`;
+      }
     }
 
     // 2. 8~12 根动态霓虹频谱柱（融合音效引擎 + 氛围音景真实频谱；静音时平滑模拟律动）
@@ -156,7 +171,7 @@ function bindHudControlsAndHoverSfx() {
     const on = cyberAudio.isEnabled();
     sfxBtn.classList.toggle('active', on);
     sfxBtn.setAttribute('aria-pressed', String(on));
-    sfxBtn.innerHTML = on ? '<span>🔊</span><small>SFX</small>' : '<span>🔇</span><small>MUTE</small>';
+    sfxBtn.textContent = on ? '🔊 交互音效：开启' : '🔇 交互音效：关闭';
   };
   syncSfxBtn();
 

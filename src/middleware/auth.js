@@ -91,6 +91,22 @@ export function requireUser(req, res, next) {
   next();
 }
 
+export function requireRegisteredUser(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({
+      error: '请先登录正式账号以使用赛博聊天室',
+      code: 'AUTH_REQUIRED',
+    });
+  }
+  if (Number(req.user.is_guest) === 1) {
+    return res.status(403).json({
+      error: '游客账号无法在聊天室发言，请注册正式账号后再加入',
+      code: 'GUEST_FORBIDDEN',
+    });
+  }
+  next();
+}
+
 export function requireAdmin(req, res, next) {
   if (!req.user || req.user.role !== 'admin') {
     return res.status(403).json({ error: '需要管理员权限' });
