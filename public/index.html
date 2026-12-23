@@ -10,33 +10,144 @@
   <canvas id="cyberFxCanvas" class="cyber-fx-canvas" aria-hidden="true"></canvas>
   <div class="cyber-crt-overlay" aria-hidden="true"></div>
 
-  <!-- ==================== 顶部 HUD 状态栏（系统标识 + 呼吸灯 + 毫秒级时钟 | 导航 | 频谱柱 + 音效 + OVERDRIVE 机械拨杆 + 用户） ==================== -->
+  <!-- ==================== 顶部 HUD 状态栏（精简标识 + 时钟 | 4 组可扩展下拉导航 | 频谱 + OVERDRIVE + Ctrl K + 用户） ==================== -->
   <header class="cyber-header">
     <div class="container header-inner">
       <div class="hud-left-cluster">
-        <button class="brand-wrap" data-nav="home" type="button" aria-label="返回个人主页">
+        <button class="brand-wrap" id="brandHomeBtn" data-nav="home" type="button" aria-label="返回个人主页" title="NEON // OS · NETRUNNER_DECK ONLINE">
           <span class="brand-glyph">LP</span>
-          <span class="brand-text">
-            <span class="brand-title" id="navSystemId">LOOP // NEURAL_OS v2.6</span>
-            <span class="brand-sub" id="navSystemSub">NETRUNNER_DECK // ONLINE</span>
-          </span>
+          <span class="brand-title" id="navSystemId">NEON // OS</span>
         </button>
 
-        <div class="hud-telemetry-pill" title="节点在线状态与毫秒级神经时钟">
+        <div class="hud-telemetry-pill" title="节点在线状态与实时神经时钟">
           <span class="online-breath-dot" aria-hidden="true"></span>
-          <span class="hud-ms-clock" id="hudClock">00:00:00.000</span>
+          <span class="hud-ms-clock" id="hudClock"><span id="hudClockHms">00:00:00</span><span class="hud-clock-ms" id="hudClockMs">.000</span></span>
         </div>
       </div>
 
       <nav class="main-nav" aria-label="主导航">
-        <button class="nav-tab" id="navTabToday" data-nav="today" type="button" style="display:none;">今日驾驶舱</button>
-        <button class="nav-tab active" data-nav="home" type="button">个人主页</button>
-        <button class="nav-tab" data-nav="works" type="button">成果展示</button>
-        <button class="nav-tab" data-nav="todos" type="button">日常待办 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
-        <button class="nav-tab" data-nav="sparks" type="button">灵感一闪 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
-        <button class="nav-tab" data-nav="chat" type="button">聊天助手 <i class="private-lock-icon" aria-hidden="true">🔒</i></button>
-        <button class="nav-tab" data-nav="trpg" type="button">剧本杀跑团</button>
-        <button class="nav-tab" data-nav="arcade" type="button">游戏厅</button>
+        <button class="nav-tab active" data-nav="home" type="button">主页</button>
+
+        <div class="nav-group-wrap dropdown-wrap" data-nav-group="showcase">
+          <button
+            class="nav-tab nav-group-trigger"
+            id="navGroupBtn-showcase"
+            data-nav-group-trigger="showcase"
+            type="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="navGroupMenu-showcase"
+          >
+            <span class="nav-group-label">陈列</span>
+            <span class="nav-group-sub" data-nav-group-sub="showcase"></span>
+            <span class="nav-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="cyber-dropdown nav-group-menu" id="navGroupMenu-showcase" role="menu" aria-labelledby="navGroupBtn-showcase">
+            <div class="dropdown-kicker">SHOWCASE // 作品与开源</div>
+            <button type="button" class="dropdown-item nav-menu-item" data-nav="works" role="menuitem">
+              <span class="nav-menu-ico" aria-hidden="true">🧬</span>
+              <span class="nav-menu-copy">
+                <strong class="nav-menu-title">成果展示</strong>
+                <small class="nav-menu-desc">图像、视频、3D、音频与剧本档案</small>
+              </span>
+            </button>
+            <button type="button" class="dropdown-item nav-menu-item" data-nav="oss" role="menuitem">
+              <span class="nav-menu-ico" aria-hidden="true">📦</span>
+              <span class="nav-menu-copy">
+                <strong class="nav-menu-title">开源推荐</strong>
+                <small class="nav-menu-desc">GitHub 精选开源项目与速览</small>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="nav-group-wrap dropdown-wrap" data-nav-group="social">
+          <button
+            class="nav-tab nav-group-trigger"
+            id="navGroupBtn-social"
+            data-nav-group-trigger="social"
+            type="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="navGroupMenu-social"
+          >
+            <span class="nav-group-label">互动</span>
+            <span class="nav-group-sub" data-nav-group-sub="social"></span>
+            <span class="nav-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="cyber-dropdown nav-group-menu" id="navGroupMenu-social" role="menu" aria-labelledby="navGroupBtn-social">
+            <div class="dropdown-kicker">INTERACTIVE // 娱乐与频道</div>
+            <button type="button" class="dropdown-item nav-menu-item" data-nav="arcade" role="menuitem">
+              <span class="nav-menu-ico" aria-hidden="true">🕹</span>
+              <span class="nav-menu-copy">
+                <strong class="nav-menu-title">游戏厅</strong>
+                <small class="nav-menu-desc">霓虹街机单机与多人联机沙箱</small>
+              </span>
+            </button>
+            <button type="button" class="dropdown-item nav-menu-item" data-nav="trpg" role="menuitem">
+              <span class="nav-menu-ico" aria-hidden="true">🎲</span>
+              <span class="nav-menu-copy">
+                <strong class="nav-menu-title">剧本杀跑团</strong>
+                <small class="nav-menu-desc">SSE 实时桌面与 AI KP 多 NPC</small>
+              </span>
+            </button>
+            <button type="button" class="dropdown-item nav-menu-item" data-nav="lounge" role="menuitem">
+              <span class="nav-menu-ico" aria-hidden="true">💬</span>
+              <span class="nav-menu-copy">
+                <strong class="nav-menu-title">赛博聊天室</strong>
+                <small class="nav-menu-desc">正式注册成员实时加密公共频道</small>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="nav-group-wrap dropdown-wrap" data-nav-group="workspace">
+          <button
+            class="nav-tab nav-group-trigger"
+            id="navGroupBtn-workspace"
+            data-nav-group-trigger="workspace"
+            type="button"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="navGroupMenu-workspace"
+          >
+            <span class="nav-group-label">工作台</span>
+            <span class="nav-group-sub" data-nav-group-sub="workspace"></span>
+            <i class="private-lock-icon" aria-hidden="true">🔒</i>
+            <span class="nav-caret" aria-hidden="true">▾</span>
+          </button>
+          <div class="cyber-dropdown nav-group-menu" id="navGroupMenu-workspace" role="menu" aria-labelledby="navGroupBtn-workspace">
+            <div class="dropdown-kicker">WORKSPACE // 个人效率中枢</div>
+            <button type="button" class="dropdown-item nav-menu-item" data-nav="todos" role="menuitem">
+              <span class="nav-menu-ico" aria-hidden="true">📋</span>
+              <span class="nav-menu-copy">
+                <strong class="nav-menu-title">日常待办</strong>
+                <small class="nav-menu-desc">智能清单、拖拽看板与番茄钟</small>
+              </span>
+            </button>
+            <button type="button" class="dropdown-item nav-menu-item" data-nav="sparks" role="menuitem">
+              <span class="nav-menu-ico" aria-hidden="true">⚡</span>
+              <span class="nav-menu-copy">
+                <strong class="nav-menu-title">灵感一闪</strong>
+                <small class="nav-menu-desc">12 周热力图、标签树与微笔记</small>
+              </span>
+            </button>
+            <button type="button" class="dropdown-item nav-menu-item" data-nav="chat" role="menuitem">
+              <span class="nav-menu-ico" aria-hidden="true">🤖</span>
+              <span class="nav-menu-copy">
+                <strong class="nav-menu-title">AI 助手</strong>
+                <small class="nav-menu-desc">站内上下文感知与斜杠指令</small>
+              </span>
+            </button>
+            <button type="button" class="dropdown-item nav-menu-item" id="navItemToday" data-nav="today" data-auth-only="1" role="menuitem" style="display:none;">
+              <span class="nav-menu-ico" aria-hidden="true">🧭</span>
+              <span class="nav-menu-copy">
+                <strong class="nav-menu-title">今日驾驶舱</strong>
+                <small class="nav-menu-desc">一屏汇总今日焦点与活跃战局</small>
+              </span>
+            </button>
+          </div>
+        </div>
       </nav>
 
       <div class="header-actions">
@@ -48,18 +159,19 @@
           <button class="works-hud-mini-btn" id="worksHudMiniClose" type="button" aria-label="关闭迷你播放器" title="停止并关闭">×</button>
         </div>
 
-        <!-- 动态霓虹迷你频谱柱 + 环境音景下拉 -->
+        <!-- 动态霓虹迷你频谱柱 + 环境音景/交互音效下拉 -->
         <div class="dropdown-wrap">
-          <button class="hud-spectrum-capsule" id="hudCapsuleBtn" type="button" title="音频可视化频谱 · 点击展开环境音景与背景控制">
+          <button class="hud-spectrum-capsule" id="hudCapsuleBtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="hudDropdownPanel" title="音频可视化频谱 · 点击展开环境音景、交互音效与背景控制">
             <span class="hud-spectrum-bars" id="hudSpectrumBars" aria-hidden="true"></span>
             <span class="hud-dot" id="hudDotFx" style="display:none;"></span>
             <span class="hud-dot audio" id="hudDotAudio"></span>
           </button>
           <div class="cyber-dropdown hud-dropdown-panel" id="hudDropdownPanel">
-            <div class="dropdown-kicker">ENVIRONMENT // 空间与专注控制</div>
+            <div class="dropdown-kicker">ENVIRONMENT // 空间与交互控制</div>
             <div class="hud-panel-group">
               <button class="btn btn-sm btn-ghost" id="fxToggleBtn" type="button">3D空间背景：开启</button>
               <button class="btn btn-sm btn-ghost" id="lowNeonToggleBtn" type="button">低霓虹专注：关闭</button>
+              <button class="btn btn-sm btn-ghost hud-sfx-panel-btn active" id="sfxToggleBtn" type="button" aria-pressed="true" title="开关全局科幻交互音效 (Web Audio SFX)">🔊 交互音效：开启</button>
             </div>
             <hr class="dropdown-sep" />
             <div class="dropdown-kicker">AMBIENT SYNTH // 赛博背景音景</div>
@@ -78,11 +190,6 @@
             </div>
           </div>
         </div>
-
-        <!-- 全局科幻音效开关 -->
-        <button class="hud-sfx-btn active" id="sfxToggleBtn" type="button" aria-pressed="true" title="开关全局科幻交互音效 (Web Audio SFX)">
-          <span>🔊</span><small>SFX</small>
-        </button>
 
         <!-- 超频黑墙机械拨杆开关 -->
         <button class="mech-overdrive-switch" id="overdriveSwitchBtn" type="button" aria-pressed="false" title="切换 OVERDRIVE 黑墙超频模式">
@@ -1132,6 +1239,132 @@
     </div>
   </section>
 
+  <!-- ==================== 7. 开源软件推荐 // OPEN SOURCE RADAR ==================== -->
+  <section class="view-section" id="view-oss">
+    <div class="container page-pad">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">OPEN SOURCE // 开源兵器库</span>
+          <h1>开源软件推荐</h1>
+          <p class="section-sub">精选高口碑 GitHub 开源项目、实战评测笔记、界面截图与一键外链直达。</p>
+        </div>
+        <div class="section-tools">
+          <span class="oss-header-stats" id="ossHeaderStats">0 个精选项目 · 累计 ★ 0</span>
+          <button class="btn btn-primary btn-sm" id="ossAddProjectBtn" type="button" style="display:none;">+ 推荐项目</button>
+        </div>
+      </div>
+
+      <!-- 分类芯片 + 检索/语言/排序工具栏 -->
+      <div class="oss-filter-bar cyber-card">
+        <div class="oss-cat-chips" id="ossCategoryChips" role="tablist" aria-label="开源项目分类筛选"></div>
+        <div class="oss-toolbar-row">
+          <div class="oss-search-wrap">
+            <input id="ossSearchInput" type="search" maxlength="80" placeholder="🔍 搜索项目名、简介、#标签、语言…" aria-label="搜索开源项目" />
+            <span class="oss-active-tag-chip" id="ossActiveTagChip" style="display:none;"></span>
+          </div>
+          <div class="oss-selects-wrap">
+            <select id="ossLangSelect" aria-label="按编程语言筛选">
+              <option value="">全部语言</option>
+            </select>
+            <select id="ossSortSelect" aria-label="排序方式">
+              <option value="featured">推荐优先</option>
+              <option value="stars">Star 最高</option>
+              <option value="latest">最新收录</option>
+              <option value="popular">最受欢迎</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- 项目卡片网格 -->
+      <div class="oss-grid" id="ossProjectsGrid" aria-live="polite"></div>
+
+      <div class="oss-load-more-wrap" id="ossLoadMoreWrap" style="display:none;">
+        <button class="btn btn-ghost" id="ossLoadMoreBtn" type="button">加载更多开源项目 ↓</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 8. 赛博聊天室 // CYBER LOUNGE ==================== -->
+  <section class="view-section" id="view-lounge">
+    <div class="container lounge-view-wrap">
+      <!-- 未登录 / 临时游客门禁视图 -->
+      <div class="lounge-gate-wrap" id="loungeGateBox"></div>
+
+      <!-- 正式注册用户一屏锁定双栏聊天桌面 -->
+      <div class="lounge-desk-shell" id="loungeDeskShell" style="display:none;">
+        <!-- 左栏（240px）：频道列表 + 在线正式成员 -->
+        <aside class="lounge-sidebar cyber-card" id="loungeSidebar" aria-label="聊天室频道与在线成员">
+          <div class="lounge-sidebar-head">
+            <div>
+              <span class="section-kicker" style="margin:0;">CYBER LOUNGE</span>
+              <h2 class="lounge-side-title">加密频道</h2>
+            </div>
+            <button class="icon-act-btn lounge-mob-close-btn" id="loungeSidebarCloseBtn" type="button" aria-label="收起侧栏">✕</button>
+          </div>
+
+          <div class="lounge-chan-list" id="loungeChannelList" role="tablist" aria-label="频道切换"></div>
+
+          <hr class="dropdown-sep" />
+
+          <div class="lounge-online-head">
+            <span class="section-kicker" style="margin:0;">ONLINE MEMBERS</span>
+            <span class="badge" id="loungeSideOnlineCount">0</span>
+          </div>
+          <div class="lounge-online-list" id="loungeOnlineList"></div>
+        </aside>
+
+        <!-- 右栏：频道顶栏 + 独立滚动消息流 + 驻底输入区 -->
+        <div class="lounge-main cyber-card">
+          <header class="lounge-main-head">
+            <div class="lounge-head-left">
+              <button class="btn btn-sm btn-ghost lounge-mob-drawer-btn" id="loungeMobDrawerBtn" type="button" aria-label="打开频道与在线成员">☰ 频道</button>
+              <div class="lounge-chan-meta">
+                <h2 id="loungeActiveChanName"># 综合广场</h2>
+                <span class="lounge-chan-desc" id="loungeActiveChanDesc">日常闲聊、站内动态与灵感交流</span>
+              </div>
+            </div>
+            <div class="lounge-head-right">
+              <span class="lounge-online-pill">
+                <span class="lounge-live-green" aria-hidden="true"></span>
+                <span id="loungeOnlineCount">0 人在线</span>
+              </span>
+              <span class="lounge-safety-badge" title="所有消息均在服务端经过敏感词与防刷屏校验">🛡 仅限文字与链接 · 敏感词与防刷屏保护已开启</span>
+            </div>
+          </header>
+
+          <div class="lounge-reconnect-bar" id="loungeReconnectBar" style="display:none;" role="status">
+            ⚠ 实时信号暂时中断，正在自动重连并补发遗漏消息…
+          </div>
+
+          <div class="lounge-load-older-wrap" id="loungeLoadOlderWrap" style="display:none;">
+            <button class="btn btn-sm btn-ghost" id="loungeLoadOlderBtn" type="button">↑ 加载更早历史消息</button>
+          </div>
+
+          <div class="lounge-messages" id="loungeMessageList" aria-live="polite"></div>
+
+          <footer class="lounge-composer-wrap">
+            <div class="lounge-status-banner" id="loungeStatusBanner" style="display:none;" role="alert"></div>
+            <div class="notice" id="loungeComposerNotice"></div>
+            <form id="loungeComposerForm" class="lounge-composer-form">
+              <textarea
+                id="loungeInput"
+                rows="2"
+                maxlength="500"
+                placeholder="输入纯文本或安全 http(s):// 链接…（Enter 发送，Shift+Enter 换行）"
+                aria-label="聊天室消息输入框"
+              ></textarea>
+              <div class="lounge-composer-bar">
+                <span class="lounge-char-count" id="loungeCharCount">0 / 500</span>
+                <button class="btn btn-primary btn-sm" id="loungeSendBtn" type="submit">发送</button>
+              </div>
+            </form>
+          </footer>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- 全屏游戏舱 Player（置于 body 顶层，避免被 .view-section z-index 层叠上下文限制） -->
   <div class="arcade-player" id="arcadePlayer" role="dialog" aria-modal="true" aria-label="霓虹游戏舱" style="display:none;">
       <header class="arcade-player-bar">
@@ -1670,33 +1903,220 @@
     </div>
   </footer>
 
-  <!-- ==================== 移动端底部固定 Tab 栏 (≤768px) ==================== -->
+  <!-- ==================== 移动端底部固定 Tab 栏 (≤768px · 4 组大按钮) ==================== -->
   <nav class="mobile-tab-bar" aria-label="移动端底部导航">
-    <button class="mobile-tab-btn" id="mobTabToday" data-nav="today" type="button" style="display:none;">
-      <span class="mob-ico">🧭</span><span>今日</span>
-    </button>
     <button class="mobile-tab-btn active" id="mobTabHome" data-nav="home" type="button">
-      <span class="mob-ico">🏠</span><span>主页</span>
+      <span class="mob-ico" aria-hidden="true">🏠</span><span>主页</span>
     </button>
-    <button class="mobile-tab-btn" data-nav="works" type="button">
-      <span class="mob-ico">🧬</span><span>成果</span>
+    <button class="mobile-tab-btn" data-mobile-group="showcase" type="button" aria-haspopup="dialog" aria-expanded="false">
+      <span class="mob-ico" aria-hidden="true">📦</span><span>陈列</span>
     </button>
-    <button class="mobile-tab-btn" data-nav="todos" type="button">
-      <span class="mob-ico">📋</span><span>待办</span>
+    <button class="mobile-tab-btn" data-mobile-group="social" type="button" aria-haspopup="dialog" aria-expanded="false">
+      <span class="mob-ico" aria-hidden="true">🎮</span><span>互动</span>
     </button>
-    <button class="mobile-tab-btn" data-nav="sparks" type="button">
-      <span class="mob-ico">⚡</span><span>灵感</span>
-    </button>
-    <button class="mobile-tab-btn" data-nav="chat" type="button">
-      <span class="mob-ico">🤖</span><span>助手</span>
-    </button>
-    <button class="mobile-tab-btn" data-nav="trpg" type="button">
-      <span class="mob-ico">🎲</span><span>跑团</span>
-    </button>
-    <button class="mobile-tab-btn" data-nav="arcade" type="button">
-      <span class="mob-ico">🕹</span><span>游戏</span>
+    <button class="mobile-tab-btn" data-mobile-group="workspace" type="button" aria-haspopup="dialog" aria-expanded="false">
+      <span class="mob-ico" aria-hidden="true">⚡</span><span>工作台</span>
     </button>
   </nav>
+
+  <!-- ==================== 移动端分组底部半屏抽屉 ==================== -->
+  <div class="mobile-nav-sheet-backdrop" id="mobileNavSheetBackdrop" role="dialog" aria-modal="true" aria-labelledby="mobileNavSheetTitle">
+    <div class="mobile-nav-sheet" id="mobileNavSheet">
+      <div class="mobile-nav-sheet-handle" aria-hidden="true"></div>
+      <div class="mobile-nav-sheet-head">
+        <div>
+          <span class="section-kicker" id="mobileNavSheetKicker">NAVIGATION</span>
+          <h3 class="mobile-nav-sheet-title" id="mobileNavSheetTitle">选择模块</h3>
+        </div>
+        <button class="icon-act-btn mobile-nav-sheet-close" id="mobileNavSheetCloseBtn" type="button" aria-label="关闭分组菜单">✕</button>
+      </div>
+      <div class="mobile-nav-sheet-list" id="mobileNavSheetList"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 开源软件推荐 · 项目详情检视弹窗 ==================== -->
+  <div class="modal-backdrop oss-detail-backdrop" id="ossDetailModal" role="dialog" aria-modal="true" aria-labelledby="ossDetailTitle">
+    <div class="modal-card oss-detail-card">
+      <div class="oss-detail-head">
+        <div class="oss-detail-title-wrap">
+          <div class="oss-detail-title-row">
+            <h2 id="ossDetailTitle">项目详情</h2>
+            <span class="oss-featured-badge" id="ossDetailFeaturedBadge" style="display:none;">★ 站长精选</span>
+          </div>
+          <p class="oss-detail-tagline" id="ossDetailTagline"></p>
+        </div>
+        <button class="icon-act-btn oss-modal-close-btn" id="ossDetailCloseBtn" type="button" aria-label="关闭项目详情">✕</button>
+      </div>
+
+      <div class="oss-detail-meta" id="ossDetailMeta"></div>
+      <div class="oss-detail-actions" id="ossDetailActions"></div>
+      <div class="oss-detail-tags" id="ossDetailTags"></div>
+
+      <div class="oss-detail-gallery" id="ossDetailGallery" style="display:none;"></div>
+
+      <div class="oss-detail-md-section">
+        <div class="section-kicker">README // 推荐评测与部署笔记</div>
+        <div class="oss-md-body" id="ossDetailMarkdown"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 开源软件推荐 · 截图全屏灯箱 ==================== -->
+  <div class="modal-backdrop oss-lightbox-backdrop" id="ossLightboxModal" role="dialog" aria-modal="true" aria-label="项目截图全屏预览">
+    <div class="oss-lightbox-shell">
+      <div class="oss-lightbox-bar">
+        <span class="oss-lightbox-counter" id="ossLightboxCounter">1 / 1</span>
+        <div class="oss-lightbox-nav">
+          <button class="btn btn-sm btn-ghost" id="ossLightboxPrevBtn" type="button" aria-label="上一张">◀ 上一张</button>
+          <button class="btn btn-sm btn-ghost" id="ossLightboxNextBtn" type="button" aria-label="下一张">下一张 ▶</button>
+          <button class="btn btn-sm btn-ghost" id="ossLightboxCloseBtn" type="button" aria-label="关闭灯箱">✕ 关闭</button>
+        </div>
+      </div>
+      <div class="oss-lightbox-stage">
+        <img id="ossLightboxImg" src="" alt="全屏截图" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 开源软件推荐 · 站长 560px 右侧管理抽屉 ==================== -->
+  <div class="modal-backdrop oss-drawer-backdrop" id="ossPublishDrawer" role="dialog" aria-modal="true" aria-labelledby="ossDrawerHeading">
+    <aside class="oss-drawer-panel">
+      <header class="oss-drawer-head">
+        <div>
+          <span class="section-kicker" style="margin:0;">OSS CURATOR // 站长推荐管理</span>
+          <h2 id="ossDrawerHeading" style="margin:4px 0 0;font-size:1.15rem;">推荐开源项目</h2>
+        </div>
+        <button class="icon-act-btn oss-modal-close-btn" id="ossDrawerCloseBtn" type="button" aria-label="关闭管理抽屉">✕</button>
+      </header>
+
+      <div class="oss-drawer-body">
+        <!-- 一键抓取 GitHub 元数据 -->
+        <div class="oss-fetch-box">
+          <label for="ossFetchUrlInput">⚡ GitHub 地址一键抓取（安全锁定 api.github.com）</label>
+          <div class="oss-fetch-row">
+            <input id="ossFetchUrlInput" type="url" maxlength="400" placeholder="https://github.com/owner/repo" />
+            <button class="btn btn-sm btn-ghost-accent" id="ossFetchGithubBtn" type="button">⚡ 一键抓取</button>
+          </div>
+          <div class="notice" id="ossFetchNotice"></div>
+        </div>
+
+        <form id="ossPublishForm" class="oss-form">
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="ossFormName">项目名称 *</label>
+              <input id="ossFormName" type="text" maxlength="80" required placeholder="如：Open WebUI" />
+            </div>
+            <div class="form-field">
+              <label for="ossFormSlug">短标识 Slug *</label>
+              <input id="ossFormSlug" type="text" maxlength="60" required placeholder="如：open-webui" />
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="ossFormTagline">一句话推荐简介（≤ 160 字）</label>
+            <input id="ossFormTagline" type="text" maxlength="160" placeholder="一句话说明这个项目解决什么痛点、为什么值得推荐…" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="ossFormRepoUrl">开源仓库地址 (https://) *</label>
+              <input id="ossFormRepoUrl" type="url" maxlength="500" required placeholder="https://github.com/owner/repo" />
+            </div>
+            <div class="form-field">
+              <label for="ossFormHomepageUrl">官网 / 文档 / Demo（可选）</label>
+              <input id="ossFormHomepageUrl" type="url" maxlength="500" placeholder="https://example.org" />
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-field">
+              <label for="ossFormCategory">所属分类</label>
+              <select id="ossFormCategory">
+                <option value="AI 工具">AI 工具</option>
+                <option value="开发效率" selected>开发效率</option>
+                <option value="自托管">自托管</option>
+                <option value="影音创作">影音创作</option>
+                <option value="系统工具">系统工具</option>
+                <option value="网络安全">网络安全</option>
+                <option value="游戏与引擎">游戏与引擎</option>
+                <option value="其他精选">其他精选</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="ossFormLanguage">编程语言</label>
+              <input id="ossFormLanguage" type="text" maxlength="40" placeholder="TypeScript / Rust / Python" />
+            </div>
+            <div class="form-field">
+              <label for="ossFormLicense">开源协议</label>
+              <input id="ossFormLicense" type="text" maxlength="40" placeholder="MIT / Apache-2.0" />
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-field">
+              <label for="ossFormStars">Star 数量</label>
+              <input id="ossFormStars" type="number" min="0" max="10000000" value="0" />
+            </div>
+            <div class="form-field">
+              <label for="ossFormSortOrder">排序权重（小在前）</label>
+              <input id="ossFormSortOrder" type="number" min="0" max="99999" value="100" />
+            </div>
+            <div class="form-field oss-featured-check-field">
+              <label class="oss-check-label">
+                <input id="ossFormFeatured" type="checkbox" />
+                <span>★ 设为站长精选</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="ossFormTags">标签（逗号分隔，最多 10 个）</label>
+            <input id="ossFormTags" type="text" maxlength="220" placeholder="llm, docker, self-hosted, productivity" />
+          </div>
+
+          <!-- 封面图与最多 6 张截图上传 -->
+          <div class="form-field">
+            <label>封面图 & 项目截图（支持点击、拖放或 Ctrl+V 粘贴，自动去 EXIF）</label>
+            <div class="oss-upload-dropzone" id="ossUploadDropzone">
+              <div class="oss-upload-actions">
+                <label class="btn btn-sm btn-ghost oss-file-label">
+                  🖼 上传主封面
+                  <input id="ossCoverFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                </label>
+                <label class="btn btn-sm btn-ghost oss-file-label">
+                  ➕ 添加截图（最多 6 张）
+                  <input id="ossGalleryFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+                </label>
+                <span class="oss-upload-hint">可拖拽图片到此区域，或直接 Ctrl+V 粘贴截图</span>
+              </div>
+              <div class="oss-upload-preview-grid" id="ossDrawerCoverPreview"></div>
+              <div class="oss-upload-preview-grid" id="ossDrawerGalleryPreview"></div>
+            </div>
+          </div>
+
+          <!-- Markdown 评测与部署笔记 -->
+          <div class="form-field">
+            <div class="oss-md-editor-head">
+              <label for="ossFormDescMd">详细评测、亮点与部署笔记（Markdown，≤ 12000 字）</label>
+              <div class="oss-md-tabs">
+                <button type="button" class="chip-btn active" data-oss-md-tab="edit">编辑</button>
+                <button type="button" class="chip-btn" data-oss-md-tab="preview">实时预览</button>
+              </div>
+            </div>
+            <textarea id="ossFormDescMd" rows="8" maxlength="12000" placeholder="## 推荐理由&#10;- 开箱即用，支持 Docker 一键启动&#10;&#10;```bash&#10;docker compose up -d&#10;```"></textarea>
+            <div class="oss-md-body oss-md-preview-box" id="ossFormDescPreview" style="display:none;"></div>
+          </div>
+
+          <div class="notice" id="ossDrawerNotice"></div>
+
+          <div class="oss-drawer-foot">
+            <button type="button" class="btn btn-ghost" id="ossDrawerCancelBtn">取消</button>
+            <button type="submit" class="btn btn-primary" id="ossDrawerSubmitBtn">发布推荐项目</button>
+          </div>
+        </form>
+      </div>
+    </aside>
+  </div>
 
   <!-- ==================== 成果展示全屏检视舱 // INSPECTION BAY ==================== -->
   <div class="modal-backdrop works-inspect-backdrop" id="worksInspectModal" role="dialog" aria-modal="true" aria-label="作品检视舱">
@@ -1881,6 +2301,7 @@
             <button class="seg-btn" data-admin-tab="arcade" type="button">🕹 游戏仓库</button>
             <button class="seg-btn" data-admin-tab="site" type="button">🪪 主页名片</button>
             <button class="seg-btn" data-admin-tab="llm" type="button">🤖 云端大模型</button>
+            <button class="seg-btn" data-admin-tab="lounge" type="button">🛡 聊天室风控</button>
             <button class="seg-btn" data-admin-tab="backup" type="button">🛡 运维与备份</button>
           </div>
         </div>
@@ -2054,6 +2475,37 @@
               <span class="gb-time" id="admGamesStorageInfo">正在统计游戏文件总量…</span>
             </div>
             <div id="admBackupsList" class="cockpit-list"></div>
+          </div>
+        </div>
+
+        <!-- Tab 5: 聊天室风控与敏感词审计 -->
+        <div id="adminTab-lounge" style="display:none;">
+          <div class="admin-two-col">
+            <form id="admLoungeWordsForm" class="modal-section-box" style="margin:0;">
+              <div class="card-head-row" style="margin-bottom:8px;">
+                <h4 style="margin:0;">自定义敏感词库</h4>
+                <span class="gb-time" id="admLoungeWordsStats">加载中…</span>
+              </div>
+              <div class="form-field">
+                <label for="admLoungeWordsInput">每行或逗号分隔一个词条（自动 NFKC 规范化与防分隔符绕过）</label>
+                <textarea id="admLoungeWordsInput" rows="7" maxlength="20000" placeholder="输入自定义拦截词，如：&#10;广告引流&#10;代练推广"></textarea>
+              </div>
+              <div class="notice" id="admLoungeWordsNotice"></div>
+              <button class="btn btn-primary btn-sm" type="submit">保存敏感词配置</button>
+            </form>
+
+            <div class="modal-section-box" style="margin:0;">
+              <div class="card-head-row" style="margin-bottom:8px;">
+                <h4 style="margin:0;">当前禁言名单</h4>
+                <button class="btn btn-sm btn-ghost" id="admLoungeRefreshBtn" type="button">↻ 刷新</button>
+              </div>
+              <div id="admLoungeMutesList" class="cockpit-list"></div>
+            </div>
+          </div>
+
+          <div class="modal-section-box" style="margin-top:12px;">
+            <h4 style="margin:0 0 8px;">最近 50 条风控拦截与审计日志</h4>
+            <div id="admLoungeAuditList" class="lounge-audit-list"></div>
           </div>
         </div>
       </div>

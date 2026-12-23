@@ -1,0 +1,94 @@
+# AGENTS.md — NEON // 个人赛博空间 (`personal-site`)
+
+本文件为所有在本仓库协作开发的 AI 编程助手（Codex / GPT / Gemini / Claude 等）提供统一的项目地图、工程红线与验证流程。动手前请先遵守以下约定。
+
+---
+
+## 1. 项目概览与技术栈
+
+- **定位**：赛博朋克风格个人全栈网站，集成个人主页（神经中控台）、成果展示、开源软件推荐、日常待办、灵感一闪、AI 聊天助手、剧本杀/跑团（含 AI KP 与多 AI NPC）、霓虹游戏厅（含 2–6 人联机房间）与注册用户专属赛博聊天室。
+- **后端**：Node.js 24（ESM）+ Express 4（**唯一 npm 依赖**）+ 原生 `node:sqlite`（WAL 模式）。
+- **前端**：原生 HTML / CSS / ES Modules（单页应用 `public/index.html` + hash 路由 `#view`）。
+- **语言**：所有面向用户的界面文案、提示信息、文档与对话回复统一使用**简体中文**（可保留赛博风英文小标）。
+- **运行环境**：本地开发与远程部署均为 **Windows PowerShell**；CI 运行于 Ubuntu Node.js 24（`.github/workflows/ci.yml`）。
+
+---
+
+## 2. 目录与模块地图
+
+| 区域 | 关键文件 | 说明 |
+| --- | --- | --- |
+| 服务与底座 | `src/server.js`, `src/config.js`, `src/db/index.js`, `src/db/init.js`, `src/db/backup.js` | Express 路由挂载、CSP/安全头、SQLite 建表与增量迁移、`VACUUM INTO` 热备份 |
+| 鉴权与公用工具 | `src/middleware/auth.js`, `src/utils/security.js`, `src/utils/llm.js` | Session Cookie / `requireUser` / `requireRegisteredUser`（拦未登录与 `is_guest=1` 游客）/ `requireAdmin`、密钥 AES-256-GCM 加密、图片魔数与元数据剥离、限流/配额、共享 OpenAI 兼容 LLM/生图客户端 |
+| 主页 & 驾驶舱 | `src/routes/profile.js`, `slides.js`, `guestbook.js`, `health.js`；`public/js/modules/home/*`, `today.js`, `cmdk.js`, `fx.js` | 神经中控台、轮播、留言板、`/api/undo` 软删撤销、`Ctrl+K` 命令面板、粒子背景与 Web Audio 音景 |
+| 成果展示 | `src/routes/works.js`；`public/js/modules/works*.js`, `works-viewers/*`, `public/vendor/three/` | 5 类造物（图/视频/3D/音频/剧本）、流式二进制上传、`/media/works/*` 权限 Range 输出、`/w/:id` OG 短链；详见 `docs/WORKS_GUIDE.md` |
+| 待办 & 灵感 | `src/routes/todos.js`, `sparks.js`；`public/js/modules/todos.js`, `sparks.js`, `markdown.js` | 三栏工作台/看板/番茄钟、12 周热力图/标签树/灵感↔待办双向同步 |
+| 聊天助手 | `src/routes/chat.js`；`public/js/modules/chat.js` | SSE 流式对话、站内实时上下文注入、斜杠指令（`/todo` `/spark` `/review` `/newroom` `/roll` `/status`） |
+| 剧本杀 / 跑团 | `src/routes/trpg.js`, `src/utils/trpgAi.js`；`public/js/modules/trpg.js` | 1440×900 一屏三栏桌面、原生 SSE 推演流、AI KP 随时召唤与结构化动作、多 AI NPC **五层防共振调度器**；详见 `docs/TRPG_AI_GUIDE.md` |
+| 霓虹游戏厅 | `src/routes/arcade.js`, `arcade-rooms.js`, `src/utils/arcade.js`；`public/js/modules/arcade*.js`, `public/games/_sdk/neon-game-sdk.js`, `public/games/*` | `/play/:slug/:version/*` 隔离托管、SDK v2 (`NeonGame.room`)、2–6 人按座位隐私隔离 SSE 联机中继、站长游戏仓库；详见 `docs/ARCADE_GUIDE.md` |
+| 开源软件推荐 | `src/routes/oss.js`, `src/utils/oss.js`；`public/js/modules/oss.js`, `markdown.js` | `#oss` / `#oss/<slug>` 开源项目列表与详情、防 SSRF 的 GitHub 元数据一键抓取（锁定 `api.github.com`）、图片魔数清洗上传、指纹限赞、软删 `/api/undo` 与 `Ctrl+K` 联动 |
+| 赛博聊天室 | `src/routes/lounge.js`, `src/utils/loungeGuard.js`；`public/js/modules/lounge.js` | `#lounge` 仅限正式注册用户（`requireRegisteredUser`）、三频道原生 SSE 实时推送、纯文本与最多 3 条安全链接约束、敏感词 `NFKC`/去分隔符防绕过、多层防刷屏与站长风控审计 |
+
+历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 14）。
+
+---
+
+## 3. 工程与安全红线（严禁违反）
+
+1. **零新增依赖 / 零构建 / 零外链 CDN**
+   - 不引入 React/Vue、打包器、CSS 框架或新的 npm 包；确需前端第三方库只能自托管在 `public/vendor/` 且不使用内联 `<script type="importmap">`。
+2. **CSP 与沙箱隔离不可放宽**
+   - 主站（`src/server.js`）禁止内联脚本；所有渲染进 DOM 的用户/AI 数据必须经过 `escapeHtml`（`public/js/api.js`），Markdown 必须先转义再做白名单渲染。
+   - 游戏托管路由 `/play/:slug/:version/*` 必须挂在 `express.static(publicDir)` 之前，保持 `connect-src 'none'`、`form-action 'none'`、`frame-ancestors 'self'`；游戏 `<iframe>` 保持 `sandbox="allow-scripts allow-pointer-lock"`，**严禁添加 `allow-same-origin`**。
+   - 游戏通信桥（`arcade-bridge.js`）只认 `event.source === iframe.contentWindow`，且绝不向 iframe 传递 `userId` / token / email。
+3. **服务端隐私隔离**
+   - `llm_api_key` / `llm_img_api_key` 静态加密落库，接口永不回显明文。
+   - 非房主请求跑团接口绝不返回 `trpg_rooms.ai_kp_outline` 与他人创建的 NPC `secret_info`；私密召唤 KP 不把他人密语喂入公开上下文。
+   - 联机游戏房 SSE 与 `GET /api/arcade/rooms/:code` 必须按 `mySeat` 过滤 `target_seat` 事件与 `privateStates`，旁观者与非目标座位绝不可见他人手牌。
+   - 禁止在页脚、响应头或健康检查中暴露服务器端口与内部技术栈版本。
+4. **多 AI 防共振硬约束（跑团 `src/utils/trpgAi.js`）**
+   - 自动触发管线**只监听 `actor_kind === 'human'` 且非 `ooc`、非密语**的日志；任何 `ai_kp` / `ai_npc` / `system` 日志绝不再进入自动触发，且 KP 抛球链条硬编码 `MAX_CHAIN_DEPTH = 2`。
+5. **文件与上传安全**
+   - 所有图片/媒体上传必须经真实文件头魔数白名单校验（拒绝 SVG / HTML / JS / 可执行文件），图片必须剥离 EXIF/GPS 及 PNG 元数据块；文件路径严禁拼接用户输入，防止路径穿越。
+   - 绝不提交 `.env`、`.env.deploy`、`data/` 下的数据库或上传文件、私钥文件。
+
+---
+
+## 4. 数据层与前端编码约定
+
+- **数据库迁移**：统一写在 `src/db/init.js` 的 `initDatabase()` 中，遵循「`CREATE TABLE IF NOT EXISTS` + `PRAGMA table_info(表名)` 检查列 + `ALTER TABLE`」幂等模式，不破坏既有数据。
+- **防误删**：业务数据删除优先使用 `deleted_at` 软删除并接入 `src/routes/health.js` 的 `POST /api/undo` + 前端 `showUndoToast`。
+- **样式与双主题（`public/css/style.css`）**：
+  - 严禁硬编码颜色，必须使用 `:root` 语义变量（`--bg-0..3`、`--deck-glass`、`--fg-1..3`、`--c-primary`、`--c-accent`、`--c-highlight`、`--c-danger`、`--c-success`、`--c-private`、`--border*`、`--glow-primary`），确保 `[data-theme="netrunner"]`、`[data-theme="overdrive"]`、`[data-fx="low"]` 与 `prefers-reduced-motion` 全部正常。
+  - **每屏最多 1 个实心 `.btn-primary`**；危险按钮使用描边红；时间统一使用 `timeTagHtml()` 显示相对时间；移动端（`360px` / `390px`）可点击目标 ≥ `44px`。
+- **复用既有基础设施**：
+  - 前端工具复用 `public/js/api.js`（`$`、`$$`、`api`、`escapeHtml`、`showToast`、`showUndoToast`、`openModal`、`closeModal`、`readFileAsDataUrl`、`timeTagHtml`）。
+  - 打开全屏模态/检视舱/游戏舱时，复用 `public/js/modules/fx.js` 的 `pauseParticlesForModal()` / `resumeParticlesAfterModal()` 与 `duckAmbientForMedia()` / `restoreAmbientAfterMedia()`。
+  - 后端调用大模型统一复用 `src/utils/llm.js`。
+
+---
+
+## 5. 验证与协作命令
+
+提交改动前，务必运行以下与 `.github/workflows/ci.yml` 一致的校验（**测试时不要污染 `data/site.db`**，使用独立 `DB_PATH` 或脚本自带临时库）：
+
+```powershell
+# 1. 全量 JS 语法检查
+Get-ChildItem -Recurse src, public\js, public\games\_sdk -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { exit 1 } }
+
+# 2. 数据库初始化冒烟测试（使用临时库后删除）
+$env:DB_PATH="./data/ci-smoke.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node src/db/init.js
+Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-smoke.db, ./data/ci-smoke.db-wal, ./data/ci-smoke.db-shm
+
+# 3. 跑团 AI 防共振与安全回归测试
+node --test scripts/test-trpg-ai-anti-resonance.mjs scripts/test-trpg-ai-regression.mjs
+
+# 4. 游戏厅（单机 + 联机房间）端到端回归测试
+node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs
+
+# 5. 开源软件推荐与赛博聊天室安全/SSE 回归测试
+node --test scripts/test-oss.mjs scripts/test-lounge.mjs
+```
+
+- **分支与收尾**：新需求切出 `feat/<模块>` 分支；如新增核心能力，补充对应 `node --test` 回归用例并同步更新 `docs/SPRINT_BOARD.md`。
+- **本地启动**：`npm start` 或 `npm run dev`（默认监听 `9000` 端口）。

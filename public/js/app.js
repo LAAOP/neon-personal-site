@@ -22,12 +22,15 @@ import { enterRoomById, initTrpg, loadTrpgLobby } from './modules/trpg.js';
 import { initWorks, loadWorks, openWorksPublishDrawer } from './modules/works.js';
 import { initArcade, loadArcade, registerArcadeAdminHandler } from './modules/arcade.js';
 import { initArcadeStudio, openArcadeStudio } from './modules/arcade-studio.js';
+import { initOss, loadOss } from './modules/oss.js';
+import { initLounge, leaveLounge, loadLounge, loadLoungeModerationAdmin } from './modules/lounge.js';
 
 let currentUser = null;
 let currentView = 'home';
 let pendingWorkDeepLinkId = null;
 let pendingArcadeDeepLinkSlug = null;
 let pendingArcadeRoomCode = null;
+let pendingOssDeepLinkSlug = null;
 let currentProfile = null;
 let selectedMood = '👋 路过';
 let selectedAccColor = '#00f0ff';
@@ -43,6 +46,166 @@ let carouselTick = null;
 const SLIDE_DURATION_MS = 6000;
 
 const getUser = () => currentUser;
+
+// 可扩展分组导航注册表（新增模块只需在对应 group.items 追加条目，顶栏永不挤爆）
+const NAV_GROUPS = {
+  showcase: {
+    id: 'showcase',
+    label: '陈列',
+    kicker: 'SHOWCASE // 作品与开源',
+    items: [
+      { view: 'works', icon: '🧬', label: '成果展示', shortLabel: '成果展示', desc: '图像、视频、3D、音频与剧本档案' },
+      { view: 'oss', icon: '📦', label: '开源推荐', shortLabel: '开源推荐', desc: 'GitHub 精选开源项目与速览' },
+    ],
+  },
+  social: {
+    id: 'social',
+    label: '互动',
+    kicker: 'INTERACTIVE // 娱乐与频道',
+    items: [
+      { view: 'arcade', icon: '🕹', label: '游戏厅', shortLabel: '游戏厅', desc: '霓虹街机单机与多人联机沙箱' },
+      { view: 'trpg', icon: '🎲', label: '剧本杀跑团', shortLabel: '跑团', desc: 'SSE 实时桌面与 AI KP 多 NPC' },
+      { view: 'lounge', icon: '💬', label: '赛博聊天室', shortLabel: '聊天室', desc: '正式注册成员实时加密公共频道' },
+    ],
+  },
+  workspace: {
+    id: 'workspace',
+    label: '工作台',
+    kicker: 'WORKSPACE // 个人效率中枢',
+    privateGroup: true,
+    items: [
+      { view: 'todos', icon: '📋', label: '日常待办', shortLabel: '待办', desc: '智能清单、拖拽看板与番茄钟' },
+      { view: 'sparks', icon: '⚡', label: '灵感一闪', shortLabel: '灵感', desc: '12 周热力图、标签树与微笔记' },
+      { view: 'chat', icon: '🤖', label: 'AI 助手', shortLabel: 'AI 助手', desc: '站内上下文感知与斜杠指令' },
+      { view: 'today', icon: '🧭', label: '今日驾驶舱', shortLabel: '驾驶舱', desc: '一屏汇总今日焦点与活跃战局', authOnly: true },
+    ],
+  },
+};
+
+const navHoverTimers = new Map();
+const navHoverOpenedAt = new Map();
+let activeMobileSheetGroup = null;
+
+function findNavGroupByView(view) {
+  for (const group of Object.values(NAV_GROUPS)) {
+    const item = group.items.find((it) => it.view === view);
+    if (item) return { groupId: group.id, group, item };
+  }
+  return null;
+}
+
+function closeAllDropdowns(exceptMenu = null) {
+  for (const timer of navHoverTimers.values()) clearTimeout(timer);
+  navHoverTimers.clear();
+  $$('.cyber-dropdown.open').forEach((menu) => {
+    if (menu === exceptMenu) return;
+    menu.classList.remove('open');
+  });
+  $$('[aria-controls]').forEach((trigger) => {
+    const ctrlId = trigger.getAttribute('aria-controls');
+    if (!ctrlId) return;
+    const panel = document.getElementById(ctrlId);
+    if (panel && panel.classList.contains('cyber-dropdown')) {
+      trigger.setAttribute('aria-expanded', String(panel.classList.contains('open')));
+    }
+  });
+}
+
+function setNavGroupOpen(groupId, open) {
+  const menu = $(`#navGroupMenu-${groupId}`);
+  const trigger = $(`#navGroupBtn-${groupId}`);
+  if (!menu || !trigger) return;
+  const prevTimer = navHoverTimers.get(groupId);
+  if (prevTimer) {
+    clearTimeout(prevTimer);
+    navHoverTimers.delete(groupId);
+  }
+  if (open) {
+    closeAllDropdowns(menu);
+    menu.classList.add('open');
+    trigger.setAttribute('aria-expanded', 'true');
+  } else {
+    menu.classList.remove('open');
+    trigger.setAttribute('aria-expanded', 'false');
+  }
+}
+
+function syncNavActiveState(view) {
+  const matched = findNavGroupByView(view);
+  const homeTab = $('.main-nav > [data-nav="home"]');
+  if (homeTab) homeTab.classList.toggle('active', view === 'home');
+
+  for (const group of Object.values(NAV_GROUPS)) {
+    const isGroupActive = matched?.groupId === group.id;
+    const trigger = $(`#navGroupBtn-${group.id}`);
+    const subEl = $(`[data-nav-group-sub="${group.id}"]`);
+    if (trigger) trigger.classList.toggle('active', isGroupActive);
+    if (subEl) {
+      subEl.textContent = isGroupActive ? `· ${matched.item.shortLabel}` : '';
+      subEl.classList.toggle('has-sub', isGroupActive);
+    }
+    $$(`#navGroupMenu-${group.id} [data-nav]`).forEach((itemBtn) => {
+      itemBtn.classList.toggle('active', itemBtn.dataset.nav === view);
+    });
+  }
+
+  // 同步移动端 4 组底部导航高亮
+  const mobHome = $('#mobTabHome');
+  if (mobHome) mobHome.classList.toggle('active', view === 'home');
+  $$('.mobile-tab-btn[data-mobile-group]').forEach((btn) => {
+    btn.classList.toggle('active', matched?.groupId === btn.dataset.mobileGroup);
+  });
+}
+
+function renderMobileNavSheet(groupId) {
+  const group = NAV_GROUPS[groupId];
+  const titleEl = $('#mobileNavSheetTitle');
+  const kickerEl = $('#mobileNavSheetKicker');
+  const listEl = $('#mobileNavSheetList');
+  if (!group || !titleEl || !kickerEl || !listEl) return;
+
+  kickerEl.textContent = group.kicker;
+  titleEl.textContent = group.label;
+  const visibleItems = group.items.filter((it) => !it.authOnly || Boolean(currentUser));
+  listEl.innerHTML = visibleItems
+    .map((it) => {
+      const isActive = currentView === it.view;
+      const showLock = Boolean(group.privateGroup && !currentUser);
+      return `
+        <button type="button" class="mobile-sheet-item ${isActive ? 'active' : ''}" data-nav="${escapeHtml(it.view)}">
+          <span class="mobile-sheet-ico" aria-hidden="true">${escapeHtml(it.icon)}</span>
+          <span class="mobile-sheet-copy">
+            <strong class="mobile-sheet-title">${escapeHtml(it.label)}${showLock ? ' <i class="private-lock-icon" aria-hidden="true">🔒</i>' : ''}</strong>
+            <small class="mobile-sheet-desc">${escapeHtml(it.desc)}</small>
+          </span>
+          <span class="mobile-sheet-arrow" aria-hidden="true">${isActive ? '●' : '→'}</span>
+        </button>
+      `;
+    })
+    .join('');
+}
+
+function openMobileNavSheet(groupId) {
+  if (!NAV_GROUPS[groupId]) return;
+  if (activeMobileSheetGroup === groupId && $('#mobileNavSheetBackdrop')?.classList.contains('open')) {
+    closeMobileNavSheet();
+    return;
+  }
+  activeMobileSheetGroup = groupId;
+  renderMobileNavSheet(groupId);
+  $('#mobileNavSheetBackdrop')?.classList.add('open');
+  $$('.mobile-tab-btn[data-mobile-group]').forEach((btn) => {
+    btn.setAttribute('aria-expanded', String(btn.dataset.mobileGroup === groupId));
+  });
+}
+
+function closeMobileNavSheet() {
+  activeMobileSheetGroup = null;
+  $('#mobileNavSheetBackdrop')?.classList.remove('open');
+  $$('.mobile-tab-btn[data-mobile-group]').forEach((btn) => {
+    btn.setAttribute('aria-expanded', 'false');
+  });
+}
 
 /* ==================== 1. 精选照片轮播 + 灯箱（含计数/元数据/触屏滑动） ==================== */
 function syncLightbox() {
@@ -278,6 +441,14 @@ function openAuthLoginModal() {
   openModal('authModal');
 }
 
+function openAuthRegisterModal() {
+  $('#loginForm').style.display = 'none';
+  $('#registerForm').style.display = 'block';
+  $('#switchRegisterTab').classList.add('active');
+  $('#switchLoginTab').classList.remove('active');
+  openModal('authModal');
+}
+
 function syncAuthUI() {
   const slot = $('#authHeaderSlot');
   const gbNickField = $('#gbNickField');
@@ -288,29 +459,31 @@ function syncAuthUI() {
     el.style.display = isAdmin ? 'inline-flex' : 'none';
   });
 
-  // 顶栏导航：登录用户显示「今日驾驶舱」与无锁工具；访客显示公开入口 + 带 🔒 标识的私人模块
-  const navToday = $('#navTabToday');
-  if (navToday) navToday.style.display = currentUser ? 'inline-flex' : 'none';
-  const mobToday = $('#mobTabToday');
-  const mobHome = $('#mobTabHome');
-  if (mobToday) mobToday.style.display = currentUser ? 'flex' : 'none';
-  if (mobHome) mobHome.style.display = currentUser ? 'none' : 'flex';
+  // 顶栏导航与下拉：按登录态控制仅登录项（如今日驾驶舱）及工作台锁标显隐
+  $$('[data-auth-only="1"]').forEach((el) => {
+    el.style.display = currentUser ? 'flex' : 'none';
+  });
 
   $$('.private-lock-icon').forEach((ic) => {
     ic.style.display = currentUser ? 'none' : 'inline';
   });
 
+  if (activeMobileSheetGroup) {
+    renderMobileNavSheet(activeMobileSheetGroup);
+  }
+
   if (currentUser) {
     const initial = (currentUser.nickname || currentUser.username).slice(0, 1).toUpperCase();
     slot.innerHTML = `
       <div class="dropdown-wrap">
-        <button class="user-chip" id="userMenuTrigger" type="button">
+        <button class="user-chip" id="userMenuTrigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="userDropdownMenu">
           <span class="user-avatar-dot" style="background:${escapeHtml(currentUser.avatar_color || '#00f0ff')};">${escapeHtml(initial)}</span>
-          <span>${escapeHtml(currentUser.nickname)}</span>
+          <span class="user-chip-name">${escapeHtml(currentUser.nickname)}</span>
           ${isAdmin ? '<span class="role-pill">ADMIN</span>' : ''}
           <span style="font-size:0.7rem;opacity:0.7;">▾</span>
         </button>
         <div class="cyber-dropdown" id="userDropdownMenu">
+          <button type="button" class="dropdown-item" data-nav="today">🧭 今日驾驶舱</button>
           <button type="button" class="dropdown-item" data-nav="home">🏠 公开个人主页</button>
           <button type="button" class="dropdown-item" id="menuAccountBtn">👤 个人账号中心</button>
           ${isAdmin ? '<button type="button" class="dropdown-item" id="menuAdminConsoleBtn">⚙ 站长控制台 & 备份</button>' : ''}
@@ -322,22 +495,27 @@ function syncAuthUI() {
 
     $('#userMenuTrigger').addEventListener('click', (e) => {
       e.stopPropagation();
-      $('#hudDropdownPanel')?.classList.remove('open');
-      $('#userDropdownMenu')?.classList.toggle('open');
+      const menu = $('#userDropdownMenu');
+      const willOpen = !menu?.classList.contains('open');
+      closeAllDropdowns();
+      if (willOpen && menu) {
+        menu.classList.add('open');
+        $('#userMenuTrigger')?.setAttribute('aria-expanded', 'true');
+      }
     });
 
     $('#menuAccountBtn').addEventListener('click', () => {
-      $('#userDropdownMenu')?.classList.remove('open');
+      closeAllDropdowns();
       openAccountCenter();
     });
 
     $('#menuAdminConsoleBtn')?.addEventListener('click', () => {
-      $('#userDropdownMenu')?.classList.remove('open');
+      closeAllDropdowns();
       openAdminWithTab('slides');
     });
 
     $('#menuLogoutBtn').addEventListener('click', async () => {
-      $('#userDropdownMenu')?.classList.remove('open');
+      closeAllDropdowns();
       await performLogout();
     });
 
@@ -361,6 +539,7 @@ function openAccountCenter() {
 }
 
 async function performLogout() {
+  leaveLounge();
   await api('/api/auth/logout', { method: 'POST' });
   currentUser = null;
   closeModal('accountModal');
@@ -371,13 +550,22 @@ async function performLogout() {
 
 function parseHashRoute(rawHash) {
   const cleaned = String(rawHash || '').replace(/^#/, '');
-  if (!cleaned) return { view: '', workId: null, arcadeSlug: null, arcadeRoomCode: null, keepHash: false };
+  if (!cleaned) {
+    return { view: '', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: false };
+  }
   const worksDetailMatch = /^works\/(\d+)(?:$|[/?])/.exec(cleaned);
   if (worksDetailMatch) {
-    return { view: 'works', workId: Number(worksDetailMatch[1]), arcadeSlug: null, arcadeRoomCode: null, keepHash: true };
+    return { view: 'works', workId: Number(worksDetailMatch[1]), arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: true };
   }
   if (cleaned.startsWith('works?')) {
-    return { view: 'works', workId: null, arcadeSlug: null, arcadeRoomCode: null, keepHash: true };
+    return { view: 'works', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: true };
+  }
+  const ossDetailMatch = /^oss\/([a-z0-9-]{2,60})(?:$|[/?])/i.exec(cleaned);
+  if (ossDetailMatch) {
+    return { view: 'oss', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: ossDetailMatch[1].toLowerCase(), keepHash: true };
+  }
+  if (cleaned.startsWith('oss?')) {
+    return { view: 'oss', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: true };
   }
   const arcadeRoomMatch = /^arcade\/room\/([a-z0-9]{6})(?:$|[/?])/i.exec(cleaned);
   if (arcadeRoomMatch) {
@@ -386,6 +574,7 @@ function parseHashRoute(rawHash) {
       workId: null,
       arcadeSlug: null,
       arcadeRoomCode: arcadeRoomMatch[1].toUpperCase(),
+      ossSlug: null,
       keepHash: true,
     };
   }
@@ -396,10 +585,11 @@ function parseHashRoute(rawHash) {
       workId: null,
       arcadeSlug: arcadeMatch[1].toLowerCase(),
       arcadeRoomCode: null,
+      ossSlug: null,
       keepHash: true,
     };
   }
-  return { view: cleaned.split(/[/?]/)[0], workId: null, arcadeSlug: null, arcadeRoomCode: null, keepHash: false };
+  return { view: cleaned.split(/[/?]/)[0], workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: false };
 }
 
 async function refreshCurrentView() {
@@ -426,13 +616,22 @@ async function refreshCurrentView() {
     await loadSparks(currentUser);
   } else if (currentView === 'trpg') {
     await loadTrpgLobby();
+  } else if (currentView === 'oss') {
+    const deepSlug = pendingOssDeepLinkSlug;
+    pendingOssDeepLinkSlug = null;
+    await loadOss(currentUser, { deepLinkSlug: deepSlug });
+  } else if (currentView === 'lounge') {
+    await loadLounge(currentUser);
   }
 }
 
 export function switchView(view, options = {}) {
-  const valid = ['today', 'home', 'works', 'todos', 'chat', 'sparks', 'trpg', 'arcade'];
-  let target = valid.includes(view) ? view : currentUser ? 'today' : 'home';
+  const valid = ['today', 'home', 'works', 'oss', 'todos', 'chat', 'sparks', 'trpg', 'arcade', 'lounge'];
+  let target = valid.includes(view) ? view : 'home';
   if (target === 'today' && !currentUser) target = 'home';
+  if (currentView === 'lounge' && target !== 'lounge') {
+    leaveLounge();
+  }
   currentView = target;
 
   if (options.workId) {
@@ -444,22 +643,27 @@ export function switchView(view, options = {}) {
   if (options.arcadeRoomCode) {
     pendingArcadeRoomCode = String(options.arcadeRoomCode).trim().toUpperCase();
   }
+  if (options.ossSlug) {
+    pendingOssDeepLinkSlug = String(options.ossSlug).toLowerCase();
+  }
 
+  closeAllDropdowns();
+  closeMobileNavSheet();
   notifyRouteForFx(currentView);
   $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === `view-${currentView}`));
-  $$('.nav-tab, .mobile-tab-btn').forEach((btn) =>
-    btn.classList.toggle('active', btn.dataset.nav === currentView)
-  );
+  syncNavActiveState(currentView);
 
   if (!options.keepHash) {
     const targetHash =
       currentView === 'works' && pendingWorkDeepLinkId
         ? `#works/${pendingWorkDeepLinkId}`
-        : currentView === 'arcade' && pendingArcadeRoomCode
-          ? `#arcade/room/${pendingArcadeRoomCode}`
-          : currentView === 'arcade' && pendingArcadeDeepLinkSlug
-            ? `#arcade/${pendingArcadeDeepLinkSlug}`
-            : `#${currentView}`;
+        : currentView === 'oss' && pendingOssDeepLinkSlug
+          ? `#oss/${pendingOssDeepLinkSlug}`
+          : currentView === 'arcade' && pendingArcadeRoomCode
+            ? `#arcade/room/${pendingArcadeRoomCode}`
+            : currentView === 'arcade' && pendingArcadeDeepLinkSlug
+              ? `#arcade/${pendingArcadeDeepLinkSlug}`
+              : `#${currentView}`;
     if (window.location.hash !== targetHash) {
       history.replaceState(null, '', `${window.location.pathname}${window.location.search}${targetHash}`);
     }
@@ -469,12 +673,13 @@ export function switchView(view, options = {}) {
 }
 
 export function jumpToTrpgRoom(roomId) {
+  if (currentView === 'lounge') leaveLounge();
   currentView = 'trpg';
+  closeAllDropdowns();
+  closeMobileNavSheet();
   notifyRouteForFx('trpg');
   $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === 'view-trpg'));
-  $$('.nav-tab, .mobile-tab-btn').forEach((btn) =>
-    btn.classList.toggle('active', btn.dataset.nav === 'trpg')
-  );
+  syncNavActiveState('trpg');
   history.replaceState(null, '', '#trpg');
   window.scrollTo({ top: 0, behavior: 'smooth' });
   enterRoomById(roomId, getUser).catch(() => loadTrpgLobby());
@@ -496,7 +701,7 @@ async function openAdminWithTab(tab) {
   }
   openModal('adminModal');
   $$('[data-admin-tab]').forEach((b) => b.classList.toggle('active', b.dataset.adminTab === tab));
-  ['slides', 'site', 'llm', 'backup'].forEach((t) => {
+  ['slides', 'site', 'llm', 'lounge', 'backup'].forEach((t) => {
     const pane = $(`#adminTab-${t}`);
     if (pane) pane.style.display = t === tab ? 'block' : 'none';
   });
@@ -511,6 +716,8 @@ async function openAdminWithTab(tab) {
     if ($('#llmImgKeyStatus')) {
       $('#llmImgKeyStatus').textContent = config.hasImgApiKey ? '● 已配置生图密钥' : '未配置（使用素材库）';
     }
+  } else if (tab === 'lounge') {
+    await loadLoungeModerationAdmin();
   } else if (tab === 'backup') {
     await loadAdminTelemetry();
   }
@@ -561,12 +768,19 @@ function bindGlobalEvents() {
   document.addEventListener('click', (e) => {
     // 点击空白处收起所有下拉浮层
     if (!e.target.closest('.dropdown-wrap')) {
-      $$('.cyber-dropdown.open').forEach((d) => d.classList.remove('open'));
+      closeAllDropdowns();
+    }
+
+    const mobGroupBtn = e.target.closest('[data-mobile-group]');
+    if (mobGroupBtn) {
+      openMobileNavSheet(mobGroupBtn.dataset.mobileGroup);
+      return;
     }
 
     const navTarget = e.target.closest('[data-nav]');
     if (navTarget) {
-      $$('.cyber-dropdown.open').forEach((d) => d.classList.remove('open'));
+      closeAllDropdowns();
+      closeMobileNavSheet();
       switchView(navTarget.dataset.nav);
       return;
     }
@@ -591,18 +805,73 @@ function bindGlobalEvents() {
     }
   });
 
+  // 顶栏可扩展分组导航：支持桌面悬停（120ms 关闭延迟防滑出误关）+ 点击切换
+  const canHoverFine = () =>
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+
+  $$('.nav-group-wrap[data-nav-group]').forEach((wrap) => {
+    const groupId = wrap.dataset.navGroup;
+    const trigger = wrap.querySelector('[data-nav-group-trigger]');
+    const menu = $(`#navGroupMenu-${groupId}`);
+    if (!groupId || !trigger || !menu) return;
+
+    trigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = menu.classList.contains('open');
+      // 防止鼠标刚悬停展开后立刻点击触发误关（350ms 防抖窗口）
+      if (isOpen && Date.now() - (navHoverOpenedAt.get(groupId) || 0) < 350) {
+        return;
+      }
+      setNavGroupOpen(groupId, !isOpen);
+    });
+
+    wrap.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse' || !canHoverFine()) return;
+      const timer = navHoverTimers.get(groupId);
+      if (timer) {
+        clearTimeout(timer);
+        navHoverTimers.delete(groupId);
+      }
+      if (!menu.classList.contains('open')) {
+        navHoverOpenedAt.set(groupId, Date.now());
+      }
+      setNavGroupOpen(groupId, true);
+    });
+
+    wrap.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse' || !canHoverFine()) return;
+      const timer = setTimeout(() => {
+        setNavGroupOpen(groupId, false);
+      }, 120);
+      navHoverTimers.set(groupId, timer);
+    });
+  });
+
+  // 移动端分组抽屉关闭绑定
+  $('#mobileNavSheetCloseBtn')?.addEventListener('click', closeMobileNavSheet);
+  $('#mobileNavSheetBackdrop')?.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeMobileNavSheet();
+  });
+
   // 环境 HUD 胶囊浮层开关
   $('#hudCapsuleBtn')?.addEventListener('click', (e) => {
     e.stopPropagation();
-    $('#userDropdownMenu')?.classList.remove('open');
-    $('#hudDropdownPanel')?.classList.toggle('open');
+    const panel = $('#hudDropdownPanel');
+    const willOpen = !panel?.classList.contains('open');
+    closeAllDropdowns();
+    if (willOpen && panel) {
+      panel.classList.add('open');
+      $('#hudCapsuleBtn')?.setAttribute('aria-expanded', 'true');
+    }
   });
   $('#hudDropdownPanel')?.addEventListener('click', (e) => e.stopPropagation());
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       $$('.modal-backdrop.open').forEach((m) => m.classList.remove('open'));
-      $$('.cyber-dropdown.open').forEach((d) => d.classList.remove('open'));
+      closeAllDropdowns();
+      closeMobileNavSheet();
     }
     if ($('#lightboxModal')?.classList.contains('open')) {
       if (e.key === 'ArrowLeft') showSlide(slideIndex - 1);
@@ -1080,6 +1349,7 @@ function bindGlobalEvents() {
 /* ==================== 7. 启动入口 ==================== */
 async function bootstrap() {
   const openWorkById = (workId) => switchView('works', { workId });
+  const openOssBySlug = (slug) => (slug ? switchView('oss', { ossSlug: slug }) : switchView('oss'));
   const launchArcadeGame = (slug) =>
     slug ? switchView('arcade', { arcadeSlug: slug }) : switchView('arcade');
   const openPublishWithDraft = (draftOptions) => {
@@ -1112,13 +1382,20 @@ async function bootstrap() {
     jumpToTrpgRoom,
     openAuthLoginModal,
     openWorkById,
-    launchArcadeGame
+    launchArcadeGame,
+    openOssBySlug
   );
   initWorks(getUser, {
     switchView,
     openAuthLoginModal,
     jumpToTrpgRoom,
     onLaunchGame: launchArcadeGame,
+  });
+  initOss(getUser);
+  initLounge(getUser, {
+    openAuthLoginModal,
+    openAuthRegisterModal,
+    performLogout,
   });
   initArcade(getUser, {
     switchView,
@@ -1180,6 +1457,8 @@ async function bootstrap() {
     if (!parsed.view) return;
     if (parsed.view === 'works' && parsed.workId) {
       switchView('works', { workId: parsed.workId, keepHash: true });
+    } else if (parsed.view === 'oss' && parsed.ossSlug) {
+      switchView('oss', { ossSlug: parsed.ossSlug, keepHash: true });
     } else if (parsed.view === 'arcade' && parsed.arcadeRoomCode) {
       switchView('arcade', { arcadeRoomCode: parsed.arcadeRoomCode, keepHash: true });
     } else if (parsed.view === 'arcade' && parsed.arcadeSlug) {
@@ -1193,6 +1472,7 @@ async function bootstrap() {
   if (parsedInit.view) {
     switchView(parsedInit.view, {
       workId: parsedInit.workId,
+      ossSlug: parsedInit.ossSlug,
       arcadeSlug: parsedInit.arcadeSlug,
       arcadeRoomCode: parsedInit.arcadeRoomCode,
       keepHash: parsedInit.keepHash,

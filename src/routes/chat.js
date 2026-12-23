@@ -190,6 +190,23 @@ function buildUserSiteContext(db, userId, isAdmin = false) {
     .all();
   const worksDigest = queryWorksDigestForUser(db, isAdmin);
   const arcadeDigest = queryArcadeDigestForUser(db, userId);
+  let ossSummaryLine = '';
+  try {
+    const ossCount =
+      db.prepare('SELECT COUNT(*) AS c FROM oss_projects WHERE deleted_at IS NULL').get()?.c || 0;
+    if (ossCount > 0) {
+      const topOss = db
+        .prepare(
+          'SELECT name, language, stars_count FROM oss_projects WHERE deleted_at IS NULL ORDER BY featured DESC, stars_count DESC, id DESC LIMIT 4'
+        )
+        .all();
+      ossSummaryLine = `- 开源软件推荐库：已收录 ${ossCount} 个项目（代表项目：${topOss
+        .map((p) => `${p.name}${p.language ? `[${p.language}]` : ''}`)
+        .join('、')}）`;
+    }
+  } catch {
+    // 兼容未迁移表的极端情况
+  }
 
   const arcadeLine =
     arcadeDigest.publishedGames > 0
@@ -223,6 +240,7 @@ function buildUserSiteContext(db, userId, isAdmin = false) {
       ? `- 成果展示档案：累计 ${worksDigest.total} 件作品（本周发布了 ${worksDigest.weekWorks.length} 件作品），最近作品：` +
         worksDigest.recentWorks.map((w) => `《${w.title}》[${w.kind}]`).join('、')
       : '- 成果展示档案：暂无已发布作品',
+    ossSummaryLine,
     arcadeLine,
     rooms.length
       ? `- 跑团大厅活跃房间：` + rooms.map((r) => `#${r.id}${r.title}(第${r.current_act || 1}幕)`).join('、')

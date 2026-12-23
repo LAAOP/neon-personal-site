@@ -17,6 +17,8 @@ import guestbookRoutes from './routes/guestbook.js';
 import healthRoutes from './routes/health.js';
 import worksRoutes, { scheduleWorksCleanup, worksMediaRouter, worksOgRouter } from './routes/works.js';
 import arcadeRoutes, { arcadePlayRouter } from './routes/arcade.js';
+import ossRoutes from './routes/oss.js';
+import loungeRoutes from './routes/lounge.js';
 import { syncBuiltinGames } from './utils/arcade.js';
 
 const db = initDatabase();
@@ -68,6 +70,8 @@ app.use('/api/trpg', trpgRoutes);
 app.use('/api/guestbook', guestbookRoutes);
 app.use('/api/works', worksRoutes);
 app.use('/api/arcade', arcadeRoutes);
+app.use('/api/oss', ossRoutes);
+app.use('/api/lounge', loungeRoutes);
 
 // 隔离托管游戏厅静态资源（位于 express.static(publicDir) 之前，使用专属安全响应头）
 app.use('/play', arcadePlayRouter);

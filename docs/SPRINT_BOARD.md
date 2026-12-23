@@ -8,7 +8,7 @@
 
 ---
 
-## 已完成全部里程碑（Sprint 0 – Sprint 13）
+## 已完成全部里程碑（Sprint 0 – Sprint 14）
 
 ### Sprint 0 · 基础全栈与赛博基线（`51c9628`）
 - [x] Node.js 24 + Express + 原生 SQLite (`node:sqlite` WAL) 架构、用户系统、脱敏部署脚本与 GitHub Actions CI
@@ -91,3 +91,9 @@
 - [x] **SDK v2、安全通信桥升级与内置联机样板 (`neon-game-sdk.js`, `arcade-bridge.js`, `sdk-test`, `neon-gomoku`)**：向后兼容升级 `neon-game-sdk.js` 至 v2（9.61 KB ≤ 11KB），新增 `NeonGame.room` 命名空间与单机/独立预览零异常兜底；`createGameBridge` 支持 `roomController` 转发（32KB 事件 / 128KB 快照体积校验）与白名单敏感字段剥离（零泄露 `userId`/`token`/`email`/`privateStates`）；升级 `sdk-test` 增加联机房间自检区，新增内置 1:1 联机样板机台 **霓虹五子棋 (`neon-gomoku`)**（支持单人 AI、2 人房主权威联机、Bot 补位、刷新恢复棋盘与再来一局换先）
 - [x] **前端联机大厅、免注册邀请入座与站长双窗试玩 (`index.html`, `arcade.js`, `app.js`, `arcade-studio.js`, `arcade-prompts.js`, `style.css`)**：大厅新增「🔑 房间码加入」「🌐 开设联机房」幽灵按钮与「LIVE ROOMS // 正在等人的联机房」横条，机台卡展示联机人数徽章与双入口；建房弹窗按游戏动态渲染固定人数锁定条或 `min..max` 推荐芯片；全屏游戏舱支持 `/?arcadeRoom=<CODE>#arcade` 与 `#arcade/room/<CODE>` 深链、复用 `POST /api/auth/guest` 一键免注册入座、等待大厅座位遮罩、SSE 重连黄条快照恢复、联机结算与再来一局；站长仓库 Tab 1 增加联机配置与自动附带 `NeonGame.room` 规范的 AI 提示词，Tab 3 支持一键开启草稿私有双窗联机试玩房；全 CSS 变量适配 `NETRUNNER`/`OVERDRIVE`/`[data-fx="low"]` 与 `390×844` 移动端
 - [x] **联机自动化回归、CI 接入与开发手册 (`scripts/test-arcade-multiplayer.mjs`, `.github/workflows/ci.yml`, `docs/ARCADE_GUIDE.md`)**：新增 Node 24 端到端联机测试覆盖人数约束/Bot 补位、3 人房斗地主级 SSE 与快照防偷看隔离、`afterSeq` 断线补发与房主顺延、权限/体积/速率限流与 CSP 红线，并接入 GitHub Actions CI；同步完善 `docs/ARCADE_GUIDE.md` 联机 SDK 指南与双窗调试教程
+
+### Sprint 14 · 顶栏可扩展分组导航、开源软件推荐与注册用户聊天室（`feat/nav-oss-lounge`）
+- [x] **顶栏 4 组可扩展赛博下拉导航与移动端半屏抽屉 (`index.html`, `app.js`, `homepageConfig.js`, `home/index.js`, `cmdk.js`, `style.css`)**：左侧精简为 `[LP] NEON // OS`（OVERDRIVE 切 `BLACKWALL`，移除 `.brand-sub` 改为悬浮提示）并保留毫秒级实时时钟（`≤1200px` 省毫秒留 `HH:MM:SS`，仅 `≤640px` 隐藏）；移除顶栏独立「今日驾驶舱」按钮，中间收敛为「主页 / 陈列 ▾ / 互动 ▾ / 工作台 🔒 ▾」4 组可扩展菜单（悬停 120ms 防误关 + 点击防冲突 + `Esc`/无障碍同步 + 父级当前子项短名高亮）；右侧交互音效开关整合入环境 HUD 面板，确保 `1024px–1920px` 零裁切零折行；移动端 `≤768px` 收敛为 4 个等宽大按钮 + 赛博底部半屏分组抽屉
+- [x] **开源软件推荐 OPEN SOURCE RADAR (`src/db/init.js`, `src/utils/oss.js`, `src/routes/oss.js`, `public/js/modules/oss.js`, `markdown.js`, `health.js`, `chat.js`)**：幂等新建 `oss_projects` / `oss_likes` / `oss_views` 表与索引；公开分页/分类计数/语言/标签/防抖搜索与 URL query 同步、按天指纹去重浏览量与限赞、无配图赛博终端占位卡、详情检视弹窗（`#oss/<slug>` 深链 + 画廊缩略图与全屏灯箱 + 一键复制代码安全 Markdown）；站长 560px 管理抽屉支持严格防 SSRF 的 GitHub 一键抓取（锁定 `api.github.com`）、点击/拖放/`Ctrl+V` 图片上传（`validateAndSanitizeImageBuffer` 魔数校验与 EXIF 剥离）、软删除接入 `/api/undo` 5 秒撤销；联动 `Ctrl+K` 检索与聊天上下文摘要
+- [x] **仅限正式注册用户的赛博聊天室 CYBER LOUNGE (`src/middleware/auth.js`, `src/db/init.js`, `src/utils/loungeGuard.js`, `src/routes/lounge.js`, `public/js/modules/lounge.js`, `index.html`, `app.js`)**：新增 `requireRegisteredUser` 中间件全接口拦截未登录（401）与 `is_guest=1` 游客（403）；新建 `lounge_messages` / `lounge_mutes` / `lounge_audit_logs` 三表；服务端审核引擎强制执行纯文本/零宽清洗/25+ 连续重复字拦截/危险伪协议拦截/最多 3 条安全 `http(s)` 链接、敏感词 `NFKC` + 去分隔符防绕过过滤（内置词库 + 站长热更新）与多层防刷屏（10s/3 条、60s/12 条、30s 重复拦截、累计 3 次触发 60s 自动冷却）；原生 SSE 实时推送在线名单/新消息/2 分钟本人撤回/站长删帖与禁言通知；前端实现未登录/游客门禁态、`1440×900` 一屏双栏桌面、移动端频道抽屉与站长控制台「🛡 聊天室风控」Tab
+- [x] **自动化安全回归测试与 CI 接入 (`scripts/test-oss.mjs`, `scripts/test-lounge.mjs`, `.github/workflows/ci.yml`, `AGENTS.md`)**：新增独立临时库 Node 24 测试套件覆盖 OSS CRUD/搜索分页/SSRF/伪造 SVG/去重点赞/软删撤销/非管理员 403，以及聊天室 401/403 身份红线/纯文本安全链接/敏感词防绕过/防刷屏自动冷却/禁言解禁/真实 SSE 广播，并接入 GitHub Actions `verify` 任务
