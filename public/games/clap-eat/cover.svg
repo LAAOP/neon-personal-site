@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="CLAP &amp; EAT // ENERGY DUEL">
+  <defs>
+    <linearGradient id="bg-clap" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#080515"/>
+      <stop offset="100%" stop-color="#180a2a"/>
+    </linearGradient>
+    <radialGradient id="glow-clap" cx="52%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#00F3FF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#FF00AA" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#080515" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-clap" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00F3FF" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent-clap" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00F3FF"/>
+      <stop offset="100%" stop-color="#FF00AA"/>
+    </linearGradient>
+    <filter id="neon-clap" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-clap)"/>
+  <rect width="640" height="360" fill="url(#grid-clap)"/>
+  <rect width="640" height="360" fill="url(#glow-clap)"/>
+  <!-- 赛博 HUD 四角瞄准框 -->
+  <path d="M 18 42 L 18 18 L 42 18 M 598 18 L 622 18 L 622 42 M 18 318 L 18 342 L 42 342 M 598 342 L 622 342 L 622 318" fill="none" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/>
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#00F3FF" stroke-opacity="0.14" stroke-width="1"/>
+  
+        <!-- 能量对撞波纹 -->
+        <circle cx="320" cy="182" r="118" fill="none" stroke="#00F3FF" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="10 8"/>
+        <circle cx="320" cy="182" r="82" fill="none" stroke="#FF00AA" stroke-opacity="0.35" stroke-width="2.5"/>
+        <circle cx="320" cy="182" r="40" fill="#FCEE0A" fill-opacity="0.14" stroke="#FCEE0A" stroke-width="3" filter="url(#neon-clap)"/>
+        <!-- 左右能量手掌/冲击波 -->
+        <g filter="url(#neon-clap)">
+          <path d="M 110 210 L 210 150 L 235 170 L 180 205 L 245 205 L 220 232 L 130 232 Z" fill="#00F3FF" fill-opacity="0.24" stroke="#00F3FF" stroke-width="3"/>
+          <path d="M 530 210 L 430 150 L 405 170 L 460 205 L 395 205 L 420 232 L 510 232 Z" fill="#FF00AA" fill-opacity="0.24" stroke="#FF00AA" stroke-width="3"/>
+          <!-- 中央闪电大招核心 -->
+          <polygon points="326,134 294,186 320,186 312,232 348,176 322,176" fill="#FCEE0A"/>
+        </g>
+        <!-- 三态指令槽：充能 / 护盾 / 大招 -->
+        <g font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">
+          <rect x="148" y="276" width="96" height="32" rx="6" fill="#0b1528" stroke="#00F3FF" stroke-width="1.5"/>
+          <text x="196" y="297" fill="#00F3FF">⚡ 充能</text>
+          <rect x="272" y="276" width="96" height="32" rx="6" fill="#0b1528" stroke="#00FF9D" stroke-width="1.5"/>
+          <text x="320" y="297" fill="#00FF9D">🛡 护盾</text>
+          <rect x="396" y="276" width="96" height="32" rx="6" fill="#1c081a" stroke="#FF00AA" stroke-width="1.5"/>
+          <text x="444" y="297" fill="#FF00AA">💥 必杀</text>
+        </g>
+      
+  <!-- 顶部极简代号条 -->
+  <g opacity="0.82">
+    <rect x="28" y="24" width="12" height="4" fill="#00F3FF"/>
+    <rect x="44" y="24" width="6" height="4" fill="#FF00AA"/>
+    <text x="58" y="30" fill="#FCEE0A" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">CLAP &amp; EAT // ENERGY DUEL</text>
+  </g>
+</svg>

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="NEON MAHJONG // 4P TABLE">
+  <defs>
+    <linearGradient id="bg-mahjong" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#04100e"/>
+      <stop offset="100%" stop-color="#0c2420"/>
+    </linearGradient>
+    <radialGradient id="glow-mahjong" cx="52%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#00FF9D" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#FF0055" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#04100e" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-mahjong" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00FF9D" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent-mahjong" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00FF9D"/>
+      <stop offset="100%" stop-color="#FF0055"/>
+    </linearGradient>
+    <filter id="neon-mahjong" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-mahjong)"/>
+  <rect width="640" height="360" fill="url(#grid-mahjong)"/>
+  <rect width="640" height="360" fill="url(#glow-mahjong)"/>
+  <!-- 赛博 HUD 四角瞄准框 -->
+  <path d="M 18 42 L 18 18 L 42 18 M 598 18 L 622 18 L 622 42 M 18 318 L 18 342 L 42 342 M 598 342 L 622 342 L 622 318" fill="none" stroke="#00FF9D" stroke-opacity="0.55" stroke-width="2"/>
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#00FF9D" stroke-opacity="0.14" stroke-width="1"/>
+  
+        <!-- 四张立体赛博麻将牌：中 / 發 / 九萬 / 一筒 -->
+        <g filter="url(#neon-mahjong)">
+          <!-- 红中 -->
+          <rect x="116" y="96" width="88" height="128" rx="10" fill="#0d1f24" stroke="#FF0055" stroke-width="3"/>
+          <rect x="122" y="102" width="76" height="116" rx="6" fill="none" stroke="#FF0055" stroke-opacity="0.35"/>
+          <text x="160" y="178" text-anchor="middle" fill="#FF0055" font-family="serif" font-size="60" font-weight="900">中</text>
+          <!-- 发财 -->
+          <rect x="220" y="84" width="88" height="128" rx="10" fill="#0a241d" stroke="#00FF9D" stroke-width="3"/>
+          <text x="264" y="166" text-anchor="middle" fill="#00FF9D" font-family="serif" font-size="56" font-weight="900">發</text>
+          <!-- 九萬 -->
+          <rect x="324" y="96" width="88" height="128" rx="10" fill="#0d192b" stroke="#00F3FF" stroke-width="3"/>
+          <text x="368" y="146" text-anchor="middle" fill="#00F3FF" font-family="serif" font-size="34" font-weight="900">九</text>
+          <text x="368" y="196" text-anchor="middle" fill="#FF0055" font-family="serif" font-size="38" font-weight="900">萬</text>
+          <!-- 一筒 -->
+          <rect x="428" y="108" width="88" height="128" rx="10" fill="#1a1709" stroke="#FCEE0A" stroke-width="3"/>
+          <circle cx="472" cy="172" r="28" fill="none" stroke="#00F3FF" stroke-width="3"/>
+          <circle cx="472" cy="172" r="18" fill="none" stroke="#FCEE0A" stroke-width="2.5" stroke-dasharray="5 4"/>
+          <circle cx="472" cy="172" r="8" fill="#FF0055"/>
+        </g>
+        <text x="320" y="292" text-anchor="middle" fill="#00FF9D" font-family="Consolas,monospace" font-size="14" letter-spacing="3" font-weight="800">PONG · KONG · WIN</text>
+      
+  <!-- 顶部极简代号条 -->
+  <g opacity="0.82">
+    <rect x="28" y="24" width="12" height="4" fill="#00FF9D"/>
+    <rect x="44" y="24" width="6" height="4" fill="#FF0055"/>
+    <text x="58" y="30" fill="#FCEE0A" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">NEON MAHJONG // 4P TABLE</text>
+  </g>
+</svg>

@@ -60,10 +60,13 @@ function hydrateGame(row) {
     currentVer > 0 && row.status === 'published' ? `/play/${row.slug}/v${currentVer}/` : '';
   const mp = normalizeMultiplayerMeta(row);
 
+  const creator = row.ai_credit || 'Gemini';
+
   return {
     id: row.id,
     slug: row.slug,
     title: row.title,
+    subtitle_en: row.subtitle_en || '',
     summary: row.summary || '',
     description_md: row.description_md || '',
     genre: row.genre,
@@ -89,7 +92,9 @@ function hydrateGame(row) {
     featured: Number(row.featured) === 1,
     sort_order: Number(row.sort_order ?? 100),
     play_count: Number(row.play_count || 0),
-    ai_credit: row.ai_credit || 'Gemini',
+    ai_credit: creator,
+    creator,
+    admin_edited: Number(row.admin_edited || 0) === 1,
     playUrl,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -303,13 +308,16 @@ const router = Router();
 router.use('/rooms', arcadeRoomsRouter);
 scheduleArcadeRoomCleanup();
 
-// 游戏列表（访客仅见 published，站长见全部未软删；附个人最佳与全站最高分）
+// 游戏列表（访客仅见 published，站长见全部未软删；支持 5 种排序与 tag/creator/playersMode 筛选）
 router.get('/games', (req, res) => {
   const db = getDb();
   const isAdmin = Boolean(req.admin);
   const genre = String(req.query.genre || '').trim().toLowerCase();
+  const tag = String(req.query.tag || '').trim().replace(/^#+/, '');
+  const creator = String(req.query.creator || '').trim();
+  const playersMode = String(req.query.playersMode || 'all').trim().toLowerCase();
   const q = String(req.query.q || '').trim().slice(0, 60);
-  const sort = String(req.query.sort || 'featured').trim().toLowerCase();
+  const sort = String(req.query.sort || 'popular').trim().toLowerCase();
 
   const where = ['deleted_at IS NULL'];
   const params = [];
@@ -317,26 +325,63 @@ router.get('/games', (req, res) => {
   if (!isAdmin) {
     where.push("status = 'published'");
   }
-  if (genre && VALID_GENRES.has(genre)) {
-    where.push('genre = ?');
-    params.push(genre);
+  if (genre) {
+    const genres = genre
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => VALID_GENRES.has(s));
+    if (genres.length === 1) {
+      where.push('genre = ?');
+      params.push(genres[0]);
+    } else if (genres.length > 1) {
+      where.push(`genre IN (${genres.map(() => '?').join(', ')})`);
+      params.push(...genres);
+    }
+  }
+  if (creator) {
+    where.push('LOWER(ai_credit) = LOWER(?)');
+    params.push(creator);
+  }
+  if (playersMode === 'solo') {
+    where.push("(multiplayer_mode IN ('solo', 'both') OR min_players <= 1)");
+  } else if (playersMode === 'duel') {
+    where.push("(multiplayer_mode IN ('online', 'both', 'local') AND min_players <= 2 AND max_players >= 2)");
+  } else if (playersMode === 'party') {
+    where.push('max_players >= 3');
   }
   if (q) {
     const like = `%${q}%`;
-    where.push('(title LIKE ? OR summary LIKE ? OR tags LIKE ? OR slug LIKE ?)');
-    params.push(like, like, like, like);
+    where.push('(title LIKE ? OR subtitle_en LIKE ? OR summary LIKE ? OR tags LIKE ? OR slug LIKE ? OR ai_credit LIKE ?)');
+    params.push(like, like, like, like, like, like);
   }
 
-  let orderSql = 'featured DESC, sort_order ASC, play_count DESC, id DESC';
-  if (sort === 'popular') {
-    orderSql = 'play_count DESC, featured DESC, id DESC';
-  } else if (sort === 'latest') {
-    orderSql = 'updated_at DESC, id DESC';
+  let orderSql = 'play_count DESC, featured DESC, sort_order ASC, id DESC';
+  if (sort === 'latest') {
+    orderSql = 'created_at DESC, id DESC';
+  } else if (sort === 'multiplayer') {
+    orderSql = "(CASE WHEN multiplayer_mode IN ('online','both') THEN 1 ELSE 0 END) DESC, play_count DESC, id DESC";
+  } else if (sort === 'featured') {
+    orderSql = 'featured DESC, sort_order ASC, play_count DESC, id DESC';
+  } else if (sort === 'name') {
+    orderSql = 'title ASC, id ASC';
   }
 
-  const rows = db
+  let rows = db
     .prepare(`SELECT * FROM games WHERE ${where.join(' AND ')} ORDER BY ${orderSql}`)
     .all(...params);
+
+  // 按单个标签精确过滤（忽略大小写）
+  if (tag) {
+    const tagLower = tag.toLowerCase();
+    rows = rows.filter((row) => {
+      const arr = safeJsonParse(row.tags, []);
+      return Array.isArray(arr) && arr.some((t) => String(t).trim().toLowerCase() === tagLower);
+    });
+  }
+
+  if (sort === 'name') {
+    rows.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), 'zh-CN'));
+  }
 
   const uid = req.user?.id || null;
   const topDescStmt = db.prepare(
@@ -369,9 +414,11 @@ router.get('/games', (req, res) => {
       id: g.id,
       slug: g.slug,
       title: g.title,
+      subtitle_en: g.subtitle_en,
       summary: g.summary,
       genre: g.genre,
       tags: g.tags,
+      controls: g.controls,
       aspect: g.aspect,
       supports_touch: g.supports_touch,
       players: g.players,
@@ -391,6 +438,8 @@ router.get('/games', (req, res) => {
       sort_order: g.sort_order,
       play_count: g.play_count,
       ai_credit: g.ai_credit,
+      creator: g.creator,
+      admin_edited: g.admin_edited,
       playUrl: g.playUrl,
       topScore: topRow ? { score: topRow.score, nickname: topRow.nickname, created_at: topRow.created_at } : null,
       myBest: myRow && myRow.best !== null && myRow.best !== undefined ? Number(myRow.best) : null,
@@ -859,6 +908,7 @@ router.post('/games', requireAdmin, (req, res) => {
     return res.status(409).json({ error: '该 slug 已被占用（含已软删记录，请更换 slug 或先恢复）' });
   }
 
+  const subtitle_en = String(req.body?.subtitle_en || '').trim().slice(0, 60);
   const summary = String(req.body?.summary || '').trim().slice(0, 200);
   const description_md = String(req.body?.description_md || '').trim().slice(0, 8000);
   const genreRaw = String(req.body?.genre || 'arcade').trim().toLowerCase();
@@ -877,7 +927,7 @@ router.post('/games', requireAdmin, (req, res) => {
   const score_max = Math.max(0, Number.parseInt(req.body?.score_max ?? 0, 10) || 0);
   const featured = req.body?.featured ? 1 : 0;
   const sort_order = Number.parseInt(req.body?.sort_order ?? 100, 10) || 100;
-  const ai_credit = String(req.body?.ai_credit || 'Gemini').trim().slice(0, 40) || 'Gemini';
+  const ai_credit = String(req.body?.ai_credit ?? req.body?.creator ?? 'Gemini').trim().slice(0, 32) || 'Gemini';
   const cover_url = String(req.body?.cover_url || '').trim().slice(0, 260);
   if (!isAllowedCoverUrl(cover_url)) {
     return res.status(400).json({ error: '封面路径必须为站内受管图片路径' });
@@ -886,16 +936,17 @@ router.post('/games', requireAdmin, (req, res) => {
   const info = db
     .prepare(
       `INSERT INTO games (
-         slug, title, summary, description_md, genre, tags, controls_json, aspect,
+         slug, title, subtitle_en, summary, description_md, genre, tags, controls_json, aspect,
          supports_touch, players, multiplayer_mode, min_players, max_players,
          recommended_players, fixed_players, allow_bot_fill,
          score_label, score_order, score_max, cover_url,
-         source, current_version, status, featured, sort_order, ai_credit
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'uploaded', 0, 'draft', ?, ?, ?)`
+         source, current_version, status, featured, sort_order, ai_credit, admin_edited
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'uploaded', 0, 'draft', ?, ?, ?, 1)`
     )
     .run(
       slug,
       title,
+      subtitle_en,
       summary,
       description_md,
       genre,
@@ -935,6 +986,7 @@ router.put('/games/:slug', requireAdmin, (req, res) => {
     return res.status(400).json({ error: '游戏标题不能为空' });
   }
 
+  const subtitle_en = String(req.body?.subtitle_en ?? existing.subtitle_en ?? '').trim().slice(0, 60);
   const summary = String(req.body?.summary ?? existing.summary).trim().slice(0, 200);
   const description_md = String(req.body?.description_md ?? existing.description_md).trim().slice(0, 8000);
   const genreRaw = String(req.body?.genre ?? existing.genre).trim().toLowerCase();
@@ -973,7 +1025,8 @@ router.put('/games/:slug', requireAdmin, (req, res) => {
     req.body?.sort_order !== undefined
       ? Number.parseInt(req.body.sort_order, 10) || 100
       : existing.sort_order;
-  const ai_credit = String(req.body?.ai_credit ?? existing.ai_credit).trim().slice(0, 40) || 'Gemini';
+  const ai_credit =
+    String(req.body?.ai_credit ?? req.body?.creator ?? existing.ai_credit ?? 'Gemini').trim().slice(0, 32) || 'Gemini';
   const cover_url = String(req.body?.cover_url ?? existing.cover_url).trim().slice(0, 260);
   if (!isAllowedCoverUrl(cover_url)) {
     return res.status(400).json({ error: '封面路径必须为站内受管图片路径' });
@@ -981,16 +1034,18 @@ router.put('/games/:slug', requireAdmin, (req, res) => {
 
   db.prepare(
     `UPDATE games
-     SET title = ?, summary = ?, description_md = ?, genre = ?, tags = ?, controls_json = ?,
+     SET title = ?, subtitle_en = ?, summary = ?, description_md = ?, genre = ?, tags = ?, controls_json = ?,
          aspect = ?, supports_touch = ?, players = ?,
          multiplayer_mode = ?, min_players = ?, max_players = ?,
          recommended_players = ?, fixed_players = ?, allow_bot_fill = ?,
          score_label = ?, score_order = ?,
          score_max = ?, cover_url = ?, status = ?, featured = ?, sort_order = ?, ai_credit = ?,
+         admin_edited = 1,
          updated_at = datetime('now', '+8 hours')
      WHERE id = ?`
   ).run(
     title,
+    subtitle_en,
     summary,
     description_md,
     genre,
@@ -1191,7 +1246,7 @@ router.post('/games/:slug/cover', requireAdmin, (req, res) => {
   }
 
   db.prepare(
-    `UPDATE games SET cover_url = ?, updated_at = datetime('now', '+8 hours') WHERE id = ?`
+    `UPDATE games SET cover_url = ?, admin_edited = 1, updated_at = datetime('now', '+8 hours') WHERE id = ?`
   ).run(coverUrl, existing.id);
 
   const updated = db.prepare('SELECT * FROM games WHERE id = ?').get(existing.id);

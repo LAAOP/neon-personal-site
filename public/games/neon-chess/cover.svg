@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="NEON CHESS // QUANTUM THRONE">
+  <defs>
+    <linearGradient id="bg-chess" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#060612"/>
+      <stop offset="100%" stop-color="#12102c"/>
+    </linearGradient>
+    <radialGradient id="glow-chess" cx="52%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#00F3FF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#B26BFF" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#060612" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-chess" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00F3FF" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent-chess" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00F3FF"/>
+      <stop offset="100%" stop-color="#B26BFF"/>
+    </linearGradient>
+    <filter id="neon-chess" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-chess)"/>
+  <rect width="640" height="360" fill="url(#grid-chess)"/>
+  <rect width="640" height="360" fill="url(#glow-chess)"/>
+  <!-- 赛博 HUD 四角瞄准框 -->
+  <path d="M 18 42 L 18 18 L 42 18 M 598 18 L 622 18 L 622 42 M 18 318 L 18 342 L 42 342 M 598 342 L 622 342 L 622 318" fill="none" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/>
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#00F3FF" stroke-opacity="0.14" stroke-width="1"/>
+  
+        <rect x="120" y="224" width="400" height="96" fill="#091024" stroke="#00F3FF" stroke-opacity="0.45" stroke-width="2"/>
+        <rect x="120" y="224" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="220" y="224" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="320" y="224" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="420" y="224" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="170" y="248" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="270" y="248" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="370" y="248" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="470" y="248" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="120" y="272" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="220" y="272" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="320" y="272" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="420" y="272" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="170" y="296" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="270" y="296" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="370" y="296" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/><rect x="470" y="296" width="50" height="24" fill="#00F3FF" fill-opacity="0.14"/>
+        <!-- 发光国际象棋王冠国王 + 骑士剪影 -->
+        <g filter="url(#neon-chess)">
+          <!-- 中央国王 King -->
+          <path d="M 320 62 L 320 88 M 308 74 L 332 74" stroke="#FCEE0A" stroke-width="4" stroke-linecap="round"/>
+          <path d="M 284 114 L 302 96 L 320 108 L 338 96 L 356 114 L 348 144 L 292 144 Z" fill="#00F3FF" fill-opacity="0.24" stroke="#00F3FF" stroke-width="3"/>
+          <path d="M 294 148 L 346 148 L 356 226 L 284 226 Z" fill="#00F3FF" fill-opacity="0.18" stroke="#00F3FF" stroke-width="3"/>
+          <rect x="272" y="226" width="96" height="18" rx="4" fill="#00F3FF" fill-opacity="0.32" stroke="#00F3FF" stroke-width="2.5"/>
+          <!-- 左侧骑士轮廓 -->
+          <path d="M 196 238 L 196 196 C 196 154 228 134 242 122 L 222 114 L 194 134 L 182 162 L 168 184 L 178 238 Z" fill="#B26BFF" fill-opacity="0.22" stroke="#B26BFF" stroke-width="2.5"/>
+          <!-- 右侧城堡轮廓 -->
+          <path d="M 420 238 L 426 146 L 418 146 L 418 122 L 434 122 L 434 134 L 446 134 L 446 122 L 462 122 L 462 134 L 474 134 L 474 122 L 490 122 L 490 146 L 482 146 L 488 238 Z" fill="#FF00AA" fill-opacity="0.2" stroke="#FF00AA" stroke-width="2.5"/>
+        </g>
+      
+  <!-- 顶部极简代号条 -->
+  <g opacity="0.82">
+    <rect x="28" y="24" width="12" height="4" fill="#00F3FF"/>
+    <rect x="44" y="24" width="6" height="4" fill="#B26BFF"/>
+    <text x="58" y="30" fill="#00F3FF" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">NEON CHESS // QUANTUM THRONE</text>
+  </g>
+</svg>

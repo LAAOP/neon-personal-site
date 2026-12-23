@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="NEON XIANGQI // 楚河汉界">
+  <defs>
+    <linearGradient id="bg-xiangqi" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d060a"/>
+      <stop offset="100%" stop-color="#1a1020"/>
+    </linearGradient>
+    <radialGradient id="glow-xiangqi" cx="52%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#FF003C" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#00F3FF" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0d060a" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-xiangqi" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#FF003C" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent-xiangqi" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF003C"/>
+      <stop offset="100%" stop-color="#00F3FF"/>
+    </linearGradient>
+    <filter id="neon-xiangqi" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-xiangqi)"/>
+  <rect width="640" height="360" fill="url(#grid-xiangqi)"/>
+  <rect width="640" height="360" fill="url(#glow-xiangqi)"/>
+  <!-- 赛博 HUD 四角瞄准框 -->
+  <path d="M 18 42 L 18 18 L 42 18 M 598 18 L 622 18 L 622 42 M 18 318 L 18 342 L 42 342 M 598 342 L 622 342 L 622 318" fill="none" stroke="#FF003C" stroke-opacity="0.55" stroke-width="2"/>
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#FF003C" stroke-opacity="0.14" stroke-width="1"/>
+  
+        <!-- 象棋棋盘框与楚河汉界 -->
+        <rect x="96" y="54" width="448" height="252" rx="8" fill="#0b0d1a" stroke="#FCEE0A" stroke-opacity="0.55" stroke-width="2"/>
+        <line x1="96" y1="158" x2="544" y2="158" stroke="#FCEE0A" stroke-opacity="0.5" stroke-width="1.5"/>
+        <line x1="96" y1="202" x2="544" y2="202" stroke="#FCEE0A" stroke-opacity="0.5" stroke-width="1.5"/>
+        <text x="218" y="187" text-anchor="middle" fill="#FCEE0A" fill-opacity="0.85" font-family="serif" font-size="22" font-weight="900" letter-spacing="8">楚 河</text>
+        <text x="422" y="187" text-anchor="middle" fill="#00F3FF" fill-opacity="0.85" font-family="serif" font-size="22" font-weight="900" letter-spacing="8">汉 界</text>
+        <!-- 红方 帥 + 車 + 炮 -->
+        <g filter="url(#neon-xiangqi)" font-family="serif" font-weight="900" text-anchor="middle">
+          <circle cx="212" cy="106" r="34" fill="#2a0710" stroke="#FF003C" stroke-width="3.5"/>
+          <text x="212" y="120" fill="#FF003C" font-size="38">帥</text>
+          <circle cx="136" cy="112" r="22" fill="#220810" stroke="#FF003C" stroke-width="2"/>
+          <text x="136" y="121" fill="#FF6680" font-size="22">車</text>
+          <!-- 蓝方 將 + 炮 -->
+          <circle cx="428" cy="254" r="34" fill="#061e2b" stroke="#00F3FF" stroke-width="3.5"/>
+          <text x="428" y="268" fill="#00F3FF" font-size="38">將</text>
+          <circle cx="504" cy="248" r="22" fill="#071926" stroke="#00F3FF" stroke-width="2"/>
+          <text x="504" y="257" fill="#70F8FF" font-size="22">炮</text>
+        </g>
+        <line x1="242" y1="126" x2="398" y2="234" stroke="#FCEE0A" stroke-opacity="0.5" stroke-width="2" stroke-dasharray="6 6"/>
+      
+  <!-- 顶部极简代号条 -->
+  <g opacity="0.82">
+    <rect x="28" y="24" width="12" height="4" fill="#FF003C"/>
+    <rect x="44" y="24" width="6" height="4" fill="#00F3FF"/>
+    <text x="58" y="30" fill="#FCEE0A" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">NEON XIANGQI // 楚河汉界</text>
+  </g>
+</svg>

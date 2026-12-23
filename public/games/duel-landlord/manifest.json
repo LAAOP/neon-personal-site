@@ -1,13 +1,12 @@
 {
   "slug": "duel-landlord",
-  "title": "DUEL LANDLORD // 二人极速斗地主",
-  "summary": "专为双人优化的 46 张精简极速斗地主：移除 3 和 4、暗扣 9 张废牌，支持叫/抢地主加倍与农民让牌提前获胜机制，3 分钟一局。",
+  "title": "二人极速斗地主",
+  "summary": "快节奏 1v1 斗地主！省去等第三人的时间，支持抢地主与加倍，灵活组合顺子、连对与王炸压制对手，率先打光手牌即可秒赢。",
   "description_md": "## DUEL LANDLORD // 二人极速斗地主\n\n专为双人快节奏对决设计的 46 张精简斗地主。\n\n- **极速牌库**：移除 3 和 4 并暗扣 9 张废牌，炸弹与大牌对撞频率拉满；\n- **抢地主与让牌机制**：每次抢地主倍率 ×2 且农民让牌数 +1，农民余牌 ≤ 让牌数 K 即可提前获胜；\n- **计分规则**：底分 10 × 最终倍率（抢地主/炸弹/王炸/春天/反春各 ×2），单机胜利按最终分 ×10 计入排行榜；\n- **双模式与隐私隔离**：支持单机对战 NEON-BOT 与固定 2 人联机开房，手牌按座位严格隔离。",
   "genre": "strategy",
   "tags": [
-    "牌类",
-    "斗地主",
     "双人",
+    "牌类",
     "联机",
     "极速"
   ],
@@ -42,5 +41,7 @@
   "status": "published",
   "featured": true,
   "sort_order": 20,
-  "ai_credit": "NEON ARCADE"
+  "ai_credit": "Gemini",
+  "subtitle_en": "DUEL LANDLORD",
+  "cover_url": "/games/duel-landlord/cover.svg"
 }

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="NEON LUDO // AIRLINE RACE">
+  <defs>
+    <linearGradient id="bg-ludo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#060a15"/>
+      <stop offset="100%" stop-color="#0f1b32"/>
+    </linearGradient>
+    <radialGradient id="glow-ludo" cx="52%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#00F3FF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#00FF9D" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#060a15" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-ludo" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00F3FF" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent-ludo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00F3FF"/>
+      <stop offset="100%" stop-color="#00FF9D"/>
+    </linearGradient>
+    <filter id="neon-ludo" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-ludo)"/>
+  <rect width="640" height="360" fill="url(#grid-ludo)"/>
+  <rect width="640" height="360" fill="url(#glow-ludo)"/>
+  <!-- 赛博 HUD 四角瞄准框 -->
+  <path d="M 18 42 L 18 18 L 42 18 M 598 18 L 622 18 L 622 42 M 18 318 L 18 342 L 42 342 M 598 342 L 622 342 L 622 318" fill="none" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/>
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#00F3FF" stroke-opacity="0.14" stroke-width="1"/>
+  
+        <!-- 四色停机坪 + 十字飞行航线 -->
+        <rect x="180" y="54" width="280" height="256" rx="14" fill="#081022" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/>
+        <rect x="192" y="66" width="96" height="86" rx="8" fill="#FF0055" fill-opacity="0.18" stroke="#FF0055" stroke-width="2"/>
+        <rect x="352" y="66" width="96" height="86" rx="8" fill="#00F3FF" fill-opacity="0.18" stroke="#00F3FF" stroke-width="2"/>
+        <rect x="192" y="212" width="96" height="86" rx="8" fill="#00FF9D" fill-opacity="0.18" stroke="#00FF9D" stroke-width="2"/>
+        <rect x="352" y="212" width="96" height="86" rx="8" fill="#FCEE0A" fill-opacity="0.18" stroke="#FCEE0A" stroke-width="2"/>
+        <!-- 中央跃迁终点菱形 -->
+        <polygon points="320,148 354,182 320,216 286,182" fill="#FCEE0A" fill-opacity="0.22" stroke="#FCEE0A" stroke-width="2.5" filter="url(#neon-ludo)"/>
+        <!-- 赛博战机剪影 -->
+        <g filter="url(#neon-ludo)">
+          <polygon points="240,94 260,124 240,116 220,124" fill="#FF0055"/>
+          <polygon points="400,94 420,124 400,116 380,124" fill="#00F3FF"/>
+          <polygon points="240,240 260,270 240,262 220,270" fill="#00FF9D"/>
+          <polygon points="400,240 420,270 400,262 380,270" fill="#FCEE0A"/>
+        </g>
+        <!-- 航线虚线 -->
+        <line x1="320" y1="66" x2="320" y2="146" stroke="#00F3FF" stroke-width="3" stroke-dasharray="6 5"/>
+        <line x1="320" y1="218" x2="320" y2="298" stroke="#FCEE0A" stroke-width="3" stroke-dasharray="6 5"/>
+        <line x1="192" y1="182" x2="284" y2="182" stroke="#00FF9D" stroke-width="3" stroke-dasharray="6 5"/>
+        <line x1="356" y1="182" x2="448" y2="182" stroke="#FF0055" stroke-width="3" stroke-dasharray="6 5"/>
+      
+  <!-- 顶部极简代号条 -->
+  <g opacity="0.82">
+    <rect x="28" y="24" width="12" height="4" fill="#00F3FF"/>
+    <rect x="44" y="24" width="6" height="4" fill="#00FF9D"/>
+    <text x="58" y="30" fill="#FCEE0A" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">NEON LUDO // AIRLINE RACE</text>
+  </g>
+</svg>

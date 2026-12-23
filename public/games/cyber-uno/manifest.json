@@ -1,15 +1,14 @@
 {
   "slug": "cyber-uno",
-  "title": "CYBER UNO // 协议反转",
-  "summary": "支持 2–6 人自适应牌桌的赛博霓虹 UNO：含跳过、反转、+2/+4 叠加惩罚、4 色变色轮盘与 UNO! 声明/抓包机制。",
+  "title": "协议反转 · UNO",
+  "summary": "2–6 人欢乐 UNO 卡牌对决！跟出同色或同数字手牌，巧用反转、跳过与 +4 万能牌坑翻下家，最先出完手牌并喊出 UNO 即赢。",
   "description_md": "## CYBER UNO // 协议反转\n\n支持 2–6 人同桌博弈的赛博霓虹 UNO 卡牌大战。\n\n- **完整功能牌与叠加惩罚**：包含跳过、反转、+2/+4 叠加罚摸与 4 色变色轮盘；\n- **UNO! 脉冲宣言与抓包**：剩余 1 张牌时需点击脉冲「UNO!」按钮，对手忘喊可点击其座位「抓包 +2」；\n- **计分规则**：率先清空手牌者获胜，得分为所有对手剩余手牌分值之和 + 50（数字按面值，功能牌 20 分，万能牌 50 分）；\n- **多端适配**：支持 2–6 人联机开房与 Bot 补位，单机自动开局。",
   "genre": "strategy",
   "tags": [
+    "多人派对",
     "牌类",
-    "UNO",
-    "多人",
     "联机",
-    "策略"
+    "休闲"
   ],
   "controls": [
     {
@@ -42,5 +41,7 @@
   "status": "published",
   "featured": true,
   "sort_order": 25,
-  "ai_credit": "NEON ARCADE"
+  "ai_credit": "Gemini",
+  "subtitle_en": "CYBER UNO",
+  "cover_url": "/games/cyber-uno/cover.svg"
 }

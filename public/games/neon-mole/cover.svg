@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="NEON MOLE // UNDERCOVER PROTOCOL">
+  <defs>
+    <linearGradient id="bg-mole" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0510"/>
+      <stop offset="100%" stop-color="#1d081a"/>
+    </linearGradient>
+    <radialGradient id="glow-mole" cx="52%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#FF003C" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#B26BFF" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0b0510" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-mole" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#FF003C" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent-mole" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF003C"/>
+      <stop offset="100%" stop-color="#B26BFF"/>
+    </linearGradient>
+    <filter id="neon-mole" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-mole)"/>
+  <rect width="640" height="360" fill="url(#grid-mole)"/>
+  <rect width="640" height="360" fill="url(#glow-mole)"/>
+  <!-- 赛博 HUD 四角瞄准框 -->
+  <path d="M 18 42 L 18 18 L 42 18 M 598 18 L 622 18 L 622 42 M 18 318 L 18 342 L 42 342 M 598 342 L 622 342 L 622 318" fill="none" stroke="#FF003C" stroke-opacity="0.55" stroke-width="2"/>
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#FF003C" stroke-opacity="0.14" stroke-width="1"/>
+  
+        <!-- 四张匿名身份剪影卡，第三张标红 MOLE 扫描锁定 -->
+        <g>
+          <rect x="92" y="94" width="96" height="154" rx="8" fill="#0e1424" stroke="#00F3FF" stroke-opacity="0.6" stroke-width="2"/>
+          <circle cx="140" cy="144" r="20" fill="#00F3FF" fill-opacity="0.25" stroke="#00F3FF" stroke-width="2"/>
+          <path d="M 110 210 C 110 182 170 182 170 210" fill="#00F3FF" fill-opacity="0.2" stroke="#00F3FF" stroke-width="2"/>
+          <rect x="208" y="94" width="96" height="154" rx="8" fill="#0e1424" stroke="#00F3FF" stroke-opacity="0.6" stroke-width="2"/>
+          <circle cx="256" cy="144" r="20" fill="#00F3FF" fill-opacity="0.25" stroke="#00F3FF" stroke-width="2"/>
+          <path d="M 226 210 C 226 182 286 182 286 210" fill="#00F3FF" fill-opacity="0.2" stroke="#00F3FF" stroke-width="2"/>
+          <!-- 卧底红框警报卡 -->
+          <g filter="url(#neon-mole)">
+            <rect x="324" y="80" width="106" height="174" rx="8" fill="#290612" stroke="#FF003C" stroke-width="3.5"/>
+            <circle cx="377" cy="138" r="22" fill="#FF003C" fill-opacity="0.26" stroke="#FF003C" stroke-width="2.5"/>
+            <path d="M 344 210 C 344 178 410 178 410 210" fill="#FF003C" fill-opacity="0.22" stroke="#FF003C" stroke-width="2.5"/>
+            <text x="377" y="146" text-anchor="middle" fill="#FCEE0A" font-family="Consolas,monospace" font-size="24" font-weight="900">?</text>
+            <rect x="341" y="220" width="72" height="22" rx="4" fill="#FF003C"/>
+            <text x="377" y="236" text-anchor="middle" fill="#FFFFFF" font-family="Consolas,monospace" font-size="12" font-weight="900">MOLE !</text>
+          </g>
+          <rect x="448" y="94" width="96" height="154" rx="8" fill="#0e1424" stroke="#B26BFF" stroke-opacity="0.6" stroke-width="2"/>
+          <circle cx="496" cy="144" r="20" fill="#B26BFF" fill-opacity="0.25" stroke="#B26BFF" stroke-width="2"/>
+          <path d="M 466 210 C 466 182 526 182 526 210" fill="#B26BFF" fill-opacity="0.2" stroke="#B26BFF" stroke-width="2"/>
+        </g>
+        <!-- 底部加密声纹线 -->
+        <path d="M 110 294 L 180 294 L 195 276 L 210 308 L 228 282 L 245 294 L 530 294" fill="none" stroke="#FF003C" stroke-opacity="0.7" stroke-width="2"/>
+      
+  <!-- 顶部极简代号条 -->
+  <g opacity="0.82">
+    <rect x="28" y="24" width="12" height="4" fill="#FF003C"/>
+    <rect x="44" y="24" width="6" height="4" fill="#B26BFF"/>
+    <text x="58" y="30" fill="#FCEE0A" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">NEON MOLE // UNDERCOVER PROTOCOL</text>
+  </g>
+</svg>

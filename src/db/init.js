@@ -347,6 +347,7 @@ export function initDatabase() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       kind TEXT NOT NULL CHECK(kind IN ('image','video','model','audio','script')),
       title TEXT NOT NULL,
+      subtitle_en TEXT NOT NULL DEFAULT '',
       summary TEXT NOT NULL DEFAULT '',
       body_md TEXT NOT NULL DEFAULT '',
       cover_url TEXT NOT NULL DEFAULT '',
@@ -533,6 +534,7 @@ export function initDatabase() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       slug TEXT NOT NULL UNIQUE,
       title TEXT NOT NULL,
+      subtitle_en TEXT NOT NULL DEFAULT '',
       summary TEXT NOT NULL DEFAULT '',
       description_md TEXT NOT NULL DEFAULT '',
       genre TEXT NOT NULL DEFAULT 'arcade' CHECK(genre IN ('action','puzzle','casual','arcade','strategy','text','party','experimental')),
@@ -559,6 +561,7 @@ export function initDatabase() {
       sort_order INTEGER NOT NULL DEFAULT 100,
       play_count INTEGER NOT NULL DEFAULT 0,
       ai_credit TEXT NOT NULL DEFAULT 'Gemini',
+      admin_edited INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
       deleted_at TEXT DEFAULT NULL
@@ -629,6 +632,14 @@ export function initDatabase() {
   }
   if (!gameCols.includes('deleted_at')) {
     db.exec('ALTER TABLE games ADD COLUMN deleted_at TEXT DEFAULT NULL;');
+  }
+
+  // Sprint 15: Steam 风格商店展示增量列（英文副标与站长手工编辑防覆盖标记）
+  if (!gameCols.includes('subtitle_en')) {
+    db.exec("ALTER TABLE games ADD COLUMN subtitle_en TEXT NOT NULL DEFAULT '';");
+  }
+  if (!gameCols.includes('admin_edited')) {
+    db.exec('ALTER TABLE games ADD COLUMN admin_edited INTEGER NOT NULL DEFAULT 0;');
   }
 
   // Sprint 13: 游戏厅 2–6 人联机开房系统增量迁移与房间三表

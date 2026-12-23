@@ -361,6 +361,7 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
     }
 
     const title = String(manifest.title || slug).trim().slice(0, 60) || slug;
+    const subtitle_en = String(manifest.subtitle_en || '').trim().slice(0, 60);
     const summary = String(manifest.summary || '').trim().slice(0, 200);
     const description_md = String(manifest.description_md || '').trim().slice(0, 8000);
     const genre = VALID_GENRES.has(manifest.genre) ? manifest.genre : 'arcade';
@@ -379,24 +380,27 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
     const status = VALID_STATUSES.has(manifest.status) ? manifest.status : 'published';
     const featured = manifest.featured ? 1 : 0;
     const sort_order = Number.parseInt(manifest.sort_order ?? 100, 10) || 100;
-    const ai_credit = String(manifest.ai_credit || 'Gemini').trim().slice(0, 40) || 'Gemini';
+    const ai_credit = String(manifest.ai_credit || 'Gemini').trim().slice(0, 32) || 'Gemini';
 
-    const existing = db.prepare('SELECT id, source FROM games WHERE slug = ?').get(slug);
+    const existing = db
+      .prepare('SELECT id, source, admin_edited, cover_url FROM games WHERE slug = ?')
+      .get(slug);
     let gameId;
     if (!existing) {
       const info = db
         .prepare(
           `INSERT INTO games (
-             slug, title, summary, description_md, genre, tags, controls_json, aspect,
+             slug, title, subtitle_en, summary, description_md, genre, tags, controls_json, aspect,
              supports_touch, players, multiplayer_mode, min_players, max_players,
              recommended_players, fixed_players, allow_bot_fill,
              score_label, score_order, score_max, cover_url,
-             entry_file, source, current_version, status, featured, sort_order, ai_credit
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'builtin', ?, ?, ?, ?, ?)`
+             entry_file, source, current_version, status, featured, sort_order, ai_credit, admin_edited
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'builtin', ?, ?, ?, ?, ?, 0)`
         )
         .run(
           slug,
           title,
+          subtitle_en,
           summary,
           description_md,
           genre,
@@ -425,45 +429,58 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
       gameId = Number(info.lastInsertRowid);
       added += 1;
     } else if (existing.source === 'builtin') {
-      db.prepare(
-        `UPDATE games
-         SET title = ?, summary = ?, description_md = ?, genre = ?, tags = ?, controls_json = ?,
-             aspect = ?, supports_touch = ?, players = ?,
-             multiplayer_mode = ?, min_players = ?, max_players = ?,
-             recommended_players = ?, fixed_players = ?, allow_bot_fill = ?,
-             score_label = ?, score_order = ?,
-             score_max = ?, cover_url = ?, entry_file = ?, current_version = ?, status = ?,
-             featured = ?, sort_order = ?, ai_credit = ?, deleted_at = NULL,
-             updated_at = datetime('now', '+8 hours')
-         WHERE id = ?`
-      ).run(
-        title,
-        summary,
-        description_md,
-        genre,
-        tags,
-        controls_json,
-        aspect,
-        supports_touch,
-        players,
-        mpMeta.multiplayer_mode,
-        mpMeta.min_players,
-        mpMeta.max_players,
-        mpMeta.recommended_players,
-        mpMeta.fixed_players,
-        mpMeta.allow_bot_fill,
-        score_label,
-        score_order,
-        score_max,
-        cover_url,
-        entry_file,
-        current_version,
-        status,
-        featured,
-        sort_order,
-        ai_credit,
-        existing.id
-      );
+      if (Number(existing.admin_edited || 0) === 1) {
+        // 站长已手工修改过元数据：保留 title/subtitle_en/summary/tags/cover_url/ai_credit/featured/sort_order
+        // 仅同步底层入口文件与兜底缺失的空封面
+        const nextCover = existing.cover_url ? existing.cover_url : cover_url;
+        db.prepare(
+          `UPDATE games
+           SET entry_file = ?, current_version = ?, cover_url = ?,
+               updated_at = datetime('now', '+8 hours')
+           WHERE id = ?`
+        ).run(entry_file, current_version, nextCover, existing.id);
+      } else {
+        db.prepare(
+          `UPDATE games
+           SET title = ?, subtitle_en = ?, summary = ?, description_md = ?, genre = ?, tags = ?, controls_json = ?,
+               aspect = ?, supports_touch = ?, players = ?,
+               multiplayer_mode = ?, min_players = ?, max_players = ?,
+               recommended_players = ?, fixed_players = ?, allow_bot_fill = ?,
+               score_label = ?, score_order = ?,
+               score_max = ?, cover_url = ?, entry_file = ?, current_version = ?, status = ?,
+               featured = ?, sort_order = ?, ai_credit = ?, deleted_at = NULL,
+               updated_at = datetime('now', '+8 hours')
+           WHERE id = ?`
+        ).run(
+          title,
+          subtitle_en,
+          summary,
+          description_md,
+          genre,
+          tags,
+          controls_json,
+          aspect,
+          supports_touch,
+          players,
+          mpMeta.multiplayer_mode,
+          mpMeta.min_players,
+          mpMeta.max_players,
+          mpMeta.recommended_players,
+          mpMeta.fixed_players,
+          mpMeta.allow_bot_fill,
+          score_label,
+          score_order,
+          score_max,
+          cover_url,
+          entry_file,
+          current_version,
+          status,
+          featured,
+          sort_order,
+          ai_credit,
+          existing.id
+        );
+      }
       gameId = existing.id;
       updated += 1;
     } else {

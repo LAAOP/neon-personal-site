@@ -29,13 +29,22 @@ const GENRE_META = [
   { id: 'puzzle', label: '益智' },
   { id: 'casual', label: '休闲' },
   { id: 'arcade', label: '街机' },
-  { id: 'strategy', label: '策略' },
-  { id: 'text', label: '文字冒险' },
-  { id: 'party', label: '多人同屏' },
+  { id: 'strategy', label: '棋牌策略' },
+  { id: 'text', label: '解谜推理' },
+  { id: 'party', label: '派对联机' },
   { id: 'experimental', label: '实验' },
 ];
 
 const GENRE_LABELS = Object.fromEntries(GENRE_META.filter((g) => g.id).map((g) => [g.id, g.label]));
+
+const GENRE_GROUPS = [
+  { id: '', label: '全部', genres: [] },
+  { id: 'strategy', label: '棋牌策略', genres: ['strategy'] },
+  { id: 'casual_party', label: '派对休闲', genres: ['casual', 'party'] },
+  { id: 'puzzle_text', label: '益智解谜', genres: ['puzzle', 'text'] },
+  { id: 'arcade_action', label: '街机动作', genres: ['arcade', 'action'] },
+  { id: 'experimental', label: '实验', genres: ['experimental'], onlyWhenPresent: true },
+];
 
 const ASPECT_CSS_MAP = {
   '16:9': '16 / 9',
@@ -49,15 +58,24 @@ let getUserFn = () => null;
 let depsRef = {};
 let adminDrawerHandler = null;
 
-// 大厅状态
+// 大厅状态（Steam 商店风）
 let allGamesCache = [];
 let filteredGamesCache = [];
+let featuredGamesCache = [];
 let liveRoomsCache = [];
 let activeGenre = '';
+let activePlayersMode = 'all';
+let activeTag = '';
+let activeCreator = '';
 let searchQuery = '';
-let activeSort = 'featured';
+let activeSort = 'popular';
 let searchTimer = null;
 let createRoomSelectedPlayers = 2;
+let featuredIndex = 0;
+let featuredTimer = null;
+let featuredPaused = false;
+let previewSlug = '';
+let expandedRowSlug = '';
 
 // 联机房间运行态（关闭游戏舱时必定彻底释放）
 let isRoomMode = false;
@@ -122,29 +140,318 @@ function isCoarseTouchDevice() {
   );
 }
 
-/* ==================== 1. 大厅渲染与筛选 ==================== */
+/* ==================== 1. 大厅渲染与筛选（Steam 商店风格） ==================== */
+
+function getGameCreator(g) {
+  return String(g?.creator || g?.ai_credit || 'Gemini').trim() || 'Gemini';
+}
+
+function getPlayersDisplayText(g) {
+  const mode = g?.multiplayer_mode || 'solo';
+  const minP = Number(g?.min_players || 1);
+  const maxP = Number(g?.max_players || 1);
+  if (mode === 'online') {
+    return g.fixed_players ? `固定 ${maxP} 人联机` : `${Math.max(2, minP)}–${Math.max(2, maxP)} 人联机`;
+  }
+  if (mode === 'both') {
+    return g.fixed_players ? `单人 / ${maxP}人联机` : `单人 / ${Math.max(2, minP)}–${Math.max(2, maxP)}人联机`;
+  }
+  if (mode === 'local') {
+    return maxP > 1 ? `本地 ${minP}–${maxP} 人` : '单人游玩';
+  }
+  return '单人游玩';
+}
+
+function getMultiplayerBadgeText(g) {
+  if (g.multiplayer_mode !== 'online' && g.multiplayer_mode !== 'both') return '';
+  if (g.fixed_players) return `🌐 固定${Number(g.max_players || 2)}人`;
+  return `🌐 ${Number(g.min_players || 2)}–${Number(g.max_players || 4)}人`;
+}
+
+function prefersReducedMotionOrLowFx() {
+  return Boolean(
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.dataset.fx === 'low'
+  );
+}
+
+function stopFeaturedAutoplay() {
+  if (featuredTimer) {
+    clearInterval(featuredTimer);
+    featuredTimer = null;
+  }
+}
+
+function startFeaturedAutoplay() {
+  stopFeaturedAutoplay();
+  if (featuredGamesCache.length <= 1 || featuredPaused || playerOpen || prefersReducedMotionOrLowFx()) {
+    return;
+  }
+  featuredTimer = setInterval(() => {
+    const viewEl = $('#view-arcade');
+    if (featuredPaused || playerOpen || !viewEl?.classList.contains('active') || document.hidden) {
+      return;
+    }
+    featuredIndex = (featuredIndex + 1) % featuredGamesCache.length;
+    renderFeaturedStage(false);
+  }, 6000);
+}
+
+function computeFeaturedTop5(games) {
+  const published = games.filter((g) => !g.status || g.status === 'published');
+  const pool = published.length ? published : games;
+  return [...pool]
+    .sort((a, b) => {
+      const playDiff = Number(b.play_count || 0) - Number(a.play_count || 0);
+      if (playDiff !== 0) return playDiff;
+      const featDiff = Number(b.featured || 0) - Number(a.featured || 0);
+      if (featDiff !== 0) return featDiff;
+      const orderDiff = Number(a.sort_order ?? 100) - Number(b.sort_order ?? 100);
+      if (orderDiff !== 0) return orderDiff;
+      return Number(b.id || 0) - Number(a.id || 0);
+    })
+    .slice(0, 5);
+}
+
+function renderFeaturedStage(restartTimer = true) {
+  const stage = $('#arcadeFeaturedStage');
+  if (!stage) return;
+
+  if (!featuredGamesCache.length) {
+    stage.style.display = 'none';
+    stage.innerHTML = '';
+    stopFeaturedAutoplay();
+    return;
+  }
+
+  if (featuredIndex < 0 || featuredIndex >= featuredGamesCache.length) {
+    featuredIndex = 0;
+  }
+
+  const g = featuredGamesCache[featuredIndex];
+  const rankNo = featuredIndex + 1;
+  const creator = getGameCreator(g);
+  const playersText = getPlayersDisplayText(g);
+  const mpBadge = getMultiplayerBadgeText(g);
+  const isOnlineOnly = g.multiplayer_mode === 'online';
+  const canOnline = g.multiplayer_mode === 'online' || g.multiplayer_mode === 'both';
+  const tags = Array.isArray(g.tags) ? g.tags : [];
+  const topScoreText = g.topScore ? `🏆 榜首 ${g.topScore.score} ${g.score_label || '分'}` : '';
+
+  const coverHtml = g.cover_url
+    ? `<img class="arcade-hero-img" src="${escapeHtml(g.cover_url)}" alt="${escapeHtml(g.title)}" decoding="async" />`
+    : `
+      <div class="arcade-cover-placeholder arcade-hero-placeholder">
+        <span class="arcade-placeholder-code">MOST PLAYED // #0${rankNo}</span>
+        <strong>${escapeHtml(g.title)}</strong>
+      </div>
+    `;
+
+  const tagsHtml = tags
+    .map(
+      (t) =>
+        `<button class="arcade-tag-chip" type="button" data-filter-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`
+    )
+    .join('');
+
+  const thumbsHtml = featuredGamesCache
+    .map((item, idx) => {
+      const activeCls = idx === featuredIndex ? 'active' : '';
+      return `
+        <button class="arcade-hero-thumb ${activeCls}" type="button" data-hero-thumb-idx="${idx}" aria-label="切换到第 ${idx + 1} 个精选：${escapeHtml(item.title)}" aria-pressed="${idx === featuredIndex}">
+          <div class="arcade-hero-thumb-media">
+            ${
+              item.cover_url
+                ? `<img src="${escapeHtml(item.cover_url)}" alt="${escapeHtml(item.title)}" loading="lazy" />`
+                : `<span class="arcade-thumb-glyph">🕹</span>`
+            }
+            <span class="arcade-hero-thumb-rank">#${idx + 1}</span>
+          </div>
+          <span class="arcade-hero-thumb-title">${escapeHtml(item.title)}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  stage.style.display = 'block';
+  stage.innerHTML = `
+    <div class="arcade-featured-head">
+      <div class="arcade-sub-kicker">MOST PLAYED // 最常玩精选</div>
+      <div class="arcade-featured-meta-right">
+        <span class="arcade-featured-hint">悬停大封面查看玩法详情</span>
+        <span class="arcade-featured-counter">${String(rankNo).padStart(2, '0')} / ${String(featuredGamesCache.length).padStart(2, '0')}</span>
+      </div>
+    </div>
+
+    <div class="arcade-hero-viewport" tabindex="0" data-hero-slug="${escapeHtml(g.slug)}" data-mp-mode="${escapeHtml(g.multiplayer_mode || 'solo')}">
+      ${coverHtml}
+      <div class="arcade-hero-vignette" aria-hidden="true"></div>
+      <span class="arcade-hud-corner tl" aria-hidden="true"></span>
+      <span class="arcade-hud-corner tr" aria-hidden="true"></span>
+      <span class="arcade-hud-corner bl" aria-hidden="true"></span>
+      <span class="arcade-hud-corner br" aria-hidden="true"></span>
+
+      ${
+        featuredGamesCache.length > 1
+          ? `
+            <button class="arcade-hero-nav prev" type="button" data-hero-step="-1" aria-label="上一款精选游戏">‹</button>
+            <button class="arcade-hero-nav next" type="button" data-hero-step="1" aria-label="下一款精选游戏">›</button>
+          `
+          : ''
+      }
+
+      <!-- 默认极简角标：不遮挡大封面画面 -->
+      <div class="arcade-hero-minimal">
+        <div class="arcade-hero-minimal-badges">
+          <span class="arcade-rank-pill">🔥 最常玩 #${rankNo}</span>
+          ${mpBadge ? `<span class="arcade-hero-mp-pill">${escapeHtml(mpBadge)}</span>` : ''}
+          <span class="arcade-hero-play-pill">▶ ${Number(g.play_count || 0)} 次游玩</span>
+        </div>
+        <h3 class="arcade-hero-minimal-title">${escapeHtml(g.title)}</h3>
+      </div>
+
+      <!-- 悬停 / 聚焦浮现的赛博毛玻璃详情层 -->
+      <div class="arcade-hero-hover-card">
+        <div class="arcade-hero-hover-top">
+          <span class="arcade-rank-pill">🔥 最常玩 #${rankNo}</span>
+          <span class="arcade-hero-genre-tag">${escapeHtml(GENRE_LABELS[g.genre] || g.genre)}</span>
+          <button class="arcade-creator-chip" type="button" data-filter-creator="${escapeHtml(creator)}" title="按创建者筛选">✦ 创建者：${escapeHtml(creator)}</button>
+        </div>
+        <div class="arcade-hero-hover-title-block">
+          <h3 class="arcade-hero-hover-title">${escapeHtml(g.title)}</h3>
+          ${g.subtitle_en ? `<span class="arcade-hero-subtitle-en">${escapeHtml(g.subtitle_en)}</span>` : ''}
+        </div>
+        <p class="arcade-hero-hover-summary">${escapeHtml(g.summary || '点击立即进入赛博机台开玩！')}</p>
+        ${tagsHtml ? `<div class="arcade-hero-hover-tags">${tagsHtml}</div>` : ''}
+        <div class="arcade-hero-hover-stats">
+          <span>👥 ${escapeHtml(playersText)}</span>
+          <span>▶ ${Number(g.play_count || 0)} 次游玩</span>
+          ${topScoreText ? `<span>${escapeHtml(topScoreText)}</span>` : ''}
+        </div>
+        <div class="arcade-hero-hover-actions">
+          ${
+            isOnlineOnly
+              ? `<button class="btn btn-primary btn-sm" type="button" data-launch-online="${escapeHtml(g.slug)}">🌐 开设联机房</button>`
+              : `
+                <button class="btn btn-primary btn-sm" type="button" data-launch-solo="${escapeHtml(g.slug)}">▶ 立即开玩</button>
+                ${canOnline ? `<button class="btn btn-ghost-accent btn-sm" type="button" data-launch-online="${escapeHtml(g.slug)}">🌐 开设联机房</button>` : ''}
+              `
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- 触屏 / 手机端常驻简洁信息条 -->
+    <div class="arcade-hero-touch-bar">
+      <div class="arcade-hero-touch-info">
+        <div class="arcade-hero-touch-head">
+          <strong>${escapeHtml(g.title)}</strong>
+          <button class="arcade-creator-chip" type="button" data-filter-creator="${escapeHtml(creator)}">✦ ${escapeHtml(creator)}</button>
+        </div>
+        <p>${escapeHtml(g.summary || '点击立即开玩')}</p>
+      </div>
+      <div class="arcade-hero-touch-actions">
+        ${
+          isOnlineOnly
+            ? `<button class="btn btn-ghost-accent btn-sm" type="button" data-launch-online="${escapeHtml(g.slug)}">🌐 联机</button>`
+            : `
+              <button class="btn btn-ghost-accent btn-sm" type="button" data-launch-solo="${escapeHtml(g.slug)}">▶ 开玩</button>
+              ${canOnline ? `<button class="btn btn-ghost btn-sm" type="button" data-launch-online="${escapeHtml(g.slug)}">🌐 联机</button>` : ''}
+            `
+        }
+      </div>
+    </div>
+
+    <!-- 底部 5 张迷你封面缩略图条 -->
+    ${featuredGamesCache.length > 1 ? `<div class="arcade-hero-thumbs">${thumbsHtml}</div>` : ''}
+  `;
+
+  if (restartTimer) {
+    startFeaturedAutoplay();
+  }
+}
+
+function renderSortTabs() {
+  $$('#arcadeSortTabs [data-arcade-sort]').forEach((btn) => {
+    const isAct = btn.dataset.arcadeSort === activeSort;
+    btn.classList.toggle('active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
+}
+
+function renderPlayersModeBar() {
+  $$('#arcadePlayersModeBar [data-arcade-players]').forEach((btn) => {
+    const isAct = btn.dataset.arcadePlayers === activePlayersMode;
+    btn.classList.toggle('active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
+}
 
 function renderGenreBar() {
   const bar = $('#arcadeGenreBar');
   if (!bar) return;
 
-  const counts = {};
+  const countsByGenre = {};
   for (const g of allGamesCache) {
-    counts[g.genre] = (counts[g.genre] || 0) + 1;
+    countsByGenre[g.genre] = (countsByGenre[g.genre] || 0) + 1;
   }
 
-  const items = GENRE_META.filter((m) => m.id !== 'experimental' || (counts.experimental || 0) > 0);
+  const items = GENRE_GROUPS.filter((grp) => {
+    if (!grp.onlyWhenPresent) return true;
+    return grp.genres.some((id) => (countsByGenre[id] || 0) > 0);
+  });
+
   bar.innerHTML = items
-    .map((m) => {
-      const cnt = m.id === '' ? allGamesCache.length : counts[m.id] || 0;
+    .map((grp) => {
+      const cnt =
+        grp.id === ''
+          ? allGamesCache.length
+          : grp.genres.reduce((sum, id) => sum + (countsByGenre[id] || 0), 0);
+      const isAct = activeGenre === grp.id;
       return `
-        <button class="chip-btn ${activeGenre === m.id ? 'active' : ''}" type="button" role="tab" aria-selected="${activeGenre === m.id}" data-arcade-genre="${escapeHtml(m.id)}">
-          <span>${escapeHtml(m.label)}</span>
+        <button class="chip-btn ${isAct ? 'active' : ''}" type="button" role="tab" aria-selected="${isAct}" data-arcade-genre="${escapeHtml(grp.id)}">
+          <span>${escapeHtml(grp.label)}</span>
           <span class="arcade-chip-cnt">${cnt}</span>
         </button>
       `;
     })
     .join('');
+}
+
+function renderActiveFiltersBar() {
+  const bar = $('#arcadeActiveFiltersBar');
+  if (!bar) return;
+
+  const pills = [];
+  if (activeTag) {
+    pills.push(`
+      <button class="arcade-active-pill" type="button" data-clear-filter="tag" aria-label="移除标签筛选 ${escapeHtml(activeTag)}">
+        <span>#${escapeHtml(activeTag)}</span>
+        <span class="arcade-pill-x" aria-hidden="true">×</span>
+      </button>
+    `);
+  }
+  if (activeCreator) {
+    pills.push(`
+      <button class="arcade-active-pill is-creator" type="button" data-clear-filter="creator" aria-label="移除创建者筛选 ${escapeHtml(activeCreator)}">
+        <span>创建者: ${escapeHtml(activeCreator)}</span>
+        <span class="arcade-pill-x" aria-hidden="true">×</span>
+      </button>
+    `);
+  }
+
+  if (!pills.length) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+
+  bar.style.display = 'flex';
+  bar.innerHTML = `
+    <span class="arcade-active-label">已选条件：</span>
+    ${pills.join('')}
+    <button class="arcade-clear-all-link" type="button" data-clear-filter="all">清除全部筛选</button>
+  `;
 }
 
 function renderContinueStrip() {
@@ -225,10 +532,141 @@ function renderLiveRoomsStrip() {
     .join('');
 }
 
-function getMultiplayerBadgeText(g) {
-  if (g.multiplayer_mode !== 'online' && g.multiplayer_mode !== 'both') return '';
-  if (g.fixed_players) return `🌐 固定${Number(g.max_players || 2)}人`;
-  return `🌐 ${Number(g.min_players || 2)}–${Number(g.max_players || 4)}人`;
+function renderControlsMiniList(controls) {
+  const arr = (Array.isArray(controls) ? controls : [])
+    .map((c) => ({
+      keys: String(c?.keys ?? c?.key ?? '').trim(),
+      desc: String(c?.desc ?? c?.action ?? '').trim(),
+    }))
+    .filter((c) => c.keys || c.desc)
+    .slice(0, 3);
+  if (!arr.length) {
+    return '<div class="arcade-preview-ctrl-empty">鼠标点击或触屏操作，进入机台查看完整说明</div>';
+  }
+  return arr
+    .map(
+      (c) => `
+        <div class="arcade-preview-ctrl-row">
+          <kbd>${escapeHtml(c.keys)}</kbd>
+          <span>${escapeHtml(c.desc)}</span>
+        </div>
+      `
+    )
+    .join('');
+}
+
+function renderHoverPreview(slug) {
+  const panel = $('#arcadeHoverPreview');
+  if (!panel) return;
+
+  const game =
+    filteredGamesCache.find((g) => g.slug === slug) ||
+    filteredGamesCache[0] ||
+    null;
+
+  if (!game) {
+    panel.innerHTML = `
+      <div class="arcade-preview-empty">
+        <div class="arcade-preview-empty-ico">📡</div>
+        <strong>暂无可预览机台</strong>
+        <p class="gb-time">调整上方分类、人数或搜索词以浏览更多游戏。</p>
+      </div>
+    `;
+    return;
+  }
+
+  previewSlug = game.slug;
+  const creator = getGameCreator(game);
+  const genreLabel = GENRE_LABELS[game.genre] || game.genre;
+  const playersText = getPlayersDisplayText(game);
+  const mpBadge = getMultiplayerBadgeText(game);
+  const isOnlineOnly = game.multiplayer_mode === 'online';
+  const canOnline = game.multiplayer_mode === 'online' || game.multiplayer_mode === 'both';
+  const tags = Array.isArray(game.tags) ? game.tags : [];
+  const topText = game.topScore ? `${game.topScore.score} ${game.score_label || '分'}` : '虚位以待';
+  const myText =
+    game.myBest !== null && game.myBest !== undefined
+      ? `${game.myBest} ${game.score_label || '分'}`
+      : '暂无记录';
+
+  const coverHtml = game.cover_url
+    ? `<img src="${escapeHtml(game.cover_url)}" alt="${escapeHtml(game.title)}" decoding="async" />`
+    : `
+      <div class="arcade-cover-placeholder">
+        <span class="arcade-placeholder-code">PREVIEW</span>
+        <strong>${escapeHtml(game.title)}</strong>
+      </div>
+    `;
+
+  const tagsHtml = tags
+    .map((t) => {
+      const isAct = activeTag && activeTag.toLowerCase() === String(t).toLowerCase();
+      return `<button class="arcade-tag-chip ${isAct ? 'active' : ''}" type="button" data-filter-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`;
+    })
+    .join('');
+
+  panel.innerHTML = `
+    <div class="arcade-preview-head">
+      <div class="arcade-preview-title-wrap">
+        <h3 class="arcade-preview-title">${escapeHtml(game.title)}</h3>
+        ${game.subtitle_en ? `<div class="arcade-preview-subtitle">${escapeHtml(game.subtitle_en)}</div>` : ''}
+      </div>
+      <div class="arcade-preview-badges">
+        <span class="arcade-preview-stat-pill">▶ ${Number(game.play_count || 0)} 次</span>
+        ${mpBadge ? `<span class="arcade-preview-mp-pill">${escapeHtml(mpBadge)}</span>` : `<span class="arcade-preview-stat-pill">👤 单人</span>`}
+      </div>
+    </div>
+
+    <div class="arcade-preview-cover">
+      ${coverHtml}
+    </div>
+
+    <p class="arcade-preview-summary">${escapeHtml(game.summary || '点击下方按钮直接进入机台体验。')}</p>
+
+    <div class="arcade-preview-taxo">
+      <div class="arcade-preview-tags">${tagsHtml}</div>
+      <div class="arcade-preview-creator-row">
+        <button class="arcade-creator-chip ${activeCreator && activeCreator.toLowerCase() === creator.toLowerCase() ? 'active' : ''}" type="button" data-filter-creator="${escapeHtml(creator)}">✦ 创建者：${escapeHtml(creator)}</button>
+        <span class="arcade-preview-genre-meta">${escapeHtml(genreLabel)} · ${escapeHtml(playersText)}</span>
+      </div>
+    </div>
+
+    <div class="arcade-preview-section">
+      <div class="arcade-preview-section-kicker">CONTROLS // 快捷操作</div>
+      <div class="arcade-preview-controls">${renderControlsMiniList(game.controls)}</div>
+    </div>
+
+    <div class="arcade-preview-scores">
+      <div class="arcade-preview-score-box">
+        <span>🏆 全站最高</span>
+        <strong>${escapeHtml(topText)}</strong>
+      </div>
+      <div class="arcade-preview-score-box">
+        <span>⭐ 我的最佳</span>
+        <strong>${escapeHtml(myText)}</strong>
+      </div>
+    </div>
+
+    <div class="arcade-preview-actions">
+      ${
+        isOnlineOnly
+          ? `<button class="btn btn-ghost-accent arcade-preview-cta" type="button" data-launch-online="${escapeHtml(game.slug)}">🌐 开设联机房</button>`
+          : `
+            <button class="btn btn-ghost-accent arcade-preview-cta" type="button" data-launch-solo="${escapeHtml(game.slug)}">▶ 单人开玩</button>
+            ${canOnline ? `<button class="btn btn-ghost arcade-preview-cta" type="button" data-launch-online="${escapeHtml(game.slug)}">🌐 开设联机房</button>` : ''}
+          `
+      }
+    </div>
+  `;
+}
+
+function updatePreviewSelection(slug) {
+  if (!slug || slug === previewSlug) return;
+  previewSlug = slug;
+  $$('#arcadeGamesGrid .arcade-row').forEach((row) => {
+    row.classList.toggle('is-previewing', row.dataset.gameSlug === slug);
+  });
+  renderHoverPreview(slug);
 }
 
 function renderGamesGrid() {
@@ -241,7 +679,7 @@ function renderGamesGrid() {
   const totalPlays = allGamesCache.reduce((sum, g) => sum + Number(g.play_count || 0), 0);
   const statsEl = $('#arcadeStatsText');
   if (statsEl) {
-    statsEl.textContent = `${allGamesCache.length} 台机台 · 累计 ${totalPlays} 局`;
+    statsEl.textContent = `${allGamesCache.length} 款游戏 · 累计 ${totalPlays} 局`;
   }
 
   const addBtn = $('#arcadeAddGameBtn');
@@ -250,6 +688,7 @@ function renderGamesGrid() {
   }
 
   if (!filteredGamesCache.length) {
+    previewSlug = '';
     if (!allGamesCache.length) {
       grid.innerHTML = isAdmin
         ? `
@@ -270,20 +709,31 @@ function renderGamesGrid() {
     } else {
       grid.innerHTML = `
         <div class="cyber-card arcade-empty-card">
-          <h3>当前筛选下暂无机台信号</h3>
-          <button class="btn btn-ghost btn-sm" type="button" id="arcadeResetFilterBtn">清除筛选</button>
+          <h3>当前筛选下暂无匹配游戏</h3>
+          <p class="gb-time">试试切换其他玩法分类、人数模式或清空标签筛选。</p>
+          <button class="btn btn-ghost btn-sm" type="button" id="arcadeResetFilterBtn">清除全部筛选</button>
         </div>
       `;
     }
+    renderHoverPreview('');
     return;
+  }
+
+  if (!filteredGamesCache.some((g) => g.slug === previewSlug)) {
+    previewSlug = filteredGamesCache[0].slug;
   }
 
   grid.innerHTML = filteredGamesCache
     .map((g, idx) => {
-      const cabNo = String(idx + 1).padStart(2, '0');
       const genreLabel = GENRE_LABELS[g.genre] || g.genre;
-      const topText = g.topScore ? `${g.topScore.score}` : '--';
-      const myText = g.myBest !== null && g.myBest !== undefined ? `${g.myBest}` : '--';
+      const creator = getGameCreator(g);
+      const playersText = getPlayersDisplayText(g);
+      const mpBadgeText = getMultiplayerBadgeText(g);
+      const isOnlineOnly = g.multiplayer_mode === 'online';
+      const isBothMode = g.multiplayer_mode === 'both';
+      const isPreviewing = g.slug === previewSlug;
+      const isExpanded = g.slug === expandedRowSlug;
+
       const statusBadge =
         isAdmin && g.status === 'draft'
           ? '<span class="badge badge-highlight">草稿</span>'
@@ -296,7 +746,7 @@ function renderGamesGrid() {
           <div class="dropdown-wrap arcade-card-admin-wrap" data-stop-launch="1">
             <button class="icon-act-btn arcade-card-more-btn" type="button" data-arcade-menu-btn="${escapeHtml(g.slug)}" aria-label="机台管理菜单">⋯</button>
             <div class="cyber-dropdown arcade-card-dropdown" id="arcadeMenu-${escapeHtml(g.slug)}">
-              <button class="dropdown-item" type="button" data-arcade-edit="${escapeHtml(g.slug)}">✎ 编辑机台与版本</button>
+              <button class="dropdown-item" type="button" data-arcade-edit="${escapeHtml(g.slug)}">✎ 编辑信息与创建者</button>
               <button class="dropdown-item" type="button" data-arcade-toggle-status="${escapeHtml(g.slug)}" data-next-status="${g.status === 'published' ? 'hidden' : 'published'}">
                 ${g.status === 'published' ? '👁 设为隐藏下架' : '🚀 发布上线'}
               </button>
@@ -310,63 +760,84 @@ function renderGamesGrid() {
       const coverHtml = g.cover_url
         ? `<img src="${escapeHtml(g.cover_url)}" alt="${escapeHtml(g.title)}" loading="lazy" decoding="async" />`
         : `
-          <div class="arcade-cover-placeholder">
-            <span class="arcade-placeholder-code">CAB // ${cabNo}</span>
+          <div class="arcade-cover-placeholder arcade-row-placeholder">
+            <span class="arcade-placeholder-code">#${String(idx + 1).padStart(2, '0')}</span>
             <strong>${escapeHtml(g.title)}</strong>
           </div>
         `;
 
-      const mpBadgeText = getMultiplayerBadgeText(g);
-      const isOnlineOnly = g.multiplayer_mode === 'online';
-      const isBothMode = g.multiplayer_mode === 'both';
+      const tagsHtml = (Array.isArray(g.tags) ? g.tags : [])
+        .map((t) => {
+          const isAct = activeTag && activeTag.toLowerCase() === String(t).toLowerCase();
+          return `<button class="arcade-tag-chip ${isAct ? 'active' : ''}" type="button" data-stop-launch="1" data-filter-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`;
+        })
+        .join('');
 
-      const dualActionsHtml = isBothMode
+      const creatorAct = activeCreator && activeCreator.toLowerCase() === creator.toLowerCase();
+      const scoreMeta =
+        g.myBest !== null && g.myBest !== undefined
+          ? `⭐ 最佳 ${g.myBest}`
+          : g.topScore
+            ? `🏆 榜首 ${g.topScore.score}`
+            : '';
+
+      const actionsHtml = isBothMode
         ? `
-          <div class="arcade-card-dual-actions" data-stop-launch="1">
-            <button class="btn btn-sm btn-ghost" type="button" data-launch-solo="${escapeHtml(g.slug)}">▶ 单人</button>
-            <button class="btn btn-sm btn-ghost-accent" type="button" data-launch-online="${escapeHtml(g.slug)}">🌐 联机</button>
-          </div>
+          <button class="btn btn-sm btn-ghost-accent arcade-row-act-btn" type="button" data-launch-solo="${escapeHtml(g.slug)}">▶ 开玩</button>
+          <button class="btn btn-sm btn-ghost arcade-row-act-btn" type="button" data-launch-online="${escapeHtml(g.slug)}">🌐 联机</button>
         `
         : isOnlineOnly
-          ? `
-            <div class="arcade-card-dual-actions" data-stop-launch="1">
-              <button class="btn btn-sm btn-ghost-accent" type="button" data-launch-online="${escapeHtml(g.slug)}" style="width:100%;">🌐 开设 / 加入联机房</button>
-            </div>
-          `
-          : '';
+          ? `<button class="btn btn-sm btn-ghost-accent arcade-row-act-btn" type="button" data-launch-online="${escapeHtml(g.slug)}">🌐 联机</button>`
+          : `<button class="btn btn-sm btn-ghost-accent arcade-row-act-btn" type="button" data-launch-solo="${escapeHtml(g.slug)}">▶ 开玩</button>`;
 
       return `
-        <article class="cyber-card arcade-card ${isBothMode || isOnlineOnly ? 'is-mp-capable' : ''}" tabindex="0" role="button" data-launch-game="${escapeHtml(g.slug)}" data-mp-mode="${escapeHtml(g.multiplayer_mode || 'solo')}" aria-label="启动游戏：${escapeHtml(g.title)}">
-          <div class="arcade-card-screen">
+        <article class="arcade-row ${isPreviewing ? 'is-previewing' : ''} ${isExpanded ? 'is-expanded' : ''}" tabindex="0" data-game-slug="${escapeHtml(g.slug)}" data-launch-game="${escapeHtml(g.slug)}" data-mp-mode="${escapeHtml(g.multiplayer_mode || 'solo')}" aria-label="${escapeHtml(g.title)}">
+          <div class="arcade-row-thumb">
             ${coverHtml}
-            <div class="arcade-crt-scanlines" aria-hidden="true"></div>
-            <div class="arcade-crt-vignette" aria-hidden="true"></div>
-            <span class="arcade-cab-badge">CAB // ${cabNo}</span>
-            <span class="arcade-genre-badge">${escapeHtml(genreLabel)}</span>
-            ${mpBadgeText ? `<span class="arcade-mp-badge">${escapeHtml(mpBadgeText)}</span>` : ''}
-            <div class="arcade-insert-coin" aria-hidden="true"><span>${isOnlineOnly ? '🌐 ONLINE ROOM' : '▶ INSERT COIN'}</span></div>
+            ${mpBadgeText ? `<span class="arcade-row-mp-badge">${escapeHtml(mpBadgeText)}</span>` : ''}
           </div>
-          <div class="arcade-card-body">
-            <div class="arcade-card-title-row">
-              <h3 class="arcade-card-title">${escapeHtml(g.title)}</h3>
-              <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-                ${statusBadge}
-                ${adminMenu}
-              </div>
+
+          <div class="arcade-row-main">
+            <div class="arcade-row-title-line">
+              <h3 class="arcade-row-title">${escapeHtml(g.title)}</h3>
+              ${g.featured ? '<span class="arcade-featured-star" title="站长推荐">⭐ 精选</span>' : ''}
+              ${statusBadge}
             </div>
-            <p class="arcade-card-summary">${escapeHtml(g.summary || '点击插入代币启动机台')}</p>
-            ${dualActionsHtml}
-            <div class="arcade-card-metrics">
-              <span title="全站最高">🏆 ${escapeHtml(topText)}</span>
-              <span title="我的最佳">⭐ ${escapeHtml(myText)}</span>
-              <span title="游玩次数">▶ ${g.play_count || 0}</span>
-              <span class="arcade-ai-badge" title="创作辅助来源">🤖 ${escapeHtml(g.ai_credit || 'Gemini')}</span>
+
+            <div class="arcade-row-tags-line" data-stop-launch="1">
+              ${tagsHtml}
+              <button class="arcade-creator-chip ${creatorAct ? 'active' : ''}" type="button" data-filter-creator="${escapeHtml(creator)}" title="点击按创建者筛选">✦ ${escapeHtml(creator)}</button>
             </div>
+
+            <div class="arcade-row-meta-line">
+              <span>${escapeHtml(genreLabel)}</span>
+              <span class="arcade-meta-dot" aria-hidden="true">·</span>
+              <span>${escapeHtml(playersText)}</span>
+              <span class="arcade-meta-dot" aria-hidden="true">·</span>
+              <span>▶ 游玩 ${Number(g.play_count || 0)} 次</span>
+              ${scoreMeta ? `<span class="arcade-meta-dot" aria-hidden="true">·</span><span>${escapeHtml(scoreMeta)}</span>` : ''}
+            </div>
+
+            <!-- 中窄屏（≤1139px）行内简介与可展开操作提示 -->
+            <p class="arcade-row-compact-summary">${escapeHtml(g.summary || '点击开玩体验')}</p>
+            <div class="arcade-row-expand-body">
+              <p class="arcade-row-expand-full">${escapeHtml(g.summary || '暂无补充说明')}</p>
+              <div class="arcade-row-expand-controls">${renderControlsMiniList(g.controls)}</div>
+            </div>
+          </div>
+
+          <div class="arcade-row-actions" data-stop-launch="1">
+            <div class="arcade-row-btn-stack">
+              ${actionsHtml}
+            </div>
+            ${adminMenu}
           </div>
         </article>
       `;
     })
     .join('');
+
+  renderHoverPreview(previewSlug);
 }
 
 let focusWarnDismissed = false;
@@ -393,32 +864,59 @@ export async function refreshLiveRooms() {
   renderLiveRoomsStrip();
 }
 
+function resetAllFilters() {
+  activeGenre = '';
+  activePlayersMode = 'all';
+  activeTag = '';
+  activeCreator = '';
+  searchQuery = '';
+  if ($('#arcadeSearchInput')) $('#arcadeSearchInput').value = '';
+}
+
 export async function loadArcade(_user, options = {}) {
   syncFocusWarnBanner();
+  const groupObj = GENRE_GROUPS.find((g) => g.id === activeGenre);
+  const genreParam = groupObj && groupObj.genres.length ? groupObj.genres.join(',') : '';
+
   const qs = new URLSearchParams();
-  if (activeSort) qs.set('sort', activeSort);
+  qs.set('sort', activeSort || 'popular');
+  if (genreParam) qs.set('genre', genreParam);
+  if (activePlayersMode && activePlayersMode !== 'all') qs.set('playersMode', activePlayersMode);
+  if (activeTag) qs.set('tag', activeTag);
+  if (activeCreator) qs.set('creator', activeCreator);
+  if (searchQuery) qs.set('q', searchQuery);
+
+  const needsSeparateFilterReq = Boolean(
+    genreParam ||
+      (activePlayersMode && activePlayersMode !== 'all') ||
+      activeTag ||
+      activeCreator ||
+      searchQuery ||
+      activeSort !== 'popular'
+  );
 
   try {
-    // 并行拉取游戏列表与公开联机房列表
-    const [fullRes, roomsRes] = await Promise.all([
-      api(`/api/arcade/games?sort=${encodeURIComponent(activeSort)}`),
+    const reqs = [
+      api('/api/arcade/games?sort=popular'),
       api('/api/arcade/rooms').catch(() => ({ rooms: [] })),
-    ]);
-    allGamesCache = fullRes.games || [];
-    liveRoomsCache = roomsRes.rooms || [];
-
-    if (activeGenre || searchQuery) {
-      if (activeGenre) qs.set('genre', activeGenre);
-      if (searchQuery) qs.set('q', searchQuery);
-      const filtRes = await api(`/api/arcade/games?${qs.toString()}`);
-      filteredGamesCache = filtRes.games || [];
-    } else {
-      filteredGamesCache = allGamesCache;
+    ];
+    if (needsSeparateFilterReq) {
+      reqs.push(api(`/api/arcade/games?${qs.toString()}`));
     }
 
-    renderGenreBar();
+    const [fullRes, roomsRes, filtRes] = await Promise.all(reqs);
+    allGamesCache = fullRes.games || [];
+    liveRoomsCache = roomsRes.rooms || [];
+    filteredGamesCache = needsSeparateFilterReq ? filtRes?.games || [] : allGamesCache;
+    featuredGamesCache = computeFeaturedTop5(allGamesCache);
+
+    renderFeaturedStage(true);
     renderContinueStrip();
     renderLiveRoomsStrip();
+    renderSortTabs();
+    renderGenreBar();
+    renderPlayersModeBar();
+    renderActiveFiltersBar();
     renderGamesGrid();
 
     if (options.deepLinkRoomCode) {
@@ -956,6 +1454,7 @@ export async function openArcadeGame(slug, options = {}) {
     activeIframe = null;
   } else {
     playerOpen = true;
+    stopFeaturedAutoplay();
     pauseParticlesForModal();
     pauseHomeHudLoop();
     duckAmbientForMedia();
@@ -1594,6 +2093,7 @@ export async function openArcadeRoom(rawCode) {
     activeIframe = null;
   } else {
     playerOpen = true;
+    stopFeaturedAutoplay();
     pauseParticlesForModal();
     pauseHomeHudLoop();
     duckAmbientForMedia();
@@ -1705,6 +2205,85 @@ export function initArcade(getUser, deps = {}) {
     if (banner) banner.style.display = 'none';
   });
 
+  // 精选推荐大横幅交互（左右切换、缩略图点击/悬停、悬停暂停轮播、快捷开玩与筛选）
+  const featuredStage = $('#arcadeFeaturedStage');
+  featuredStage?.addEventListener('pointerenter', () => {
+    featuredPaused = true;
+    stopFeaturedAutoplay();
+  });
+  featuredStage?.addEventListener('pointerleave', () => {
+    featuredPaused = false;
+    startFeaturedAutoplay();
+  });
+  featuredStage?.addEventListener('focusin', () => {
+    featuredPaused = true;
+    stopFeaturedAutoplay();
+  });
+  featuredStage?.addEventListener('focusout', (e) => {
+    if (!featuredStage.contains(e.relatedTarget)) {
+      featuredPaused = false;
+      startFeaturedAutoplay();
+    }
+  });
+  featuredStage?.addEventListener('pointerover', (e) => {
+    const thumb = e.target.closest('[data-hero-thumb-idx]');
+    if (!thumb || isCoarseTouchDevice()) return;
+    const nextIdx = Number.parseInt(thumb.dataset.heroThumbIdx, 10);
+    if (Number.isInteger(nextIdx) && nextIdx !== featuredIndex && nextIdx >= 0 && nextIdx < featuredGamesCache.length) {
+      featuredIndex = nextIdx;
+      renderFeaturedStage(false);
+    }
+  });
+  featuredStage?.addEventListener('click', (e) => {
+    const stepBtn = e.target.closest('[data-hero-step]');
+    if (stepBtn && featuredGamesCache.length > 1) {
+      const delta = Number.parseInt(stepBtn.dataset.heroStep, 10) || 1;
+      featuredIndex = (featuredIndex + delta + featuredGamesCache.length) % featuredGamesCache.length;
+      renderFeaturedStage(false);
+      return;
+    }
+    const thumb = e.target.closest('[data-hero-thumb-idx]');
+    if (thumb) {
+      const nextIdx = Number.parseInt(thumb.dataset.heroThumbIdx, 10);
+      if (Number.isInteger(nextIdx) && nextIdx >= 0 && nextIdx < featuredGamesCache.length) {
+        featuredIndex = nextIdx;
+        renderFeaturedStage(false);
+      }
+      return;
+    }
+    const tagBtn = e.target.closest('[data-filter-tag]');
+    if (tagBtn) {
+      activeTag = tagBtn.dataset.filterTag || '';
+      loadArcade(getUserFn()).catch(() => {});
+      return;
+    }
+    const creatorBtn = e.target.closest('[data-filter-creator]');
+    if (creatorBtn) {
+      activeCreator = creatorBtn.dataset.filterCreator || '';
+      loadArcade(getUserFn()).catch(() => {});
+      return;
+    }
+    const soloBtn = e.target.closest('[data-launch-solo]');
+    if (soloBtn) {
+      openArcadeGame(soloBtn.dataset.launchSolo);
+      return;
+    }
+    const onlineBtn = e.target.closest('[data-launch-online]');
+    if (onlineBtn) {
+      openCreateRoomModal(onlineBtn.dataset.launchOnline);
+      return;
+    }
+  });
+
+  // 排序分栏 Tab
+  $('#arcadeSortTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-arcade-sort]');
+    if (!btn) return;
+    activeSort = btn.dataset.arcadeSort || 'popular';
+    renderSortTabs();
+    loadArcade(getUserFn()).catch(() => {});
+  });
+
   // 分类筛选
   $('#arcadeGenreBar')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-arcade-genre]');
@@ -1713,7 +2292,27 @@ export function initArcade(getUser, deps = {}) {
     loadArcade(getUserFn()).catch(() => {});
   });
 
-  // 搜索（300ms 防抖）与排序
+  // 人数模式快捷芯片
+  $('#arcadePlayersModeBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-arcade-players]');
+    if (!btn) return;
+    activePlayersMode = btn.dataset.arcadePlayers || 'all';
+    renderPlayersModeBar();
+    loadArcade(getUserFn()).catch(() => {});
+  });
+
+  // 激活筛选胶囊（一键清除 #tag / 创建者 / 全部）
+  $('#arcadeActiveFiltersBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-clear-filter]');
+    if (!btn) return;
+    const kind = btn.dataset.clearFilter;
+    if (kind === 'tag') activeTag = '';
+    else if (kind === 'creator') activeCreator = '';
+    else resetAllFilters();
+    loadArcade(getUserFn()).catch(() => {});
+  });
+
+  // 搜索（300ms 防抖）
   $('#arcadeSearchInput')?.addEventListener('input', (e) => {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
@@ -1722,9 +2321,31 @@ export function initArcade(getUser, deps = {}) {
     }, 300);
   });
 
-  $('#arcadeSortSelect')?.addEventListener('change', (e) => {
-    activeSort = e.target.value || 'featured';
-    loadArcade(getUserFn()).catch(() => {});
+  // 右侧实时悬停预览面板交互（标签/创建者筛选 + 开玩/联机）
+  $('#arcadeHoverPreview')?.addEventListener('click', (e) => {
+    const tagBtn = e.target.closest('[data-filter-tag]');
+    if (tagBtn) {
+      const nextTag = tagBtn.dataset.filterTag || '';
+      activeTag = activeTag.toLowerCase() === nextTag.toLowerCase() ? '' : nextTag;
+      loadArcade(getUserFn()).catch(() => {});
+      return;
+    }
+    const creatorBtn = e.target.closest('[data-filter-creator]');
+    if (creatorBtn) {
+      const nextCreator = creatorBtn.dataset.filterCreator || '';
+      activeCreator = activeCreator.toLowerCase() === nextCreator.toLowerCase() ? '' : nextCreator;
+      loadArcade(getUserFn()).catch(() => {});
+      return;
+    }
+    const soloBtn = e.target.closest('[data-launch-solo]');
+    if (soloBtn) {
+      openArcadeGame(soloBtn.dataset.launchSolo);
+      return;
+    }
+    const onlineBtn = e.target.closest('[data-launch-online]');
+    if (onlineBtn) {
+      openCreateRoomModal(onlineBtn.dataset.launchOnline);
+    }
   });
 
   // 站长接入新游戏入口（阶段 4 挂载具体抽屉）
@@ -1934,16 +2555,42 @@ export function initArcade(getUser, deps = {}) {
     if (card) openArcadeGame(card.dataset.launchGame);
   });
 
-  // 机台网格事件委托（启动游戏、空态按钮、站长管理菜单）
+  // 左侧条目化列表：悬停 / 键盘聚焦实时联动右侧预览面板
+  $('#arcadeGamesGrid')?.addEventListener('pointerover', (e) => {
+    const row = e.target.closest('.arcade-row[data-game-slug]');
+    if (row) updatePreviewSelection(row.dataset.gameSlug);
+  });
+  $('#arcadeGamesGrid')?.addEventListener('focusin', (e) => {
+    const row = e.target.closest('.arcade-row[data-game-slug]');
+    if (row) updatePreviewSelection(row.dataset.gameSlug);
+  });
+
+  // 机台列表事件委托（标签/创建者筛选、启动游戏、空态按钮、站长管理菜单、窄屏展开）
   $('#arcadeGamesGrid')?.addEventListener('click', async (e) => {
     if (e.target.closest('#arcadeEmptyAddBtn')) {
       triggerAdminCreate();
       return;
     }
     if (e.target.closest('#arcadeResetFilterBtn')) {
-      activeGenre = '';
-      searchQuery = '';
-      if ($('#arcadeSearchInput')) $('#arcadeSearchInput').value = '';
+      resetAllFilters();
+      loadArcade(getUserFn()).catch(() => {});
+      return;
+    }
+
+    const tagBtn = e.target.closest('[data-filter-tag]');
+    if (tagBtn) {
+      e.stopPropagation();
+      const nextTag = tagBtn.dataset.filterTag || '';
+      activeTag = activeTag.toLowerCase() === nextTag.toLowerCase() ? '' : nextTag;
+      loadArcade(getUserFn()).catch(() => {});
+      return;
+    }
+
+    const creatorBtn = e.target.closest('[data-filter-creator]');
+    if (creatorBtn) {
+      e.stopPropagation();
+      const nextCreator = creatorBtn.dataset.filterCreator || '';
+      activeCreator = activeCreator.toLowerCase() === nextCreator.toLowerCase() ? '' : nextCreator;
       loadArcade(getUserFn()).catch(() => {});
       return;
     }
@@ -1964,7 +2611,7 @@ export function initArcade(getUser, deps = {}) {
       e.stopPropagation();
       $$('.arcade-card-dropdown.open').forEach((d) => d.classList.remove('open'));
       if (adminDrawerHandler) adminDrawerHandler({ mode: 'edit', slug: editBtn.dataset.arcadeEdit });
-      else showToast('机台编辑抽屉将在阶段 4 启用', 'ok');
+      else showToast('机台编辑抽屉尚未初始化', 'ok');
       return;
     }
 
@@ -2020,6 +2667,15 @@ export function initArcade(getUser, deps = {}) {
 
     const card = e.target.closest('[data-launch-game]');
     if (card) {
+      // 中窄屏（≤1139px）点击条目空白区切换展开简介与操作提示；点击封面图仍直接启动
+      if (window.innerWidth <= 1139 && !e.target.closest('.arcade-row-thumb')) {
+        const slug = card.dataset.gameSlug;
+        expandedRowSlug = expandedRowSlug === slug ? '' : slug;
+        $$('#arcadeGamesGrid .arcade-row').forEach((r) => {
+          r.classList.toggle('is-expanded', r.dataset.gameSlug === expandedRowSlug);
+        });
+        return;
+      }
       if (card.dataset.mpMode === 'online') {
         openCreateRoomModal(card.dataset.launchGame);
       } else {
@@ -2033,7 +2689,11 @@ export function initArcade(getUser, deps = {}) {
       const card = e.target.closest('[data-launch-game]');
       if (card && !e.target.closest('button')) {
         e.preventDefault();
-        openArcadeGame(card.dataset.launchGame);
+        if (card.dataset.mpMode === 'online') {
+          openCreateRoomModal(card.dataset.launchGame);
+        } else {
+          openArcadeGame(card.dataset.launchGame);
+        }
       }
     }
   });

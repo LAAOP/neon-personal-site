@@ -205,10 +205,11 @@ function syncMpStudioUi(autoUpdatePlayersText = false) {
 function collectMetaForm() {
   const slug = String($('#stGameSlug')?.value || '').trim().toLowerCase();
   const title = String($('#stGameTitle')?.value || '').trim();
+  const subtitle_en = String($('#stGameSubtitleEn')?.value || '').trim().slice(0, 60);
   const summary = String($('#stGameSummary')?.value || '').trim().slice(0, 200);
   const genre = $('#stGameGenre')?.value || 'arcade';
   const players = String($('#stGamePlayers')?.value || '1').trim() || '1';
-  const ai_credit = String($('#stGameCredit')?.value || 'Gemini').trim() || 'Gemini';
+  const ai_credit = String($('#stGameCredit')?.value || 'Gemini').trim().slice(0, 32) || 'Gemini';
   const tags = String($('#stGameTags')?.value || '')
     .split(/[,，]/)
     .map((s) => s.trim())
@@ -240,6 +241,7 @@ function collectMetaForm() {
   return {
     slug,
     title,
+    subtitle_en,
     summary,
     genre,
     players,
@@ -282,6 +284,13 @@ async function checkSlugAvailability(slug) {
   } catch {
     statusEl.textContent = '';
   }
+}
+
+function syncCreatorChipHighlight() {
+  const cur = String($('#stGameCredit')?.value || '').trim();
+  $$('#stCreatorChips [data-creator-preset]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.creatorPreset === cur);
+  });
 }
 
 function updateSummaryCounter() {
@@ -725,6 +734,7 @@ function resetStudioForm() {
 
   $('#arcadeStudioHeading').textContent = '接入新游戏 // NEW CARTRIDGE';
   $('#stGameTitle').value = '';
+  if ($('#stGameSubtitleEn')) $('#stGameSubtitleEn').value = '';
   $('#stGameSlug').value = '';
   $('#stGameSlug').readOnly = false;
   $('#stSlugStatus').textContent = '';
@@ -732,6 +742,7 @@ function resetStudioForm() {
   $('#stGameGenre').value = 'arcade';
   $('#stGamePlayers').value = '1';
   $('#stGameCredit').value = 'Gemini';
+  syncCreatorChipHighlight();
   $('#stGameTags').value = '';
   $('#stGameTouch').checked = true;
   $('#stGameFeatured').checked = false;
@@ -793,13 +804,15 @@ export async function openArcadeStudio(opts = {}) {
 
       $('#arcadeStudioHeading').textContent = `编辑机台 // ${g.title}`;
       $('#stGameTitle').value = g.title || '';
+      if ($('#stGameSubtitleEn')) $('#stGameSubtitleEn').value = g.subtitle_en || '';
       $('#stGameSlug').value = g.slug || '';
       $('#stGameSlug').readOnly = true;
       $('#stSlugStatus').textContent = '（已锁定）';
       $('#stGameSummary').value = g.summary || '';
       $('#stGameGenre').value = g.genre || 'arcade';
       $('#stGamePlayers').value = g.players || '1';
-      $('#stGameCredit').value = g.ai_credit || 'Gemini';
+      $('#stGameCredit').value = g.ai_credit || g.creator || 'Gemini';
+      syncCreatorChipHighlight();
       $('#stGameTags').value = (g.tags || []).join(', ');
       $('#stGameTouch').checked = Boolean(g.supports_touch);
       $('#stGameFeatured').checked = Boolean(g.featured);
@@ -893,6 +906,22 @@ export function initArcadeStudio(getUser, deps = {}) {
   $('#stGameSummary')?.addEventListener('input', () => {
     updateSummaryCounter();
     setDirty(true);
+  });
+
+  $('#stGameCredit')?.addEventListener('input', () => {
+    syncCreatorChipHighlight();
+    setDirty(true);
+  });
+
+  $('#stCreatorChips')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-creator-preset]');
+    if (!btn) return;
+    const inp = $('#stGameCredit');
+    if (inp) {
+      inp.value = btn.dataset.creatorPreset;
+      syncCreatorChipHighlight();
+      setDirty(true);
+    }
   });
 
   $$('#studioPane-meta input, #studioPane-meta select, #studioPane-meta textarea').forEach((el) => {

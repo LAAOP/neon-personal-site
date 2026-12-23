@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="NEON SKETCH // DRAW &amp; GUESS">
+  <defs>
+    <linearGradient id="bg-sketch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#080614"/>
+      <stop offset="100%" stop-color="#151030"/>
+    </linearGradient>
+    <radialGradient id="glow-sketch" cx="52%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#FF00FF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#00F3FF" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#080614" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-sketch" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#FF00FF" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent-sketch" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF00FF"/>
+      <stop offset="100%" stop-color="#00F3FF"/>
+    </linearGradient>
+    <filter id="neon-sketch" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-sketch)"/>
+  <rect width="640" height="360" fill="url(#grid-sketch)"/>
+  <rect width="640" height="360" fill="url(#glow-sketch)"/>
+  <!-- 赛博 HUD 四角瞄准框 -->
+  <path d="M 18 42 L 18 18 L 42 18 M 598 18 L 622 18 L 622 42 M 18 318 L 18 342 L 42 342 M 598 342 L 622 342 L 622 318" fill="none" stroke="#FF00FF" stroke-opacity="0.55" stroke-width="2"/>
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#FF00FF" stroke-opacity="0.14" stroke-width="1"/>
+  
+        <!-- 全息画板 -->
+        <rect x="86" y="64" width="320" height="224" rx="10" fill="#070d1d" stroke="#00F3FF" stroke-width="2.5"/>
+        <!-- 霓虹涂鸦：手绘火箭 + 星轨 -->
+        <g filter="url(#neon-sketch)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M 176 232 C 204 166 254 114 316 104 C 304 166 258 214 196 242 Z" stroke="#00F3FF" stroke-width="4"/>
+          <circle cx="256" cy="166" r="16" stroke="#FCEE0A" stroke-width="3.5"/>
+          <path d="M 176 232 L 154 252 M 196 242 L 182 264" stroke="#FF00FF" stroke-width="4"/>
+          <path d="M 122 126 L 130 144 L 148 144 L 134 156 L 140 174 L 122 162 L 106 174 L 112 156 L 98 144 L 116 144 Z" stroke="#FCEE0A" stroke-width="2"/>
+        </g>
+        <!-- 右侧猜词气泡 -->
+        <g font-family="sans-serif" font-size="13" font-weight="700">
+          <rect x="424" y="84" width="132" height="36" rx="8" fill="#101a32" stroke="#00F3FF" stroke-width="1.5"/>
+          <text x="440" y="107" fill="#9fb8cc">玩家A: 飞船?</text>
+          <rect x="424" y="134" width="132" height="36" rx="8" fill="#101a32" stroke="#FF00FF" stroke-width="1.5"/>
+          <text x="440" y="157" fill="#E2F1F8">玩家B: 太空!</text>
+          <rect x="424" y="184" width="132" height="40" rx="8" fill="#07281c" stroke="#00FF9D" stroke-width="2.5" filter="url(#neon-sketch)"/>
+          <text x="440" y="209" fill="#00FF9D">✓ 猜中：火箭!</text>
+        </g>
+      
+  <!-- 顶部极简代号条 -->
+  <g opacity="0.82">
+    <rect x="28" y="24" width="12" height="4" fill="#FF00FF"/>
+    <rect x="44" y="24" width="6" height="4" fill="#00F3FF"/>
+    <text x="58" y="30" fill="#FCEE0A" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">NEON SKETCH // DRAW &amp; GUESS</text>
+  </g>
+</svg>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="ULTIMATE GRID // 3x3x3 META">
+  <defs>
+    <linearGradient id="bg-ugrid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#060714"/>
+      <stop offset="100%" stop-color="#12132e"/>
+    </linearGradient>
+    <radialGradient id="glow-ugrid" cx="52%" cy="46%" r="55%">
+      <stop offset="0%" stop-color="#00F3FF" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#FF00FF" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#060714" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-ugrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00F3FF" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="accent-ugrid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00F3FF"/>
+      <stop offset="100%" stop-color="#FF00FF"/>
+    </linearGradient>
+    <filter id="neon-ugrid" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="640" height="360" fill="url(#bg-ugrid)"/>
+  <rect width="640" height="360" fill="url(#grid-ugrid)"/>
+  <rect width="640" height="360" fill="url(#glow-ugrid)"/>
+  <!-- 赛博 HUD 四角瞄准框 -->
+  <path d="M 18 42 L 18 18 L 42 18 M 598 18 L 622 18 L 622 42 M 18 318 L 18 342 L 42 342 M 598 342 L 622 342 L 622 318" fill="none" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/>
+  <line x1="0" y1="326" x2="640" y2="326" stroke="#00F3FF" stroke-opacity="0.14" stroke-width="1"/>
+  
+        <rect x="194" y="54" width="78" height="78" rx="6" fill="#0a1226" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/><line x1="220" y1="60" x2="220" y2="126" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="200" y1="80" x2="266" y2="80" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="246" y1="60" x2="246" y2="126" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="200" y1="106" x2="266" y2="106" stroke="#00F3FF" stroke-opacity="0.22"/><rect x="280" y="54" width="78" height="78" rx="6" fill="#0a1226" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/><line x1="306" y1="60" x2="306" y2="126" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="286" y1="80" x2="352" y2="80" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="332" y1="60" x2="332" y2="126" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="286" y1="106" x2="352" y2="106" stroke="#00F3FF" stroke-opacity="0.22"/><rect x="366" y="54" width="78" height="78" rx="6" fill="#0a1226" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/><line x1="392" y1="60" x2="392" y2="126" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="372" y1="80" x2="438" y2="80" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="418" y1="60" x2="418" y2="126" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="372" y1="106" x2="438" y2="106" stroke="#00F3FF" stroke-opacity="0.22"/><rect x="194" y="140" width="78" height="78" rx="6" fill="#0a1226" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/><line x1="220" y1="146" x2="220" y2="212" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="200" y1="166" x2="266" y2="166" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="246" y1="146" x2="246" y2="212" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="200" y1="192" x2="266" y2="192" stroke="#00F3FF" stroke-opacity="0.22"/><rect x="280" y="140" width="78" height="78" rx="6" fill="#0a1226" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/><line x1="306" y1="146" x2="306" y2="212" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="286" y1="166" x2="352" y2="166" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="332" y1="146" x2="332" y2="212" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="286" y1="192" x2="352" y2="192" stroke="#00F3FF" stroke-opacity="0.22"/><rect x="366" y="140" width="78" height="78" rx="6" fill="#0a1226" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/><line x1="392" y1="146" x2="392" y2="212" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="372" y1="166" x2="438" y2="166" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="418" y1="146" x2="418" y2="212" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="372" y1="192" x2="438" y2="192" stroke="#00F3FF" stroke-opacity="0.22"/><rect x="194" y="226" width="78" height="78" rx="6" fill="#0a1226" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/><line x1="220" y1="232" x2="220" y2="298" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="200" y1="252" x2="266" y2="252" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="246" y1="232" x2="246" y2="298" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="200" y1="278" x2="266" y2="278" stroke="#00F3FF" stroke-opacity="0.22"/><rect x="280" y="226" width="78" height="78" rx="6" fill="#0a1226" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/><line x1="306" y1="232" x2="306" y2="298" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="286" y1="252" x2="352" y2="252" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="332" y1="232" x2="332" y2="298" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="286" y1="278" x2="352" y2="278" stroke="#00F3FF" stroke-opacity="0.22"/><rect x="366" y="226" width="78" height="78" rx="6" fill="#0a1226" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="2"/><line x1="392" y1="232" x2="392" y2="298" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="372" y1="252" x2="438" y2="252" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="418" y1="232" x2="418" y2="298" stroke="#00F3FF" stroke-opacity="0.22"/><line x1="372" y1="278" x2="438" y2="278" stroke="#00F3FF" stroke-opacity="0.22"/>
+        <!-- 占领大格的大号 X 与 O -->
+        <g filter="url(#neon-ugrid)" stroke-width="6" stroke-linecap="round" fill="none">
+          <path d="M 212 72 L 254 114 M 254 72 L 212 114" stroke="#00F3FF"/>
+          <path d="M 298 158 L 340 200 M 340 158 L 298 200" stroke="#00F3FF"/>
+          <path d="M 384 244 L 426 286 M 426 244 L 384 286" stroke="#00F3FF"/>
+          <circle cx="405" cy="93" r="22" stroke="#FF00FF"/>
+          <circle cx="233" cy="265" r="22" stroke="#FF00FF"/>
+          <line x1="208" y1="68" x2="430" y2="290" stroke="#FCEE0A" stroke-width="3.5" stroke-dasharray="10 6"/>
+        </g>
+      
+  <!-- 顶部极简代号条 -->
+  <g opacity="0.82">
+    <rect x="28" y="24" width="12" height="4" fill="#00F3FF"/>
+    <rect x="44" y="24" width="6" height="4" fill="#FF00FF"/>
+    <text x="58" y="30" fill="#FCEE0A" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">ULTIMATE GRID // 3x3x3 META</text>
+  </g>
+</svg>
