@@ -5,6 +5,13 @@ import path from 'node:path';
 import test from 'node:test';
 
 const BUILTIN_GAMES_DIR = path.resolve('./public/games');
+const TMP_STEAM_DB = path.resolve(`./data/test-arcade-steam-${Date.now()}.db`);
+
+// 必须在任何动态 import('../src/...') 之前设置环境变量，避免 config.js 提前缓存默认值
+process.env.DB_PATH = TMP_STEAM_DB;
+process.env.SESSION_SECRET = 'test-arcade-steam-secret-0123456789';
+process.env.ADMIN_USER = 'admin';
+process.env.ADMIN_PASSWORD = 'steam-admin-password-123';
 
 test('Sprint 15: all 20 builtin manifests have Chinese titles, Gemini creator, and unique safe 16:9 SVG covers', () => {
   const dirs = fs
@@ -66,11 +73,7 @@ test(
   'Sprint 15 E2E: syncBuiltinGames preserves admin_edited fields across restart & supports new sort/filters',
   { skip: !hasNodeSqlite },
   async () => {
-    const tmpDb = path.resolve(`./data/test-arcade-steam-${Date.now()}.db`);
-    process.env.DB_PATH = tmpDb;
-    process.env.SESSION_SECRET = 'test-arcade-steam-secret-0123456789';
-    process.env.ADMIN_USER = 'admin';
-    process.env.ADMIN_PASSWORD = 'steam-admin-password-123';
+    const tmpDb = TMP_STEAM_DB;
 
     const { default: express } = await import('express');
     const { initDatabase } = await import('../src/db/init.js');
