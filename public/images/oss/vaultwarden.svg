@@ -1,0 +1,229 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <!-- 背景渐变 -->
+    <radialGradient id="bg-glow" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#0a0a2a" stop-opacity="1"/>
+      <stop offset="60%" stop-color="#040410" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#010105" stop-opacity="1"/>
+    </radialGradient>
+
+    <!-- 霓虹发光滤镜 -->
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+    <filter id="glow-strong" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feComponentTransfer in="blur" result="boost">
+        <feFuncA type="linear" slope="1.5"/>
+      </feComponentTransfer>
+      <feComposite in="SourceGraphic" in2="boost" operator="over"/>
+    </filter>
+
+    <!-- 网格图案 -->
+    <pattern id="grid-small" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#00aaff" stroke-width="0.3" opacity="0.08"/>
+    </pattern>
+    <pattern id="grid" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M 80 0 L 0 0 0 80" fill="none" stroke="#00f0ff" stroke-width="0.6" opacity="0.15"/>
+    </pattern>
+
+    <!-- 扫描线 -->
+    <pattern id="scanlines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="4" y2="0" stroke="#000000" stroke-width="1" opacity="0.25"/>
+    </pattern>
+
+    <!-- 金属径向渐变 -->
+    <radialGradient id="metal" cx="40%" cy="30%" r="60%">
+      <stop offset="0%" stop-color="#2a3a5a"/>
+      <stop offset="50%" stop-color="#0a1020"/>
+      <stop offset="100%" stop-color="#050510"/>
+    </radialGradient>
+
+    <!-- 盾牌渐变 -->
+    <linearGradient id="shield-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff00aa"/>
+      <stop offset="100%" stop-color="#9d00ff"/>
+    </linearGradient>
+
+    <!-- 中心发光径向渐变 -->
+    <radialGradient id="core-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.8"/>
+      <stop offset="50%" stop-color="#00f0ff" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#00f0ff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- 螺栓组件 -->
+    <g id="bolt">
+      <circle cx="0" cy="-56" r="3" fill="#ff00aa" filter="url(#glow)"/>
+      <circle cx="0" cy="-56" r="1.5" fill="#ffffff"/>
+    </g>
+  </defs>
+
+  <!-- 背景层 -->
+  <rect width="640" height="360" fill="url(#bg-glow)"/>
+  <rect width="640" height="360" fill="url(#grid-small)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  
+  <!-- 扫描线叠加 -->
+  <rect width="640" height="360" fill="url(#scanlines)" pointer-events="none"/>
+
+  <!-- 中心径向辉光 -->
+  <circle cx="320" cy="180" r="160" fill="url(#core-glow)" pointer-events="none"/>
+
+  <!-- HUD 四角框 -->
+  <g stroke="#00f0ff" stroke-width="2" fill="none" filter="url(#glow)">
+    <!-- 左上 -->
+    <path d="M 10 40 L 10 10 L 40 10"/>
+    <path d="M 15 35 L 15 15 L 35 15"/>
+    <line x1="10" y1="15" x2="20" y2="15" stroke-width="1" opacity="0.6"/>
+    <!-- 右上 -->
+    <path d="M 630 40 L 630 10 L 600 10"/>
+    <path d="M 625 35 L 625 15 L 605 15"/>
+    <line x1="630" y1="15" x2="620" y2="15" stroke-width="1" opacity="0.6"/>
+    <!-- 左下 -->
+    <path d="M 10 320 L 10 350 L 40 350"/>
+    <path d="M 15 325 L 15 345 L 35 345"/>
+    <line x1="10" y1="345" x2="20" y2="345" stroke-width="1" opacity="0.6"/>
+    <!-- 右下 -->
+    <path d="M 630 320 L 630 350 L 600 350"/>
+    <path d="M 625 325 L 625 345 L 605 345"/>
+    <line x1="630" y1="345" x2="620" y2="345" stroke-width="1" opacity="0.6"/>
+  </g>
+
+  <!-- 顶部小标 -->
+  <g>
+    <text x="320" y="32" text-anchor="middle" font-family="'Courier New', monospace" font-size="11" fill="#00f0ff" letter-spacing="3" filter="url(#glow)">VAULTWARDEN // ZERO-KNOWLEDGE VAULT</text>
+    <line x1="180" y1="40" x2="460" y2="40" stroke="#00f0ff" stroke-width="1" opacity="0.5"/>
+    <circle cx="180" cy="40" r="2" fill="#00f0ff"/>
+    <circle cx="460" cy="40" r="2" fill="#00f0ff"/>
+  </g>
+
+  <!-- 边角 HUD 数据文本 -->
+  <g font-family="'Courier New', monospace" font-size="6" fill="#00f0ff" opacity="0.7">
+    <text x="15" y="55">STATUS: SECURE</text>
+    <text x="15" y="65">ENC: ACTIVE</text>
+    <text x="625" y="55" text-anchor="end">0x5641554C</text>
+    <text x="625" y="65" text-anchor="end">0x54574152</text>
+    <text x="15" y="330">01100100 01100101</text>
+    <text x="15" y="340">01101110 01101101</text>
+    <text x="625" y="330" text-anchor="end">RUST v1.80</text>
+    <text x="625" y="340" text-anchor="end">MIT LICENSE</text>
+  </g>
+
+  <!-- AES-256 加密光丝 (背景层) -->
+  <g fill="none" filter="url(#glow)">
+    <path d="M 320 180 C 400 120, 480 100, 520 120" stroke="#00f0ff" stroke-width="1.5" opacity="0.6"/>
+    <path d="M 320 180 C 240 120, 160 100, 120 120" stroke="#ff00aa" stroke-width="1.5" opacity="0.6"/>
+    <path d="M 320 180 C 400 240, 480 260, 520 240" stroke="#00ff9d" stroke-width="1.5" opacity="0.6"/>
+    <path d="M 320 180 C 240 240, 160 260, 120 240" stroke="#9d00ff" stroke-width="1.5" opacity="0.6"/>
+    <path d="M 320 180 C 380 180, 450 160, 500 180" stroke="#00f0ff" stroke-width="1" opacity="0.4"/>
+    <path d="M 320 180 C 260 180, 190 160, 140 180" stroke="#ff00aa" stroke-width="1" opacity="0.4"/>
+  </g>
+
+  <!-- 光丝末端节点 -->
+  <g filter="url(#glow)">
+    <circle cx="520" cy="120" r="3" fill="#00f0ff"/>
+    <circle cx="120" cy="120" r="3" fill="#ff00aa"/>
+    <circle cx="520" cy="240" r="3" fill="#00ff9d"/>
+    <circle cx="120" cy="240" r="3" fill="#9d00ff"/>
+  </g>
+
+  <!-- 中央盾牌轮廓 -->
+  <g filter="url(#glow)">
+    <!-- 外层盾牌 -->
+    <path d="M 320 55 L 415 102 L 415 190 C 415 255 320 305 320 305 C 320 305 225 255 225 190 L 225 102 Z" fill="#08081a" fill-opacity="0.8" stroke="url(#shield-grad)" stroke-width="3"/>
+    <!-- 内层装饰线 -->
+    <path d="M 320 70 L 398 112 L 398 190 C 398 242 320 287 320 287 C 320 287 242 242 242 190 L 242 112 Z" fill="none" stroke="#00f0ff" stroke-width="1" opacity="0.5"/>
+    <!-- 盾牌中轴线 -->
+    <line x1="320" y1="70" x2="320" y2="287" stroke="#00f0ff" stroke-width="1" opacity="0.2" stroke-dasharray="4 4"/>
+  </g>
+
+  <!-- 金库门背景盘 -->
+  <circle cx="320" cy="180" r="72" fill="url(#metal)" filter="url(#glow-strong)"/>
+
+  <!-- 机械密码刻度环 -->
+  <g>
+    <!-- 大刻度 (洋红) -->
+    <circle cx="320" cy="180" r="76" fill="none" stroke="#ff00aa" stroke-width="4" stroke-dasharray="6 24" opacity="0.9" filter="url(#glow)"/>
+    <!-- 小刻度 (青色) -->
+    <circle cx="320" cy="180" r="70" fill="none" stroke="#00f0ff" stroke-width="2" stroke-dasharray="2 8" opacity="0.8"/>
+    <!-- 装饰内环 -->
+    <circle cx="320" cy="180" r="64" fill="none" stroke="#9d00ff" stroke-width="1.5" opacity="0.7"/>
+    <!-- 刻度数字 -->
+    <g font-family="'Courier New', monospace" font-size="6" fill="#00ff9d" opacity="0.9">
+      <text x="320" y="102" text-anchor="middle">0</text>
+      <text x="402" y="182" text-anchor="middle">90</text>
+      <text x="320" y="262" text-anchor="middle">180</text>
+      <text x="238" y="182" text-anchor="middle">270</text>
+    </g>
+  </g>
+
+  <!-- 金库门内部机械结构 -->
+  <g>
+    <!-- 辐条 -->
+    <g stroke="#00f0ff" stroke-width="1.5" opacity="0.4">
+      <line x1="320" y1="120" x2="320" y2="240"/>
+      <line x1="260" y1="180" x2="380" y2="180"/>
+      <line x1="278" y1="138" x2="362" y2="222"/>
+      <line x1="362" y1="138" x2="278" y2="222"/>
+    </g>
+    
+    <!-- 内部圆环 -->
+    <circle cx="320" cy="180" r="46" fill="none" stroke="#00f0ff" stroke-width="1" opacity="0.6"/>
+    <circle cx="320" cy="180" r="30" fill="#0a0a20" fill-opacity="0.6" stroke="#ff00aa" stroke-width="1.5" opacity="0.8"/>
+
+    <!-- 螺栓 -->
+    <use href="#bolt" transform="translate(320,180) rotate(0)"/>
+    <use href="#bolt" transform="translate(320,180) rotate(45)"/>
+    <use href="#bolt" transform="translate(320,180) rotate(90)"/>
+    <use href="#bolt" transform="translate(320,180) rotate(135)"/>
+    <use href="#bolt" transform="translate(320,180) rotate(180)"/>
+    <use href="#bolt" transform="translate(320,180) rotate(225)"/>
+    <use href="#bolt" transform="translate(320,180) rotate(270)"/>
+    <use href="#bolt" transform="translate(320,180) rotate(315)"/>
+  </g>
+
+  <!-- 中心锁孔与发光核心 -->
+  <g filter="url(#glow-strong)">
+    <!-- 核心光环 -->
+    <circle cx="320" cy="170" r="14" fill="none" stroke="#00f0ff" stroke-width="2" opacity="0.8"/>
+    <!-- 锁孔圆 -->
+    <circle cx="320" cy="168" r="6" fill="#00f0ff"/>
+    <!-- 锁孔槽 -->
+    <path d="M 316 174 L 324 174 L 321 196 L 319 196 Z" fill="#00f0ff"/>
+    <!-- 内部白色高光 -->
+    <circle cx="320" cy="168" r="3" fill="#ffffff"/>
+    <path d="M 319 174 L 321 174 L 320 190 Z" fill="#ffffff"/>
+  </g>
+
+  <!-- 中心区域标签文本 -->
+  <g font-family="'Courier New', monospace" font-size="7" opacity="0.9">
+    <text x="320" y="118" text-anchor="middle" fill="#00ff9d" letter-spacing="2" filter="url(#glow)">AES-256-GCM</text>
+    <text x="320" y="252" text-anchor="middle" fill="#00f0ff" letter-spacing="2" filter="url(#glow)">ZERO-KNOWLEDGE</text>
+  </g>
+
+  <!-- 侧面垂直文本 -->
+  <g font-family="'Courier New', monospace" font-size="6" opacity="0.7">
+    <text x="195" y="180" text-anchor="middle" fill="#ff00aa" transform="rotate(-90 195 180)" letter-spacing="2">RUST-LANG</text>
+    <text x="445" y="180" text-anchor="middle" fill="#ff00aa" transform="rotate(90 445 180)" letter-spacing="2">SELF-HOSTED</text>
+  </g>
+
+  <!-- 装饰性十字准线 -->
+  <g stroke="#00f0ff" stroke-width="1" opacity="0.6" filter="url(#glow)">
+    <line x1="320" y1="45" x2="320" y2="55"/>
+    <line x1="310" y1="50" x2="330" y2="50"/>
+    <line x1="320" y1="305" x2="320" y2="315"/>
+    <line x1="310" y1="310" x2="330" y2="310"/>
+    <line x1="215" y1="180" x2="225" y2="180"/>
+    <line x1="415" y1="180" x2="425" y2="180"/>
+  </g>
+
+  <!-- 二进制/十六进制数据流装饰 -->
+  <g font-family="'Courier New', monospace" font-size="5" fill="#00ff9d" opacity="0.5">
+    <text x="480" y="150">01101001 01100101 01110011</text>
+    <text x="480" y="158">01000001 01000101 01010011</text>
+    <text x="85" y="200">0x5641554C54574152</text>
+    <text x="85" y="208">0x454E4352595054</text>
+  </g>
+</svg>

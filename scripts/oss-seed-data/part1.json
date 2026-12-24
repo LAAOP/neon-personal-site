@@ -1,0 +1,86 @@
+[
+  {
+    "slug": "open-webui",
+    "name": "Open WebUI",
+    "tagline": "把 Ollama 与多模型 API 收进一个科幻控制台，开箱即用的私有 AI 门户，让知识库、插件与团队权限都在本地轰鸣。",
+    "description_md": "## 核心亮点\n- 本地优先的 AI 工作台：原生对接 Ollama，也兼容 OpenAI 兼容 API，把多模型对话、知识库与工具调用收拢到一个界面。\n- 多用户与权限体系：支持账号管理、角色控制、模型访问授权，适合团队内网部署与共享。\n- RAG 与知识库：可上传文档构建检索增强问答，并结合 Web Search、函数调用扩展能力。\n- 生态活跃：插件、主题、Pipeline 与社区模板丰富，前端交互顺滑，适合快速搭建私有 AI 门户。\n\n## 快速部署 / 使用\n```bash\ndocker run -d --name open-webui -p 3000:8080 -v open-webui:/app/backend/data --restart always ghcr.io/open-webui/open-webui:main\n```\n启动后访问 `http://localhost:3000`，在设置中连接本地 Ollama 或远端 OpenAI 兼容服务。生产环境建议加反向代理、HTTPS 与持久化备份。\n\n## 站长推荐理由\n如果你想把赛博朋克个人站升级为“私人 AI 控制台”，Open WebUI 是最省心的入口：部署简单、界面现代、权限完整，还能把 Ollama 的本地模型包装成可分享的服务。对个人站长而言，它既是工具也是作品，能直接承载模型试验、知识库问答与团队协作场景。",
+    "repo_url": "https://github.com/open-webui/open-webui",
+    "homepage_url": "https://openwebui.com/",
+    "cover_url": "/images/oss/open-webui.svg",
+    "category": "AI 工具",
+    "tags": [
+      "AI 门户",
+      "Ollama",
+      "RAG",
+      "自托管"
+    ],
+    "language": "Python",
+    "license": "Open WebUI License",
+    "stars_count": 97000,
+    "featured": 1,
+    "sort_order": 10
+  },
+  {
+    "slug": "ollama",
+    "name": "Ollama",
+    "tagline": "一条命令唤醒本地大模型，离线、私密、可脚本化，像给个人工作站装上随时待命的推理引擎，让隐私与算力回到自己手里。",
+    "description_md": "## 核心亮点\n- 一条命令跑本地大模型：内置模型拉取、运行、停止与日志查看，屏蔽底层推理引擎差异。\n- 模型库覆盖广：支持 Llama、Qwen、DeepSeek、Gemma、Mistral 等主流模型，并可用 Modelfile 定制系统提示与参数。\n- 跨平台：macOS、Linux、Windows 均可使用，CPU/GPU 自动探测，适合个人开发机与边缘设备。\n- API 兼容：提供 REST API 与 OpenAI 兼容端点，方便接入 Open WebUI、IDE 插件和自研 Agent。\n\n## 快速部署 / 使用\n```bash\ncurl -fsSL https://ollama.com/install.sh | sh\nollama run qwen2.5:7b\nollama pull deepseek-r1:7b\ncurl http://localhost:11434/api/tags\n```\n也可用 Docker 运行，或将 `OLLAMA_HOST` 暴露给内网。模型文件较大，建议准备充足磁盘与显存；生产环境注意访问控制与日志审计。\n\n## 站长推荐理由\nOllama 把“本地跑模型”从折腾环境变成一条命令，是个人站接入 AI 能力的基础设施。它不抢界面，却稳定提供模型运行时与 API，和 Open WebUI、Zed、脚本工具组合后能形成完整工作流。对强调隐私、离线可用与可玩性的赛博朋克站点来说，Ollama 是值得常驻后台的硬核兵器。",
+    "repo_url": "https://github.com/ollama/ollama",
+    "homepage_url": "https://ollama.com",
+    "cover_url": "/images/oss/ollama.svg",
+    "category": "AI 工具",
+    "tags": [
+      "本地模型",
+      "LLM",
+      "Go",
+      "推理运行时"
+    ],
+    "language": "Go",
+    "license": "MIT",
+    "stars_count": 148000,
+    "featured": 0,
+    "sort_order": 20
+  },
+  {
+    "slug": "zed",
+    "name": "Zed",
+    "tagline": "Rust 铸就的极速编辑器，原生协作与 AI 编程并进，为高频改码和远程结对提供锋利而克制的未来感工作台。",
+    "description_md": "## 核心亮点\n- 原生性能：Rust 编写，启动快、输入延迟低，面向大仓库与多语言工程优化。\n- 协作编辑：内置多人实时协作、共享终端与跟随模式，适合结对编程和远程评审。\n- AI 辅助：支持接入多种模型与上下文面板，可在编辑器内完成补全、重构和问答。\n- 现代体验：Vim 模式、多光标、语言服务器、任务与调试能力逐步完善，界面克制且有极客感。\n\n## 快速部署 / 使用\n```bash\ncurl -fsSL https://zed.dev/install.sh | sh\nzed .\n# 也可以从官网下载 macOS / Linux / Windows 安装包\n```\n首次使用可按提示启用 Vim 模式、配置语言服务器与 AI Provider。团队协作需登录账号并创建共享项目；隐私敏感场景建议关闭遥测并审阅模型接入配置。\n\n## 站长推荐理由\nZed 是近年最有“新编辑器气质”的开源项目：用 Rust 把响应速度拉满，又把协作与 AI 做成原生能力，而不是外挂插件。对需要频繁写代码、改配置、维护个人站的站长来说，它足够快、足够顺眼，也足够有话题性。放在开源兵器库里，它代表的是开发效率工具的未来感。",
+    "repo_url": "https://github.com/zed-industries/zed",
+    "homepage_url": "https://zed.dev",
+    "cover_url": "/images/oss/zed.svg",
+    "category": "开发效率",
+    "tags": [
+      "代码编辑器",
+      "Rust",
+      "协作",
+      "AI 编程"
+    ],
+    "language": "Rust",
+    "license": "GPL-3.0",
+    "stars_count": 64000,
+    "featured": 0,
+    "sort_order": 30
+  },
+  {
+    "slug": "ripgrep",
+    "name": "ripgrep",
+    "tagline": "终端里的银色子弹，尊重忽略规则、并行狂搜大仓库，让每一次正则检索都快到只剩残影，极客必备的搜索底座。",
+    "description_md": "## 核心亮点\n- 极速搜索：Rust 编写，默认并行遍历目录，结合正则引擎与智能忽略规则，在大仓库中也能秒级返回。\n- 尊重 .gitignore：自动跳过隐藏文件、二进制文件与版本控制忽略项，减少噪声。\n- 正则与文件过滤：支持 PCRE2、多 glob、按类型筛选、上下文行与统计输出，适合管道组合。\n- 单二进制：安装轻量，无运行时依赖，可嵌入脚本、CI 与编辑器插件。\n\n## 快速部署 / 使用\n```bash\n# macOS\nbrew install ripgrep\n# Debian / Ubuntu\nsudo apt-get install ripgrep\n# 搜索当前仓库中的 TODO，并显示两行上下文\nrg -n -C 2 'TODO' .\n# 只搜 Rust 文件\nrg -t rust 'fn main'\n```\n常用环境变量与配置文件位于 `~/.ripgreprc`，可通过 `RIPGREP_CONFIG_PATH` 指定。写脚本时建议加 `--no-heading` 或 `--json` 便于解析。\n\n## 站长推荐理由\nripgrep 是那种“装上就回不去”的基础工具：它把 grep 的速度、忽略规则和可读输出结合得极好，几乎每个开发者的日常都离不开。对个人站维护者而言，查配置、搜日志、批量改文档都能显著提效；它不喧哗，却是赛博朋克兵器库里最可靠的近战武器。",
+    "repo_url": "https://github.com/BurntSushi/ripgrep",
+    "homepage_url": "",
+    "cover_url": "/images/oss/ripgrep.svg",
+    "category": "开发效率",
+    "tags": [
+      "搜索",
+      "Rust",
+      "CLI",
+      "正则"
+    ],
+    "language": "Rust",
+    "license": "MIT / Unlicense",
+    "stars_count": 56000,
+    "featured": 0,
+    "sort_order": 40
+  }
+]

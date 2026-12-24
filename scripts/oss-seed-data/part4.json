@@ -1,0 +1,86 @@
+[
+  {
+    "slug": "godot",
+    "name": "Godot Engine",
+    "tagline": "把 2D 与 3D 工作流塞进一颗 MIT 内核：Godot 以轻量编辑器、节点化场景和跨平台导出，给独立开发者一台随时点火的开源游戏引擎。",
+    "description_md": "Godot Engine 是一款由社区驱动、MIT 协议开源的完整游戏引擎，覆盖 2D、3D、UI、动画、物理与脚本系统。它最迷人的地方在于节点化场景设计：一切皆节点，场景可嵌套、可实例化，配合 GDScript、C# 与 C++ 扩展，让原型搭建和大型项目组织都保持清晰。编辑器本身轻量，启动快，跨平台导出覆盖 Windows、macOS、Linux、Web、Android 与 iOS，对独立团队和个人开发者非常友好。\n\n## 核心亮点\n- 场景与节点体系直观，适合快速迭代和模块化复用。\n- 内置 2D/3D 渲染、物理、动画树与导航系统，减少拼装成本。\n- GDScript 上手快，同时支持 C# 与 GDExtension 扩展。\n- MIT 许可宽松，社区插件与教程生态持续增长。\n\n## 快速部署 / 使用\n```bash\ngit clone https://github.com/godotengine/godot.git\ncd godot\nscons platform=linuxbsd target=editor\n```\n也可以直接从官网下载编辑器，创建项目后从场景节点开始搭建。\n\n## 站长推荐理由\nGodot 是开源游戏引擎里少有的完整工作流选手：轻量、开放、可掌控，既能承载小型 Jam 项目，也能扩展到商业级 2D/3D 作品。对赛博朋克风格的个人站来说，它代表一种拒绝黑箱、强调自主的工具精神，也适合作为开源兵器库里的引擎门面。",
+    "repo_url": "https://github.com/godotengine/godot",
+    "homepage_url": "https://godotengine.org",
+    "cover_url": "/images/oss/godot.svg",
+    "category": "游戏与引擎",
+    "tags": [
+      "游戏引擎",
+      "2D/3D",
+      "跨平台",
+      "MIT"
+    ],
+    "language": "C++",
+    "license": "MIT",
+    "stars_count": 102000,
+    "featured": 1,
+    "sort_order": 130
+  },
+  {
+    "slug": "phaser",
+    "name": "Phaser",
+    "tagline": "为浏览器而生的 2D 游戏火力平台：Phaser 把 WebGL、物理、动画与输入封装成顺手的 JavaScript API，让创意从代码直达可玩的网页。",
+    "description_md": "Phaser 是面向 Web 的成熟 2D 游戏框架，以 JavaScript 与 TypeScript 为核心，把 Canvas 与 WebGL 渲染、精灵动画、物理引擎、输入、音效和场景管理整合进统一 API。它不要求你离开熟悉的浏览器环境：写代码、刷新页面、立即试玩，适合做网页小游戏、互动叙事、营销活动和原型验证。社区插件丰富，文档与示例密集，既能快速起步，也保留足够的性能调优空间。\n\n## 核心亮点\n- 同时支持 Canvas 与 WebGL，自动适配不同设备与性能档位。\n- 内置 Arcade 物理与 Matter 物理，碰撞、重力和运动控制开箱可用。\n- 场景、粒子、动画、音频与输入系统完整，减少重复造轮子。\n- 与 Vite、TypeScript、打包工具协作顺畅，部署到静态站点即可上线。\n\n## 快速部署 / 使用\n```bash\nnpm create phaser-game@latest my-game\ncd my-game\nnpm install\nnpm run dev\n```\n也可以直接引入 phaser.min.js，用单个 HTML 文件启动第一个场景，非常适合做个人站互动彩蛋。\n\n## 站长推荐理由\nPhaser 把 Web 2D 游戏的门槛压到很低，却又不牺牲工程化能力。它很适合作为个人站的互动入口、作品集展示或轻量游戏实验场；MIT 协议让它成为可自由改造的浏览器兵器，和赛博朋克站点气质天然契合。",
+    "repo_url": "https://github.com/phaserjs/phaser",
+    "homepage_url": "https://phaser.io",
+    "cover_url": "/images/oss/phaser.svg",
+    "category": "游戏与引擎",
+    "tags": [
+      "HTML5",
+      "2D游戏",
+      "WebGL",
+      "JavaScript"
+    ],
+    "language": "JavaScript",
+    "license": "MIT",
+    "stars_count": 38500,
+    "featured": 0,
+    "sort_order": 140
+  },
+  {
+    "slug": "excalidraw",
+    "name": "Excalidraw",
+    "tagline": "一块带手绘温度的数字白板：Excalidraw 用极简画布、实时协作和本地优先的数据模型，把架构草图与头脑风暴变成可共享的开源武器。",
+    "description_md": "Excalidraw 是一款手绘风格的开源虚拟白板，核心体验异常克制：打开即画，线条自然，支持矩形、箭头、文本、自由绘制与图片嵌入。它真正强大的地方在于协作与数据模型：基于浏览器本地优先，支持实时多人协作、导出 SVG/PNG、保存为可编辑文件，并可通过官方或自建服务嵌入到知识库、文档和团队工作流中。\n\n## 核心亮点\n- 手绘风图形降低表达压力，适合架构图、流程草图和头脑风暴。\n- 实时协作与本地优先存储兼顾效率和数据掌控。\n- 支持导出图片、SVG 与 JSON，便于纳入文档和版本管理。\n- TypeScript 实现、MIT 协议，前端可读性和二次开发友好。\n\n## 快速部署 / 使用\n```bash\ngit clone https://github.com/excalidraw/excalidraw.git\ncd excalidraw\nnpm install\nnpm run start\n```\n若只需要快速使用，可访问官方在线白板；需要私有化时可自建部署并接入协作后端。\n\n## 站长推荐理由\nExcalidraw 是那种一旦用上就很难离开的工具：轻、快、好看，而且开源可嵌入。它能成为个人站里的灵感草稿箱，也能为团队提供可控的白板基础设施。对强调表达效率与自主掌控的极客站点来说，这是一件低调但高频的开源兵器。",
+    "repo_url": "https://github.com/excalidraw/excalidraw",
+    "homepage_url": "https://excalidraw.com",
+    "cover_url": "/images/oss/excalidraw.svg",
+    "category": "其他精选",
+    "tags": [
+      "白板",
+      "手绘风",
+      "协作",
+      "TypeScript"
+    ],
+    "language": "TypeScript",
+    "license": "MIT",
+    "stars_count": 112000,
+    "featured": 0,
+    "sort_order": 150
+  },
+  {
+    "slug": "syncthing",
+    "name": "Syncthing",
+    "tagline": "不经过中心云的私有文件同步火种：Syncthing 以 P2P 加密连接、版本控制与跨平台守护进程，让你的多设备数据在自有权限内稳定流动。",
+    "description_md": "Syncthing 是一款开源、去中心化的文件同步工具，核心目标是让多台设备之间的数据保持同步，同时不依赖中心云。它通过 TLS 加密的 P2P 连接在设备间建立信任关系，支持版本控制、忽略模式、带宽限制和文件冲突处理。配置文件与状态数据透明可查，适合自托管、家庭实验室和隐私敏感场景，也适合把个人知识库、素材库与服务器备份串成一张私有同步网络。\n\n## 核心亮点\n- 设备间直连同步，无需把文件交给第三方云盘。\n- 内置 TLS 加密、设备 ID 认证与可审计的同步状态。\n- 支持版本历史、忽略规则、限速与多平台守护进程。\n- Go 语言实现，单二进制部署简单，资源占用相对克制。\n\n## 快速部署 / 使用\n```bash\ndocker run -d --name syncthing -p 8384:8384 -p 22000:22000 -v /srv/syncthing:/var/syncthing syncthing/syncthing\n```\n启动后访问 8384 端口的管理界面，添加设备 ID 并共享文件夹即可。\n\n## 站长推荐理由\nSyncthing 把文件同步从云服务依赖里解放出来，特别适合个人知识库、素材库和服务器备份。它不喧哗，但可靠、透明、可自持，是赛博朋克工具箱里那枚低调的隐私保险丝，也是个人站展示自托管能力的硬核注脚。",
+    "repo_url": "https://github.com/syncthing/syncthing",
+    "homepage_url": "https://syncthing.net",
+    "cover_url": "/images/oss/syncthing.svg",
+    "category": "其他精选",
+    "tags": [
+      "文件同步",
+      "P2P",
+      "隐私",
+      "Go"
+    ],
+    "language": "Go",
+    "license": "MPL-2.0",
+    "stars_count": 73000,
+    "featured": 0,
+    "sort_order": 160
+  }
+]

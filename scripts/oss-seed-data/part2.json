@@ -1,0 +1,86 @@
+[
+  {
+    "slug": "memos",
+    "name": "Memos",
+    "tagline": "把碎片想法塞进自托管的时间胶囊，Markdown 与 API 双持，极客的轻量知识库随时上线。",
+    "description_md": "## 核心亮点\n- 极简碎片笔记：支持 Markdown、标签、可见性与公开分享，适合把灵感、书签和待办统一收口。\n- 自托管优先：单二进制或容器即可运行，SQLite 起步，后续可切换数据库，备份迁移都直接。\n- API 与生态：提供 REST/gRPC 接口，可接入机器人、移动端与自动化脚本，方便打造个人知识流水线。\n- 轻量不臃肿：界面清爽、资源占用低，适合小主机、NAS 与边缘节点长期驻留。\n\n## 快速部署 / 使用\n```bash\ndocker run -d --name memos -p 5230:5230 -v ~/.memos:/var/opt/memos neosmemo/memos:stable\n```\n启动后访问本地 5230 端口完成初始化，建议立即配置反向代理、HTTPS 与定时备份。\n\n## 站长推荐理由\nMemos 的定位非常克制：不试图替代复杂知识库，而是用最低运维成本承接日常记录。对个人站长而言，它既能作为博客旁路灵感池，也能通过 API 成为自动化收集入口；部署快、迁移简单，适合长期自托管。它的界面和交互足够轻，不会把记录变成负担，反而更容易形成持续输入的习惯。",
+    "repo_url": "https://github.com/usememos/memos",
+    "homepage_url": "https://www.usememos.com",
+    "cover_url": "/images/oss/memos.svg",
+    "category": "自托管",
+    "tags": [
+      "碎片笔记",
+      "Markdown",
+      "自托管",
+      "知识管理"
+    ],
+    "language": "Go",
+    "license": "MIT",
+    "stars_count": 43000,
+    "featured": 1,
+    "sort_order": 50
+  },
+  {
+    "slug": "immich",
+    "name": "Immich",
+    "tagline": "自托管相册的硬核答案，AI 搜图、自动备份与多端同步一应俱全，让家庭照片库摆脱云厂商束缚。",
+    "description_md": "## 核心亮点\n- 照片视频备份：支持移动端自动上传、时间线浏览、相册与共享，体验接近成熟商业相册服务。\n- AI 智能检索：内置人脸识别、物体识别与语义搜索，照片越多越能体现本地索引的价值。\n- 多端覆盖：Web、iOS、Android 与命令行工具协同，适合家庭多成员共同使用。\n- 数据自主：底层存储与数据库均可控，配合对象存储或本地磁盘，方便做容灾与归档。\n\n## 快速部署 / 使用\n```bash\ngit clone https://github.com/immich-app/immich.git\ncd immich\ndocker compose up -d\n```\n首次启动后按 Web 引导创建管理员账号，建议把上传目录挂载到独立磁盘，并配置定期备份数据库与原始媒体。\n\n## 站长推荐理由\nImmich 是少数把自托管相册做得既漂亮又实用的项目。它对家庭照片场景理解很深，自动备份、时间线和搜索都直击痛点；虽然组件比轻量工具多，但换来的是接近云服务的完整体验。对于重视隐私与数据主权的站长，它很适合作为家庭媒体中心的核心服务。",
+    "repo_url": "https://github.com/immich-app/immich",
+    "homepage_url": "https://immich.app",
+    "cover_url": "/images/oss/immich.svg",
+    "category": "自托管",
+    "tags": [
+      "相册",
+      "AI 搜图",
+      "备份",
+      "自托管"
+    ],
+    "language": "TypeScript",
+    "license": "AGPL-3.0",
+    "stars_count": 70000,
+    "featured": 0,
+    "sort_order": 60
+  },
+  {
+    "slug": "obs-studio",
+    "name": "OBS Studio",
+    "tagline": "开源直播与录屏的瑞士军刀，场景、源、滤镜和插件生态全开，轻松搭建赛博主播控制台。",
+    "description_md": "## 核心亮点\n- 多场景切换：支持窗口、摄像头、采集卡、浏览器源与媒体源自由叠加，适合直播、课程和录屏。\n- 专业音频控制：内置混音器、降噪、压缩与监听，能快速处理麦克风和人声链路。\n- 插件生态：滤镜、转场、输出协议与自动化插件丰富，可按需扩展工作流。\n- 跨平台开源：Windows、macOS 与 Linux 均可使用，配置可移植，适合作为长期创作工具。\n\n## 快速部署 / 使用\n```bash\nsudo add-apt-repository ppa:obsproject/obs-studio\nsudo apt update\nsudo apt install obs-studio\n```\n首次使用可先建立场景与来源，再在设置中配置录像路径和推流地址，建议用测试录制检查音频电平与画面帧率。\n\n## 站长推荐理由\nOBS Studio 几乎是内容创作者的默认基础设施：免费、开源、跨平台，而且对硬件和插件生态足够开放。它不仅能完成直播推流，也能承担高质量录屏与课程制作。对于赛博朋克风格个人站来说，把直播画面、录屏素材和教程内容串起来，OBS 是最稳妥的入口工具。",
+    "repo_url": "https://github.com/obsproject/obs-studio",
+    "homepage_url": "https://obsproject.com",
+    "cover_url": "/images/oss/obs-studio.svg",
+    "category": "影音创作",
+    "tags": [
+      "直播",
+      "录屏",
+      "推流",
+      "开源工具"
+    ],
+    "language": "C",
+    "license": "GPL-2.0",
+    "stars_count": 65000,
+    "featured": 0,
+    "sort_order": 70
+  },
+  {
+    "slug": "blender",
+    "name": "Blender",
+    "tagline": "从建模、雕刻到动画与合成的一体化开源工作站，节点与脚本齐飞，让创意流水线彻底本地化。",
+    "description_md": "## 核心亮点\n- 全流程覆盖：建模、雕刻、UV、材质、动画、渲染、合成与视频剪辑集中在同一套工作流中。\n- 节点与脚本：着色器节点、几何节点和 Python API 提供高度自动化能力，适合批量生成与程序化创作。\n- 渲染引擎齐全：支持 Cycles 与 Eevee 等渲染路径，兼顾物理真实感与实时预览效率。\n- 社区资产丰富：插件、教程与开源资产生态成熟，个人创作者也能低成本搭建专业管线。\n\n## 快速部署 / 使用\n```bash\nsudo snap install blender --classic\n```\n安装后建议先配置界面语言、渲染设备与自动保存间隔；做动画项目时可用版本控制管理工程文件，并定期打包外部资产。\n\n## 站长推荐理由\nBlender 是开源影音创作领域的旗舰级存在：它把过去昂贵且分散的 DCC 工具链压缩成一个可自由改造的工作站。无论是制作站点视觉素材、动态 Logo，还是探索程序化动画，Blender 都能提供极高上限。配合 Python 与节点系统，它非常适合喜欢折腾、强调本地化与可复现流程的极客站长。",
+    "repo_url": "https://github.com/blender/blender",
+    "homepage_url": "https://www.blender.org",
+    "cover_url": "/images/oss/blender.svg",
+    "category": "影音创作",
+    "tags": [
+      "3D 建模",
+      "动画",
+      "渲染",
+      "节点"
+    ],
+    "language": "C++",
+    "license": "GPL-3.0",
+    "stars_count": 16000,
+    "featured": 0,
+    "sort_order": 80
+  }
+]

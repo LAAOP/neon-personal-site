@@ -1,0 +1,276 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <!-- 发光滤镜 -->
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glow-strong" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glow-magenta" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- 背景网格图案 -->
+    <pattern id="grid-small" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#101826" stroke-width="1"/>
+    </pattern>
+    <pattern id="grid-large" width="80" height="80" patternUnits="userSpaceOnUse">
+      <path d="M 80 0 L 0 0 0 80" fill="none" stroke="#1a2840" stroke-width="1.5"/>
+    </pattern>
+
+    <!-- 扫描线图案 -->
+    <pattern id="scanlines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="2" fill="#000000" opacity="0.25"/>
+    </pattern>
+
+    <!-- 径向背景辉光 -->
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0a1a2e" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#05070a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 深空背景 -->
+  <rect width="640" height="360" fill="#05070a"/>
+  <rect width="640" height="360" fill="url(#bgGlow)"/>
+  <rect width="640" height="360" fill="url(#grid-small)"/>
+  <rect width="640" height="360" fill="url(#grid-large)"/>
+
+  <!-- 背景安全水印（盾牌） -->
+  <path d="M 320 40 L 400 60 L 400 140 C 400 190 320 230 320 230 C 320 230 240 190 240 140 L 240 60 Z" fill="none" stroke="#00f0ff" stroke-width="2" opacity="0.05"/>
+
+  <!-- 雷达 / 同心圆 -->
+  <g fill="none" stroke="#00f0ff" stroke-width="0.5" opacity="0.15">
+    <circle cx="320" cy="180" r="140"/>
+    <circle cx="320" cy="180" r="200" stroke-dasharray="4 8"/>
+    <circle cx="320" cy="180" r="260" stroke-dasharray="2 12"/>
+    <line x1="320" y1="0" x2="320" y2="360" stroke-dasharray="10 20"/>
+    <line x1="0" y1="180" x2="640" y2="180" stroke-dasharray="10 20"/>
+  </g>
+
+  <!-- HUD 四角框架 -->
+  <g fill="none" stroke="#00f0ff" stroke-width="2" filter="url(#glow)">
+    <!-- 左上 -->
+    <path d="M 20 50 L 20 20 L 50 20"/>
+    <path d="M 25 55 L 25 25 L 55 25" stroke-width="1" opacity="0.5"/>
+    <!-- 右上 -->
+    <path d="M 620 50 L 620 20 L 590 20"/>
+    <path d="M 615 55 L 615 25 L 585 25" stroke-width="1" opacity="0.5"/>
+    <!-- 左下 -->
+    <path d="M 20 310 L 20 340 L 50 340"/>
+    <path d="M 25 305 L 25 335 L 55 335" stroke-width="1" opacity="0.5"/>
+    <!-- 右下 -->
+    <path d="M 620 310 L 620 340 L 590 340"/>
+    <path d="M 615 305 L 615 335 L 585 335" stroke-width="1" opacity="0.5"/>
+  </g>
+
+  <!-- HUD 角落文本 -->
+  <g font-family="'Courier New', monospace" font-size="9" opacity="0.8">
+    <text x="40" y="45" fill="#00f0ff">SYS.INIT: OK</text>
+    <text x="600" y="45" fill="#00f0ff" text-anchor="end">NET: MESH-9</text>
+    <text x="40" y="330" fill="#00f0ff">ENC: CHACHA20-POLY1305</text>
+    <text x="600" y="330" fill="#00f0ff" text-anchor="end">UPTIME: 99.999%</text>
+  </g>
+
+  <!-- 内部准星 -->
+  <g fill="none" stroke="#00f0ff" stroke-width="1" opacity="0.4">
+    <path d="M 40 40 L 50 40 M 40 40 L 40 50"/>
+    <path d="M 600 40 L 590 40 M 600 40 L 600 50"/>
+    <path d="M 40 320 L 50 320 M 40 320 L 40 310"/>
+    <path d="M 600 320 L 590 320 M 600 320 L 600 310"/>
+  </g>
+
+  <!-- 赛博朋克二进制数据流 -->
+  <g font-family="'Courier New', monospace" font-size="6" opacity="0.25">
+    <text x="60" y="140" fill="#00f0ff">01110100 01100001 01101001 01101100</text>
+    <text x="60" y="150" fill="#00f0ff">01110011 01100011 01100001 01101100 01100101</text>
+    <text x="480" y="240" fill="#ff006e">01010111 01010010 01000101</text>
+  </g>
+
+  <!-- ================= 星形 / 网状 Mesh 连线 ================= -->
+  
+  <!-- 外部网状连线（青色） -->
+  <g fill="none" stroke="#00f0ff" stroke-width="1" stroke-dasharray="3 4" opacity="0.5" filter="url(#glow)">
+    <!-- 顶部行 -->
+    <line x1="220" y1="80" x2="320" y2="80"/>
+    <line x1="320" y1="80" x2="420" y2="80"/>
+    <!-- 底部行 -->
+    <line x1="220" y1="280" x2="320" y2="280"/>
+    <line x1="320" y1="280" x2="420" y2="280"/>
+    <!-- 左侧列 -->
+    <line x1="220" y1="80" x2="220" y2="180"/>
+    <line x1="220" y1="180" x2="220" y2="280"/>
+    <!-- 右侧列 -->
+    <line x1="420" y1="80" x2="420" y2="180"/>
+    <line x1="420" y1="180" x2="420" y2="280"/>
+  </g>
+
+  <!-- 交叉对角线（蓝绿色） -->
+  <g fill="none" stroke="#00ffcc" stroke-width="1" stroke-dasharray="2 6" opacity="0.6" filter="url(#glow)">
+    <line x1="220" y1="80" x2="420" y2="280"/>
+    <line x1="420" y1="80" x2="220" y2="280"/>
+    <line x1="220" y1="180" x2="420" y2="280"/>
+    <line x1="420" y1="180" x2="220" y2="280"/>
+  </g>
+
+  <!-- 中心星形辐射连线（品红色） -->
+  <g fill="none" stroke="#ff006e" stroke-width="1.8" stroke-dasharray="5 3" opacity="0.8" filter="url(#glow-magenta)">
+    <line x1="320" y1="180" x2="220" y2="80"/>
+    <line x1="320" y1="180" x2="320" y2="80"/>
+    <line x1="320" y1="180" x2="420" y2="80"/>
+    <line x1="320" y1="180" x2="220" y2="180"/>
+    <line x1="320" y1="180" x2="420" y2="180"/>
+    <line x1="320" y1="180" x2="220" y2="280"/>
+    <line x1="320" y1="180" x2="320" y2="280"/>
+    <line x1="320" y1="180" x2="420" y2="280"/>
+  </g>
+
+  <!-- 加密隧道挂锁（位于星形辐射连线中点） -->
+  <g fill="#05070a" stroke="#ff006e" stroke-width="0.8" filter="url(#glow)">
+    <!-- 左上 -->
+    <g transform="translate(270,130)">
+      <rect x="-3" y="-1.5" width="6" height="4" rx="1"/>
+      <path d="M -2 -1.5 L -2 -3.5 A 2 2 0 0 1 2 -3.5 L 2 -1.5" fill="none"/>
+    </g>
+    <!-- 中上 -->
+    <g transform="translate(320,130)">
+      <rect x="-3" y="-1.5" width="6" height="4" rx="1"/>
+      <path d="M -2 -1.5 L -2 -3.5 A 2 2 0 0 1 2 -3.5 L 2 -1.5" fill="none"/>
+    </g>
+    <!-- 右上 -->
+    <g transform="translate(370,130)">
+      <rect x="-3" y="-1.5" width="6" height="4" rx="1"/>
+      <path d="M -2 -1.5 L -2 -3.5 A 2 2 0 0 1 2 -3.5 L 2 -1.5" fill="none"/>
+    </g>
+    <!-- 左中 -->
+    <g transform="translate(270,180)">
+      <rect x="-3" y="-1.5" width="6" height="4" rx="1"/>
+      <path d="M -2 -1.5 L -2 -3.5 A 2 2 0 0 1 2 -3.5 L 2 -1.5" fill="none"/>
+    </g>
+    <!-- 右中 -->
+    <g transform="translate(370,180)">
+      <rect x="-3" y="-1.5" width="6" height="4" rx="1"/>
+      <path d="M -2 -1.5 L -2 -3.5 A 2 2 0 0 1 2 -3.5 L 2 -1.5" fill="none"/>
+    </g>
+    <!-- 左下 -->
+    <g transform="translate(270,230)">
+      <rect x="-3" y="-1.5" width="6" height="4" rx="1"/>
+      <path d="M -2 -1.5 L -2 -3.5 A 2 2 0 0 1 2 -3.5 L 2 -1.5" fill="none"/>
+    </g>
+    <!-- 中下 -->
+    <g transform="translate(320,230)">
+      <rect x="-3" y="-1.5" width="6" height="4" rx="1"/>
+      <path d="M -2 -1.5 L -2 -3.5 A 2 2 0 0 1 2 -3.5 L 2 -1.5" fill="none"/>
+    </g>
+    <!-- 右下 -->
+    <g transform="translate(370,230)">
+      <rect x="-3" y="-1.5" width="6" height="4" rx="1"/>
+      <path d="M -2 -1.5 L -2 -3.5 A 2 2 0 0 1 2 -3.5 L 2 -1.5" fill="none"/>
+    </g>
+  </g>
+
+  <!-- 数据包高亮光点 -->
+  <g fill="#ffffff" filter="url(#glow)">
+    <circle cx="295" cy="155" r="1.5"/>
+    <circle cx="345" cy="155" r="1.5"/>
+    <circle cx="295" cy="205" r="1.5"/>
+    <circle cx="345" cy="205" r="1.5"/>
+    <circle cx="260" cy="180" r="1.5" fill="#00f0ff"/>
+    <circle cx="380" cy="180" r="1.5" fill="#00f0ff"/>
+  </g>
+
+  <!-- ================= Tailscale 标志性 3x3 节点阵列 ================= -->
+
+  <!-- 外部节点（青色） -->
+  <g filter="url(#glow)">
+    <!-- 左上 -->
+    <circle cx="220" cy="80" r="12" fill="none" stroke="#00f0ff" stroke-width="0.5" stroke-dasharray="2 2" opacity="0.6"/>
+    <circle cx="220" cy="80" r="7" fill="none" stroke="#00f0ff" stroke-width="1.5"/>
+    <circle cx="220" cy="80" r="3.5" fill="#00f0ff"/>
+    <circle cx="220" cy="80" r="1.5" fill="#ffffff"/>
+    <!-- 中上 -->
+    <circle cx="320" cy="80" r="12" fill="none" stroke="#00f0ff" stroke-width="0.5" stroke-dasharray="2 2" opacity="0.6"/>
+    <circle cx="320" cy="80" r="7" fill="none" stroke="#00f0ff" stroke-width="1.5"/>
+    <circle cx="320" cy="80" r="3.5" fill="#00f0ff"/>
+    <circle cx="320" cy="80" r="1.5" fill="#ffffff"/>
+    <!-- 右上 -->
+    <circle cx="420" cy="80" r="12" fill="none" stroke="#00f0ff" stroke-width="0.5" stroke-dasharray="2 2" opacity="0.6"/>
+    <circle cx="420" cy="80" r="7" fill="none" stroke="#00f0ff" stroke-width="1.5"/>
+    <circle cx="420" cy="80" r="3.5" fill="#00f0ff"/>
+    <circle cx="420" cy="80" r="1.5" fill="#ffffff"/>
+    <!-- 左中 -->
+    <circle cx="220" cy="180" r="12" fill="none" stroke="#00f0ff" stroke-width="0.5" stroke-dasharray="2 2" opacity="0.6"/>
+    <circle cx="220" cy="180" r="7" fill="none" stroke="#00f0ff" stroke-width="1.5"/>
+    <circle cx="220" cy="180" r="3.5" fill="#00f0ff"/>
+    <circle cx="220" cy="180" r="1.5" fill="#ffffff"/>
+    <!-- 右中 -->
+    <circle cx="420" cy="180" r="12" fill="none" stroke="#00f0ff" stroke-width="0.5" stroke-dasharray="2 2" opacity="0.6"/>
+    <circle cx="420" cy="180" r="7" fill="none" stroke="#00f0ff" stroke-width="1.5"/>
+    <circle cx="420" cy="180" r="3.5" fill="#00f0ff"/>
+    <circle cx="420" cy="180" r="1.5" fill="#ffffff"/>
+    <!-- 左下 -->
+    <circle cx="220" cy="280" r="12" fill="none" stroke="#00f0ff" stroke-width="0.5" stroke-dasharray="2 2" opacity="0.6"/>
+    <circle cx="220" cy="280" r="7" fill="none" stroke="#00f0ff" stroke-width="1.5"/>
+    <circle cx="220" cy="280" r="3.5" fill="#00f0ff"/>
+    <circle cx="220" cy="280" r="1.5" fill="#ffffff"/>
+    <!-- 中下 -->
+    <circle cx="320" cy="280" r="12" fill="none" stroke="#00f0ff" stroke-width="0.5" stroke-dasharray="2 2" opacity="0.6"/>
+    <circle cx="320" cy="280" r="7" fill="none" stroke="#00f0ff" stroke-width="1.5"/>
+    <circle cx="320" cy="280" r="3.5" fill="#00f0ff"/>
+    <circle cx="320" cy="280" r="1.5" fill="#ffffff"/>
+    <!-- 右下 -->
+    <circle cx="420" cy="280" r="12" fill="none" stroke="#00f0ff" stroke-width="0.5" stroke-dasharray="2 2" opacity="0.6"/>
+    <circle cx="420" cy="280" r="7" fill="none" stroke="#00f0ff" stroke-width="1.5"/>
+    <circle cx="420" cy="280" r="3.5" fill="#00f0ff"/>
+    <circle cx="420" cy="280" r="1.5" fill="#ffffff"/>
+  </g>
+
+  <!-- 中心枢纽节点（品红色 + 锁图标） -->
+  <g filter="url(#glow-magenta)">
+    <circle cx="320" cy="180" r="24" fill="none" stroke="#ff006e" stroke-width="1" stroke-dasharray="4 4" opacity="0.7"/>
+    <circle cx="320" cy="180" r="14" fill="none" stroke="#ff006e" stroke-width="2"/>
+    <circle cx="320" cy="180" r="8" fill="#ff006e"/>
+    <circle cx="320" cy="180" r="3" fill="#ffffff"/>
+  </g>
+  <!-- 中心锁图标 -->
+  <g transform="translate(320, 180)" fill="none" stroke="#ffffff" stroke-width="1.2">
+    <rect x="-4" y="-2" width="8" height="6" rx="1" fill="#05070a"/>
+    <path d="M -2 -2 L -2 -4 A 2 2 0 0 1 2 -4 L 2 -2"/>
+  </g>
+
+  <!-- ================= 顶部 HUD 标题 ================= -->
+  <g>
+    <rect x="160" y="28" width="320" height="44" fill="#05070a" opacity="0.8" rx="4" stroke="#00f0ff" stroke-width="0.8" stroke-dasharray="4 2"/>
+    <text x="320" y="46" text-anchor="middle" fill="#00f0ff" font-family="'Courier New', monospace" font-size="15" font-weight="bold" letter-spacing="5" filter="url(#glow)">TAILSCALE // WIREGUARD MESH</text>
+    <text x="320" y="62" text-anchor="middle" fill="#00a8cc" font-family="'Courier New', monospace" font-size="8" letter-spacing="3">ZERO CONFIG MESH VPN // OPEN SOURCE</text>
+  </g>
+
+  <!-- 扫描线覆盖层 -->
+  <rect width="640" height="360" fill="url(#scanlines)"/>
+
+  <!-- 赛博朋克故障装饰线 -->
+  <g opacity="0.15">
+    <rect x="140" y="300" width="360" height="1.5" fill="#00f0ff"/>
+    <rect x="200" y="303" width="240" height="1" fill="#ff006e"/>
+    <rect x="80" y="120" width="120" height="1" fill="#00ffcc"/>
+    <rect x="440" y="220" width="100" height="1" fill="#00f0ff"/>
+  </g>
+
+</svg>

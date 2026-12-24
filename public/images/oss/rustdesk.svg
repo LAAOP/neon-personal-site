@@ -1,0 +1,225 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <!-- 背景渐变 -->
+    <radialGradient id="bgGlow" cx="50%" cy="50%" r="60%">
+      <stop offset="0%" stop-color="#0a1025" />
+      <stop offset="70%" stop-color="#050510" />
+      <stop offset="100%" stop-color="#020108" />
+    </radialGradient>
+    
+    <!-- 霓虹发光滤镜 -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <filter id="glowLight" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="1.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- 背景网格图案 -->
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#00ffff" stroke-width="0.5" stroke-opacity="0.15" />
+      <circle cx="0" cy="0" r="1.5" fill="#ff00ff" fill-opacity="0.4" />
+      <circle cx="40" cy="40" r="1.5" fill="#00ffff" fill-opacity="0.4" />
+    </pattern>
+
+    <!-- 扫描线图案 -->
+    <pattern id="scanlines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="2" fill="#000000" fill-opacity="0.35" />
+    </pattern>
+
+    <!-- 激光渐变 -->
+    <linearGradient id="laserGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00ffff" />
+      <stop offset="50%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#ff00ff" />
+    </linearGradient>
+  </defs>
+
+  <!-- 1. 深空背景 -->
+  <rect width="640" height="360" fill="url(#bgGlow)" />
+  <rect width="640" height="360" fill="url(#grid)" />
+
+  <!-- 背景装饰代码/数字流 -->
+  <g opacity="0.25" font-family="monospace" font-size="8" fill="#00ffff">
+    <text x="20" y="70">01001010 01110011</text>
+    <text x="560" y="300" text-anchor="end">10110011 01010101</text>
+    <text x="510" y="85" text-anchor="end" fill="#ff00ff">SYSTEM.OVERRIDE</text>
+    <text x="30" y="320" fill="#ff00ff">NODE.0x3F2A</text>
+  </g>
+
+  <!-- 2. HUD 四角框 -->
+  <g fill="none" stroke="#00ffff" stroke-width="2" filter="url(#glowLight)">
+    <!-- 左上 -->
+    <path d="M 15,40 L 15,15 L 40,15" />
+    <line x1="25" y1="15" x2="25" y2="20" stroke-width="1" />
+    <line x1="15" y1="25" x2="20" y2="25" stroke-width="1" />
+    <!-- 右上 -->
+    <path d="M 600,15 L 625,15 L 625,40" />
+    <line x1="615" y1="15" x2="615" y2="20" stroke-width="1" />
+    <line x1="625" y1="25" x2="620" y2="25" stroke-width="1" />
+    <!-- 左下 -->
+    <path d="M 15,320 L 15,345 L 40,345" />
+    <line x1="25" y1="345" x2="25" y2="340" stroke-width="1" />
+    <line x1="15" y1="335" x2="20" y2="335" stroke-width="1" />
+    <!-- 右下 -->
+    <path d="M 600,345 L 625,345 L 625,320" />
+    <line x1="615" y1="345" x2="615" y2="340" stroke-width="1" />
+    <line x1="625" y1="335" x2="620" y2="335" stroke-width="1" />
+  </g>
+
+  <!-- 顶部 HUD 状态栏 -->
+  <g font-family="monospace" font-size="8" fill="#00ffff" opacity="0.8">
+    <text x="25" y="25">SYS: ONLINE // V2.4</text>
+    <text x="615" y="25" text-anchor="end">PING: 12ms // ENC: AES-256</text>
+  </g>
+
+  <!-- 顶部小标 -->
+  <text x="320" y="25" text-anchor="middle" fill="#00ffff" font-family="monospace" font-size="11" font-weight="bold" letter-spacing="3" filter="url(#glow)">RUSTDESK // REMOTE CONTROL</text>
+
+  <!-- 3. 双重嵌套全息桌面屏幕 -->
+  
+  <!-- 左侧屏幕（本地） -->
+  <g id="local-screen">
+    <!-- 外框 -->
+    <rect x="70" y="80" width="220" height="160" rx="4" fill="#0a1525" fill-opacity="0.85" stroke="#00ffff" stroke-width="2" filter="url(#glow)" />
+    <rect x="70" y="80" width="220" height="160" rx="4" fill="url(#scanlines)" />
+    <!-- 标题栏 -->
+    <rect x="70" y="80" width="220" height="20" rx="4" fill="#00ffff" fill-opacity="0.15" />
+    <circle cx="82" cy="90" r="3" fill="#00ffff" />
+    <circle cx="94" cy="90" r="3" fill="#ff00ff" />
+    <circle cx="106" cy="90" r="3" fill="#00ffff" opacity="0.5" />
+    <text x="120" y="93" fill="#00ffff" font-family="monospace" font-size="8">LOCAL_HOST // VIEW</text>
+    
+    <!-- 嵌套远程桌面窗口（第一层嵌套） -->
+    <rect x="90" y="110" width="180" height="110" rx="2" fill="#050810" stroke="#00ffff" stroke-width="1" stroke-dasharray="3,2" />
+    <text x="95" y="122" fill="#00ffff" font-family="monospace" font-size="7">REMOTE_DESKTOP_SESSION</text>
+    
+    <!-- 内部终端线条 -->
+    <rect x="100" y="132" width="80" height="2" fill="#00ffff" opacity="0.7" />
+    <rect x="100" y="138" width="120" height="2" fill="#00ffff" opacity="0.5" />
+    <rect x="100" y="144" width="60" height="2" fill="#00ffff" opacity="0.9" />
+    <rect x="100" y="150" width="140" height="2" fill="#00ffff" opacity="0.4" />
+    <rect x="100" y="156" width="40" height="2" fill="#00ffff" opacity="0.8" />
+    
+    <!-- 第二层嵌套屏幕画中画 -->
+    <rect x="150" y="165" width="100" height="45" rx="2" fill="#0a1525" stroke="#00ffff" stroke-width="1" />
+    <text x="155" y="175" fill="#00ffff" font-family="monospace" font-size="6">PIP_VIEW</text>
+    <rect x="155" y="180" width="50" height="2" fill="#00ffff" opacity="0.6" />
+    <rect x="155" y="185" width="70" height="2" fill="#00ffff" opacity="0.4" />
+    
+    <!-- 鼠标光标 -->
+    <polygon points="220,190 220,205 227,199 234,205 237,202 230,196 237,190" fill="#00ffff" filter="url(#glowLight)" />
+  </g>
+
+  <!-- 右侧屏幕（远程） -->
+  <g id="remote-screen">
+    <!-- 外框 -->
+    <rect x="350" y="100" width="220" height="160" rx="4" fill="#0a1525" fill-opacity="0.85" stroke="#ff00ff" stroke-width="2" filter="url(#glow)" />
+    <rect x="350" y="100" width="220" height="160" rx="4" fill="url(#scanlines)" />
+    <!-- 标题栏 -->
+    <rect x="350" y="100" width="220" height="20" rx="4" fill="#ff00ff" fill-opacity="0.15" />
+    <circle cx="362" cy="110" r="3" fill="#ff00ff" />
+    <circle cx="374" cy="110" r="3" fill="#00ffff" />
+    <circle cx="386" cy="110" r="3" fill="#ff00ff" opacity="0.5" />
+    <text x="400" y="113" fill="#ff00ff" font-family="monospace" font-size="8">REMOTE_HOST // TARGET</text>
+    
+    <!-- 嵌套远程桌面窗口（第一层嵌套） -->
+    <rect x="370" y="130" width="180" height="110" rx="2" fill="#050810" stroke="#ff00ff" stroke-width="1" stroke-dasharray="3,2" />
+    <text x="375" y="142" fill="#ff00ff" font-family="monospace" font-size="7">ACTIVE_CONNECTION</text>
+    
+    <!-- 内部数据/文件 -->
+    <rect x="380" y="152" width="100" height="2" fill="#ff00ff" opacity="0.7" />
+    <rect x="380" y="158" width="140" height="2" fill="#ff00ff" opacity="0.5" />
+    <rect x="380" y="164" width="70" height="2" fill="#ff00ff" opacity="0.9" />
+    <rect x="380" y="170" width="120" height="2" fill="#ff00ff" opacity="0.4" />
+    
+    <!-- 第二层嵌套屏幕画中画 -->
+    <rect x="430" y="185" width="100" height="45" rx="2" fill="#0a1525" stroke="#ff00ff" stroke-width="1" />
+    <text x="435" y="195" fill="#ff00ff" font-family="monospace" font-size="6">DATA_STREAM</text>
+    <rect x="435" y="200" width="60" height="2" fill="#ff00ff" opacity="0.6" />
+    <rect x="435" y="205" width="80" height="2" fill="#ff00ff" opacity="0.4" />
+    
+    <!-- 鼠标光标 -->
+    <polygon points="500,160 500,175 507,169 514,175 517,172 510,166 517,160" fill="#ff00ff" filter="url(#glowLight)" />
+  </g>
+
+  <!-- 4. 低延迟点对点激光链路 -->
+  <g id="p2p-laser-link">
+    <!-- 主激光束 -->
+    <line x1="290" y1="160" x2="350" y2="180" stroke="url(#laserGrad)" stroke-width="4" filter="url(#glow)" opacity="0.9" />
+    <line x1="290" y1="160" x2="350" y2="180" stroke="#ffffff" stroke-width="1.5" />
+    
+    <!-- 备用虚线弧波 -->
+    <path d="M 290,160 Q 320,120 350,180" fill="none" stroke="#00ffff" stroke-width="1.5" stroke-dasharray="4,4" filter="url(#glowLight)" opacity="0.7" />
+    <path d="M 290,160 Q 320,200 350,180" fill="none" stroke="#ff00ff" stroke-width="1.5" stroke-dasharray="2,6" filter="url(#glowLight)" opacity="0.5" />
+    
+    <!-- 数据包/节点 -->
+    <circle cx="310" cy="168" r="3" fill="#ffffff" filter="url(#glow)" />
+    <circle cx="330" cy="160" r="2" fill="#00ffff" filter="url(#glow)" />
+    <rect x="318" y="156" width="4" height="4" fill="#ff00ff" transform="rotate(45 320 158)" filter="url(#glow)" />
+    
+    <!-- 链路标签 -->
+    <text x="320" y="135" text-anchor="middle" fill="#00ffff" font-family="monospace" font-size="8" letter-spacing="1" filter="url(#glowLight)">P2P // LOW LATENCY</text>
+    <text x="320" y="145" text-anchor="middle" fill="#ff00ff" font-family="monospace" font-size="6" letter-spacing="1" opacity="0.8">DIRECT_CONNECT</text>
+  </g>
+
+  <!-- 5. 安全锁图标 -->
+  <g id="security-lock">
+    <!-- 六边形护盾背景 -->
+    <polygon points="320,155 335,163 335,179 320,187 305,179 305,163" fill="#0a1525" fill-opacity="0.8" stroke="#ffaa00" stroke-width="2" filter="url(#glow)" />
+    
+    <!-- 锁体 -->
+    <rect x="310" y="168" width="20" height="15" rx="3" fill="#0a1525" stroke="#ffaa00" stroke-width="2" filter="url(#glowLight)" />
+    
+    <!-- 锁梁 -->
+    <path d="M 314,168 L 314,162 A 6,6 0 0 1 326,162 L 326,168" fill="none" stroke="#ffaa00" stroke-width="2" filter="url(#glowLight)" />
+    
+    <!-- 钥匙孔 -->
+    <circle cx="320" cy="175" r="2.5" fill="#ffaa00" filter="url(#glow)" />
+    <rect x="319" y="175" width="2" height="4" fill="#ffaa00" />
+    
+    <!-- 安全标签 -->
+    <text x="320" y="200" text-anchor="middle" fill="#ffaa00" font-family="monospace" font-size="7" letter-spacing="1" filter="url(#glowLight)">E2E ENCRYPTED</text>
+    <text x="320" y="208" text-anchor="middle" fill="#ffaa00" font-family="monospace" font-size="6" opacity="0.7">AES-256 // TLS 1.3</text>
+  </g>
+
+  <!-- 6. 底部 HUD 元素 -->
+  <g id="bottom-hud">
+    <rect x="200" y="330" width="240" height="20" rx="2" fill="#0a1525" fill-opacity="0.8" stroke="#00ffff" stroke-width="1" stroke-opacity="0.6" />
+    <text x="320" y="343" text-anchor="middle" fill="#00ffff" font-family="monospace" font-size="8" letter-spacing="1" filter="url(#glowLight)">OPEN SOURCE // SELF-HOSTED RELAY</text>
+    
+    <!-- 底部装饰十字准线 -->
+    <g fill="none" stroke="#00ffff" stroke-width="1" opacity="0.5">
+      <circle cx="160" cy="340" r="4" />
+      <line x1="160" y1="333" x2="160" y2="347" />
+      <line x1="153" y1="340" x2="167" y2="340" />
+      
+      <circle cx="480" cy="340" r="4" />
+      <line x1="480" y1="333" x2="480" y2="347" />
+      <line x1="473" y1="340" x2="487" y2="340" />
+    </g>
+    
+    <!-- 底部文字 -->
+    <text x="170" y="358" fill="#ff00ff" font-family="monospace" font-size="6" opacity="0.6">NODE: 0x3F2A</text>
+    <text x="470" y="358" text-anchor="end" fill="#00ffff" font-family="monospace" font-size="6" opacity="0.6">REV: 2024.04</text>
+  </g>
+
+  <!-- 7. 额外赛博朋克装饰细节 -->
+  <g stroke="#00ffff" stroke-width="0.5" opacity="0.4">
+    <!-- 左上角小刻度 -->
+    <line x1="50" y1="50" x2="70" y2="50" />
+    <line x1="50" y1="50" x2="50" y2="70" />
+    <!-- 右下角小刻度 -->
+    <line x1="570" y1="310" x2="590" y2="310" />
+    <line x1="590" y1="310" x2="590" y2="290" />
+  </g>
+</svg>

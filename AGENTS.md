@@ -88,8 +88,11 @@ node scripts/verify-arcade-games.mjs
 # 新增或外部 Agent 交付的游戏请额外跑严格模式：node scripts/verify-arcade-games.mjs --strict <slug>
 node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs
 
-# 5. 开源软件推荐与赛博聊天室安全/SSE 回归测试
-node --test scripts/test-oss.mjs scripts/test-lounge.mjs
+# 5. 开源软件推荐、赛博聊天室与核心模块全量回归测试
+node --test scripts/test-auth.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs scripts/test-oss.mjs scripts/test-lounge.mjs
+# 开源兵器库 16 款精选项目一键幂等导入（测试务必用临时库）
+$env:DB_PATH="./data/ci-seed-oss.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-oss.mjs
+Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-seed-oss.db, ./data/ci-seed-oss.db-wal, ./data/ci-seed-oss.db-shm
 ```
 
 - **分支与收尾**：新需求切出 `feat/<模块>` 分支；如新增核心能力，补充对应 `node --test` 回归用例并同步更新 `docs/SPRINT_BOARD.md`。

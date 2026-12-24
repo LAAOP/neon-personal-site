@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <!-- 背景渐变 -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050510"/>
+      <stop offset="40%" stop-color="#0a0a2a"/>
+      <stop offset="80%" stop-color="#150a2a"/>
+      <stop offset="100%" stop-color="#1a052a"/>
+    </linearGradient>
+    
+    <!-- 霓虹发光滤镜 -->
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    
+    <filter id="glowStrong" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- 扫描线图案 -->
+    <pattern id="scanlines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="4" y2="0" stroke="#000000" stroke-width="1" opacity="0.35"/>
+    </pattern>
+
+    <!-- 激光渐变 -->
+    <linearGradient id="laserCyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00ffff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#00ffff" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#00ffff" stop-opacity="0"/>
+    </linearGradient>
+    
+    <linearGradient id="laserMagenta" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff00ff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#ff00ff" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#ff00ff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="640" height="360" fill="url(#bgGrad)"/>
+
+  <!-- 深空星云效果 -->
+  <circle cx="200" cy="100" r="150" fill="#8a2be2" opacity="0.1" filter="url(#glowStrong)"/>
+  <circle cx="500" cy="280" r="200" fill="#00ffff" opacity="0.05" filter="url(#glowStrong)"/>
+  <circle cx="100" cy="300" r="100" fill="#ff00ff" opacity="0.08" filter="url(#glowStrong)"/>
+
+  <!-- 背景星星 -->
+  <g fill="#ffffff" opacity="0.6">
+    <circle cx="50" cy="40" r="1"/>
+    <circle cx="180" cy="80" r="1.5"/>
+    <circle cx="350" cy="50" r="1"/>
+    <circle cx="580" cy="90" r="1.5"/>
+    <circle cx="620" cy="200" r="1"/>
+    <circle cx="450" cy="150" r="1"/>
+    <circle cx="80" cy="250" r="1.5"/>
+    <circle cx="300" cy="320" r="1"/>
+    <circle cx="560" cy="340" r="1.5"/>
+    <circle cx="280" cy="120" r="1"/>
+  </g>
+
+  <!-- 深空透视网格 -->
+  <g stroke="#00ffff" stroke-width="1" opacity="0.15">
+    <!-- 放射状线条 -->
+    <line x1="320" y1="360" x2="-200" y2="0"/>
+    <line x1="320" y1="360" x2="-50" y2="0"/>
+    <line x1="320" y1="360" x2="100" y2="0"/>
+    <line x1="320" y1="360" x2="250" y2="0"/>
+    <line x1="320" y1="360" x2="390" y2="0"/>
+    <line x1="320" y1="360" x2="540" y2="0"/>
+    <line x1="320" y1="360" x2="690" y2="0"/>
+    <line x1="320" y1="360" x2="840" y2="0"/>
+    <!-- 水平网格线 -->
+    <line x1="0" y1="340" x2="640" y2="340"/>
+    <line x1="0" y1="310" x2="640" y2="310"/>
+    <line x1="0" y1="280" x2="640" y2="280"/>
+    <line x1="0" y1="240" x2="640" y2="240"/>
+    <line x1="0" y1="200" x2="640" y2="200"/>
+    <line x1="0" y1="150" x2="640" y2="150"/>
+    <line x1="0" y1="100" x2="640" y2="100"/>
+    <line x1="0" y1="50" x2="640" y2="50"/>
+  </g>
+
+  <!-- 霓虹激光束 -->
+  <g filter="url(#glowStrong)">
+    <!-- 激光束 1（青色/洋红渐变） -->
+    <line x1="-50" y1="220" x2="690" y2="80" stroke="url(#laserCyan)" stroke-width="3"/>
+    <line x1="-50" y1="220" x2="690" y2="80" stroke="#ffffff" stroke-width="1" opacity="0.5"/>
+    
+    <!-- 激光束 2（洋红/青色渐变） -->
+    <line x1="100" y1="400" x2="540" y2="-40" stroke="url(#laserMagenta)" stroke-width="3"/>
+    <line x1="100" y1="400" x2="540" y2="-40" stroke="#ffffff" stroke-width="1" opacity="0.5"/>
+    
+    <!-- 激光束 3 -->
+    <line x1="200" y1="-20" x2="440" y2="380" stroke="#ff00ff" stroke-width="1.5" opacity="0.6"/>
+  </g>
+
+  <!-- 中央目标锁定十字线 -->
+  <g stroke="#00ffff" stroke-width="1" opacity="0.5">
+    <line x1="320" y1="140" x2="320" y2="220"/>
+    <line x1="280" y1="180" x2="360" y2="180"/>
+    <circle cx="320" cy="180" r="20" fill="none"/>
+    <circle cx="320" cy="180" r="35" fill="none" stroke-dasharray="4 2"/>
+  </g>
+
+  <!-- 像素飞船 -->
+  <g transform="translate(200, 190) scale(1.2) rotate(-45)">
+    <!-- 尾焰 -->
+    <rect x="-15" y="-5" width="15" height="10" fill="#ff4500" opacity="0.8" filter="url(#glow)"/>
+    <rect x="-25" y="-3" width="10" height="6" fill="#ffff00" opacity="0.6" filter="url(#glow)"/>
+    <rect x="-35" y="-1" width="10" height="2" fill="#ffffff" opacity="0.4" filter="url(#glow)"/>
+    
+    <!-- 机身主体 -->
+    <rect x="0" y="-10" width="10" height="20" fill="#00ffff"/>
+    <rect x="10" y="-10" width="10" height="20" fill="#00ffff"/>
+    <rect x="20" y="-10" width="10" height="20" fill="#00ffff"/>
+    <rect x="30" y="-5" width="10" height="10" fill="#ffffff"/>
+    <rect x="40" y="-5" width="10" height="10" fill="#ffffff"/>
+    <rect x="50" y="-2" width="10" height="4" fill="#ffffff"/>
+    
+    <!-- 驾驶舱 -->
+    <rect x="20" y="-5" width="10" height="10" fill="#ff00ff"/>
+    
+    <!-- 机翼 -->
+    <rect x="10" y="-20" width="10" height="10" fill="#ff00ff"/>
+    <rect x="20" y="-20" width="10" height="10" fill="#ff00ff"/>
+    <rect x="10" y="10" width="10" height="10" fill="#ff00ff"/>
+    <rect x="20" y="10" width="10" height="10" fill="#ff00ff"/>
+    <rect x="0" y="-30" width="10" height="10" fill="#ff00ff"/>
+    <rect x="0" y="20" width="10" height="10" fill="#ff00ff"/>
+    
+    <!-- 武器挂载 -->
+    <rect x="20" y="-30" width="10" height="5" fill="#ffff00"/>
+    <rect x="20" y="25" width="10" height="5" fill="#ffff00"/>
+  </g>
+
+  <!-- 飞船目标指示框 -->
+  <g fill="none" stroke="#ff00ff" stroke-width="1" filter="url(#glow)">
+    <rect x="150" y="140" width="100" height="80" stroke-dasharray="4 2"/>
+    <line x1="150" y1="140" x2="155" y2="140"/>
+    <line x1="250" y1="140" x2="245" y2="140"/>
+    <line x1="150" y1="220" x2="155" y2="220"/>
+    <line x1="250" y1="220" x2="245" y2="220"/>
+    <text x="155" y="135" fill="#ff00ff" font-family="monospace, Courier New" font-size="8" stroke="none">TARGET ACQUIRED</text>
+    <text x="155" y="232" fill="#00ffff" font-family="monospace, Courier New" font-size="6" stroke="none">DIST: 42.8KM</text>
+  </g>
+
+  <!-- HUD 四角框 -->
+  <g fill="none" stroke="#00ffff" stroke-width="2" filter="url(#glow)">
+    <!-- 左上角 -->
+    <path d="M 25 25 L 60 25 M 25 25 L 25 60"/>
+    <path d="M 35 35 L 50 35 M 35 35 L 35 50" stroke-width="1"/>
+    <circle cx="25" cy="25" r="2" fill="#00ffff"/>
+    
+    <!-- 右上角 -->
+    <path d="M 615 25 L 580 25 M 615 25 L 615 60"/>
+    <path d="M 605 35 L 590 35 M 605 35 L 605 50" stroke-width="1"/>
+    <circle cx="615" cy="25" r="2" fill="#00ffff"/>
+    
+    <!-- 左下角 -->
+    <path d="M 25 335 L 60 335 M 25 335 L 25 300"/>
+    <path d="M 35 325 L 50 325 M 35 325 L 35 310" stroke-width="1"/>
+    <circle cx="25" cy="335" r="2" fill="#00ffff"/>
+    
+    <!-- 右下角 -->
+    <path d="M 615 335 L 580 335 M 615 335 L 615 300"/>
+    <path d="M 605 325 L 590 325 M 605 325 L 605 310" stroke-width="1"/>
+    <circle cx="615" cy="335" r="2" fill="#00ffff"/>
+  </g>
+
+  <!-- HUD 文字数据 -->
+  <g fill="#00ffff" font-family="monospace, Courier New" font-size="9" opacity="0.9">
+    <!-- 左上 -->
+    <text x="65" y="40">SYS://PHASER.CORE</text>
+    <text x="65" y="52">VER: 3.80.1</text>
+    
+    <!-- 右上 -->
+    <text x="575" y="40" text-anchor="end">NODE: ACTIVE</text>
+    <text x="575" y="52" text-anchor="end">FPS: 60</text>
+    
+    <!-- 左下 -->
+    <text x="65" y="320">RENDER: WEBGL 2D</text>
+    <text x="65" y="332">CANVAS: 640x360</text>
+    
+    <!-- 右下 -->
+    <text x="575" y="320" text-anchor="end">LAT: 0.4ms</text>
+    <text x="575" y="332" text-anchor="end">MEM: 128MB</text>
+  </g>
+
+  <!-- 顶部小标 -->
+  <g filter="url(#glow)">
+    <rect x="160" y="20" width="320" height="24" fill="#050510" opacity="0.85" stroke="#00ffff" stroke-width="1"/>
+    <text x="320" y="36" text-anchor="middle" fill="#00ffff" font-family="monospace, Courier New" font-size="12" font-weight="bold">PHASER // HTML5 2D ENGINE</text>
+    <!-- 装饰角标 -->
+    <path d="M 150 32 L 155 32 L 155 25 L 160 25" fill="none" stroke="#ff00ff" stroke-width="2"/>
+    <path d="M 490 32 L 485 32 L 485 25 L 480 25" fill="none" stroke="#ff00ff" stroke-width="2"/>
+  </g>
+
+  <!-- 60FPS 街机光栅条纹与帧率标识 -->
+  <!-- 大号背景水印 -->
+  <text x="320" y="210" text-anchor="middle" fill="none" stroke="#ff00ff" stroke-width="1" font-family="monospace, Courier New" font-size="90" font-weight="900" opacity="0.08" transform="rotate(-15, 320, 210)">60FPS</text>
+
+  <!-- 右下角帧率面板 -->
+  <g transform="translate(520, 270)">
+    <rect x="0" y="0" width="80" height="40" fill="#050510" opacity="0.8" stroke="#ff00ff" stroke-width="1" filter="url(#glow)"/>
+    <text x="40" y="20" text-anchor="middle" fill="#ff00ff" font-family="monospace, Courier New" font-size="14" font-weight="bold" filter="url(#glow)">60 FPS</text>
+    <text x="40" y="33" text-anchor="middle" fill="#00ffff" font-family="monospace, Courier New" font-size="8">LOCKED</text>
+    <line x1="5" y1="38" x2="75" y2="38" stroke="#00ffff" stroke-width="0.5"/>
+  </g>
+
+  <!-- 街机光栅条纹（扫描线覆盖层） -->
+  <rect x="0" y="0" width="640" height="360" fill="url(#scanlines)"/>
+
+  <!-- 额外速度线 / 光栅条纹装饰 -->
+  <g opacity="0.3">
+    <rect x="0" y="90" width="640" height="2" fill="#00ffff" filter="url(#glow)"/>
+    <rect x="0" y="180" width="640" height="3" fill="#ff00ff" filter="url(#glow)"/>
+    <rect x="0" y="270" width="640" height="2" fill="#ffff00" filter="url(#glow)"/>
+    <rect x="0" y="0" width="640" height="1" fill="#ffffff"/>
+    <rect x="0" y="359" width="640" height="1" fill="#ffffff"/>
+  </g>
+</svg>

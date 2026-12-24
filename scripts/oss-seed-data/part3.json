@@ -1,0 +1,86 @@
+[
+  {
+    "slug": "localsend",
+    "name": "LocalSend",
+    "tagline": "局域网内零配置跨平台传文件，像赛博信使一样绕过云端，端到端加密直达目标设备，轻量开源且离线可用。",
+    "description_md": "LocalSend 是一款把局域网文件传输做成零配置体验的开源工具。它不依赖公网账号或中心服务器，设备在同一网络下自动发现，通过 HTTPS 与端到端加密完成传输，覆盖 Windows、macOS、Linux、Android 与 iOS。界面简洁，发送文件、文本和剪贴板内容都像拖拽一样自然，特别适合家庭 NAS、办公室内网和离线环境。相比网盘与即时通讯工具，它少了一层云端中转，隐私边界更清晰，速度也受本地网络上限约束。项目代码透明、协议开放，社区客户端活跃，长期维护节奏稳定。对于个人站长而言，它既能解决跨设备素材流转，也能作为内网工具链中的轻量基础设施，部署成本几乎为零。\n\n## 核心亮点\n- 零配置自动发现，同一局域网即可互传文件与文本。\n- 不依赖云端账号，传输链路端到端加密，隐私可控。\n- 全平台客户端覆盖，桌面与移动端体验一致。\n- 开源协议清晰，适合自建与二次集成。\n\n## 快速部署 / 使用\n\n```bash\n# 从 GitHub Releases 下载对应平台安装包\n# Linux 也可使用 Flatpak 安装\nflatpak install flathub org.localsend.localsend_app\n\n# 启动后确保设备处于同一局域网\n# 在接收端确认接收即可开始传输\n```\n\n## 站长推荐理由\n它把复杂的事情做简单：没有注册、没有云端、没有额外运维。个人网站需要频繁搬运截图、压缩包和素材时，LocalSend 是最顺手的局域网通道，也符合赛博朋克式自持有精神。",
+    "repo_url": "https://github.com/localsend/localsend",
+    "homepage_url": "https://localsend.org",
+    "cover_url": "/images/oss/localsend.svg",
+    "category": "系统工具",
+    "tags": [
+      "文件传输",
+      "局域网",
+      "跨平台",
+      "隐私"
+    ],
+    "language": "Dart",
+    "license": "MIT",
+    "stars_count": 70000,
+    "featured": 0,
+    "sort_order": 90
+  },
+  {
+    "slug": "rustdesk",
+    "name": "RustDesk",
+    "tagline": "自托管远程桌面与内网穿透利器，低延迟画面传输、全平台客户端和可私有化中继，让运维通道握在自己手里。",
+    "description_md": "RustDesk 是面向远程桌面与内网穿透场景的开源方案，核心用 Rust 编写，提供低延迟画面传输、键鼠控制、文件传输与多平台客户端。它既可以连接公共中继，也能自建 ID 与中继服务器，把远程运维链路掌握在自己手里。对于需要管理多台云主机、家庭电脑或办公终端的站长，RustDesk 的价值在于可控：你可以把中继部署在私有网络，按需开启加密与访问控制，避免把关键通道交给第三方 SaaS。项目社区活跃，桌面端与移动端覆盖全面，商业化版本与开源核心并行，文档和部署脚本较完整。需要注意，自建服务要关注端口、TLS 与密钥管理，生产环境建议配合防火墙和最小权限策略。\n\n## 核心亮点\n- 自托管 ID 与中继服务，远程通道可完全私有化。\n- Rust 实现核心，跨平台客户端覆盖桌面与移动端。\n- 支持远程控制、文件传输与多显示器场景。\n- 社区活跃，部署文档与容器化方案较完善。\n\n## 快速部署 / 使用\n\n```bash\n# 使用 Docker 快速启动中继服务示例\ndocker run -d --name rustdesk-relay -p 21115:21115 -p 21116:21116 -p 21117:21117 -p 21118:21118 rustdesk/rustdesk-server:latest\n\n# 客户端设置中填写自建服务器地址与密钥\n# 生产环境请补充 TLS、防火墙和访问控制\n```\n\n## 站长推荐理由\n远程运维最怕通道不可控。RustDesk 把核心能力开源，并允许自建中继，既适合应急排障，也能沉淀为长期基础设施。对个人站长来说，它是低成本、高自主性的远程桌面备胎，值得放进工具箱。",
+    "repo_url": "https://github.com/rustdesk/rustdesk",
+    "homepage_url": "https://rustdesk.com",
+    "cover_url": "/images/oss/rustdesk.svg",
+    "category": "系统工具",
+    "tags": [
+      "远程桌面",
+      "内网穿透",
+      "自托管",
+      "Rust"
+    ],
+    "language": "Rust",
+    "license": "AGPL-3.0",
+    "stars_count": 90000,
+    "featured": 1,
+    "sort_order": 100
+  },
+  {
+    "slug": "vaultwarden",
+    "name": "Vaultwarden",
+    "tagline": "用 Rust 重写的轻量 Bitwarden 兼容服务端，内存占用小、部署简单，自建密码库也能拥有完整团队与 TOTP 能力。",
+    "description_md": "Vaultwarden 是兼容 Bitwarden 客户端的轻量级服务端实现，使用 Rust 编写，资源占用远低于官方完整服务端，适合在低配 VPS、家庭服务器或内网环境中自建密码库。它支持个人与组织保险库、附件、TOTP、紧急访问等常用能力，前端可直接使用 Bitwarden 官方客户端与浏览器扩展。部署方式以 Docker 为主，配合反向代理与 TLS 即可上线。安全上需要特别注意：管理令牌、注册开关、备份策略和数据库持久化都不能省，不要把裸露的 HTTP 服务直接暴露到公网。项目社区维护活跃，版本迭代稳定，文档覆盖常见部署与升级路径。对于站长，它是把账号密码从第三方托管收回到自己基础设施的高性价比方案。\n\n## 核心亮点\n- 兼容 Bitwarden 客户端，迁移成本低，生态成熟。\n- Rust 实现，内存与 CPU 占用低，适合小规格主机。\n- 支持组织共享、TOTP、附件与紧急访问等能力。\n- Docker 部署简单，社区文档与镜像完善。\n\n## 快速部署 / 使用\n\n```bash\ndocker run -d --name vaultwarden -p 8080:80 -v /opt/vaultwarden:/data -e ADMIN_TOKEN=change-me vaultwarden/server:latest\n\n# 建议通过 Nginx 或 Caddy 提供 HTTPS 反向代理\n# 首次部署后立即关闭公开注册并配置备份\n```\n\n## 站长推荐理由\n密码库是个人基础设施里最敏感的一环。Vaultwarden 用很小的资源开销提供完整可用的自建体验，既不牺牲客户端便利，又能让数据留在自己磁盘上。只要做好 TLS、令牌和备份，它就能成为长期可靠的密码底座。",
+    "repo_url": "https://github.com/dani-garcia/vaultwarden",
+    "homepage_url": "",
+    "cover_url": "/images/oss/vaultwarden.svg",
+    "category": "网络安全",
+    "tags": [
+      "密码管理",
+      "自托管",
+      "Bitwarden",
+      "Rust"
+    ],
+    "language": "Rust",
+    "license": "GPL-3.0",
+    "stars_count": 50000,
+    "featured": 0,
+    "sort_order": 110
+  },
+  {
+    "slug": "tailscale",
+    "name": "Tailscale",
+    "tagline": "基于 WireGuard 的零配置网状 VPN，轻松打通 NAT 与多地域节点，用身份而非 IP 管理你的私有网络边界。",
+    "description_md": "Tailscale 是基于 WireGuard 的零配置网状 VPN，主打身份驱动的私有网络接入。它通过协调服务器完成节点发现与密钥交换，让设备在 NAT、动态 IP 和跨地域环境下自动建立直连或中继连接。相比传统 VPN，它减少了手工配置网段、路由和防火墙规则的负担，支持 ACL、MagicDNS、出口节点与子网路由等能力。控制面有商业托管与开源客户端，适合远程访问家庭 NAS、云主机、办公内网和开发环境。使用时需要理解其协调服务与数据面分离：流量可直连，但身份与策略依赖控制面；对合规敏感的场景应评估自建控制面或替代方案。整体而言，Tailscale 把复杂网络抽象成设备授权关系，极大降低个人与小团队的安全组网门槛。\n\n## 核心亮点\n- 基于 WireGuard，自动 NAT 穿透与网状连接体验好。\n- 身份与 ACL 驱动，替代传统 IP 白名单式管理。\n- 支持 MagicDNS、子网路由与出口节点等进阶能力。\n- 客户端开源，跨平台覆盖桌面、移动端与服务器。\n\n## 快速部署 / 使用\n\n```bash\n# Linux 服务器安装并登录\ncurl -fsSL https://tailscale.com/install.sh | sh\nsudo tailscale up\n\n# 查看节点状态与分配地址\nsudo tailscale status\nsudo tailscale ip -4\n```\n\n## 站长推荐理由\n个人网络不应被公网 IP 和端口转发绑死。Tailscale 让多台设备像加入同一个加密局域网一样协作，远程维护 NAS、数据库和测试机都很省心。对需要快速搭建私有网络边界的站长，它是效率极高的现代网络工具。",
+    "repo_url": "https://github.com/tailscale/tailscale",
+    "homepage_url": "https://tailscale.com",
+    "cover_url": "/images/oss/tailscale.svg",
+    "category": "网络安全",
+    "tags": [
+      "VPN",
+      "WireGuard",
+      "零配置",
+      "组网"
+    ],
+    "language": "Go",
+    "license": "BSD-3-Clause",
+    "stars_count": 28000,
+    "featured": 0,
+    "sort_order": 120
+  }
+]

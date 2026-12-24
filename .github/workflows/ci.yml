@@ -45,6 +45,16 @@ jobs:
         run: |
           node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs
 
+      - name: Run Core Auth, Works, Todos/Sparks/Undo & Chat security & E2E regression tests
+        run: |
+          node --test scripts/test-auth.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs
+
+      - name: Verify OSS Seed 16 curated items & idempotency
+        run: |
+          DB_PATH=./data/ci-seed-oss.db SESSION_SECRET=ci-test-secret-0123456789abcdef node scripts/seed-oss.mjs
+          DB_PATH=./data/ci-seed-oss.db SESSION_SECRET=ci-test-secret-0123456789abcdef node scripts/seed-oss.mjs
+          rm -f ./data/ci-seed-oss.db ./data/ci-seed-oss.db-wal ./data/ci-seed-oss.db-shm
+
       - name: Run Sprint 14 OSS Radar & Cyber Lounge security & SSE regression tests
         run: |
           node --test scripts/test-oss.mjs scripts/test-lounge.mjs
