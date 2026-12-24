@@ -80,8 +80,11 @@ Get-ChildItem -Recurse src, public\js, public\games\_sdk -Filter *.js | ForEach-
 $env:DB_PATH="./data/ci-smoke.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node src/db/init.js
 Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-smoke.db, ./data/ci-smoke.db-wal, ./data/ci-smoke.db-shm
 
-# 3. 跑团 AI 防共振与安全回归测试
-node --test scripts/test-trpg-ai-anti-resonance.mjs scripts/test-trpg-ai-regression.mjs
+# 3. 跑团 AI 防共振、精选剧本包与安全回归测试
+node --test scripts/test-trpg-scripts.mjs scripts/test-trpg-ai-anti-resonance.mjs scripts/test-trpg-ai-regression.mjs
+# 剧本杀/跑团 5 套精选原创剧本包一键幂等导入（测试务必用临时库）
+$env:DB_PATH="./data/ci-seed-trpg.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-trpg-scripts.mjs
+Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-seed-trpg.db, ./data/ci-seed-trpg.db-wal, ./data/ci-seed-trpg.db-shm
 
 # 4. 游戏厅（单机 + 联机 + 全量内置游戏体检与 E2E）端到端回归测试
 node scripts/verify-arcade-games.mjs

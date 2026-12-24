@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+<defs>
+  <linearGradient id="bgG" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#03060c"/>
+    <stop offset="1" stop-color="#06080f"/>
+  </linearGradient>
+  <radialGradient id="skyG" cx="0.5" cy="1" r="0.85">
+    <stop offset="0" stop-color="#1a4767"/>
+    <stop offset="0.4" stop-color="#0c2033"/>
+    <stop offset="1" stop-color="#04070e"/>
+  </radialGradient>
+  <linearGradient id="floorG" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#0d1e2d"/>
+    <stop offset="0.4" stop-color="#081320"/>
+    <stop offset="1" stop-color="#04060a"/>
+  </linearGradient>
+  <linearGradient id="beamBlue" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#8fe8ff" stop-opacity="0.45"/>
+    <stop offset="0.55" stop-color="#5fc8f0" stop-opacity="0.16"/>
+    <stop offset="1" stop-color="#5fc8f0" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="beamPink" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ff5fa8" stop-opacity="0.4"/>
+    <stop offset="0.55" stop-color="#e0357f" stop-opacity="0.14"/>
+    <stop offset="1" stop-color="#e0357f" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="caseGlass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#b6f4ff" stop-opacity="0.35"/>
+    <stop offset="0.45" stop-color="#2aa0d0" stop-opacity="0.08"/>
+    <stop offset="0.75" stop-color="#ff5fa8" stop-opacity="0.12"/>
+    <stop offset="1" stop-color="#ff9ac9" stop-opacity="0.28"/>
+  </linearGradient>
+  <linearGradient id="edgeG" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#7fe3ff"/>
+    <stop offset="0.5" stop-color="#bff6ff"/>
+    <stop offset="1" stop-color="#ff7ec0"/>
+  </linearGradient>
+  <linearGradient id="baseG" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#1d3245"/>
+    <stop offset="1" stop-color="#0a1119"/>
+  </linearGradient>
+  <radialGradient id="innerGlow" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#9ff2ff" stop-opacity="0.32"/>
+    <stop offset="1" stop-color="#9ff2ff" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="cupG" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#e8fbff" stop-opacity="0.55"/>
+    <stop offset="1" stop-color="#7fd0f0" stop-opacity="0.15"/>
+  </linearGradient>
+  <linearGradient id="titleG" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#8ff0ff"/>
+    <stop offset="0.5" stop-color="#e8f8ff"/>
+    <stop offset="1" stop-color="#ff8ac8"/>
+  </linearGradient>
+  <radialGradient id="poolBlue">
+    <stop offset="0" stop-color="#7fe3ff" stop-opacity="0.24"/>
+    <stop offset="1" stop-color="#7fe3ff" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="poolPink">
+    <stop offset="0" stop-color="#ff5fa8" stop-opacity="0.22"/>
+    <stop offset="1" stop-color="#ff5fa8" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="horizonG" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#2a6f9a" stop-opacity="0"/>
+    <stop offset="0.35" stop-color="#5fc8f0" stop-opacity="0.45"/>
+    <stop offset="0.7" stop-color="#ff5fa8" stop-opacity="0.35"/>
+    <stop offset="1" stop-color="#2a6f9a" stop-opacity="0"/>
+  </linearGradient>
+  <radialGradient id="vig" cx="0.5" cy="0.45" r="0.78">
+    <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+    <stop offset="1" stop-color="#000000" stop-opacity="0.6"/>
+  </radialGradient>
+  <filter id="glow" x="-70%" y="-70%" width="240%" height="240%">
+    <feGaussianBlur stdDeviation="3.5" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="glowT" x="-30%" y="-60%" width="160%" height="220%">
+    <feGaussianBlur stdDeviation="3" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+  <filter id="glowBig" x="-80%" y="-80%" width="260%" height="260%">
+    <feGaussianBlur stdDeviation="8" result="b"/>
+    <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+  </filter>
+</defs>
+
+<rect width="640" height="360" fill="url(#bgG)"/>
+<rect x="0" y="0" width="640" height="214" fill="url(#skyG)"/>
+
+<path d="M34 12 L28 30 M78 4 L72 22 M118 30 L112 48 M160 8 L154 26 M196 38 L190 56 M236 14 L230 32 M272 44 L266 62 M310 10 L304 28 M348 36 L342 54 M384 6 L378 24 M420 40 L414 58 M456 16 L450 34 M492 42 L486 60 M528 12 L522 30 M566 38 L560 56 M600 16 L594 34 M52 56 L46 74 M132 70 L126 88 M210 76 L204 94 M296 80 L290 98 M372 84 L366 102 M448 78 L442 96 M522 82 L516 100 M588 74 L582 92 M24 96 L18 114 M96 106 L90 124 M178 112 L172 130 M262 118 L256 136 M334 122 L328 140 M410 120 L404 138 M482 116 L476 134 M556 110 L550 128" stroke="#7fc8ee" stroke-width="0.8" opacity="0.25" fill="none" stroke-linecap="round"/>
+
+<g fill="none" stroke="#5cc4ea" stroke-width="1.5" opacity="0.45">
+  <path d="M-20 205 Q 320 -160 660 205"/>
+</g>
+<g fill="none" stroke="#4aa8d0" stroke-width="0.9" opacity="0.3">
+  <path d="M320 20 Q 190 65 30 205"/>
+  <path d="M320 20 Q 225 80 150 205"/>
+  <path d="M320 20 Q 285 100 240 205"/>
+  <path d="M320 20 Q 355 100 400 205"/>
+  <path d="M320 20 Q 415 80 490 205"/>
+  <path d="M320 20 Q 450 65 610 205"/>
+  <path d="M48 139 Q 320 175 592 139"/>
+  <path d="M130 80 Q 320 130 510 80"/>
+  <path d="M218 39 Q 320 70 422 39"/>
+</g>
+
+<path d="M150 0 L230 0 L70 210 L-10 210 Z" fill="#9fe8ff" opacity="0.05"/>
+<path d="M380 0 L430 0 L300 214 L250 214 Z" fill="#ffffff" opacity="0.04"/>
+
+<g fill="#c9f2ff" opacity="0.33">
+  <circle cx="88" cy="52" r="1.6"/>
+  <circle cx="140" cy="88" r="1.2"/>
+  <circle cx="196" cy="44" r="1.8"/>
+  <circle cx="248" cy="96" r="1.3"/>
+  <circle cx="300" cy="60" r="1.5"/>
+  <circle cx="356" cy="102" r="1.2"/>
+  <circle cx="404" cy="52" r="1.7"/>
+  <circle cx="462" cy="90" r="1.3"/>
+  <circle cx="520" cy="56" r="1.6"/>
+  <circle cx="574" cy="98" r="1.2"/>
+  <circle cx="120" cy="110" r="1.4"/>
+  <circle cx="232" cy="132" r="1.2"/>
+  <circle cx="418" cy="134" r="1.5"/>
+  <circle cx="548" cy="130" r="1.3"/>
+  <circle cx="30" cy="150" r="1.2"/>
+  <circle cx="470" cy="168" r="1.2"/>
+</g>
+
+<rect x="0" y="212" width="640" height="148" fill="url(#floorG)"/>
+<rect x="0" y="209" width="640" height="7" fill="url(#horizonG)"/>
+<ellipse cx="320" cy="300" rx="300" ry="60" fill="#0e2a3f" opacity="0.35"/>
+
+<path d="M240 0 L264 0 L404 306 L130 306 Z" fill="url(#beamBlue)"/>
+<path d="M432 0 L456 0 L540 306 L300 306 Z" fill="url(#beamPink)"/>
+
+<circle cx="252" cy="2" r="7" fill="#bff6ff" filter="url(#glow)"/>
+<circle cx="444" cy="2" r="7" fill="#ff9ac9" filter="url(#glow)"/>
+
+<ellipse cx="270" cy="300" rx="120" ry="26" fill="url(#poolBlue)"/>
+<ellipse cx="430" cy="300" rx="120" ry="26" fill="url(#poolPink)"/>
+
+<g>
+  <rect x="56" y="124" width="112" height="80" rx="2" fill="#07131f" opacity="0.9"/>
+  <g filter="url(#glow)">
+    <circle cx="96" cy="156" r="17" fill="none" stroke="#5fe0ff" stroke-width="1.6" opacity="0.8"/>
+    <path d="M70 184 Q 104 134 142 170" stroke="#ff3d9a" stroke-width="2" fill="none" opacity="0.85"/>
+    <path d="M78 194 Q 112 166 148 188" stroke="#8f7dff" stroke-width="1.4" fill="none" opacity="0.7"/>
+    <circle cx="132" cy="164" r="7" fill="#ff5fa8" opacity="0.55"/>
+    <circle cx="118" cy="146" r="3" fill="#9ff2ff" opacity="0.7"/>
+  </g>
+  <rect x="56" y="124" width="112" height="80" rx="2" fill="none" stroke="#4fb8e0" stroke-width="1" opacity="0.55"/>
+  <path d="M56 124 L168 124" stroke="#bff6ff" stroke-width="1" opacity="0.5"/>
+  <path d="M56 124 L56 204" stroke="#bff6ff" stroke-width="1" opacity="0.35"/>
+</g>
+
+<g id="case">
+  <ellipse cx="320" cy="290" rx="82" ry="16" fill="#00060d" opacity="0.6"/>
+  <path d="M266 258 L266 280 A54 11 0 0 1 374 280 L374 258 Z" fill="url(#baseG)" stroke="#2c4a60" stroke-width="0.6"/>
+  <ellipse cx="320" cy="258" rx="54" ry="11" fill="#16283a" stroke="#4ea9cc" stroke-width="0.9" stroke-opacity="0.7"/>
+  <ellipse cx="320" cy="258" rx="46" ry="9" fill="none" stroke="#ff5fa8" stroke-width="1" stroke-opacity="0.35"/>
+
+  <path d="M270 180 L270 258 A50 11 0 0 1 370 258 L370 180 Z" fill="url(#caseGlass)" stroke="url(#edgeG)" stroke-width="1.1" stroke-opacity="0.75"/>
+  <ellipse cx="320" cy="180" rx="50" ry="11" fill="#0b1e2c" fill-opacity="0.6" stroke="#7fe3ff" stroke-width="1" stroke-opacity="0.7"/>
+
+  <ellipse cx="320" cy="216" rx="32" ry="30" fill="url(#innerGlow)"/>
+  <rect x="284" y="218" width="72" height="1.2" fill="#9ff2ff" opacity="0.55"/>
+  <rect x="292" y="230" width="56" height="1" fill="#9ff2ff" opacity="0.3"/>
+
+  <rect x="279" y="186" width="5" height="66" rx="2" fill="#dffaff" opacity="0.35"/>
+  <rect x="288" y="186" width="2" height="66" rx="1" fill="#dffaff" opacity="0.18"/>
+  <rect x="356" y="186" width="4" height="66" rx="2" fill="#ffb8dc" opacity="0.22"/>
+
+  <path d="M300 180 L326 180 L290 258 L268 258 Z" fill="#ffffff" opacity="0.07"/>
+  <path d="M270 180 A50 11 0 0 0 370 180" fill="none" stroke="#bff6ff" stroke-width="1.6" opacity="0.7" filter="url(#glow)"/>
+</g>
+
+<ellipse cx="466" cy="322" rx="52" ry="10" fill="#00060e" opacity="0.5"/>
+
+<g transform="translate(456,302) rotate(-6)">
+  <path d="M-24 -15 C 0 -11 6 -4 6 0 C 6 4 0 11 -24 15 Z" fill="url(#cupG)" stroke="#cfeeff" stroke-width="0.9" stroke-opacity="0.85"/>
+  <ellipse cx="-24" cy="0" rx="6" ry="15" fill="#9fe0ff" fill-opacity="0.12" stroke="#e6faff" stroke-width="1.1" stroke-opacity="0.9"/>
+  <line x1="6" y1="0" x2="30" y2="0" stroke="#d8f6ff" stroke-width="1.8" stroke-opacity="0.85"/>
+  <ellipse cx="34" cy="0" rx="10" ry="4" fill="url(#cupG)" stroke="#d8f6ff" stroke-width="0.9" stroke-opacity="0.8"/>
+  <path d="M-18 -10 C -4 -8 0 -4 0 -1" stroke="#ffffff" stroke-width="1.2" fill="none" opacity="0.7"/>
+</g>
+
+<g fill="#bfeaff" opacity="0.55">
+  <polygon points="500,300 509,296 504,308"/>
+  <polygon points="486,314 495,312 490,320"/>
+  <polygon points="513,312 519,309 517,317"/>
+  <polygon points="470,320 476,318 473,326"/>
+  <polygon points="528,304 534,301 531,309"/>
+</g>
+<g fill="#dff8ff" opacity="0.55">
+  <circle cx="540" cy="315" r="1.4"/>
+  <circle cx="462" cy="326" r="1.2"/>
+  <circle cx="494" cy="330" r="1.1"/>
+</g>
+<g fill="#ffd9a0" opacity="0.45">
+  <circle cx="496" cy="322" r="1.6"/>
+  <circle cx="512" cy="330" r="1.3"/>
+  <circle cx="478" cy="332" r="1.2"/>
+</g>
+
+<rect width="640" height="360" fill="url(#vig)"/>
+
+<text x="320" y="330" text-anchor="middle" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif" font-size="27" font-weight="700" letter-spacing="9" fill="url(#titleG)" filter="url(#glowT)">玻璃安魂曲</text>
+<text x="320" y="349" text-anchor="middle" font-family="'Courier New',monospace" font-size="8.5" letter-spacing="4.5" fill="#7fe3ff" opacity="0.95">CASE // GLASS REQUIEM</text>
+</svg>

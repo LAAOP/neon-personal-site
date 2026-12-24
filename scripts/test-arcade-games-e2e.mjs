@@ -89,13 +89,14 @@ test('全量内置游戏 HTTP 端到端冒烟：同步上架、/play 隔离 CSP 
       assert.equal(item.genre, manifest.genre, `${slug} genre 同步不一致`);
       assert.equal(item.cover_url, manifest.cover_url, `${slug} cover_url 同步不一致`);
 
-      // 验证 /play/:slug/v1/ 隔离托管与严苛 CSP
-      const playRes = await fetch(`${base}/play/${slug}/v1/`);
-      assert.equal(playRes.status, 200, `/play/${slug}/v1/ 应返回 200`);
+      // 验证 /play/:slug/v<ver>/ 隔离托管与严苛 CSP
+      const ver = item.current_version || manifest.version || 1;
+      const playRes = await fetch(`${base}/play/${slug}/v${ver}/`);
+      assert.equal(playRes.status, 200, `/play/${slug}/v${ver}/ 应返回 200`);
       const csp = playRes.headers.get('content-security-policy') || '';
-      assert.match(csp, /connect-src 'none'/, `/play/${slug}/v1/ 必须包含 connect-src 'none'`);
-      assert.match(csp, /form-action 'none'/, `/play/${slug}/v1/ 必须包含 form-action 'none'`);
-      assert.match(csp, /frame-ancestors 'self'/, `/play/${slug}/v1/ 必须包含 frame-ancestors 'self'`);
+      assert.match(csp, /connect-src 'none'/, `/play/${slug}/v${ver}/ 必须包含 connect-src 'none'`);
+      assert.match(csp, /form-action 'none'/, `/play/${slug}/v${ver}/ 必须包含 form-action 'none'`);
+      assert.match(csp, /frame-ancestors 'self'/, `/play/${slug}/v${ver}/ 必须包含 frame-ancestors 'self'`);
       const html = await playRes.text();
       assert.match(html, /\/games\/_sdk\/neon-game-sdk\.js/, `${slug} 入口 HTML 应引入 NeonGame SDK`);
 

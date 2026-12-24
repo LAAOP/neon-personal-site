@@ -362,7 +362,19 @@ router.post('/rooms', requireUser, (req, res) => {
       ? req.body.acts.slice(0, 8).map((s) => String(s).trim().slice(0, 28)).filter(Boolean)
       : DEFAULT_ACTS;
   const ai_kp_enabled = req.body?.ai_kp_enabled === false || Number(req.body?.ai_kp_enabled) === 0 ? 0 : 1;
+  const ai_kp_persona = String(req.body?.ai_kp_persona || '').trim().slice(0, 400);
   const ai_kp_outline = String(req.body?.ai_kp_outline || '').trim().slice(0, 4000);
+
+  const rawScene = req.body?.scene && typeof req.body.scene === 'object' ? req.body.scene : null;
+  const VALID_MOODS = new Set(['rain', 'synth', 'orbit', 'lofi']);
+  const current_scene_title = rawScene ? String(rawScene.title || '').trim().slice(0, 80) : '';
+  const current_scene_desc = rawScene ? String(rawScene.desc || '').trim().slice(0, 600) : '';
+  const rawSceneImg = rawScene ? String(rawScene.image || '').trim().slice(0, 300) : '';
+  const current_scene_image = rawSceneImg && isAllowedStationImageUrl(rawSceneImg) ? rawSceneImg : '';
+  const current_scene_mood =
+    rawScene && VALID_MOODS.has(String(rawScene.mood || '').trim())
+      ? String(rawScene.mood).trim()
+      : 'rain';
 
   if (!title || title.length > 60) {
     return res.status(400).json({ error: '剧本/房间名称必填且不超过 60 字' });
@@ -373,9 +385,10 @@ router.post('/rooms', requireUser, (req, res) => {
     .prepare(
       `INSERT INTO trpg_rooms (
          title, room_type, synopsis, status, max_players, creator_id, creator_name, current_act, acts_json,
-         ai_kp_enabled, ai_kp_outline
+         ai_kp_enabled, ai_kp_persona, ai_kp_outline,
+         current_scene_title, current_scene_desc, current_scene_image, current_scene_mood
        )
-       VALUES (?, ?, ?, 'recruiting', ?, ?, ?, 1, ?, ?, ?)`
+       VALUES (?, ?, ?, 'recruiting', ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       title,
@@ -386,11 +399,97 @@ router.post('/rooms', requireUser, (req, res) => {
       req.user.nickname,
       JSON.stringify(acts),
       ai_kp_enabled,
-      ai_kp_outline
+      ai_kp_persona,
+      ai_kp_outline,
+      current_scene_title,
+      current_scene_desc,
+      current_scene_image,
+      current_scene_mood
     );
 
   const roomId = Number(info.lastInsertRowid);
   seedDefaultRoomSceneAssets(db, roomId, req.user.id);
+  if (current_scene_image) {
+    db.prepare(
+      `INSERT INTO trpg_assets (room_id, kind, title, description, image_url, uploader_id)
+       VALUES (?, 'scene', ?, ?, ?, ?)`
+    ).run(
+      roomId,
+      current_scene_title || title,
+      current_scene_desc || synopsis.slice(0, 200),
+      current_scene_image,
+      req.user.id
+    );
+  }
+
+  // 可选：从完整剧本包一次性装配预设 AI NPC（受 MAX_ROOM_NPCS 上限保护）
+  let seededNpcCount = 0;
+  if (Array.isArray(req.body?.initial_npcs) && req.body.initial_npcs.length) {
+    const insNpc = db.prepare(
+      `INSERT INTO trpg_npcs (
+         room_id, name, role, avatar_color, personality, public_bio, secret_info,
+         trigger_mode, keywords, cooldown_sec, creator_id, enabled
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+    );
+    for (const raw of req.body.initial_npcs.slice(0, MAX_ROOM_NPCS)) {
+      if (!raw || typeof raw !== 'object') continue;
+      const name = String(raw.name || '').trim().slice(0, 32);
+      if (!name) continue;
+      const role = String(raw.role || 'NPC').trim().slice(0, 48);
+      const colorRaw = String(raw.avatar_color || '#b26bff').trim();
+      const avatar_color = /^#[0-9a-fA-F]{3,8}$/.test(colorRaw) ? colorRaw : '#b26bff';
+      const personality = String(raw.personality || '').trim().slice(0, 400);
+      const public_bio = String(raw.public_bio || '').trim().slice(0, 500);
+      const secret_info = String(raw.secret_info || '').trim().slice(0, 1200);
+      const modeRaw = String(raw.trigger_mode || 'mention').trim().toLowerCase();
+      const trigger_mode = VALID_NPC_MODES.has(modeRaw) ? modeRaw : 'mention';
+      const keywords = String(raw.keywords || '').trim().slice(0, 160);
+      const cooldown_sec = Math.min(Math.max(Number.parseInt(raw.cooldown_sec ?? '15', 10) || 15, 5), 120);
+      insNpc.run(
+        roomId,
+        name,
+        role,
+        avatar_color,
+        personality,
+        public_bio,
+        secret_info,
+        trigger_mode,
+        keywords,
+        cooldown_sec,
+        req.user.id
+      );
+      seededNpcCount += 1;
+    }
+  }
+
+  // 可选：从完整剧本包一次性装配分幕线索卡（最多 12 条）
+  let seededClueCount = 0;
+  if (Array.isArray(req.body?.initial_clues) && req.body.initial_clues.length) {
+    const insClue = db.prepare(
+      `INSERT INTO trpg_clues (room_id, title, detail, author, category, unlock_act, image_url)
+       VALUES (?, ?, ?, ?, ?, ?, '')`
+    );
+    for (const raw of req.body.initial_clues.slice(0, 12)) {
+      if (!raw || typeof raw !== 'object') continue;
+      const cTitle = String(raw.title || '').trim().slice(0, 60);
+      const cDetail = String(raw.detail ?? raw.content ?? '').trim().slice(0, 1000);
+      if (!cTitle || !cDetail) continue;
+      const catRaw = String(raw.category || '物证').trim();
+      const category = VALID_CLUE_CATS.has(catRaw) ? catRaw : '物证';
+      const unlock_act = Math.min(
+        Math.max(Number.parseInt(raw.unlock_act ?? '1', 10) || 1, 1),
+        acts.length
+      );
+      insClue.run(roomId, cTitle, cDetail, `${req.user.nickname} (剧本预设)`, category, unlock_act);
+      seededClueCount += 1;
+    }
+  }
+
+  const packSummary =
+    seededNpcCount || seededClueCount
+      ? `（已自动装配 AI KP 剧本大纲、${seededNpcCount} 名 AI NPC 与 ${seededClueCount} 条分幕线索）`
+      : '';
 
   db.prepare(
     `INSERT INTO trpg_logs (room_id, user_id, speaker, msg_type, content, is_secret, actor_kind)
@@ -399,11 +498,14 @@ router.post('/rooms', requireUser, (req, res) => {
     roomId,
     req.user.id,
     `${req.user.nickname} (房主/KP)`,
-    `房间「${title}」已创建，当前处于【${acts[0]}】！欢迎各位玩家创建角色卡并加入推演。`
+    `房间「${title}」已创建${packSummary}，当前处于【${acts[0]}】！欢迎各位玩家创建角色卡并加入推演。`
   );
 
   const room = hydrateRoom(db.prepare('SELECT * FROM trpg_rooms WHERE id = ?').get(roomId), true);
-  return res.status(201).json({ room });
+  return res.status(201).json({
+    room,
+    seeded: { npcs: seededNpcCount, clues: seededClueCount },
+  });
 });
 
 // 原生 SSE 房间实时事件流（支持 Last-Event-ID / ?after= 断线续传）

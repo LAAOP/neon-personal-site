@@ -1,0 +1,221 @@
+<svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- 背景渐变 -->
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#021112"/>
+      <stop offset="50%" stop-color="#062224"/>
+      <stop offset="100%" stop-color="#041012"/>
+    </linearGradient>
+    
+    <!-- 地面渐变 -->
+    <linearGradient id="floorGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0a2a2c" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#021012"/>
+    </linearGradient>
+
+    <!-- 发光滤镜 -->
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    
+    <filter id="glowLg" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- 雾气滤镜 -->
+    <filter id="fog" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.015" numOctaves="3" result="noise"/>
+      <feColorMatrix type="matrix" values="0 0 0 0 0.1  0 0 0 0 0.4  0 0 0 0 0.5  0 0 0 0.4 0" in="noise" result="coloredNoise"/>
+      <feBlend mode="screen" in="SourceGraphic" in2="coloredNoise"/>
+    </filter>
+
+    <!-- 雨丝图案 -->
+    <pattern id="rain" width="20" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(15)">
+      <line x1="2" y1="0" x2="2" y2="40" stroke="#5eead4" stroke-width="0.5" opacity="0.3"/>
+      <line x1="12" y1="0" x2="12" y2="40" stroke="#5eead4" stroke-width="0.3" opacity="0.2"/>
+    </pattern>
+
+    <!-- 赛博网格图案 -->
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="40" height="40" fill="none"/>
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#0a4a4a" stroke-width="0.5" opacity="0.3"/>
+    </pattern>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="640" height="360" fill="url(#bgGrad)"/>
+  <rect width="640" height="360" fill="url(#grid)" opacity="0.5"/>
+
+  <!-- 雾中钟楼剪影 -->
+  <g opacity="0.4" filter="url(#glow)">
+    <path d="M 480,360 L 480,160 L 490,120 L 500,160 L 510,160 L 520,80 L 530,160 L 540,160 L 550,120 L 560,160 L 560,360 Z" fill="#031619"/>
+    <circle cx="520" cy="160" r="12" stroke="#00ffcc" stroke-width="1" fill="none"/>
+    <line x1="520" y1="160" x2="520" y2="152" stroke="#00ffcc" stroke-width="1.5"/>
+    <line x1="520" y1="160" x2="526" y2="163" stroke="#00ffcc" stroke-width="1"/>
+    <circle cx="520" cy="146" r="2" fill="#00ffcc" opacity="0.6"/>
+    <circle cx="534" cy="160" r="2" fill="#00ffcc" opacity="0.6"/>
+  </g>
+
+  <!-- 诊所走廊透视 -->
+  <!-- 天花板 -->
+  <polygon points="0,0 640,0 480,220 160,220" fill="#031416"/>
+  <!-- 左侧墙壁 -->
+  <polygon points="0,0 160,220 160,360 0,360" fill="#062224"/>
+  <!-- 右侧墙壁 -->
+  <polygon points="640,0 480,220 480,360 640,360" fill="#041a1c"/>
+  <!-- 地板 -->
+  <polygon points="0,360 640,360 480,220 160,220" fill="url(#floorGrad)"/>
+
+  <!-- 走廊后墙与玻璃门 -->
+  <rect x="180" y="130" width="280" height="150" fill="#072a2c" stroke="#0a4a4a" stroke-width="2"/>
+  <rect x="200" y="150" width="240" height="110" fill="#041c1e" stroke="#0d5c5c" stroke-width="1.5"/>
+  
+  <!-- 玻璃门后的螺旋潮汐星图纹路 -->
+  <g transform="translate(320, 205)" opacity="0.85" filter="url(#glow)">
+    <!-- 潮汐螺旋椭圆组 -->
+    <ellipse cx="0" cy="0" rx="55" ry="28" fill="none" stroke="#00ffcc" stroke-width="1" transform="rotate(30)" stroke-dasharray="3 2"/>
+    <ellipse cx="0" cy="0" rx="45" ry="22" fill="none" stroke="#00ffcc" stroke-width="1" transform="rotate(-60)"/>
+    <ellipse cx="0" cy="0" rx="35" ry="17" fill="none" stroke="#00ffcc" stroke-width="1.2" transform="rotate(110)"/>
+    <ellipse cx="0" cy="0" rx="25" ry="12" fill="none" stroke="#5eead4" stroke-width="1.5" transform="rotate(-20)"/>
+    <ellipse cx="0" cy="0" rx="15" ry="7" fill="none" stroke="#00ffcc" stroke-width="1" transform="rotate(70)"/>
+    <circle cx="0" cy="0" r="4" fill="#00ffcc"/>
+    
+    <!-- 星图节点 -->
+    <circle cx="46" cy="13" r="2.5" fill="#00ffcc"/>
+    <circle cx="-22" cy="-38" r="2.5" fill="#00ffcc"/>
+    <circle cx="-16" cy="27" r="2" fill="#5eead4"/>
+    <circle cx="30" cy="-30" r="2" fill="#5eead4"/>
+    <circle cx="-40" cy="10" r="1.5" fill="#00ffcc"/>
+    <circle cx="10" cy="40" r="1.5" fill="#00ffcc"/>
+    
+    <!-- 星座连线 -->
+    <line x1="46" y1="13" x2="-22" y2="-38" stroke="#00ffcc" stroke-width="0.5" opacity="0.6"/>
+    <line x1="-22" y1="-38" x2="-16" y2="27" stroke="#00ffcc" stroke-width="0.5" opacity="0.6"/>
+    <line x1="-16" y1="27" x2="46" y2="13" stroke="#00ffcc" stroke-width="0.5" opacity="0.6"/>
+    <line x1="-40" y1="10" x2="-22" y2="-38" stroke="#5eead4" stroke-width="0.5" opacity="0.4"/>
+    <line x1="10" y1="40" x2="-16" y2="27" stroke="#5eead4" stroke-width="0.5" opacity="0.4"/>
+    <line x1="30" y1="-30" x2="46" y2="13" stroke="#5eead4" stroke-width="0.5" opacity="0.4"/>
+  </g>
+
+  <!-- 玻璃门上的雨痕与反光 -->
+  <g opacity="0.3">
+    <line x1="220" y1="160" x2="220" y2="250" stroke="#5eead4" stroke-width="1"/>
+    <line x1="260" y1="170" x2="260" y2="240" stroke="#5eead4" stroke-width="0.5"/>
+    <line x1="380" y1="165" x2="380" y2="230" stroke="#5eead4" stroke-width="0.8"/>
+    <line x1="420" y1="180" x2="420" y2="250" stroke="#5eead4" stroke-width="0.5"/>
+    <rect x="200" y="150" width="240" height="110" fill="none" stroke="#00ffcc" stroke-width="0.5" opacity="0.4"/>
+    <!-- 门牌十字 -->
+    <g transform="translate(280, 165)">
+      <line x1="-4" y1="0" x2="4" y2="0" stroke="#00ffcc" stroke-width="1.5"/>
+      <line x1="0" y1="-4" x2="0" y2="4" stroke="#00ffcc" stroke-width="1.5"/>
+    </g>
+  </g>
+
+  <!-- 闪烁幽绿荧光灯 -->
+  <g filter="url(#glowLg)">
+    <!-- 左侧灯 -->
+    <rect x="40" y="18" width="80" height="4" fill="#00ffcc" rx="2"/>
+    <polygon points="40,22 120,22 100,35 60,35" fill="#00ffcc" opacity="0.25"/>
+    <!-- 右侧灯 -->
+    <rect x="520" y="18" width="80" height="4" fill="#00ffcc" rx="2"/>
+    <polygon points="520,22 600,22 580,35 540,35" fill="#00ffcc" opacity="0.25"/>
+    <!-- 中间闪烁灯 -->
+    <rect x="270" y="30" width="100" height="3" fill="#00ffcc" rx="1.5" opacity="0.9"/>
+    <polygon points="270,33 370,33 350,45 290,45" fill="#00ffcc" opacity="0.2"/>
+    <!-- 灯管光晕 -->
+    <ellipse cx="80" cy="20" rx="60" ry="30" fill="#00ffcc" opacity="0.08"/>
+    <ellipse cx="320" cy="32" rx="70" ry="25" fill="#00ffcc" opacity="0.1"/>
+    <ellipse cx="560" cy="20" rx="60" ry="30" fill="#00ffcc" opacity="0.08"/>
+  </g>
+
+  <!-- 地面反光 -->
+  <ellipse cx="320" cy="280" rx="140" ry="40" fill="#00ffcc" opacity="0.1" filter="url(#glowLg)"/>
+  <ellipse cx="100" cy="310" rx="70" ry="25" fill="#00ffcc" opacity="0.12" filter="url(#glowLg)"/>
+  <ellipse cx="540" cy="300" rx="70" ry="25" fill="#00ffcc" opacity="0.12" filter="url(#glowLg)"/>
+
+  <!-- 旧病床/轮椅剪影 -->
+  <!-- 左侧轮椅 -->
+  <g fill="#021012" opacity="0.85">
+    <rect x="30" y="250" width="55" height="35" rx="5"/>
+    <circle cx="40" cy="295" r="12"/>
+    <circle cx="75" cy="295" r="12"/>
+    <rect x="15" y="265" width="15" height="5"/>
+    <line x1="20" y1="270" x2="20" y2="300" stroke="#021012" stroke-width="3"/>
+  </g>
+  <!-- 右侧病床 -->
+  <g fill="#021012" opacity="0.85">
+    <rect x="550" y="240" width="70" height="40" rx="5"/>
+    <circle cx="560" cy="290" r="14"/>
+    <circle cx="610" cy="290" r="14"/>
+    <line x1="560" y1="240" x2="560" y2="210" stroke="#021012" stroke-width="4"/>
+    <line x1="610" y1="240" x2="610" y2="220" stroke="#021012" stroke-width="3"/>
+  </g>
+
+  <!-- 右下方克苏鲁触手剪影 -->
+  <g opacity="0.5" fill="none">
+    <path d="M 640,360 Q 600,300 620,260 T 580,220" stroke="#0a3333" stroke-width="6"/>
+    <path d="M 640,360 Q 580,320 590,280 T 560,240" stroke="#0a3333" stroke-width="3" opacity="0.7"/>
+    <path d="M 640,360 Q 620,330 630,290 T 610,250" stroke="#0a3333" stroke-width="2" opacity="0.5"/>
+  </g>
+
+  <!-- 低频示波器绿线 UI 叠加 -->
+  <g transform="translate(20, 260)">
+    <rect width="135" height="85" fill="#011012" opacity="0.85" rx="4" stroke="#0a5c5c" stroke-width="1"/>
+    <!-- 示波器网格 -->
+    <line x1="10" y1="20" x2="125" y2="20" stroke="#0a5c5c" stroke-width="0.5" opacity="0.5"/>
+    <line x1="10" y1="40" x2="125" y2="40" stroke="#0a5c5c" stroke-width="0.5" opacity="0.5"/>
+    <line x1="10" y1="60" x2="125" y2="60" stroke="#0a5c5c" stroke-width="0.5" opacity="0.5"/>
+    <line x1="30" y1="10" x2="30" y2="75" stroke="#0a5c5c" stroke-width="0.5" opacity="0.5"/>
+    <line x1="65" y1="10" x2="65" y2="75" stroke="#0a5c5c" stroke-width="0.5" opacity="0.5"/>
+    <line x1="100" y1="10" x2="100" y2="75" stroke="#0a5c5c" stroke-width="0.5" opacity="0.5"/>
+    
+    <!-- 波形 -->
+    <polyline points="10,45 20,45 25,28 30,62 35,45 50,45 55,35 60,55 65,45 80,45 85,15 90,75 95,45 110,45 115,40 120,50 125,45" fill="none" stroke="#00ffcc" stroke-width="2" filter="url(#glow)"/>
+    
+    <!-- 示波器读数 -->
+    <text x="10" y="15" font-family="monospace, sans-serif" font-size="6" fill="#00ffcc" opacity="0.8">OSC // 1.7 Hz</text>
+    <circle cx="118" cy="10" r="2" fill="#00ffcc" opacity="0.8"/>
+  </g>
+
+  <!-- 文字元素 -->
+  <!-- 精致小标 -->
+  <text x="620" y="25" font-family="monospace, sans-serif" font-size="9" fill="#00ffcc" text-anchor="end" letter-spacing="2" filter="url(#glow)">MOD // CLINIC NO.07</text>
+  <line x1="460" y1="29" x2="620" y2="29" stroke="#00ffcc" stroke-width="0.5" opacity="0.5"/>
+
+  <!-- 中文题名 -->
+  <g filter="url(#glow)">
+    <text x="620" y="340" font-family="'Noto Serif SC', 'Songti SC', 'SimSun', serif" font-size="30" font-weight="bold" fill="#e2f8f5" text-anchor="end" letter-spacing="4">雨夜七号诊所</text>
+    <text x="620" y="340" font-family="'Noto Serif SC', 'Songti SC', 'SimSun', serif" font-size="30" font-weight="bold" fill="none" stroke="#00ffcc" stroke-width="0.5" text-anchor="end" letter-spacing="4" opacity="0.6">雨夜七号诊所</text>
+  </g>
+  <!-- 标题下方装饰线 -->
+  <line x1="420" y1="348" x2="620" y2="348" stroke="#00ffcc" stroke-width="1" opacity="0.7" filter="url(#glow)"/>
+
+  <!-- 前景雨雾纹理 -->
+  <rect width="640" height="360" fill="url(#fog)" opacity="0.65" pointer-events="none"/>
+  <rect width="640" height="360" fill="url(#rain)" pointer-events="none"/>
+  
+  <!-- 额外的氛围雨丝 -->
+  <g opacity="0.2" stroke="#a7f3d0" stroke-width="0.8">
+    <line x1="50" y1="0" x2="30" y2="100"/>
+    <line x1="150" y1="20" x2="130" y2="120"/>
+    <line x1="250" y1="0" x2="230" y2="100"/>
+    <line x1="350" y1="40" x2="330" y2="140"/>
+    <line x1="450" y1="10" x2="430" y2="110"/>
+    <line x1="550" y1="30" x2="530" y2="130"/>
+    <line x1="600" y1="0" x2="580" y2="100"/>
+    <line x1="80" y1="180" x2="60" y2="280"/>
+    <line x1="180" y1="200" x2="160" y2="300"/>
+    <line x1="380" y1="220" x2="360" y2="320"/>
+    <line x1="580" y1="190" x2="560" y2="290"/>
+    <line x1="120" y1="300" x2="100" y2="400"/>
+    <line x1="480" y1="280" x2="460" y2="380"/>
+  </g>
+</svg>

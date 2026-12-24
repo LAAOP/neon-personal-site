@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>量子 2048</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:100vmin;height:100vmin;background:var(--ng-bg,#05060f);overflow:hidden}
+#game{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="game"></canvas></div>
+<script>
+(function(){
+'use strict';
+
+var NeonGame = window.NeonGame || {};
+
+/* ================= 工具 ================= */
+function clamp(v,a,b){return v<a?a:(v>b?b:v);}
+function lerp(a,b,t){return a+(b-a)*t;}
+function easeOut(t){t=clamp(t,0,1);return 1-Math.pow(1-t,3);}
+function mixc(a,b,t){return [Math.round(a[0]+(b[0]-a[0])*t),Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t)];}
+function rgba(c,a){return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')';}
+function lighten(c,t){return mixc(c,[255,255,255],t);}
+function nowSec(){return performance.now()/1000;}
+
+/* ================= 主题色 ================= */
+var TH = {p:[61,245,255], s:[255,61,245], a:[255,217,61], bg:[5,6,15], tx:[232,246,255]};
+
+function cssVar(n, fb){
+  try{
+    var v = getComputedStyle(document.documentElement).getPropertyValue(n);
+    v = (v||'').trim();
+    return v || fb;
+  }catch(e){ return fb; }
+}
+function parseColor(s, fb){
+  var out = fb || [0,0,0];
+  if(!s) return out;
+  s = String(s).trim();
+  if(s.charAt(0) === '#'){
+    var h = s.slice(1);
+    if(h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+    if(h.length >= 6){
+      var r = parseInt(h.slice(0,2),16), g = parseInt(h.slice(2,4),16), b = parseInt(h.slice(4,6),16);
+      if(!isNaN(r) && !isNaN(g) && !isNaN(b)) return [r,g,b];
+    }
+    return out;
+  }
+  var m = s.match(/rgba?\(([^)]+)\)/);
+  if(m){
+    var p = m[1].split(',');
+    return [parseInt(p[0],10)||0, parseInt(p[1],10)||0, parseInt(p[2],10)||0];
+  }
+  return out;
+}
+function readTheme(){
+  var s = (NeonGame && NeonGame.settings) || {};
+  var t = s.theme || {};
+  TH.p  = parseColor(t.primary   || cssVar('--ng-primary','#3df5ff'),   [61,245,255]);
+  TH.s  = parseColor(t.secondary || cssVar('--ng-secondary','#ff3df5'), [255,61,245]);
+  TH.a  = parseColor(t.accent    || cssVar('--ng-accent','#ffd93d'),    [255,217,61]);
+  TH.bg = parseColor(t.background|| t.bg || cssVar('--ng-bg','#05060f'),[5,6,15]);
+  TH.tx = parseColor(t.text      || cssVar('--ng-text','#e8f6ff'),      [232,246,255]);
+}
+function lowFx(){
+  var s = (NeonGame && NeonGame.settings) || {};
+  if(s.lowFx || s.reducedMotion) return true;
+  if(s.accessibility && (s.accessibility.reducedMotion || s.accessibility.lowFx)) return true;
+  return false;
+}
+function tileColor(v){
+  var k = Math.log2(Math.max(2, v));
+  var t = clamp((k-1)/10, 0, 1);
+  if(t < 0.5) return mixc(TH.p, TH.s, t*2);
+  return mixc(TH.s, TH.a, (t-0.5)*2);
+}
+
+/* ================= 音频 ================= */
+var actx = null;
+function getAC(){
+  if(actx) return actx;
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if(!AC) return null;
+  try{ actx = new AC(); }catch(e){ actx = null; }
+  return actx;
+}
+function tone(freq, dur, type, gain, freq2){
+  var ac = getAC(); if(!ac) return;
+  var t0 = ac.currentTime;
+  var o = ac.createOscillator();
+  var g = ac.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(Math.max(20, freq), t0);
+  if(freq2) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq2), t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0001, gain), t0 + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t0); o.stop(t0 + dur + 0.03);
+}
+function snd(kind, v){
+  var s = (NeonGame && NeonGame.settings) || {};
+  if(s.muted) return;
+  var vol = (typeof s.volume === 'number') ? s.volume : 0.6;
+  if(vol <= 0) return;
+  var V = function(g){ return Math.min(0.4, g * vol); };
+  if(kind === 'move') tone(170, 0.06, 'triangle', V(0.055));
+  else if(kind === 'spawn') tone(430, 0.05, 'sine', V(0.035));
+  else if(kind === 'tick') tone(900, 0.04, 'sine', V(0.03));
+  else if(kind === 'merge'){
+    var n = Math.log2(Math.max(4, v||4));
+    var f = 250 * Math.pow(1.12, n);
+    tone(f, 0.13, 'square', V(0.05), f*1.5);
+    tone(f*2, 0.09, 'sine', V(0.028));
+  }
+  else if(kind === 'skill'){
+    tone(500, 0.18, 'sawtooth', V(0.05), 1020);
+    setTimeout(function(){ tone(760, 0.2, 'sine', V(0.04), 1520); }, 60);
+  }
+  else if(kind === 'undo') tone(680, 0.16, 'sine', V(0.05), 320);
+  else if(kind === 'fail') tone(190, 0.34, 'sawtooth', V(0.06), 68);
+  else if(kind === 'win'){
+    tone(523, 0.15, 'sine', V(0.06));
+    setTimeout(function(){ tone(659, 0.15, 'sine', V(0.06)); }, 110);
+    setTimeout(function(){ tone(784, 0.26, 'sine', V(0.06)); }, 220);
+  }
+}
+
+/* ================= 画布 ================= */
+var cv = document.getElementById('game');
+var stage = document.getElementById('stage');
+var ctx = cv.getContext('2d');
+var W = 600, DPR = 1;
+var BX=0, BY=0, BS=0, GAP=0, CELL=0;
+
+function computeLayout(){
+  BX = W*0.14; BY = W*0.115; BS = W*0.72;
+  GAP = BS*0.032;
+  CELL = (BS - GAP*5)/4;
+}
+function resize(){
+  var r = stage.getBoundingClientRect();
+  var s = Math.max(200, Math.min(r.width || 600, r.height || 600));
+  W = s;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(s * DPR);
+  cv.height = Math.round(s * DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  computeLayout();
+}
+function rr(x,y,w,h,r){
+  r = Math.min(r, w/2, h/2);
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.lineTo(x+w-r,y);
+  ctx.arcTo(x+w,y,x+w,y+r,r);
+  ctx.lineTo(x+w,y+h-r);
+  ctx.arcTo(x+w,y+h,x+w-r,y+h,r);
+  ctx.lineTo(x+r,y+h);
+  ctx.arcTo(x,y+h,x,y+h-r,r);
+  ctx.lineTo(x,y+r);
+  ctx.arcTo(x,y,x+r,y,r);
+  ctx.closePath();
+}
+function cellX(c){ return BX + GAP + c*(CELL+GAP); }
+function cellY(r){ return BY + GAP + r*(CELL+GAP); }
+
+/* ================= 游戏状态 ================= */
+var ST_TITLE='TITLE', ST_PLAY='PLAYING', ST_PAUSE='PAUSED', ST_VIC='VICTORY_PROMPT', ST_OVER='GAME_OVER';
+var state = ST_TITLE;
+
+var grid = [];
+var ghosts = [];
+var particles = [];
+var hotspots = [];
+
+var score = 0, best = 0, energy = 0, combo = 0;
+var history = [];
+var won = false;
+var elapsed = 0;
+var busy = false, busyT = 0;
+var tileId = 0;
+var phaseMode = false, phaseSel = [];
+var shakeT = 0;
+var lastTime = 0;
+var booted = false;
+
+var SKILLS = [
+  {name:'撤回', cost:25, key:'1'},
+  {name:'交换', cost:40, key:'2'},
+  {name:'坍缩', cost:60, key:'3'}
+];
+
+function makeGrid(){
+  var g = [];
+  for(var r=0;r<4;r++) g.push([null,null,null,null]);
+  return g;
+}
+function makeTile(v,r,c){
+  return {id:++tileId, val:v, r:r, c:c, fr:r, fc:c, t:1, pop:0, spawn:0, pending:0, dying:false};
+}
+function snapshot(){
+  var v = [];
+  for(var r=0;r<4;r++){
+    var row = [];
+    for(var c=0;c<4;c++){ var t = grid[r][c]; row.push(t ? t.val : 0); }
+    v.push(row);
+  }
+  return {g:v, score:score, combo:combo};
+}
+
+/* ================= 游戏逻辑 ================= */
+function lineCells(dir){
+  var out = [];
+  for(var k=0;k<4;k++){
+    var line = [];
+    for(var m=0;m<4;m++){
+      var r,c;
+      if(dir===0){ r=m; c=k; }
+      else if(dir===2){ r=3-m; c=k; }
+      else if(dir===3){ r=k; c=m; }
+      else { r=k; c=3-m; }
+      line.push([r,c]);
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+function addRandomTile(){
+  var empties = [];
+  for(var r=0;r<4;r++) for(var c=0;c<4;c++) if(!grid[r][c]) empties.push([r,c]);
+  if(!empties.length) return;
+  var p = empties[(Math.random()*empties.length)|0];
+  var t = makeTile(Math.random() < 0.9 ? 2 : 4, p[0], p[1]);
+  t.spawn = 1;
+  grid[p[0]][p[1]] = t;
+  snd('spawn');
+}
+
+function newGame(){
+  grid = makeGrid();
+  ghosts = [];
+  particles = [];
+  score = 0; energy = 0; combo = 0;
+  history = [];
+  won = false;
+  elapsed = 0;
+  busy = false; busyT = 0;
+  phaseMode = false; phaseSel = [];
+  addRandomTile();
+  addRandomTile();
+  state = ST_PLAY;
+  saveState();
+  readTheme();
+}
+
+function maxTile(){
+  var m = 0;
+  for(var r=0;r<4;r++) for(var c=0;c<4;c++){ var t = grid[r][c]; if(t && t.val > m) m = t.val; }
+  return m;
+}
+function canMove(){
+  for(var r=0;r<4;r++){
+    for(var c=0;c<4;c++){
+      var t = grid[r][c];
+      if(!t) return true;
+      if(c<3){ var n = grid[r][c+1]; if(n && n.val === t.val) return true; }
+      if(r<3){ var n2 = grid[r+1][c]; if(n2 && n2.val === t.val) return true; }
+    }
+  }
+  return false;
+}
+
+function burstCell(r,c,col,n){
+  if(lowFx()) return;
+  var cx = cellX(c) + CELL/2;
+  var cy = cellY(r) + CELL/2;
+  for(var i=0;i<n;i++){
+    var a = Math.random()*Math.PI*2;
+    var sp = 40 + Math.random()*160;
+    particles.push({
+      x:cx, y:cy,
+      vx:Math.cos(a)*sp, vy:Math.sin(a)*sp - 30,
+      life:0.35 + Math.random()*0.35, max:0.7,
+      color:col, size:1.5 + Math.random()*2.5
+    });
+  }
+}
+
+function doMove(dir){
+  if(state !== ST_PLAY || busy || phaseMode || shakeT > 0) return;
+  var oldSnap = snapshot();
+  var lines = lineCells(dir);
+  var ng = makeGrid();
+  var dyingList = [];
+  var moved = false, mergeCount = 0, mergeSum = 0, energyGain = 0;
+
+  for(var li=0; li<4; li++){
+    var line = lines[li];
+    var src = [];
+    for(var m=0;m<4;m++){
+      var tt = grid[line[m][0]][line[m][1]];
+      if(tt) src.push(tt);
+    }
+    var i = 0, p = 0;
+    while(i < src.length && p < 4){
+      var a = src[i];
+      var tr = line[p][0], tc = line[p][1];
+      if(i+1 < src.length && src[i+1].val === a.val){
+        var b = src[i+1];
+        if(a.r !== tr || a.c !== tc) moved = true;
+        if(b.r !== tr || b.c !== tc) moved = true;
+        a.fr = a.r; a.fc = a.c; a.r = tr; a.c = tc; a.t = 0;
+        b.fr = b.r; b.fc = b.c; b.r = tr; b.c = tc; b.t = 0;
+        a.pending = a.val * 2;
+        b.dying = true;
+        dyingList.push(b);
+        ng[tr][tc] = a;
+        mergeCount++;
+        mergeSum += a.val * 2;
+        energyGain += Math.min(12, 3 + Math.log2(a.val * 2));
+        i += 2;
+      } else {
+        if(a.r !== tr || a.c !== tc) moved = true;
+        a.fr = a.r; a.fc = a.c; a.r = tr; a.c = tc; a.t = 0;
+        ng[tr][tc] = a;
+        i++;
+      }
+      p++;
+    }
+  }
+
+  if(!moved) return;
+
+  history.push(oldSnap);
+  if(history.length > 5) history.shift();
+
+  grid = ng;
+  ghosts = dyingList;
+
+  if(mergeCount > 0){
+    combo++;
+    var mult = 1 + Math.min(combo-1, 5) * 0.2;
+    score += Math.round(mergeSum * mult);
+    energy = Math.min(100, energy + energyGain);
+    snd('merge', mergeSum);
+    if(!lowFx() && mergeSum >= 64) shakeT = 0.12;
+  } else {
+    combo = 0;
+    snd('move');
+  }
+  if(score > best) best = score;
+
+  busy = true; busyT = 0;
+}
+
+function finishSlide(){
+  busy = false; busyT = 0;
+  for(var r=0;r<4;r++){
+    for(var c=0;c<4;c++){
+      var t = grid[r][c];
+      if(t && t.pending){
+        var nv = t.pending;
+        t.val = nv; t.pending = 0; t.pop = 1;
+        burstCell(r, c, tileColor(nv), Math.min(18, 6 + Math.log2(nv)*1.2));
+      }
+    }
+  }
+  ghosts = [];
+  addRandomTile();
+  afterMove();
+}
+
+function afterMove(){
+  if(!won && maxTile() >= 2048){
+    won = true;
+    state = ST_VIC;
+    snd('win');
+    saveState();
+    return;
+  }
+  if(!canMove()){
+    endGame();
+  } else {
+    saveState();
+  }
+}
+
+function endGame(){
+  if(state === ST_OVER) return;
+  state = ST_OVER;
+  busy = false;
+  phaseMode = false;
+  snd('fail');
+  var dur = Math.round(elapsed * 1000);
+  try{
+    if(NeonGame.submitScore){
+      var r = NeonGame.submitScore(score, {mode:'quantum-2048', maxTile:maxTile(), durationMs:dur});
+      if(r && typeof r.then === 'function') r.then(function(){}, function(){});
+    }
+  }catch(e){}
+  try{
+    if(NeonGame.gameOver){
+      NeonGame.gameOver({
+        score: score,
+        durationMs: dur,
+        summary: '最高方块 ' + maxTile() + ' · 连击 ' + combo
+      });
+    }
+  }catch(e){}
+  saveState();
+}
+
+/* ================= 技能 ================= */
+function restoreSnap(h){
+  grid = makeGrid();
+  ghosts = [];
+  for(var r=0;r<4;r++){
+    for(var c=0;c<4;c++){
+      if(h.g[r][c]){
+        var t = makeTile(h.g[r][c], r, c);
+        t.spawn = 0;
+        grid[r][c] = t;
+      }
+    }
+  }
+  score = h.score;
+  combo = h.combo;
+  busy = false; busyT = 0;
+  phaseSel = [];
+}
+
+function doUndo(){
+  if(energy < 25 || history.length === 0){ snd('fail'); return; }
+  energy -= 25;
+  var h = history.pop();
+  phaseMode = false;
+  restoreSnap(h);
+  snd('undo');
+  saveState();
+}
+
+function togglePhase(){
+  if(phaseMode){
+    phaseMode = false; phaseSel = [];
+    snd('tick');
+    return;
+  }
+  if(energy < 40){ snd('fail'); return; }
+  phaseMode = true; phaseSel = [];
+  snd('tick');
+}
+
+function doCollapse(){
+  if(energy < 60){ snd('fail'); return; }
+  var mn = Infinity;
+  for(var r=0;r<4;r++) for(var c=0;c<4;c++){ var t = grid[r][c]; if(t && t.val < mn) mn = t.val; }
+  if(mn === Infinity) return;
+  energy -= 60;
+  for(var r2=0;r2<4;r2++){
+    for(var c2=0;c2<4;c2++){
+      var t2 = grid[r2][c2];
+      if(t2 && t2.val === mn){
+        burstCell(r2, c2, tileColor(mn), 12);
+        grid[r2][c2] = null;
+      }
+    }
+  }
+  phaseMode = false; phaseSel = [];
+  snd('skill');
+  if(!lowFx()) shakeT = 0.16;
+  addRandomTile();
+  if(!canMove()) endGame(); else saveState();
+}
+
+function useSkill(i){
+  if(state !== ST_PLAY) return;
+  if(i === 0) doUndo();
+  else if(i === 1) togglePhase();
+  else if(i === 2) doCollapse();
+}
+
+/* ================= 存档 ================= */
+function gridVals(){
+  var v = [];
+  for(var r=0;r<4;r++){
+    var row = [];
+    for(var c=0;c<4;c++){ var t = grid[r][c]; row.push(t ? t.val : 0); }
+    v.push(row);
+  }
+  return v;
+}
+async function saveState(){
+  try{
+    if(!NeonGame.save) return;
+    await NeonGame.save('main', {
+      g: gridVals(),
+      score: score,
+      best: best,
+      energy: energy,
+      combo: combo,
+      won: won
+    });
+  }catch(e){}
+}
+async function loadState(){
+  try{
+    if(!NeonGame.load) return null;
+    var d = await NeonGame.load('main');
+    return d || null;
+  }catch(e){ return null; }
+}
+function validGrid(g){
+  if(!g || !g.length || g.length !== 4) return false;
+  for(var r=0;r<4;r++){
+    if(!g[r] || g[r].length !== 4) return false;
+  }
+  return true;
+}
+function restoreSave(d){
+  grid = makeGrid();
+  ghosts = [];
+  particles = [];
+  for(var r=0;r<4;r++){
+    for(var c=0;c<4;c++){
+      var v = d.g[r][c] | 0;
+      if(v > 0) grid[r][c] = makeTile(v, r, c);
+    }
+  }
+  score = d.score | 0;
+  best = Math.max(best, d.best | 0, score);
+  energy = clamp(d.energy | 0, 0, 100);
+  combo = d.combo | 0;
+  won = !!d.won;
+  elapsed = 0;
+  busy = false; busyT = 0;
+  phaseMode = false; phaseSel = [];
+  history = [];
+  state = ST_PLAY;
+  if(!canMove()) endGame();
+}
+
+async function startFromTitle(){
+  resumeAudio();
+  var d = null;
+  try{ d = await loadState(); }catch(e){ d = null; }
+  if(d && validGrid(d.g) && d.g.some(function(row){ return row.some(function(v){ return v > 0; }); })){
+    restoreSave(d);
+  } else {
+    newGame();
+  }
+}
+
+function resumeAudio(){
+  var ac = getAC();
+  if(ac && ac.state === 'suspended'){ try{ ac.resume(); }catch(e){} }
+}
+
+/* ================= 输入 ================= */
+var ptr = {down:false, sx:0, sy:0};
+
+function ptrPos(e){
+  var r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / (r.width || 1) * W, y: (e.clientY - r.top) / (r.height || 1) * W };
+}
+
+function cellAt(x,y){
+  var c = Math.floor((x - BX - GAP) / (CELL + GAP));
+  var r = Math.floor((y - BY - GAP) / (CELL + GAP));
+  if(r < 0 || r > 3 || c < 0 || c > 3) return null;
+  var cx = cellX(c), cy = cellY(r);
+  if(x < cx || x > cx + CELL || y < cy || y > cy + CELL) return null;
+  return [r,c];
+}
+
+function tapCell(x,y){
+  var rc = cellAt(x,y);
+  if(!rc) return;
+  var t = grid[rc[0]][rc[1]];
+  if(!t) return;
+  if(phaseSel.length === 0){
+    phaseSel.push(rc);
+    snd('tick');
+    return;
+  }
+  var a = phaseSel[0];
+  if(a[0] === rc[0] && a[1] === rc[1]){
+    phaseSel = [];
+    return;
+  }
+  var t1 = grid[a[0]][a[1]];
+  var t2 = grid[rc[0]][rc[1]];
+  if(!t1 || !t2){ phaseSel = []; return; }
+  if(energy < 40){ snd('fail'); phaseMode = false; phaseSel = []; return; }
+
+  grid[a[0]][a[1]] = t2;
+  grid[rc[0]][rc[1]] = t1;
+  t1.r = rc[0]; t1.c = rc[1];
+  t2.r = a[0]; t2.c = a[1];
+  t1.fr = a[0]; t1.fc = a[1]; t1.t = 0;
+  t2.fr = rc[0]; t2.fc = rc[1]; t2.t = 0;
+
+  energy -= 40;
+  phaseMode = false;
+  phaseSel = [];
+  busy = true; busyT = 0;
+  ghosts = [];
+  snd('skill');
+  burstCell(rc[0], rc[1], TH.p, 10);
+  burstCell(a[0], a[1], TH.s, 10);
+}
+
+function checkHot(x,y){
+  for(var i=0;i<hotspots.length;i++){
+    var h = hotspots[i];
+    if(x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h){
+      h.fn();
+      return true;
+    }
+  }
+  return false;
+}
+
+function onPointerDown(e){
+  e.preventDefault();
+  resumeAudio();
+  if(ptr.down) return;
+  var p = ptrPos(e);
+  ptr.down = true; ptr.sx = p.x; ptr.sy = p.y;
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+}
+function onPointerUp(e){
+  e.preventDefault();
+  if(!ptr.down) return;
+  ptr.down = false;
+  var p = ptrPos(e);
+  var dx = p.x - ptr.sx, dy = p.y - ptr.sy;
+  var dist = Math.sqrt(dx*dx + dy*dy);
+  if(dist < Math.max(18, W*0.03)){
+    handleClick(p.x, p.y);
+  } else {
+    if(state !== ST_PLAY) return;
+    if(Math.abs(dx) > Math.abs(dy)) doMove(dx > 0 ? 1 : 3);
+    else doMove(dy > 0 ? 2 : 0);
+  }
+}
+function onPointerCancel(){ ptr.down = false; }
+
+function handleClick(x,y){
+  if(checkHot(x,y)) return;
+  if(state === ST_TITLE){ startFromTitle(); return; }
+  if(state === ST_PLAY && phaseMode){ tapCell(x,y); return; }
+  if(state === ST_PAUSE){ state = ST_PLAY; return; }
+}
+
+cv.addEventListener('pointerdown', onPointerDown, {passive:false});
+cv.addEventListener('pointerup', onPointerUp, {passive:false});
+cv.addEventListener('pointercancel', onPointerCancel, {passive:false});
+
+window.addEventListener('keydown', function(e){
+  var k = e.key;
+  var lk = k.length === 1 ? k.toLowerCase() : k;
+  resumeAudio();
+
+  if(state === ST_PLAY && phaseMode){
+    if(lk === 'Escape'){ phaseMode = false; phaseSel = []; e.preventDefault(); return; }
+  }
+
+  if(lk === 'p'){ togglePause(); e.preventDefault(); return; }
+
+  if(state === ST_TITLE){
+    if(lk === ' ' || lk === 'Enter' || lk === 'ArrowUp' || lk === 'w'){ startFromTitle(); e.preventDefault(); }
+    return;
+  }
+  if(state === ST_PAUSE){ return; }
+  if(state === ST_OVER){
+    if(lk === ' ' || lk === 'Enter'){ newGame(); e.preventDefault(); }
+    return;
+  }
+  if(state === ST_VIC){
+    if(lk === ' ' || lk === 'Enter'){ continueEndless(); e.preventDefault(); }
+    else if(lk === 'Escape'){ settleNow(); e.preventDefault(); }
+    return;
+  }
+
+  if(lk === '1' || lk === 'z'){ useSkill(0); e.preventDefault(); return; }
+  if(lk === '2' || lk === 'x'){ useSkill(1); e.preventDefault(); return; }
+  if(lk === '3' || lk === 'c'){ useSkill(2); e.preventDefault(); return; }
+
+  if(lk === 'ArrowUp' || lk === 'w'){ doMove(0); e.preventDefault(); }
+  else if(lk === 'ArrowRight' || lk === 'd'){ doMove(1); e.preventDefault(); }
+  else if(lk === 'ArrowDown' || lk === 's'){ doMove(2); e.preventDefault(); }
+  else if(lk === 'ArrowLeft' || lk === 'a'){ doMove(3); e.preventDefault(); }
+}, {passive:false});
+
+function togglePause(){
+  if(state === ST_PLAY) state = ST_PAUSE;
+  else if(state === ST_PAUSE) state = ST_PLAY;
+}
+function continueEndless(){
+  won = true;
+  state = ST_PLAY;
+  saveState();
+}
+function settleNow(){
+  state = ST_OVER;
+  var dur = Math.round(elapsed * 1000);
+  try{
+    if(NeonGame.submitScore){
+      var r = NeonGame.submitScore(score, {mode:'quantum-2048', maxTile:maxTile(), durationMs:dur});
+      if(r && typeof r.then === 'function') r.then(function(){}, function(){});
+    }
+  }catch(e){}
+  try{
+    if(NeonGame.gameOver){
+      NeonGame.gameOver({ score: score, durationMs: dur, summary: '最高方块 ' + maxTile() + ' · 量子胜利' });
+    }
+  }catch(e){}
+  saveState();
+}
+
+/* ================= 更新 ================= */
+function allTiles(){
+  var arr = [];
+  for(var r=0;r<4;r++) for(var c=0;c<4;c++){ var t = grid[r][c]; if(t) arr.push(t); }
+  for(var i=0;i<ghosts.length;i++) arr.push(ghosts[i]);
+  return arr;
+}
+
+function update(dt){
+  var arr = allTiles();
+  for(var i=0;i<arr.length;i++){
+    var t = arr[i];
+    if(t.t < 1) t.t = Math.min(1, t.t + dt/0.115);
+    if(t.pop > 0) t.pop = Math.max(0, t.pop - dt/0.24);
+    if(t.spawn > 0) t.spawn = Math.max(0, t.spawn - dt/0.18);
+  }
+  if(busy){
+    busyT += dt;
+    if(busyT >= 0.12) finishSlide();
+  }
+  if(shakeT > 0) shakeT = Math.max(0, shakeT - dt);
+
+  for(var p = particles.length-1; p >= 0; p--){
+    var q = particles[p];
+    q.life -= dt;
+    if(q.life <= 0){ particles.splice(p,1); continue; }
+    q.x += q.vx*dt;
+    q.y += q.vy*dt;
+    q.vy += 420*dt;
+    q.vx *= 0.985;
+  }
+
+  if(state === ST_PLAY) elapsed += dt;
+}
+
+/* ================= 渲染 ================= */
+function drawBackground(){
+  var g = ctx.createLinearGradient(0,0,0,W);
+  g.addColorStop(0, rgba(mixc(TH.bg, TH.p, 0.10), 1));
+  g.addColorStop(0.55, rgba(TH.bg, 1));
+  g.addColorStop(1, rgba(mixc(TH.bg, TH.s, 0.08), 1));
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,W);
+
+  if(!lowFx()){
+    var rg = ctx.createRadialGradient(W*0.5, W*0.45, W*0.05, W*0.5, W*0.45, W*0.75);
+    rg.addColorStop(0, rgba(TH.p, 0.07));
+    rg.addColorStop(1, rgba(TH.p, 0));
+    ctx.fillStyle = rg;
+    ctx.fillRect(0,0,W,W);
+  }
+}
+
+function drawBoard(){
+  ctx.save();
+  rr(BX-GAP*0.7, BY-GAP*0.7, BS+GAP*1.4, BS+GAP*1.4, GAP*1.6);
+  ctx.fillStyle = rgba(mixc(TH.bg, TH.p, 0.07), 1);
+  ctx.fill();
+  ctx.lineWidth = Math.max(1, W*0.0028);
+  ctx.strokeStyle = rgba(TH.p, 0.28);
+  if(!lowFx()){
+    ctx.shadowColor = rgba(TH.p, 0.6);
+    ctx.shadowBlur = W*0.02;
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  for(var r=0;r<4;r++){
+    for(var c=0;c<4;c++){
+      rr(cellX(c), cellY(r), CELL, CELL, CELL*0.15);
+      ctx.fillStyle = rgba(TH.p, 0.05);
+      ctx.fill();
+    }
+  }
+}
+
+function drawTile(t){
+  var e = easeOut(t.t);
+  var cc = lerp(t.fc, t.c, e);
+  var rr2 = lerp(t.fr, t.r, e);
+  var x = cellX(cc), y = cellY(rr2);
+  var scale = 1;
+  if(t.pop > 0){
+    var p = 1 - t.pop;
+    scale *= 1 + 0.26 * Math.sin(Math.PI * p);
+  }
+  if(t.spawn > 0){
+    var sp = 1 - t.spawn;
+    scale *= 0.55 + 0.45 * easeOut(sp);
+  }
+  var alpha = t.spawn > 0 ? clamp(1 - t.spawn, 0, 1) : 1;
+  if(alpha <= 0.01) return;
+
+  var col = tileColor(t.val);
+  var cx = x + CELL/2, cy = y + CELL/2;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+
+  rr(-CELL/2, -CELL/2, CELL, CELL, CELL*0.16);
+  ctx.fillStyle = rgba(mixc(TH.bg, col, 0.24), 1);
+  ctx.fill();
+
+  var lg = ctx.createLinearGradient(-CELL/2, -CELL/2, CELL/2, CELL/2);
+  lg.addColorStop(0, rgba(col, 0.20));
+  lg.addColorStop(1, rgba(col, 0.02));
+  ctx.fillStyle = lg;
+  ctx.fill();
+
+  ctx.lineWidth = Math.max(1.2, CELL*0.022);
+  ctx.strokeStyle = rgba(col, 0.9);
+  if(!lowFx()){
+    ctx.shadowColor = rgba(col, 0.85);
+    ctx.shadowBlur = CELL*0.22;
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  var str = String(t.val);
+  var fs = CELL*0.46;
+  if(str.length >= 4) fs = CELL*0.36;
+  if(str.length >= 5) fs = CELL*0.29;
+  if(str.length >= 6) fs = CELL*0.24;
+  ctx.font = '700 ' + Math.round(fs) + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if(!lowFx()){
+    ctx.shadowColor = rgba(col, 0.95);
+    ctx.shadowBlur = fs*0.5;
+  }
+  ctx.fillStyle = rgba(lighten(col, 0.62), 1);
+  ctx.fillText(str, 0, fs*0.04);
+  ctx.restore();
+}
+
+function drawTiles(){
+  for(var r=0;r<4;r++){
+    for(var c=0;c<4;c++){
+      var t = grid[r][c];
+      if(t) drawTile(t);
+    }
+  }
+  for(var i=0;i<ghosts.length;i++) drawTile(ghosts[i]);
+}
+
+function drawParticles(){
+  for(var i=0;i<particles.length;i++){
+    var p = particles[i];
+    var a = clamp(p.life / p.max, 0, 1);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = rgba(p.color, 0.95);
+    if(!lowFx()){
+      ctx.shadowColor = rgba(p.color, 0.9);
+      ctx.shadowBlur = 10;
+    }
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * (0.5 + a*0.6), 0, Math.PI*2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.shadowBlur = 0;
+}
+
+function drawTopHUD(){
+  ctx.save();
+  ctx.textBaseline = 'middle';
+
+  ctx.textAlign = 'left';
+  ctx.font = '600 ' + Math.round(W*0.026) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.tx, 0.50);
+  ctx.fillText('分数', W*0.045, W*0.034);
+
+  var sc = String(score);
+  ctx.font = '700 ' + Math.round(W*(sc.length > 5 ? 0.042 : 0.052)) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.p, 1);
+  if(!lowFx()){ ctx.shadowColor = rgba(TH.p, 0.9); ctx.shadowBlur = W*0.022; }
+  ctx.fillText(sc, W*0.045, W*0.080);
+  ctx.shadowBlur = 0;
+
+  ctx.textAlign = 'right';
+  ctx.font = '600 ' + Math.round(W*0.026) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.tx, 0.50);
+  ctx.fillText('最高', W*0.955, W*0.034);
+  ctx.font = '700 ' + Math.round(W*0.042) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.s, 1);
+  if(!lowFx()){ ctx.shadowColor = rgba(TH.s, 0.8); ctx.shadowBlur = W*0.016; }
+  ctx.fillText(String(best), W*0.955, W*0.080);
+  ctx.shadowBlur = 0;
+
+  if(combo > 1){
+    ctx.textAlign = 'center';
+    ctx.font = '700 ' + Math.round(W*0.030) + 'px system-ui, sans-serif';
+    ctx.fillStyle = rgba(TH.a, 1);
+    if(!lowFx()){ ctx.shadowColor = rgba(TH.a, 0.9); ctx.shadowBlur = W*0.02; }
+    ctx.fillText('×' + combo + ' 连击', W*0.5, W*0.060);
+    ctx.shadowBlur = 0;
+  }
+  ctx.restore();
+}
+
+function drawEnergyBar(){
+  var ex = W*0.045, ey = W*0.848, ew = W*0.91, eh = W*0.028;
+  rr(ex, ey, ew, eh, eh*0.5);
+  ctx.fillStyle = rgba(TH.p, 0.10);
+  ctx.fill();
+
+  var ratio = clamp(energy/100, 0, 1);
+  if(ratio > 0){
+    ctx.save();
+    rr(ex, ey, Math.max(eh, ew*ratio), eh, eh*0.5);
+    var g = ctx.createLinearGradient(ex, 0, ex+ew, 0);
+    g.addColorStop(0, rgba(TH.p, 0.95));
+    g.addColorStop(0.5, rgba(TH.s, 0.95));
+    g.addColorStop(1, rgba(TH.a, 0.95));
+    ctx.fillStyle = g;
+    if(!lowFx()){ ctx.shadowColor = rgba(TH.p, 0.7); ctx.shadowBlur = W*0.014; }
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.font = '700 ' + Math.round(W*0.021) + 'px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = rgba(TH.tx, 0.85);
+  ctx.fillText('量子能量 ' + Math.round(energy) + ' / 100', W*0.5, ey + eh*0.52);
+  ctx.restore();
+}
+
+function drawSkillButtons(){
+  var totalW = W*0.91;
+  var gap = W*0.025;
+  var bw = (totalW - gap*2) / 3;
+  var by = W*0.900, bh = W*0.085;
+  var bx0 = W*0.045;
+
+  for(var i=0;i<3;i++){
+    var sk = SKILLS[i];
+    var x = bx0 + i*(bw + gap);
+    var afford = energy >= sk.cost && state === ST_PLAY;
+    var active = (i === 1 && phaseMode);
+    var col = active ? TH.a : (afford ? TH.p : mixc(TH.tx, TH.bg, 0.6));
+
+    rr(x, by, bw, bh, bh*0.28);
+    ctx.fillStyle = active ? rgba(TH.a, 0.18) : (afford ? rgba(TH.p, 0.10) : rgba(TH.tx, 0.04));
+    ctx.fill();
+
+    ctx.lineWidth = Math.max(1, W*0.0025);
+    ctx.strokeStyle = rgba(col, afford || active ? 0.9 : 0.28);
+    if(!lowFx() && (afford || active)){
+      ctx.save();
+      ctx.shadowColor = rgba(col, 0.75);
+      ctx.shadowBlur = W*0.016;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 ' + Math.round(W*0.026) + 'px system-ui, sans-serif';
+    ctx.fillStyle = rgba(col, afford || active ? 1 : 0.4);
+    ctx.fillText(sk.name, x + bw/2, by + bh*0.38);
+    ctx.font = '600 ' + Math.round(W*0.019) + 'px system-ui, sans-serif';
+    ctx.fillStyle = rgba(col, afford || active ? 0.78 : 0.3);
+    ctx.fillText('⚡' + sk.cost, x + bw/2, by + bh*0.72);
+    ctx.restore();
+
+    (function(sx, sy, sw, sh, idx){
+      hotspots.push({ x:sx, y:sy, w:sw, h:sh, fn:function(){ useSkill(idx); } });
+    })(x, by, bw, bh, i);
+  }
+}
+
+function panelButton(x, y, w, h, label, col, fn){
+  rr(x, y, w, h, h*0.3);
+  ctx.fillStyle = rgba(col, 0.14);
+  ctx.fill();
+  ctx.lineWidth = Math.max(1.2, W*0.003);
+  ctx.strokeStyle = rgba(col, 0.9);
+  if(!lowFx()){
+    ctx.save();
+    ctx.shadowColor = rgba(col, 0.8);
+    ctx.shadowBlur = W*0.022;
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 ' + Math.round(h*0.42) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(lighten(col, 0.45), 1);
+  ctx.fillText(label, x + w/2, y + h*0.54);
+  ctx.restore();
+  hotspots.push({ x:x, y:y, w:w, h:h, fn:fn });
+}
+
+function drawDim(a){
+  ctx.fillStyle = rgba(TH.bg, a);
+  ctx.fillRect(0,0,W,W);
+}
+
+function drawTitle(){
+  drawDim(0.72);
+  var t = nowSec();
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.font = '800 ' + Math.round(W*0.115) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.p, 1);
+  if(!lowFx()){
+    ctx.shadowColor = rgba(TH.p, 0.95);
+    ctx.shadowBlur = W*0.05;
+  }
+  ctx.fillText('量子 2048', W*0.5, W*0.32);
+
+  ctx.shadowBlur = 0;
+  ctx.font = '600 ' + Math.round(W*0.032) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.s, 0.9);
+  ctx.fillText('Q U A N T U M   2 0 4 8', W*0.5, W*0.41);
+
+  ctx.font = '500 ' + Math.round(W*0.028) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.tx, 0.65);
+  ctx.fillText('方向键 / WASD / 滑动 移动方块', W*0.5, W*0.52);
+  ctx.fillText('1 撤回 · 2 相位交换 · 3 坍缩清理', W*0.5, W*0.575);
+
+  var blink = 0.45 + 0.55 * Math.abs(Math.sin(t * 2.4));
+  ctx.font = '700 ' + Math.round(W*0.036) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.a, blink);
+  if(!lowFx()){
+    ctx.shadowColor = rgba(TH.a, 0.9);
+    ctx.shadowBlur = W*0.03;
+  }
+  ctx.fillText('点击或按空格开始', W*0.5, W*0.72);
+  ctx.restore();
+}
+
+function drawPaused(){
+  drawDim(0.7);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 ' + Math.round(W*0.09) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.p, 1);
+  if(!lowFx()){ ctx.shadowColor = rgba(TH.p, 0.9); ctx.shadowBlur = W*0.04; }
+  ctx.fillText('已暂停', W*0.5, W*0.45);
+  ctx.shadowBlur = 0;
+  ctx.font = '600 ' + Math.round(W*0.03) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.tx, 0.7);
+  ctx.fillText('点击或按 P 继续', W*0.5, W*0.56);
+  ctx.restore();
+}
+
+function drawVictory(){
+  drawDim(0.78);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.font = '800 ' + Math.round(W*0.075) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.a, 1);
+  if(!lowFx()){ ctx.shadowColor = rgba(TH.a, 0.95); ctx.shadowBlur = W*0.05; }
+  ctx.fillText('量子跃迁达成！', W*0.5, W*0.27);
+  ctx.shadowBlur = 0;
+
+  ctx.font = '600 ' + Math.round(W*0.032) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.tx, 0.8);
+  ctx.fillText('已合成 2048 方块', W*0.5, W*0.37);
+  ctx.fillStyle = rgba(TH.p, 0.9);
+  ctx.font = '700 ' + Math.round(W*0.038) + 'px system-ui, sans-serif';
+  ctx.fillText('当前得分 ' + score, W*0.5, W*0.44);
+  ctx.restore();
+
+  var bw = W*0.62, bh = W*0.10;
+  panelButton((W-bw)/2, W*0.56, bw, bh, '继续无尽冲榜', TH.p, continueEndless);
+  panelButton((W-bw)/2, W*0.70, bw, bh, '立即结算', TH.s, settleNow);
+}
+
+function drawGameOver(){
+  drawDim(0.80);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.font = '800 ' + Math.round(W*0.085) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.s, 1);
+  if(!lowFx()){ ctx.shadowColor = rgba(TH.s, 0.9); ctx.shadowBlur = W*0.045; }
+  ctx.fillText('游戏结束', W*0.5, W*0.30);
+  ctx.shadowBlur = 0;
+
+  ctx.font = '600 ' + Math.round(W*0.032) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.tx, 0.7);
+  ctx.fillText('最终得分', W*0.5, W*0.41);
+
+  ctx.font = '800 ' + Math.round(W*0.075) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.p, 1);
+  if(!lowFx()){ ctx.shadowColor = rgba(TH.p, 0.9); ctx.shadowBlur = W*0.03; }
+  ctx.fillText(String(score), W*0.5, W*0.50);
+  ctx.shadowBlur = 0;
+
+  ctx.font = '600 ' + Math.round(W*0.028) + 'px system-ui, sans-serif';
+  ctx.fillStyle = rgba(TH.tx, 0.65);
+  ctx.fillText('最高方块 ' + maxTile() + ' · 历史最高 ' + best, W*0.5, W*0.585);
+  ctx.restore();
+
+  var bw = W*0.58, bh = W*0.10;
+  panelButton((W-bw)/2, W*0.68, bw, bh, '再来一局', TH.a, newGame);
+}
+
+function render(){
+  hotspots.length = 0;
+
+  if(shakeT > 0 && !lowFx()){
+    ctx.save();
+    var mag = Math.sin(shakeT * 90) * W * 0.006;
+    ctx.translate(mag, -mag * 0.6);
+  } else {
+    ctx.save();
+  }
+
+  drawBackground();
+  drawBoard();
+  drawTiles();
+  drawParticles();
+  drawTopHUD();
+  drawEnergyBar();
+
+  if(state === ST_PLAY || state === ST_PAUSE || state === ST_VIC) drawSkillButtons();
+
+  if(state === ST_TITLE) drawTitle();
+  else if(state === ST_PAUSE) drawPaused();
+  else if(state === ST_VIC) drawVictory();
+  else if(state === ST_OVER) drawGameOver();
+
+  if(phaseMode && state === ST_PLAY){
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 ' + Math.round(W*0.032) + 'px system-ui, sans-serif';
+    ctx.fillStyle = rgba(TH.a, 0.95);
+    if(!lowFx()){ ctx.shadowColor = rgba(TH.a, 0.9); ctx.shadowBlur = W*0.02; }
+    ctx.fillText(phaseSel.length === 0 ? '选择第一个方块' : '选择第二个方块（Esc 取消）', W*0.5, W*0.83);
+    ctx.restore();
+
+    if(phaseSel.length === 1){
+      var sr = phaseSel[0][0], sc = phaseSel[0][1];
+      ctx.save();
+      rr(cellX(sc)-GAP*0.35, cellY(sr)-GAP*0.35, CELL+GAP*0.7, CELL+GAP*0.7, CELL*0.2);
+      ctx.lineWidth = Math.max(2, W*0.004);
+      ctx.strokeStyle = rgba(TH.a, 0.95);
+      if(!lowFx()){ ctx.shadowColor = rgba(TH.a, 0.9); ctx.shadowBlur = W*0.025; }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  ctx.restore();
+}
+
+/* ================= 主循环 ================= */
+function frame(ts){
+  if(!lastTime) lastTime = ts;
+  var dt = Math.min(0.05, (ts - lastTime) / 1000);
+  lastTime = ts;
+  update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+/* ================= 启动 ================= */
+function boot(){
+  if(booted) return;
+  booted = true;
+  readTheme();
+  resize();
+  grid = makeGrid();
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', function(){ setTimeout(resize, 120); });
+  requestAnimationFrame(frame);
+}
+
+try{
+  if(NeonGame && NeonGame.on){
+    NeonGame.on('settings', function(s){
+      readTheme();
+      if(s && typeof s.muted !== 'undefined'){ /* nothing else */ }
+    });
+    NeonGame.on('pause', function(){ if(state === ST_PLAY) state = ST_PAUSE; });
+    NeonGame.on('resume', function(){ if(state === ST_PAUSE) state = ST_PLAY; });
+    NeonGame.on('restart', function(){ readTheme(); newGame(); });
+  }
+}catch(e){}
+
+try{
+  if(NeonGame && NeonGame.ready){
+    var p = NeonGame.ready({ title: '量子 2048', version: '1.0.0' });
+    if(p && typeof p.then === 'function'){
+      p.then(boot, boot);
+    } else {
+      boot();
+    }
+  } else {
+    boot();
+  }
+}catch(e){ boot(); }
+
+setTimeout(boot, 1200);
+
+})();
+</script>
+</body>
+</html>

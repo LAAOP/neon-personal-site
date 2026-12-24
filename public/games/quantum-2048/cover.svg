@@ -1,0 +1,121 @@
+<svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg" width="640" height="360">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#040817"/>
+<stop offset=".55" stop-color="#07152d"/>
+<stop offset="1" stop-color="#160a2b"/>
+</linearGradient>
+<radialGradient id="halo" cx=".62" cy=".6" r=".7">
+<stop offset="0" stop-color="#1954ff" stop-opacity=".45"/>
+<stop offset=".55" stop-color="#7a1dff" stop-opacity=".14"/>
+<stop offset="1" stop-color="#000" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="title" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#efffff"/>
+<stop offset=".45" stop-color="#39f7ff"/>
+<stop offset="1" stop-color="#ff4df2"/>
+</linearGradient>
+<linearGradient id="core" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#fff59a"/>
+<stop offset=".3" stop-color="#3cf7ff"/>
+<stop offset=".65" stop-color="#7a4dff"/>
+<stop offset="1" stop-color="#ff3df0"/>
+</linearGradient>
+<radialGradient id="cglow" cx=".5" cy=".5" r=".5">
+<stop offset="0" stop-color="#fff9b0" stop-opacity=".85"/>
+<stop offset=".45" stop-color="#39f7ff" stop-opacity=".35"/>
+<stop offset="1" stop-color="#39f7ff" stop-opacity="0"/>
+</radialGradient>
+<filter id="g" x="-70%" y="-70%" width="240%" height="240%">
+<feGaussianBlur stdDeviation="3.5" result="b"/>
+<feMerge>
+<feMergeNode in="b"/>
+<feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+<filter id="g2" x="-90%" y="-90%" width="280%" height="280%">
+<feGaussianBlur stdDeviation="8" result="b"/>
+<feMerge>
+<feMergeNode in="b"/>
+<feMergeNode in="SourceGraphic"/>
+</feMerge>
+</filter>
+</defs>
+
+<rect width="640" height="360" fill="url(#bg)"/>
+<rect width="640" height="360" fill="url(#halo)"/>
+
+<path d="M0 72 H640 M0 144 H640 M0 216 H640 M0 288 H640 M80 0 V360 M160 0 V360 M240 0 V360 M400 0 V360 M480 0 V360 M560 0 V360" stroke="#1d5cff" stroke-opacity=".1"/>
+<path d="M14 34 V14 H34 M606 14 H626 V34 M14 326 V346 H34 M606 346 H626 V326" fill="none" stroke="#39f7ff" stroke-opacity=".55" stroke-width="1.5"/>
+
+<g fill="#7ef9ff" opacity=".55">
+<circle cx="60" cy="130" r="1.2"/>
+<circle cx="120" cy="40" r="1"/>
+<circle cx="240" cy="70" r="1.5"/>
+<circle cx="280" cy="30" r="1"/>
+<circle cx="600" cy="40" r="1.3"/>
+<circle cx="620" cy="120" r="1"/>
+<circle cx="80" cy="300" r="1.2"/>
+<circle cx="150" cy="330" r="1"/>
+<circle cx="590" cy="330" r="1.4"/>
+<circle cx="560" cy="60" r="1"/>
+</g>
+<g fill="#ff6df2" opacity=".45">
+<circle cx="30" cy="210" r="1.2"/>
+<circle cx="210" cy="120" r="1"/>
+<circle cx="620" cy="210" r="1.3"/>
+<circle cx="500" cy="340" r="1"/>
+<circle cx="290" cy="340" r="1.1"/>
+</g>
+
+<ellipse cx="430" cy="305" rx="205" ry="32" fill="#1b5dff" opacity=".22" filter="url(#g2)"/>
+
+<g fill="none" filter="url(#g)">
+<ellipse cx="430" cy="215" rx="258" ry="106" stroke="#28f6ff" stroke-width="1.8" stroke-opacity=".55" stroke-dasharray="4 10" transform="rotate(-8 430 215)"/>
+<ellipse cx="430" cy="215" rx="225" ry="82" stroke="#ff4df2" stroke-width="1.4" stroke-opacity=".38" stroke-dasharray="16 12" transform="rotate(12 430 215)"/>
+</g>
+
+<path d="M300 140 L560 125 L600 285 L260 302 Z" fill="#071b38" fill-opacity=".78" stroke="#2fe9ff" stroke-width="2.4" stroke-opacity=".9" filter="url(#g)"/>
+<path d="M300 140 L560 125 M290 180.5 L570 165 M280 221 L580 205 M270 261.5 L590 245 M260 302 L600 285 M300 140 L260 302 M365 136.25 L345 297.75 M430 132.5 L430 293.5 M495 128.75 L515 289.25 M560 125 L600 285" fill="none" stroke="#42dcff" stroke-width="1.1" stroke-opacity=".5"/>
+
+<g fill="#8ffcff" opacity=".7">
+<circle cx="329" cy="158" r="1.3"/>
+<circle cx="396" cy="154" r="1.1"/>
+<circle cx="464" cy="151" r="1.2"/>
+<circle cx="321" cy="199" r="1.1"/>
+<circle cx="306" cy="280" r="1.2"/>
+<circle cx="389" cy="275" r="1.1"/>
+<circle cx="471" cy="271" r="1.2"/>
+<circle cx="554" cy="267" r="1"/>
+</g>
+
+<circle cx="438" cy="215" r="72" fill="none" stroke="#fff27a" stroke-width="1.4" stroke-opacity=".55" stroke-dasharray="3 8" filter="url(#g)"/>
+<circle cx="438" cy="215" r="92" fill="none" stroke="#39f7ff" stroke-width="1" stroke-opacity=".35" stroke-dasharray="10 14"/>
+
+<g filter="url(#g)">
+<path d="M505 173 L569 169 L576 199 L512 203 Z" fill="#0b3b65" fill-opacity=".8" stroke="#39f7ff" stroke-width="1.6"/>
+<text x="540" y="192" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="900" fill="#c8fdff">1024</text>
+</g>
+<g filter="url(#g)">
+<path d="M289 224 L342 220 L346 250 L293 254 Z" fill="#431159" fill-opacity=".8" stroke="#ff4df2" stroke-width="1.6"/>
+<text x="317" y="244" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="900" fill="#ffc8fc">512</text>
+</g>
+<g filter="url(#g)">
+<path d="M518 212 L574 208 L580 239 L524 243 Z" fill="#493a10" fill-opacity=".8" stroke="#ffd24a" stroke-width="1.6"/>
+<text x="549" y="232" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="900" fill="#fff6b0">256</text>
+</g>
+
+<circle cx="438" cy="215" r="82" fill="url(#cglow)" opacity=".85"/>
+<path d="M360 181 L500 172 L514 247 L376 255 Z" fill="url(#core)" fill-opacity=".8" stroke="#ffe66d" stroke-width="2.2" filter="url(#g2)"/>
+<path d="M370 188 L490 180 L502 240 L386 247 Z" fill="none" stroke="#dffcff" stroke-width="1" stroke-opacity=".7"/>
+<ellipse cx="420" cy="196" rx="38" ry="12" fill="#fff" opacity=".18" transform="rotate(-8 420 196)"/>
+<text x="438" y="231" text-anchor="middle" font-family="Arial, sans-serif" font-size="42" font-weight="900" fill="#fff" stroke="#06204a" stroke-width="2.5" paint-order="stroke">2048</text>
+
+<path d="M500 162 L503 174 L515 177 L503 180 L500 192 L497 180 L485 177 L497 174 Z" fill="#fff9b0" opacity=".9" filter="url(#g)"/>
+<path d="M377 242 L379 251 L388 253 L379 255 L377 264 L375 255 L366 253 L375 251 Z" fill="#8ffcff" opacity=".85" filter="url(#g)"/>
+
+<path d="M24 42 V72" stroke="#ff4df2" stroke-width="2" stroke-opacity=".8" filter="url(#g)"/>
+<text x="36" y="62" font-family="Arial, 'Microsoft YaHei', sans-serif" font-size="34" font-weight="900" fill="url(#title)" filter="url(#g)" letter-spacing="1">量子 2048</text>
+<text x="39" y="86" font-family="Arial, sans-serif" font-size="12" font-weight="700" fill="#95f9ff" letter-spacing="3.6">QUANTUM 2048</text>
+<path d="M40 96 L214 96" stroke="url(#title)" stroke-opacity=".65" stroke-width="1.2"/>
+</svg>

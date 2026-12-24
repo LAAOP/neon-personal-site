@@ -1,0 +1,27 @@
+{
+  "slug": "neon-firewall",
+  "title": "霓虹防火墙",
+  "subtitle_en": "NEON FIREWALL",
+  "summary": "赛博网格塔防：双电路地图任选，部署并升级脉冲炮、冰霜节点、棱镜激光与震荡迫击四种防御塔，抵御十五波变异病毒浪潮并释放全局电磁过载守护核心。",
+  "genre": "strategy",
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1",
+  "status": "published",
+  "entry": "index.html",
+  "version": 1,
+  "score_label": "防卫分",
+  "score_order": "desc",
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/neon-firewall/cover.svg",
+  "multiplayer_mode": "solo",
+  "tags": ["塔防策略", "赛博攻防", "防御升级", "波次生存"],
+  "controls": [
+    { "keys": "鼠标点击 / 触屏", "desc": "选地建塔 / 选中升级与出售" },
+    { "keys": "1 / 2 / 3 / 4", "desc": "快捷切换四种防御塔" },
+    { "keys": "Space", "desc": "提前发波领算力奖励" },
+    { "keys": "F", "desc": "切换 1x / 2x 倍速" },
+    { "keys": "E", "desc": "释放全局电磁脉冲 EMP" },
+    { "keys": "P / Esc", "desc": "暂停 / 继续" }
+  ]
+}

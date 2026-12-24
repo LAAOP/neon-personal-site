@@ -1,0 +1,33 @@
+{
+  "slug": "neon-tetris",
+  "title": "赛博方块",
+  "subtitle_en": "NEON TETRIS",
+  "summary": "霓虹赛博风经典俄罗斯方块，内置七袋随机、SRS 踢墙旋回、幽灵投影与暂存预览，既可单人无尽冲分，也能双人联机或挑战机器人互砸垃圾行。",
+  "genre": "arcade",
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-2",
+  "status": "published",
+  "entry": "index.html",
+  "version": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/neon-tetris/cover.svg",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 2,
+  "recommended_players": 2,
+  "fixed_players": 1,
+  "allow_bot_fill": 1,
+  "tags": ["俄罗斯方块", "双人联机", "消行对抗", "霓虹街机"],
+  "controls": [
+    { "keys": "← / → / A / D", "desc": "左右移动" },
+    { "keys": "↑ / W / X", "desc": "顺时针旋转" },
+    { "keys": "Z", "desc": "逆时针旋转" },
+    { "keys": "↓ / S", "desc": "软降加速" },
+    { "keys": "Space", "desc": "硬降落到底部" },
+    { "keys": "C / Shift", "desc": "暂存方块 (Hold)" },
+    { "keys": "P / Esc", "desc": "暂停 / 继续" }
+  ]
+}

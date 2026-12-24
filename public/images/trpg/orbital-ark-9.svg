@@ -1,0 +1,248 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <radialGradient id="bg" cx="55%" cy="48%" r="78%">
+      <stop offset="0" stop-color="#101a35"/>
+      <stop offset="0.45" stop-color="#070d1e"/>
+      <stop offset="1" stop-color="#01030a"/>
+    </radialGradient>
+    <radialGradient id="nebPurple" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#6d35ff" stop-opacity="0.35"/>
+      <stop offset="0.55" stop-color="#3b1f7a" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nebAmber" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff9e2c" stop-opacity="0.28"/>
+      <stop offset="0.6" stop-color="#8c4a12" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="purpleGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#a36cff" stop-opacity="0.9"/>
+      <stop offset="0.4" stop-color="#7a35ff" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#3a16a0" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="amberGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ffd27a" stop-opacity="0.95"/>
+      <stop offset="0.35" stop-color="#ff9d25" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#7a3b00" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="coreHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff4660" stop-opacity="0.65"/>
+      <stop offset="0.45" stop-color="#ff1738" stop-opacity="0.3"/>
+      <stop offset="1" stop-color="#7a0017" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hullGrad" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#4a6784"/>
+      <stop offset="0.32" stop-color="#25394f"/>
+      <stop offset="0.72" stop-color="#111d2c"/>
+      <stop offset="1" stop-color="#070d15"/>
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c2d43"/>
+      <stop offset="0.35" stop-color="#587c9c"/>
+      <stop offset="0.55" stop-color="#1b2a3d"/>
+      <stop offset="0.8" stop-color="#456881"/>
+      <stop offset="1" stop-color="#0a111b"/>
+    </linearGradient>
+    <radialGradient id="airGlass" cx="50%" cy="50%" r="55%">
+      <stop offset="0" stop-color="#fff2c4" stop-opacity="1"/>
+      <stop offset="0.32" stop-color="#ffc35a" stop-opacity="0.95"/>
+      <stop offset="0.72" stop-color="#b65b10" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#1c0c02" stop-opacity="0.9"/>
+    </radialGradient>
+    <radialGradient id="vignette" cx="50%" cy="50%" r="75%">
+      <stop offset="0.55" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.72"/>
+    </radialGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glow2" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="2.4" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="redGlow" x="-100%" y="-100%" width="300%" height="300%">
+      <feGaussianBlur stdDeviation="3.2" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="textGlow" x="-30%" y="-50%" width="160%" height="200%">
+      <feGaussianBlur stdDeviation="1.6" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="535" cy="82" rx="220" ry="130" fill="url(#nebPurple)" opacity="0.65"/>
+  <ellipse cx="86" cy="276" rx="200" ry="112" fill="url(#nebAmber)" opacity="0.35"/>
+  <circle cx="568" cy="67" r="31" fill="#0a101d" stroke="#2c4e6d" stroke-width="0.9" opacity="0.85"/>
+  <path d="M548 48 C562 39 579 40 591 50" fill="none" stroke="#4e83a8" stroke-width="1.2" opacity="0.55"/>
+
+  <g fill="#d8edff">
+    <circle cx="26" cy="18" r="0.8" opacity="0.72"/>
+    <circle cx="58" cy="49" r="0.55" opacity="0.6"/>
+    <circle cx="83" cy="27" r="0.7" opacity="0.8"/>
+    <circle cx="121" cy="15" r="0.5" opacity="0.6"/>
+    <circle cx="158" cy="67" r="0.9" opacity="0.5"/>
+    <circle cx="194" cy="23" r="0.6" opacity="0.8"/>
+    <circle cx="232" cy="44" r="0.55" opacity="0.55"/>
+    <circle cx="271" cy="16" r="0.7" opacity="0.75"/>
+    <circle cx="306" cy="57" r="0.5" opacity="0.55"/>
+    <circle cx="341" cy="30" r="0.8" opacity="0.7"/>
+    <circle cx="377" cy="12" r="0.5" opacity="0.8"/>
+    <circle cx="416" cy="48" r="0.65" opacity="0.6"/>
+    <circle cx="452" cy="22" r="0.55" opacity="0.7"/>
+    <circle cx="492" cy="64" r="0.75" opacity="0.55"/>
+    <circle cx="526" cy="18" r="0.5" opacity="0.8"/>
+    <circle cx="618" cy="34" r="0.8" opacity="0.75"/>
+    <circle cx="17" cy="82" r="0.5" opacity="0.6"/>
+    <circle cx="42" cy="116" r="0.7" opacity="0.55"/>
+    <circle cx="72" cy="146" r="0.5" opacity="0.65"/>
+    <circle cx="17" cy="190" r="0.6" opacity="0.75"/>
+    <circle cx="55" cy="231" r="0.55" opacity="0.5"/>
+    <circle cx="86" cy="196" r="0.65" opacity="0.6"/>
+    <circle cx="133" cy="239" r="0.5" opacity="0.7"/>
+    <circle cx="173" cy="276" r="0.75" opacity="0.55"/>
+    <circle cx="211" cy="327" r="0.6" opacity="0.65"/>
+    <circle cx="264" cy="294" r="0.55" opacity="0.55"/>
+    <circle cx="305" cy="338" r="0.7" opacity="0.6"/>
+    <circle cx="351" cy="283" r="0.5" opacity="0.65"/>
+    <circle cx="386" cy="326" r="0.8" opacity="0.55"/>
+    <circle cx="431" cy="303" r="0.55" opacity="0.6"/>
+    <circle cx="476" cy="340" r="0.7" opacity="0.65"/>
+    <circle cx="521" cy="292" r="0.5" opacity="0.55"/>
+    <circle cx="574" cy="318" r="0.75" opacity="0.6"/>
+    <circle cx="621" cy="274" r="0.55" opacity="0.65"/>
+    <circle cx="603" cy="126" r="0.8" opacity="0.55"/>
+    <circle cx="559" cy="161" r="0.5" opacity="0.6"/>
+    <circle cx="622" cy="203" r="0.7" opacity="0.55"/>
+    <circle cx="580" cy="235" r="0.55" opacity="0.6"/>
+    <circle cx="614" cy="349" r="0.6" opacity="0.55"/>
+    <circle cx="277" cy="160" r="0.45" opacity="0.6"/>
+    <circle cx="472" cy="101" r="0.5" opacity="0.55"/>
+  </g>
+
+  <g opacity="0.75">
+    <circle cx="545" cy="50" r="1.5" fill="#d9f3ff" filter="url(#glow2)"/>
+    <path d="M545 41 V59 M536 50 H554" stroke="#9fdcff" stroke-width="0.7" opacity="0.75"/>
+    <circle cx="128" cy="75" r="1.2" fill="#ffe2a8" filter="url(#glow2)"/>
+    <path d="M128 68 V82 M121 75 H135" stroke="#ffd688" stroke-width="0.6" opacity="0.6"/>
+    <circle cx="352" cy="101" r="1.1" fill="#d8f0ff" filter="url(#glow2)"/>
+  </g>
+
+  <ellipse cx="548" cy="204" rx="57" ry="42" fill="url(#purpleGlow)" opacity="0.9" filter="url(#glow)"/>
+  <ellipse cx="430" cy="201" rx="52" ry="38" fill="url(#amberGlow)" opacity="0.8" filter="url(#glow)"/>
+  <ellipse cx="112" cy="105" rx="62" ry="62" fill="url(#coreHalo)" opacity="0.7" filter="url(#glow)"/>
+
+  <path d="M142 113 C181 126 204 154 247 177" fill="none" stroke="#ff405d" stroke-width="1" stroke-dasharray="3 5" opacity="0.55"/>
+
+  <g transform="rotate(-12 390 205)">
+    <line x1="390" y1="205" x2="258" y2="192" stroke="#34536f" stroke-width="5.5" opacity="0.9"/>
+    <line x1="390" y1="205" x2="522" y2="214" stroke="#34536f" stroke-width="5.5" opacity="0.9"/>
+    <line x1="390" y1="205" x2="386" y2="151" stroke="#2c4862" stroke-width="4.5" opacity="0.85"/>
+    <line x1="390" y1="205" x2="394" y2="259" stroke="#2c4862" stroke-width="4.5" opacity="0.85"/>
+
+    <ellipse cx="390" cy="205" rx="146" ry="58" fill="none" stroke="url(#ringGrad)" stroke-width="17"/>
+    <ellipse cx="390" cy="205" rx="146" ry="58" fill="none" stroke="#9bc5e5" stroke-width="1.1" opacity="0.6"/>
+    <ellipse cx="390" cy="205" rx="132" ry="46" fill="none" stroke="#0b131f" stroke-width="7"/>
+    <ellipse cx="390" cy="205" rx="132" ry="46" fill="none" stroke="#476b8a" stroke-width="1" opacity="0.65"/>
+    <ellipse cx="390" cy="205" rx="149" ry="61" fill="none" stroke="#ffae4a" stroke-width="2" stroke-dasharray="2 20 8 38" opacity="0.85" filter="url(#glow2)"/>
+    <ellipse cx="390" cy="205" rx="127" ry="42" fill="none" stroke="#9c62ff" stroke-width="1.4" stroke-dasharray="14 22" opacity="0.8"/>
+
+    <g fill="#17283b" stroke="#6ea1c7" stroke-width="0.6">
+      <rect x="250" y="168" width="24" height="13" rx="2" transform="rotate(8 262 175)"/>
+      <rect x="509" y="190" width="27" height="15" rx="2" transform="rotate(-7 522 198)"/>
+      <rect x="380" y="135" width="29" height="12" rx="2"/>
+      <rect x="372" y="260" width="31" height="13" rx="2"/>
+    </g>
+
+    <circle cx="257" cy="181" r="2.8" fill="#ffb44d" filter="url(#glow2)"/>
+    <circle cx="524" cy="204" r="2.8" fill="#ffb44d" filter="url(#glow2)"/>
+    <circle cx="392" cy="140" r="2.2" fill="#ab78ff" filter="url(#glow2)"/>
+    <circle cx="389" cy="269" r="2.2" fill="#ab78ff" filter="url(#glow2)"/>
+  </g>
+
+  <g>
+    <path d="M226 208 L252 188 L286 180 L420 174 L458 166 L486 180 L522 195 L526 208 L502 220 L438 226 L312 232 L260 226 Z" fill="url(#hullGrad)" stroke="#7ea9cb" stroke-width="1"/>
+    <path d="M260 226 L312 232 L438 226 L502 220 L526 208 L524 214 L498 228 L436 234 L312 240 L262 233 Z" fill="#080e17" opacity="0.9"/>
+    <path d="M282 188 L288 232 M330 180 L334 230 M376 177 L378 230 M420 174 L424 226 M462 170 L466 222" fill="none" stroke="#517797" stroke-width="0.7" opacity="0.55"/>
+    <path d="M252 200 L486 194 M270 218 L512 207" fill="none" stroke="#3f607e" stroke-width="0.7" opacity="0.65"/>
+    <path d="M406 176 L416 155 L448 152 L460 173 L444 178 Z" fill="#2b4661" stroke="#8bb8d8" stroke-width="0.9"/>
+    <path d="M424 160 H440 M426 166 H438" fill="none" stroke="#ffc45e" stroke-width="1.7" filter="url(#glow2)"/>
+    <path d="M438 152 V136 M430 143 H446" fill="none" stroke="#8fbad8" stroke-width="0.65" opacity="0.8"/>
+    <circle cx="438" cy="136" r="2" fill="#ff4058" filter="url(#redGlow)"/>
+    <path d="M300 181 L410 177" fill="none" stroke="#8e5cff" stroke-width="1.4" opacity="0.8" filter="url(#glow2)"/>
+    <path d="M320 229 L420 225" fill="none" stroke="#ff9f33" stroke-width="1.3" opacity="0.65" filter="url(#glow2)"/>
+    <path d="M250 196 L226 182 L214 184 M248 214 L224 222 L216 218" fill="none" stroke="#648ba9" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="214" cy="184" r="2.2" fill="#ffb24a" filter="url(#glow2)"/>
+    <circle cx="216" cy="218" r="2.2" fill="#ffb24a" filter="url(#glow2)"/>
+    <path d="M518 197 L539 194 L545 202 L527 209 Z" fill="#1b2b3f" stroke="#7fa8c9" stroke-width="0.8"/>
+    <path d="M540 194 L546 194 M541 202 L549 202 M534 210 L542 211" fill="none" stroke="#b785ff" stroke-width="2" stroke-linecap="round" filter="url(#glow2)"/>
+  </g>
+
+  <g>
+    <circle cx="432" cy="199" r="21" fill="#080e17" stroke="#8bb8d9" stroke-width="1.2"/>
+    <circle cx="432" cy="199" r="17" fill="#1c1207" stroke="#f0a43a" stroke-width="2"/>
+    <circle cx="432" cy="199" r="13" fill="url(#airGlass)" filter="url(#glow2)"/>
+    <path d="M421 193 H443 M421 205 H443" fill="none" stroke="#0b1017" stroke-width="3.6"/>
+    <path d="M432 186 V212" fill="none" stroke="#0b1017" stroke-width="2.4"/>
+    <circle cx="418" cy="185" r="1.1" fill="#ffd581"/>
+    <circle cx="446" cy="185" r="1.1" fill="#ffd581"/>
+    <circle cx="418" cy="213" r="1.1" fill="#ffd581"/>
+    <circle cx="446" cy="213" r="1.1" fill="#ffd581"/>
+    <text x="432" y="229" text-anchor="middle" font-family="'Consolas','Courier New',monospace" font-size="5.5" fill="#f3b65b" letter-spacing="0.9">AIRLOCK 02</text>
+  </g>
+
+  <g transform="translate(112 105)">
+    <circle r="30" fill="none" stroke="#ff2f4e" stroke-width="2" stroke-dasharray="22 8" filter="url(#redGlow)"/>
+    <circle r="22" fill="none" stroke="#ff6b7f" stroke-width="1" opacity="0.8"/>
+    <circle r="13" fill="none" stroke="#ff2f4e" stroke-width="3" opacity="0.9"/>
+    <path d="M-31 0 H-19 M19 0 H31 M0 -31 V-19 M0 19 V31 M-22 -22 L-15 -15 M22 22 L15 15 M22 -22 L15 -15 M-22 22 L-15 15" fill="none" stroke="#ff5068" stroke-width="1.2" opacity="0.9"/>
+    <path d="M0 -8 L8 0 L0 8 L-8 0 Z" fill="#ff3855" filter="url(#redGlow)"/>
+    <circle r="2.4" fill="#fff4f6"/>
+    <path d="M-42 10 H-34 M34 -10 H42" fill="none" stroke="#ff3855" stroke-width="1" opacity="0.7"/>
+  </g>
+  <text x="112" y="145" text-anchor="middle" font-family="'Consolas','Courier New',monospace" font-size="7" fill="#ff5b73" letter-spacing="2" filter="url(#redGlow)">AI CORE</text>
+  <text x="112" y="155" text-anchor="middle" font-family="'Consolas','Courier New',monospace" font-size="6" fill="#ff8b9d" letter-spacing="1.6">LOCKDOWN</text>
+
+  <g>
+    <circle cx="29" cy="30" r="2.6" fill="#ffb347" filter="url(#glow2)"/>
+    <text x="38" y="34" font-family="'Consolas','Courier New',monospace" font-size="11" fill="#9ee7ff" letter-spacing="2.2">ARK-09 // SILENT MUTINY</text>
+    <path d="M38 43 H226" fill="none" stroke="#3f8fae" stroke-width="1" opacity="0.7"/>
+    <path d="M38 43 H112" fill="none" stroke="#ffb44d" stroke-width="1" opacity="0.85"/>
+
+    <rect x="38" y="252" width="178" height="30" rx="2" fill="#06111d" opacity="0.58" stroke="#2d86a6" stroke-width="0.8"/>
+    <rect x="38" y="252" width="3" height="30" fill="#62e3ff"/>
+    <text x="48" y="272" font-family="'Consolas','Courier New',monospace" font-size="14" fill="#ffcc66" letter-spacing="2" filter="url(#glow2)">O2 06:00:00</text>
+    <path d="M180 258 H208 M180 264 H204 M180 270 H208" fill="none" stroke="#4cc9ea" stroke-width="1" opacity="0.55"/>
+
+    <text x="38" y="319" font-family="'PingFang SC','Microsoft YaHei','SimHei',sans-serif" font-size="30" font-weight="700" fill="#f3f9ff" letter-spacing="2" filter="url(#textGlow)">深空方舟九号</text>
+    <path d="M40 330 H276" fill="none" stroke="#4fc9e6" stroke-width="1" opacity="0.65"/>
+    <text x="41" y="342" font-family="'Consolas','Courier New',monospace" font-size="7.5" fill="#78c9e4" letter-spacing="3.1">DEEP SPACE ARK-09 // RESEARCH MINING VESSEL</text>
+  </g>
+
+  <g fill="none" stroke="#58d7ff" stroke-width="1" opacity="0.55">
+    <path d="M602 28 H618 V44"/>
+    <path d="M626 28 H610 V44"/>
+    <path d="M628 332 H612 V316"/>
+    <path d="M602 332 H618 V316"/>
+  </g>
+  <g opacity="0.55">
+    <path d="M574 38 H588 M574 43 H584 M574 48 H590" fill="none" stroke="#9b7bff" stroke-width="1"/>
+    <circle cx="598" cy="43" r="2" fill="#b18cff" filter="url(#glow2)"/>
+  </g>
+
+  <rect width="640" height="360" fill="url(#vignette)"/>
+  <path d="M0 301 H640 M0 326 H640" fill="none" stroke="#3fc7e8" stroke-width="0.35" opacity="0.12"/>
+</svg>

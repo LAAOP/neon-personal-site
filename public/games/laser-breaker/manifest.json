@@ -1,0 +1,24 @@
+{
+  "slug": "laser-breaker",
+  "title": "激光破壁",
+  "subtitle_en": "LASER BREAKER",
+  "summary": "深空霓虹打砖块爽游：精准反弹手感、六大矩阵关卡与装甲/炸弹/反射棱镜砖块，拾取多球分裂、双联激光炮、磁力板、穿透等离子与护盾五大肉鸽胶囊。",
+  "genre": "arcade",
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1",
+  "status": "published",
+  "entry": "index.html",
+  "version": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/laser-breaker/cover.svg",
+  "multiplayer_mode": "solo",
+  "tags": ["打砖块", "激光射击", "多球狂欢", "霓虹街机"],
+  "controls": [
+    { "keys": "← / → / A / D / 鼠标", "desc": "移动能量挡板" },
+    { "keys": "Space / 左键点击", "desc": "发球 / 双联激光连射" },
+    { "keys": "P / Esc", "desc": "暂停 / 继续" }
+  ]
+}

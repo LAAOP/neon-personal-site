@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="赛博方块 霓虹俄罗斯方块双人对战插画">
+<style>.c{fill:url(#gC)}.b{fill:url(#gC)}.p{fill:url(#gP)}.y{fill:url(#gY)}.u{fill:url(#gU)}.g{fill:url(#gG)}.r{fill:url(#gP)}.t{font-family:Impact,Arial Black,sans-serif}.m{font-family:Consolas,monospace}.z{font-family:Microsoft YaHei,PingFang SC,sans-serif}</style>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#04040d"/><stop offset=".55" stop-color="#090b22"/><stop offset="1" stop-color="#170826"/></linearGradient>
+<radialGradient id="co" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".25" stop-color="#fff36b" stop-opacity=".8"/><stop offset=".6" stop-color="#ff2bd6" stop-opacity=".3"/><stop offset="1" stop-color="#ff2bd6" stop-opacity="0"/></radialGradient>
+<linearGradient id="bm" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00f3ff" stop-opacity="0"/><stop offset=".22" stop-color="#00f3ff" stop-opacity=".9"/><stop offset=".44" stop-color="#fff"/><stop offset=".5" stop-color="#fff36b"/><stop offset=".56" stop-color="#fff"/><stop offset=".78" stop-color="#ff2bd6" stop-opacity=".9"/><stop offset="1" stop-color="#ff2bd6" stop-opacity="0"/></linearGradient>
+<linearGradient id="gC" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#aefcff"/><stop offset=".4" stop-color="#00f3ff"/><stop offset="1" stop-color="#0059b8"/></linearGradient>
+<linearGradient id="gP" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd0f5"/><stop offset=".4" stop-color="#ff2bd6"/><stop offset="1" stop-color="#8a007f"/></linearGradient>
+<linearGradient id="gY" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbd0"/><stop offset=".4" stop-color="#fcee0a"/><stop offset="1" stop-color="#c06b00"/></linearGradient>
+<linearGradient id="gU" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#efd4ff"/><stop offset=".4" stop-color="#b26bff"/><stop offset="1" stop-color="#4b169c"/></linearGradient>
+<linearGradient id="gG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9ffe9"/><stop offset=".4" stop-color="#00ff9d"/><stop offset="1" stop-color="#007a58"/></linearGradient>
+<filter id="f1" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="f2" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="6.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<clipPath id="cL"><polygon points="48,68 250,84 236,294 28,272"/></clipPath>
+<clipPath id="cR"><polygon points="592,68 390,84 404,294 612,272"/></clipPath>
+<clipPath id="cA"><rect width="640" height="360"/></clipPath>
+<rect id="k" width="16" height="16" rx="2"/>
+<pattern id="pC" width="18" height="18" patternUnits="userSpaceOnUse"><use href="#k" x="1" y="1" class="c" stroke="#031024" stroke-width=".7"/></pattern>
+<pattern id="pB" width="18" height="18" patternUnits="userSpaceOnUse"><use href="#k" x="1" y="1" class="b" stroke="#031024" stroke-width=".7"/></pattern>
+<pattern id="pP" width="18" height="18" patternUnits="userSpaceOnUse"><use href="#k" x="1" y="1" class="p" stroke="#240318" stroke-width=".7"/></pattern>
+<pattern id="pY" width="18" height="18" patternUnits="userSpaceOnUse"><use href="#k" x="1" y="1" class="y" stroke="#031024" stroke-width=".7"/></pattern>
+<pattern id="pU" width="18" height="18" patternUnits="userSpaceOnUse"><use href="#k" x="1" y="1" class="u" stroke="#031024" stroke-width=".7"/></pattern>
+<pattern id="pG" width="18" height="18" patternUnits="userSpaceOnUse"><use href="#k" x="1" y="1" class="g" stroke="#031024" stroke-width=".7"/></pattern>
+<pattern id="pR" width="18" height="18" patternUnits="userSpaceOnUse"><use href="#k" x="1" y="1" class="r" stroke="#240318" stroke-width=".7"/></pattern>
+</defs>
+<g clip-path="url(#cA)">
+<rect width="640" height="360" fill="url(#bg)"/>
+<path d="M0 205V158h22v-18h16v40h20v-48h22v34h22v-26h20v42h20v-50h22v38h22v-30h20v46h200v-40h20v-22h16v44h22v-44h18v38h20v-52h20v46h22v-30h18v44h22v-38h20v52h104V205Z" fill="#0d1030" opacity=".85"/>
+<g fill="none" stroke-linecap="round">
+<path d="M320 204L-60 360M320 204L40 360M320 204L140 360M320 204L230 360M320 204L320 360M320 204L410 360M320 204L500 360M320 204L600 360M320 204L700 360" stroke="#00f3ff" opacity=".34"/>
+<path d="M0 222h640M0 242h640M0 268h640M0 300h640M0 340h640" stroke="#ff2bd6" opacity=".34"/>
+<path d="M0 205h640" stroke="#fcee0a" opacity=".45"/></g>
+<g fill="#00f3ff" opacity=".65"><rect x="52" y="150" width="3" height="3"/><rect x="58" y="160" width="3" height="3"/><rect x="86" y="142" width="3" height="3"/><rect x="93" y="155" width="3" height="3"/><rect x="170" y="170" width="3" height="3"/></g>
+<g>
+<polygon points="42,60 258,78 242,302 20,278" fill="#02040e" stroke="#00f3ff" stroke-width="2" filter="url(#f1)"/>
+<polygon points="48,68 250,84 236,294 28,272" fill="#070b1e"/>
+<g clip-path="url(#cL)"><g transform="translate(48 86) skewY(4)">
+<g fill="none" stroke="#00f3ff" stroke-width=".45" opacity=".26"><path d="M0 18h180M0 36h180M0 54h180M0 72h180M0 90h180M0 108h180M0 126h180M0 144h180M0 162h180M0 180h180M0 198h180"/><path d="M18 0v216M36 0v216M54 0v216M72 0v216M90 0v216M108 0v216M126 0v216M144 0v216M162 0v216"/></g>
+<rect y="172" width="180" height="44" fill="#00f3ff" opacity=".16" filter="url(#f1)"/>
+<rect y="180" width="108" height="18" fill="url(#pB)"/><rect x="126" y="180" width="54" height="18" fill="url(#pP)"/>
+<rect y="198" width="180" height="18" fill="url(#pC)"/><rect y="162" width="54" height="18" fill="url(#pU)"/><rect x="144" y="162" width="36" height="18" fill="url(#pC)"/>
+<rect y="144" width="36" height="18" fill="url(#pY)"/><rect x="144" y="144" width="36" height="18" fill="url(#pG)"/><rect y="126" width="54" height="18" fill="url(#pG)"/>
+<g stroke="#031024" stroke-width=".7"><use href="#k" x="73" y="37" class="u"/><use href="#k" x="55" y="55" class="u"/><use href="#k" x="73" y="55" class="u"/><use href="#k" x="91" y="55" class="u"/></g>
+<g fill="none" stroke="#b26bff" stroke-width="1" stroke-dasharray="3 2" opacity=".8"><rect x="73" y="73" width="15" height="15" rx="2"/><rect x="55" y="91" width="15" height="15" rx="2"/><rect x="73" y="91" width="15" height="15" rx="2"/><rect x="91" y="91" width="15" height="15" rx="2"/></g>
+</g></g>
+<path d="M42 60h26v3H45v23h-3ZM20 278h28v-3H23v-22h-3Z" fill="#00f3ff"/>
+<text x="46" y="81" class="m" font-size="6" letter-spacing="1.4" fill="#7ff9ff">P1 // CYAN STACK</text>
+<g transform="translate(46 300)"><rect width="78" height="14" rx="7" fill="#061526" stroke="#00f3ff" stroke-width=".8"/><circle cx="9" cy="7" r="2.4" fill="#00ff9d"/><text x="16" y="10" class="m" font-size="7" fill="#bff9ff">SCORE 08420</text></g>
+</g>
+
+<g>
+<polygon points="598,60 382,78 398,302 620,278" fill="#02040e" stroke="#ff2bd6" stroke-width="2" filter="url(#f1)"/>
+<polygon points="592,68 390,84 404,294 612,272" fill="#070b1e"/>
+<g clip-path="url(#cR)"><g transform="translate(592 84) scale(-1 1) skewY(4)">
+<g fill="none" stroke="#ff2bd6" stroke-width=".45" opacity=".26"><path d="M0 18h180M0 36h180M0 54h180M0 72h180M0 90h180M0 108h180M0 126h180M0 144h180M0 162h180M0 180h180M0 198h180"/><path d="M18 0v216M36 0v216M54 0v216M72 0v216M90 0v216M108 0v216M126 0v216M144 0v216M162 0v216"/></g>
+<rect y="172" width="180" height="44" fill="#ff2bd6" opacity=".16" filter="url(#f1)"/>
+<rect y="180" width="72" height="18" fill="url(#pR)"/><rect x="90" y="180" width="90" height="18" fill="url(#pU)"/>
+<rect y="198" width="180" height="18" fill="url(#pP)"/><rect y="162" width="36" height="18" fill="url(#pC)"/><rect x="126" y="162" width="54" height="18" fill="url(#pY)"/>
+<rect x="144" y="144" width="36" height="18" fill="url(#pG)"/><rect x="162" y="126" width="18" height="18" fill="url(#pG)"/>
+<g stroke="#240318" stroke-width=".7"><use href="#k" x="91" y="55" class="y"/><use href="#k" x="73" y="73" class="y"/><use href="#k" x="91" y="73" class="y"/><use href="#k" x="109" y="73" class="y"/></g>
+<g fill="none" stroke="#fcee0a" stroke-width="1" stroke-dasharray="3 2" opacity=".8"><rect x="73" y="127" width="15" height="15" rx="2"/><rect x="91" y="127" width="15" height="15" rx="2"/><rect x="55" y="145" width="15" height="15" rx="2"/><rect x="73" y="145" width="15" height="15" rx="2"/></g>
+</g></g>
+<path d="M598 60h-26v3h23v23h3ZM620 278h-28v-3h25v-22h3Z" fill="#ff2bd6"/>
+<text x="594" y="81" class="m" font-size="6" letter-spacing="1.4" fill="#ffa8ef" text-anchor="end">P2 // MAGENTA STACK</text>
+<g transform="translate(516 300)"><rect width="78" height="14" rx="7" fill="#1a0626" stroke="#ff2bd6" stroke-width=".8"/><circle cx="9" cy="7" r="2.4" fill="#ff2050"/><text x="16" y="10" class="m" font-size="7" fill="#ffd2f7">SCORE 07960</text></g>
+</g>
+
+<ellipse cx="320" cy="180" rx="122" ry="75" fill="url(#co)" opacity=".82"/>
+<g fill="none"><ellipse cx="320" cy="180" rx="84" ry="46" stroke="#ff2bd6" stroke-width="2" opacity=".9" filter="url(#f1)"/><ellipse cx="320" cy="180" rx="112" ry="64" stroke="#ff2bd6" stroke-width="1.3" opacity=".55" stroke-dasharray="14 7"/><ellipse cx="320" cy="180" rx="142" ry="84" stroke="#ff2bd6" opacity=".3"/><ellipse cx="320" cy="180" rx="62" ry="34" stroke="#00f3ff" stroke-width="1.5" opacity=".85"/><ellipse cx="320" cy="180" rx="170" ry="102" stroke="#00f3ff" opacity=".26" stroke-dasharray="4 8"/></g>
+<rect x="0" y="170" width="640" height="20" fill="url(#bm)" opacity=".45" filter="url(#f1)"/>
+<rect x="0" y="176" width="640" height="8" fill="url(#bm)" opacity=".95" filter="url(#f2)"/>
+<rect x="0" y="179.2" width="640" height="1.6" fill="#fff"/>
+<g fill="#fff7a8" filter="url(#f1)"><path d="M299 180l18-11-6 11h14l-24 17 7-17Z"/><rect x="254" y="129" width="4" height="4" rx="1"/><rect x="374" y="126" width="5" height="5" rx="1"/><rect x="388" y="220" width="4" height="4" rx="1"/><rect x="240" y="226" width="5" height="5" rx="1"/><rect x="286" y="109" width="3" height="3" rx=".8"/><rect x="344" y="236" width="3" height="3" rx=".8"/></g>
+<g fill="#00f3ff" filter="url(#f1)"><rect x="208" y="190" width="3" height="3" rx=".8"/><rect x="266" y="232" width="4" height="4" rx="1"/><rect x="420" y="204" width="3" height="3" rx=".8"/><rect x="356" y="118" width="3" height="3" rx=".8"/></g>
+
+<polygon points="320,116 350,132 350,166 320,182 290,166 290,132" fill="#070a1e" stroke="#fcee0a" stroke-width="1.6" filter="url(#f1)"/>
+<polygon points="320,122 344,135 344,163 320,176 296,163 296,135" fill="none" stroke="#ff2bd6" stroke-width=".8" opacity=".75"/>
+<text x="320" y="159" text-anchor="middle" class="t" font-size="28" fill="#fcee0a" filter="url(#f1)">VS</text>
+<g transform="translate(320 34)"><rect x="-186" y="-19" width="372" height="36" rx="6" fill="#050612" fill-opacity=".76" stroke="#00f3ff" stroke-width=".8" stroke-opacity=".75"/><text x="0" y="9" text-anchor="middle" class="t" font-size="27" letter-spacing="5" fill="#aefcff" filter="url(#f1)">NEON TETRIS</text></g>
+<g transform="translate(320 340)"><rect x="-172" y="-12" width="344" height="24" rx="12" fill="#070a1e" fill-opacity=".92" stroke="#ff2bd6" stroke-width=".9"/><circle cx="-153" cy="0" r="3" fill="#00ff9d"/><text x="4" y="4.5" text-anchor="middle" class="z" font-size="12" font-weight="700" letter-spacing="2" fill="#ffe0f8">赛博方块 · 双人消行对抗</text><circle cx="153" cy="0" r="3" fill="#fcee0a"/></g>
+<g class="m" font-size="6.4" letter-spacing="1.3" fill="#7ff9ff"><text x="28" y="24">NEON ARCADE // 2P</text><text x="612" y="24" text-anchor="end" fill="#ffa8ef">7-BAG · SRS · T-SPIN</text></g>
+<g fill="none" stroke-width="1.2"><path d="M8 48V8h40M632 48V8h-40" stroke="#00f3ff" opacity=".75"/><path d="M8 326v26h28M632 326v26h-28" stroke="#ff2bd6" opacity=".6"/></g>
+</g>
+</svg>

@@ -1,0 +1,2078 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>赛博方块 · NEON TETRIS</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+:root{--u:calc(min(100vw,177.7778vh)/1280);--panel-a:rgba(8,13,30,.93);--panel-b:rgba(4,6,15,.96);}
+*{box-sizing:border-box;}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02030a;color:var(--ng-fg1,#E2F1F8);font-family:var(--ng-font-mono,"JetBrains Mono",Consolas,"Microsoft YaHei",monospace);-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
+body{display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 18%,#101433 0,#03040b 62%,#000 100%);touch-action:none;overscroll-behavior:none;}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;}
+#frame{position:relative;width:calc(var(--u)*1280);height:calc(var(--u)*720);overflow:hidden;background:var(--ng-bg0,#05050A);box-shadow:0 0 calc(var(--u)*80) rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.06);isolation:isolate;}
+#game{position:absolute;inset:0;width:100%;height:100%;display:block;}
+[hidden]{display:none!important;}
+.overlay{position:absolute;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:calc(var(--u)*24);}
+.title-overlay{background:radial-gradient(ellipse at 50% 50%,rgba(4,6,16,.18),rgba(3,4,12,.56) 58%,rgba(2,3,10,.84));}
+.overlay:not(.title-overlay){background:rgba(3,5,14,.72);backdrop-filter:blur(calc(var(--u)*3));}
+.panel{position:relative;background:linear-gradient(155deg,var(--panel-a),var(--panel-b));border:1px solid var(--ng-primary,#00F3FF);border-radius:calc(var(--u)*14);box-shadow:0 0 calc(var(--u)*44) rgba(0,243,255,.13),0 0 calc(var(--u)*44) color-mix(in srgb,var(--ng-primary,#00F3FF) 22%,transparent),inset 0 0 calc(var(--u)*36) rgba(0,243,255,.06);padding:calc(var(--u)*24) calc(var(--u)*28);}
+.panel::before,.panel::after{content:"";position:absolute;width:calc(var(--u)*40);height:calc(var(--u)*40);border:calc(var(--u)*2) solid var(--ng-accent,#FF00FF);pointer-events:none;}
+.panel::before{left:calc(var(--u)*-2);top:calc(var(--u)*-2);border-right:0;border-bottom:0;border-radius:calc(var(--u)*14) 0 0 0;}
+.panel::after{right:calc(var(--u)*-2);bottom:calc(var(--u)*-2);border-left:0;border-top:0;border-radius:0 0 calc(var(--u)*14) 0;}
+.title-panel{width:calc(var(--u)*780);max-height:97%;overflow:auto;text-align:center;padding:calc(var(--u)*22) calc(var(--u)*34) calc(var(--u)*18);scrollbar-width:thin;scrollbar-color:var(--ng-primary,#00F3FF) transparent;}
+.eyebrow{font-size:clamp(9px,calc(var(--u)*12),13px);letter-spacing:calc(var(--u)*3);color:var(--ng-primary,#00F3FF);text-transform:uppercase;font-weight:700;}
+h1{font-family:var(--ng-font-display,Impact,"Arial Black",sans-serif);font-size:calc(var(--u)*78);line-height:.95;margin:calc(var(--u)*4) 0 0;letter-spacing:calc(var(--u)*8);background:linear-gradient(180deg,#fff 0,#b5fbff 40%,#ff9cf1 72%,var(--ng-accent,#FF00FF) 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 calc(var(--u)*14) rgba(0,243,255,.45));font-weight:900;}
+.subtitle-en{font-family:var(--ng-font-display,Consolas,monospace);font-size:calc(var(--u)*19);letter-spacing:calc(var(--u)*10);color:var(--ng-highlight,#FCEE0A);margin-top:calc(var(--u)*7);font-weight:800;text-shadow:0 0 calc(var(--u)*10) rgba(252,238,10,.4);}
+.lead{font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(11px,calc(var(--u)*14),16px);line-height:1.6;color:var(--ng-fg2,#9fb8cc);margin:calc(var(--u)*9) auto calc(var(--u)*11);max-width:calc(var(--u)*650);}
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*12);margin:0 auto calc(var(--u)*12);max-width:calc(var(--u)*620);}
+.mode-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:calc(var(--u)*3);padding:calc(var(--u)*10) calc(var(--u)*10);background:rgba(10,16,36,.78);border:1px solid rgba(160,220,255,.18);border-radius:calc(var(--u)*10);color:var(--ng-fg1,#E2F1F8);cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s,background .15s;font-family:inherit;min-height:44px;}
+.mode-card:hover{transform:translateY(calc(var(--u)*-2));border-color:var(--ng-primary,#00F3FF);}
+.mode-card.selected{border-color:var(--ng-primary,#00F3FF);background:linear-gradient(160deg,rgba(0,243,255,.16),rgba(255,0,255,.09));box-shadow:0 0 calc(var(--u)*20) rgba(0,243,255,.2),inset 0 0 calc(var(--u)*18) rgba(0,243,255,.06);}
+.mode-card .mode-icon{font-family:var(--ng-font-display,monospace);font-size:calc(var(--u)*22);font-weight:900;color:var(--ng-primary,#00F3FF);line-height:1.1;text-shadow:0 0 calc(var(--u)*10) rgba(0,243,255,.5);}
+.mode-card b{font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(12px,calc(var(--u)*16),18px);}
+.mode-card small{font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(9px,calc(var(--u)*11),12px);color:var(--ng-fg2,#9fb8cc);}
+.mode-card:disabled{opacity:.4;cursor:default;transform:none;}
+.btn{appearance:none;border:1px solid var(--ng-primary,#00F3FF);border-radius:calc(var(--u)*8);padding:calc(var(--u)*10) calc(var(--u)*22);font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(13px,calc(var(--u)*17),19px);font-weight:700;cursor:pointer;color:var(--ng-fg1,#E2F1F8);background:rgba(8,14,32,.8);transition:transform .12s,box-shadow .12s,filter .12s;min-height:44px;touch-action:manipulation;}
+.btn:hover{transform:translateY(calc(var(--u)*-1));filter:brightness(1.12);}
+.btn:active{transform:translateY(0) scale(.98);}
+.btn.primary{color:#04121a;background:linear-gradient(135deg,var(--ng-primary,#00F3FF),#7afcff 55%,var(--ng-highlight,#FCEE0A));border-color:transparent;box-shadow:0 0 calc(var(--u)*24) rgba(0,243,255,.32);}
+.btn.ghost{background:transparent;border-color:rgba(160,220,255,.3);color:var(--ng-fg1,#E2F1F8);}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none;transform:none;}
+kbd{font-family:inherit;font-size:.72em;padding:.1em .45em;border:1px solid currentColor;border-radius:.35em;opacity:.7;margin-left:.4em;}
+.actions{display:flex;gap:calc(var(--u)*12);justify-content:center;align-items:center;margin-top:calc(var(--u)*4);flex-wrap:wrap;}
+.online-notice{margin:calc(var(--u)*4) auto calc(var(--u)*10);padding:calc(var(--u)*8) calc(var(--u)*12);border:1px dashed var(--ng-highlight,#FCEE0A);border-radius:calc(var(--u)*8);color:var(--ng-highlight,#FCEE0A);font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(11px,calc(var(--u)*13.5),15px);line-height:1.55;background:rgba(252,238,10,.06);}
+.howto{display:flex;flex-wrap:wrap;gap:calc(var(--u)*5) calc(var(--u)*12);justify-content:center;margin-top:calc(var(--u)*12);padding-top:calc(var(--u)*10);border-top:1px solid rgba(160,220,255,.12);font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(9px,calc(var(--u)*11.5),12px);color:var(--ng-fg2,#9fb8cc);line-height:1.5;}
+.howto b{color:var(--ng-primary,#00F3FF);font-weight:700;}
+.best-line{margin-top:calc(var(--u)*7);font-size:clamp(9px,calc(var(--u)*11.5),12px);color:var(--ng-fg2,#9fb8cc);letter-spacing:calc(var(--u)*.6);}
+.small-panel{width:calc(var(--u)*440);text-align:center;padding:calc(var(--u)*28) calc(var(--u)*32);}
+.small-panel h2,.result-panel h2{font-family:"Microsoft YaHei",var(--ng-font-display,Impact,sans-serif);font-size:calc(var(--u)*40);margin:calc(var(--u)*8) 0;letter-spacing:calc(var(--u)*2);color:var(--ng-fg1,#E2F1F8);text-shadow:0 0 calc(var(--u)*16) rgba(0,243,255,.35);}
+.small-panel p{font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(11px,calc(var(--u)*14),15px);line-height:1.6;color:var(--ng-fg2,#9fb8cc);margin:calc(var(--u)*8) 0 calc(var(--u)*18);}
+.result-panel{width:calc(var(--u)*660);text-align:center;}
+.result-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:calc(var(--u)*10);margin:calc(var(--u)*14) 0;}
+.result-cell{padding:calc(var(--u)*10) calc(var(--u)*6);background:rgba(6,12,28,.8);border:1px solid rgba(160,220,255,.14);border-radius:calc(var(--u)*8);}
+.result-cell span{display:block;font-size:clamp(8px,calc(var(--u)*10),11px);letter-spacing:calc(var(--u)*1.2);color:var(--ng-fg2,#9fb8cc);font-family:Consolas,monospace;}
+.result-cell b{display:block;margin-top:calc(var(--u)*2);font-family:var(--ng-font-display,Consolas,monospace);font-size:calc(var(--u)*26);color:var(--ng-primary,#00F3FF);text-shadow:0 0 calc(var(--u)*10) rgba(0,243,255,.35);}
+.result-cell:nth-child(2) b{color:var(--ng-highlight,#FCEE0A);}
+.result-cell:nth-child(3) b{color:var(--ng-success,#00FF9D);}
+.result-cell:nth-child(4) b{color:var(--ng-accent,#FF00FF);}
+.over-summary{font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(11px,calc(var(--u)*13.5),15px);line-height:1.65;color:var(--ng-fg2,#9fb8cc);margin:calc(var(--u)*4) 0 calc(var(--u)*16);min-height:1.6em;}
+.touch-ui{position:absolute;left:0;right:0;bottom:calc(var(--u)*10);z-index:18;display:none;justify-content:space-between;align-items:flex-end;padding:0 calc(var(--u)*8);pointer-events:none;}
+body.touch #touchUi.active{display:flex;}
+.tpad{display:grid;grid-template-columns:repeat(2,auto);gap:clamp(4px,calc(var(--u)*5),8px);pointer-events:auto;}
+.tpad.right{grid-template-columns:auto;}
+.tbtn{appearance:none;min-width:clamp(42px,calc(var(--u)*46),58px);min-height:clamp(38px,calc(var(--u)*44),54px);padding:0 clamp(3px,calc(var(--u)*5),8px);border-radius:clamp(9px,calc(var(--u)*11),14px);border:1px solid var(--ng-primary,#00F3FF);background:rgba(6,12,28,.68);color:var(--ng-fg1,#E2F1F8);font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(9px,calc(var(--u)*11),12px);font-weight:700;backdrop-filter:blur(calc(var(--u)*3));touch-action:none;box-shadow:0 0 12px rgba(0,243,255,.15);}
+.tbtn.wide{min-height:clamp(48px,calc(var(--u)*58),70px);border-color:var(--ng-highlight,#FCEE0A);color:var(--ng-highlight,#FCEE0A);}
+.tbtn:active,.tbtn.down{background:rgba(0,243,255,.24);transform:scale(.95);}
+.toast{position:absolute;left:50%;bottom:calc(var(--u)*96);transform:translate(-50%,calc(var(--u)*16));z-index:40;padding:calc(var(--u)*9) calc(var(--u)*18);border-radius:calc(var(--u)*8);border:1px solid var(--ng-highlight,#FCEE0A);background:rgba(6,10,24,.95);color:var(--ng-highlight,#FCEE0A);font-family:"Microsoft YaHei","PingFang SC",sans-serif;font-size:clamp(11px,calc(var(--u)*13),15px);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:82%;text-align:center;}
+.toast.show{opacity:1;transform:translate(-50%,0);}
+body.reduced-motion *{transition-duration:.01ms!important;animation-duration:.01ms!important;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <canvas id="game" width="1280" height="720" aria-label="赛博方块游戏画面"></canvas>
+
+    <div id="titleOverlay" class="overlay title-overlay">
+      <div class="panel title-panel">
+        <div class="eyebrow">NEON ARCADE // 2P BATTLE</div>
+        <h1>赛博方块</h1>
+        <div class="subtitle-en">NEON TETRIS</div>
+        <p class="lead">七袋随机、SRS 踢墙旋转、幽灵投影与暂存，全都在这一块霓虹矩阵里。单人无尽冲分，或与好友、NEON-BOT 双屏对轰垃圾行。</p>
+        <div id="modeGrid" class="mode-grid" role="group" aria-label="选择模式">
+          <button id="btnClassic" class="mode-card selected" type="button" aria-pressed="true">
+            <span class="mode-icon">∞</span><b>经典无尽</b><small>单人冲分 · 15 级速度曲线</small>
+          </button>
+          <button id="btnBot" class="mode-card" type="button" aria-pressed="false">
+            <span class="mode-icon">VS</span><b>对战机器人</b><small>双屏互砸 · NEON-BOT</small>
+          </button>
+        </div>
+        <div id="onlineNotice" class="online-notice" hidden>联机房间已连接，等待房主开始对局。</div>
+        <div class="actions">
+          <button id="btnStart" class="btn primary" type="button">开始游戏 <kbd>Enter</kbd></button>
+        </div>
+        <div class="howto">
+          <span><b>← → / A D</b> 移动</span><span><b>↑ / W / X</b> 顺旋</span><span><b>Z</b> 逆旋</span><span><b>↓ / S</b> 软降</span><span><b>Space</b> 硬降</span><span><b>C / Shift</b> 暂存</span><span><b>P / Esc</b> 暂停</span>
+        </div>
+        <div id="bestLine" class="best-line">经典最高 0 · 对战战绩 0 胜 0 负</div>
+      </div>
+    </div>
+
+    <div id="pauseOverlay" class="overlay" hidden>
+      <div class="panel small-panel">
+        <div class="eyebrow">SYSTEM HALT // 暂停</div>
+        <h2>节奏已冻结</h2>
+        <p id="pauseDesc">按 P 或 Esc 继续对局。</p>
+        <div class="actions">
+          <button id="btnResume" class="btn primary" type="button">继续 <kbd>P</kbd></button>
+          <button id="btnQuit" class="btn ghost" type="button">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="gameOverOverlay" class="overlay" hidden>
+      <div class="panel result-panel">
+        <div id="overEyebrow" class="eyebrow">GAME OVER // 经典无尽</div>
+        <h2 id="overTitle">方块堆叠超限</h2>
+        <div class="result-grid">
+          <div class="result-cell"><span>SCORE 得分</span><b id="overScore">0</b></div>
+          <div class="result-cell"><span>LINES 消行</span><b id="overLines">0</b></div>
+          <div class="result-cell"><span>LEVEL 等级</span><b id="overLevel">1</b></div>
+          <div class="result-cell"><span>COMBO 连击</span><b id="overCombo">x0</b></div>
+        </div>
+        <div id="overSummary" class="over-summary"></div>
+        <div class="actions">
+          <button id="btnRetry" class="btn primary" type="button">再来一局 <kbd>Enter</kbd></button>
+          <button id="btnHome" class="btn ghost" type="button">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="touchUi" class="touch-ui" aria-label="触屏虚拟按键">
+      <div class="tpad left">
+        <button class="tbtn" type="button" data-act="left">左移</button>
+        <button class="tbtn" type="button" data-act="right">右移</button>
+        <button class="tbtn" type="button" data-act="ccw">逆旋</button>
+        <button class="tbtn" type="button" data-act="cw">顺旋</button>
+        <button class="tbtn" type="button" data-act="hold">暂存</button>
+        <button class="tbtn" type="button" data-act="down">软降</button>
+      </div>
+      <div class="tpad right">
+        <button class="tbtn wide" type="button" data-act="drop">硬降</button>
+        <button class="tbtn" type="button" data-act="pause">暂停</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const NeonGame = window.NeonGame;
+  const S = NeonGame.settings;
+  const room = NeonGame.room;
+  const TAU = Math.PI * 2, W = 1280, H = 720, COLS = 10, ROWS = 20;
+  const LOCK_DELAY = 0.5, MAX_LOCK_RESETS = 15, STEP = 1 / 60, DAS = 0.15, ARR = 0.038, SOFT_REPEAT = 0.04;
+  const SPEEDS = [1.0, 0.85, 0.72, 0.60, 0.49, 0.39, 0.30, 0.225, 0.17, 0.13, 0.105, 0.088, 0.074, 0.062, 0.05];
+  const MODE_LABEL = { classic: '经典无尽', bot: '对战机器人', online: '双人联机', online_bot: '联机 NEON-BOT' };
+
+  const el = {
+    frame: document.getElementById('frame'),
+    game: document.getElementById('game'),
+    titleOverlay: document.getElementById('titleOverlay'),
+    modeGrid: document.getElementById('modeGrid'),
+    btnClassic: document.getElementById('btnClassic'),
+    btnBot: document.getElementById('btnBot'),
+    onlineNotice: document.getElementById('onlineNotice'),
+    btnStart: document.getElementById('btnStart'),
+    bestLine: document.getElementById('bestLine'),
+    pauseOverlay: document.getElementById('pauseOverlay'),
+    pauseDesc: document.getElementById('pauseDesc'),
+    btnResume: document.getElementById('btnResume'),
+    btnQuit: document.getElementById('btnQuit'),
+    gameOverOverlay: document.getElementById('gameOverOverlay'),
+    overEyebrow: document.getElementById('overEyebrow'),
+    overTitle: document.getElementById('overTitle'),
+    overScore: document.getElementById('overScore'),
+    overLines: document.getElementById('overLines'),
+    overLevel: document.getElementById('overLevel'),
+    overCombo: document.getElementById('overCombo'),
+    overSummary: document.getElementById('overSummary'),
+    btnRetry: document.getElementById('btnRetry'),
+    btnHome: document.getElementById('btnHome'),
+    touchUi: document.getElementById('touchUi'),
+    toast: document.getElementById('toast')
+  };
+  const ctx = el.game.getContext('2d');
+
+  /* ---------- 基础工具 ---------- */
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+  function pad2(n) { n = Math.max(0, Math.floor(n)); return n < 10 ? '0' + n : '' + n; }
+  function fmt(n) { n = Math.floor(Number(n) || 0); return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function formatTime(sec) { sec = Math.max(0, Math.floor(sec)); return pad2(Math.floor(sec / 60)) + ':' + pad2(sec % 60); }
+  function emptyRow() { return new Array(COLS).fill(0); }
+  function emptyBoard() { const b = []; for (let y = 0; y < ROWS; y++) b.push(emptyRow()); return b; }
+  function parseColor(c, fb) {
+    fb = fb || [0, 243, 255];
+    if (typeof c !== 'string') return fb;
+    c = c.trim();
+    if (c.charAt(0) === '#') {
+      let h = c.slice(1);
+      if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+      if (h.length === 6 && /^[0-9a-f]+$/i.test(h)) return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+      return fb;
+    }
+    const m = c.match(/^rgba?\(([^)]+)\)$/i);
+    if (m) { const p = m[1].split(',').map(function (x) { return parseFloat(x); }); if (p.length >= 3 && isFinite(p[0]) && isFinite(p[1]) && isFinite(p[2])) return [clamp(Math.round(p[0]), 0, 255), clamp(Math.round(p[1]), 0, 255), clamp(Math.round(p[2]), 0, 255)]; }
+    return fb;
+  }
+  function rgb(c, a) { const p = parseColor(c); if (a === undefined) return 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')'; return 'rgba(' + p[0] + ',' + p[1] + ',' + p[2] + ',' + clamp(a, 0, 1).toFixed(3) + ')'; }
+  function mixColor(a, b, t) { const A = parseColor(a), B = parseColor(b), q = clamp(t, 0, 1); return 'rgb(' + Math.round(A[0] + (B[0] - A[0]) * q) + ',' + Math.round(A[1] + (B[1] - A[1]) * q) + ',' + Math.round(A[2] + (B[2] - A[2]) * q) + ')'; }
+  function shade(c, amt) { return amt >= 0 ? mixColor(c, '#ffffff', amt) : mixColor(c, '#000000', -amt); }
+  function getTheme() {
+    const t = (NeonGame.settings && NeonGame.settings.theme) || {};
+    return {
+      primary: t.primary || '#00F3FF', accent: t.accent || '#FF00FF', highlight: t.highlight || '#FCEE0A', danger: t.danger || '#FF003C', success: t.success || '#00FF9D', private: t.private || '#B26BFF',
+      bg0: t.bg0 || '#05050A', bg1: t.bg1 || '#0b101e', fg1: t.fg1 || '#E2F1F8', fg2: t.fg2 || '#9fb8cc', fontDisplay: t.fontDisplay || 'Impact, "Arial Black", sans-serif', fontMono: t.fontMono || 'Consolas, monospace'
+    };
+  }
+  function fxOff() { return !!(S.reducedMotion || S.lowFx); }
+  function getColors(th) {
+    return { 1: th.primary, 2: mixColor(th.primary, th.private, 0.55), 3: th.accent, 4: th.highlight, 5: th.success, 6: th.private, 7: th.danger, 8: mixColor(th.fg2, th.primary, 0.22) };
+  }
+  function isOnlineMode() { return G.mode === 'online' || G.mode === 'online_bot'; }
+  function isDualMode() { return G.mode !== 'classic'; }
+  function safeToast(msg, ms) { showToast(msg, ms); }
+  let toastTimer = 0;
+  function showToast(msg, ms) {
+    if (!el.toast) return;
+    el.toast.textContent = msg;
+    el.toast.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.toast.classList.remove('show'); }, ms || 2600);
+  }
+
+  /* ---------- Web Audio 合成音效 ---------- */
+  const AudioFX = (function () {
+    let ac = null, master = null, noiseBuf = null;
+    function level() { return S.muted ? 0 : clamp(Number(S.volume), 0, 1); }
+    function apply() {
+      if (!ac || !master) return;
+      try { master.gain.setTargetAtTime(level() * 0.62, ac.currentTime, 0.015); } catch (_) { master.gain.value = level() * 0.62; }
+    }
+    function ensure() {
+      try {
+        if (!ac) {
+          const C = window.AudioContext || window.webkitAudioContext;
+          if (!C) return false;
+          ac = new C();
+          master = ac.createGain();
+          master.gain.value = level() * 0.62;
+          master.connect(ac.destination);
+        }
+        if (ac.state === 'suspended') { const p = ac.resume(); if (p && p.catch) p.catch(function () {}); }
+        apply();
+        return true;
+      } catch (_) { return false; }
+    }
+    function ok() { return !!ac && level() > 0.001; }
+    function tone(freq, dur, type, vol, slideTo, delay) {
+      if (!ok()) return;
+      try {
+        const t0 = ac.currentTime + (delay || 0);
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = type || 'square';
+        o.frequency.setValueAtTime(Math.max(20, freq), t0);
+        if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+        const peak = Math.max(0.0002, vol || 0.1);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(peak, t0 + Math.min(0.015, dur * 0.25));
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        o.connect(g); g.connect(master);
+        o.start(t0); o.stop(t0 + dur + 0.03);
+      } catch (_) {}
+    }
+    function noise(dur, vol, delay, freq) {
+      if (!ok()) return;
+      try {
+        if (!noiseBuf) {
+          noiseBuf = ac.createBuffer(1, Math.floor(ac.sampleRate * 0.5), ac.sampleRate);
+          const d = noiseBuf.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        const t0 = ac.currentTime + (delay || 0);
+        const src = ac.createBufferSource(); src.buffer = noiseBuf;
+        const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 700; f.Q.value = 0.8;
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol || 0.08), t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        src.connect(f); f.connect(g); g.connect(master);
+        src.start(t0); src.stop(t0 + dur + 0.02);
+      } catch (_) {}
+    }
+    return {
+      ensure: ensure, apply: apply,
+      ui: function () { tone(620, 0.055, 'triangle', 0.1, 780); },
+      move: function () { tone(185, 0.032, 'square', 0.055, 150); },
+      rotate: function () { tone(340, 0.055, 'triangle', 0.1, 470); },
+      lock: function () { tone(125, 0.075, 'square', 0.11, 70); noise(0.045, 0.055, 0, 320); },
+      hold: function () { tone(420, 0.075, 'sine', 0.12, 680); },
+      hard: function () { tone(95, 0.12, 'sawtooth', 0.15, 42); noise(0.085, 0.085, 0, 180); },
+      clear: function (lines) {
+        const seq = lines >= 4 ? [523, 659, 784, 1047, 1319] : [523, 659, 784, 988];
+        const n = Math.min(seq.length, Math.max(2, lines + 2));
+        for (let i = 0; i < n; i++) tone(seq[i], 0.14, 'triangle', 0.115, seq[i] * 1.01, i * 0.052);
+        if (lines >= 4) { noise(0.25, 0.1, 0.05, 1400); tone(130, 0.3, 'sawtooth', 0.1, 65, 0.02); }
+        else if (lines >= 2) noise(0.1, 0.06, 0, 900);
+      },
+      tspin: function () { [784, 988, 1175, 1568].forEach(function (f, i) { tone(f, 0.13, 'sine', 0.12, f * 1.02, i * 0.055); }); },
+      garbage: function (n) { const base = 190; for (let i = 0; i < Math.min(3, 1 + Math.floor(n / 2)); i++) tone(base - i * 34, 0.13, 'sawtooth', 0.12, 85, i * 0.075); noise(0.2, 0.075, 0.02, 240); },
+      levelUp: function () { [523, 659, 784, 1047, 1319].forEach(function (f, i) { tone(f, 0.13, 'square', 0.085, f, i * 0.07); }); },
+      win: function () { [523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { tone(f, 0.2, 'triangle', 0.12, f, i * 0.09); }); },
+      gameOver: function () { [440, 349, 294, 220, 165].forEach(function (f, i) { tone(f, 0.24, 'sawtooth', 0.11, f * 0.82, i * 0.13); }); noise(0.35, 0.06, 0, 200); }
+    };
+  })();
+
+  /* ---------- 方块形状、SRS 踢墙表 ---------- */
+  const TYPES = [1, 2, 3, 4, 5, 6, 7];
+  const BASE_SHAPES = {
+    1: { n: 4, cells: [[0, 1], [1, 1], [2, 1], [3, 1]] },
+    2: { n: 3, cells: [[0, 0], [0, 1], [1, 1], [2, 1]] },
+    3: { n: 3, cells: [[2, 0], [0, 1], [1, 1], [2, 1]] },
+    4: { n: 2, cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+    5: { n: 3, cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
+    6: { n: 3, cells: [[1, 0], [0, 1], [1, 1], [2, 1]] },
+    7: { n: 3, cells: [[0, 0], [1, 0], [1, 1], [2, 1]] }
+  };
+  const PIECE = {};
+  TYPES.forEach(function (t) {
+    const n = BASE_SHAPES[t].n;
+    let grid = [];
+    for (let y = 0; y < n; y++) { const row = []; for (let x = 0; x < n; x++) row.push(0); grid.push(row); }
+    BASE_SHAPES[t].cells.forEach(function (c) { grid[c[1]][c[0]] = 1; });
+    const states = [];
+    for (let r = 0; r < 4; r++) {
+      const arr = [];
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (grid[y][x]) arr.push({ x: x, y: y });
+      states.push(arr);
+      const ng = [];
+      for (let y = 0; y < n; y++) { const row = []; for (let x = 0; x < n; x++) row.push(0); ng.push(row); }
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (grid[y][x]) ng[x][n - 1 - y] = 1;
+      grid = ng;
+    }
+    PIECE[t] = { n: n, states: states };
+  });
+  const KICKS_JLSTZ = {
+    '0>1': [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+    '1>0': [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+    '1>2': [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+    '2>1': [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+    '2>3': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+    '3>2': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+    '3>0': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]],
+    '0>3': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]]
+  };
+  const KICKS_I = {
+    '0>1': [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]],
+    '1>0': [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]],
+    '1>2': [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]],
+    '2>1': [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]],
+    '2>3': [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]],
+    '3>2': [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]],
+    '3>0': [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]],
+    '0>3': [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]]
+  };
+
+  /* ---------- 游戏状态容器 ---------- */
+  const saved = { bestClassic: 0, bestBot: 0, wins: 0, losses: 0, totalLines: 0, maxCombo: -1 };
+  const G = {
+    state: 'TITLE', mode: 'classic', selectedMode: 'classic',
+    engines: { 0: null, 1: null }, remote: null, remoteEngineSnap: null,
+    mySeat: 0, oppSeat: 1, oppIsBot: false, isHost: false, hostSeat: 0,
+    roomInfo: null, roundNo: 1, roundKey: '', onlineMessage: '',
+    matchEnded: false, roundActive: false, scoreSubmitted: false, resultCounted: false, resultInfo: null,
+    time: 0, elapsed: 0, pauseReason: null,
+    fx: [], particles: [], popups: [], bolts: [], shake: { 0: 0, 1: 0 }, flash: { a: 0, color: '#ffffff' },
+    netAcc: 0, netDirty: false, lastNetSent: 0, snapAcc: 0, lastSnapAt: 0, snapDirty: false, attackSeq: 0,
+    input: { left: false, right: false, down: false, leftT: 0, rightT: 0, downT: 0 }
+  };
+
+  /* ---------- 俄罗斯方块引擎（7-bag / SRS / 计分 / 垃圾行） ---------- */
+  let engineSeq = 0;
+  function ensureQueue(e) {
+    while (e.queue.length < 7) {
+      const bag = TYPES.slice();
+      for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = bag[i]; bag[i] = bag[j]; bag[j] = tmp; }
+      for (let i = 0; i < bag.length; i++) e.queue.push(bag[i]);
+    }
+  }
+  function newEngine(seat, skipSpawn) {
+    const e = {
+      seat: seat, board: emptyBoard(), active: null, hold: null, canHold: true, bag: [], queue: [], score: 0, level: 1, lines: 0,
+      combo: -1, b2b: 0, pending: [], alive: true, topout: false, lockTimer: 0, lockResets: 0, grounded: false, gravAcc: 0,
+      lastAction: '', lastKick: 0, pieces: 0, tspins: 0, tetrises: 0, maxCombo: -1, maxLevel: 1, sent: 0, received: 0,
+      eventNo: 0, lastLabel: '', activeUid: 0, bot: null, onLock: null, onTopout: null, _id: ++engineSeq
+    };
+    ensureQueue(e);
+    if (!skipSpawn) { const t = e.queue.shift(); ensureQueue(e); spawnType(e, t); }
+    return e;
+  }
+  function getCells(type, rot, px, py) {
+    const src = PIECE[type].states[rot], out = [];
+    for (let i = 0; i < src.length; i++) out.push({ x: px + src[i].x, y: py + src[i].y });
+    return out;
+  }
+  function collides(e, type, rot, px, py) {
+    const arr = PIECE[type].states[rot];
+    for (let i = 0; i < arr.length; i++) {
+      const x = px + arr[i].x, y = py + arr[i].y;
+      if (x < 0 || x >= COLS || y >= ROWS) return true;
+      if (y >= 0 && e.board[y][x] !== 0) return true;
+    }
+    return false;
+  }
+  function topOut(e, reason) {
+    if (e.topout) return;
+    e.topout = true; e.alive = false; e.active = null;
+    if (typeof e.onTopout === 'function') e.onTopout(e, reason || 'topout');
+  }
+  function spawnType(e, type) {
+    const x = type === 4 ? 4 : 3;
+    const y = type === 1 ? -1 : 0;
+    const p = { type: type, rot: 0, x: x, y: y, uid: ++e.activeUid };
+    e.active = p; e.lockTimer = 0; e.lockResets = 0; e.gravAcc = 0; e.grounded = false; e.lastAction = 'spawn'; e.lastKick = 0;
+    if (collides(e, type, 0, x, y)) { topOut(e, 'blockout'); return false; }
+    return true;
+  }
+  function refreshGrounded(e, canReset) {
+    if (!e.active) return;
+    const p = e.active, below = collides(e, p.type, p.rot, p.x, p.y + 1);
+    if (!below) { e.grounded = false; e.lockTimer = 0; e.lockResets = 0; }
+    else if (!e.grounded) { e.grounded = true; e.lockTimer = 0; }
+    else if (canReset && e.lockResets < MAX_LOCK_RESETS) { e.lockResets++; e.lockTimer = 0; }
+  }
+  function move(e, dx) {
+    if (!e.alive || !e.active || !dx) return false;
+    const p = e.active;
+    if (collides(e, p.type, p.rot, p.x + dx, p.y)) return false;
+    p.x += dx; e.lastAction = 'move'; refreshGrounded(e, true);
+    return true;
+  }
+  function rotate(e, dir) {
+    if (!e.alive || !e.active) return false;
+    const p = e.active, nr = (p.rot + dir + 4) % 4;
+    let kicks = [[0, 0]];
+    if (p.type === 1) kicks = KICKS_I[p.rot + '>' + nr] || kicks;
+    else if (p.type !== 4) kicks = KICKS_JLSTZ[p.rot + '>' + nr] || kicks;
+    for (let i = 0; i < kicks.length; i++) {
+      const kx = kicks[i][0], ky = kicks[i][1];
+      if (!collides(e, p.type, nr, p.x + kx, p.y + ky)) {
+        p.rot = nr; p.x += kx; p.y += ky; e.lastAction = 'rotate'; e.lastKick = i; refreshGrounded(e, true);
+        return true;
+      }
+    }
+    return false;
+  }
+  function softDrop(e) {
+    if (!e.alive || !e.active) return false;
+    const p = e.active;
+    if (collides(e, p.type, p.rot, p.x, p.y + 1)) { e.grounded = true; return false; }
+    p.y += 1; e.score += 1; e.lastAction = 'drop'; refreshGrounded(e, false);
+    return true;
+  }
+  function ghostY(e) {
+    if (!e.active) return 0;
+    const p = e.active; let y = p.y;
+    while (!collides(e, p.type, p.rot, p.x, y + 1)) y++;
+    return y;
+  }
+  function holdPiece(e) {
+    if (!e.alive || !e.active || !e.canHold) return false;
+    const cur = e.active.type;
+    e.active = null; e.canHold = false;
+    let nextType;
+    if (e.hold === null || e.hold === undefined) { e.hold = cur; ensureQueue(e); nextType = e.queue.shift(); ensureQueue(e); }
+    else { nextType = e.hold; e.hold = cur; }
+    return spawnType(e, nextType);
+  }
+  function detectTSpin(e) {
+    const p = e.active;
+    if (!p || p.type !== 6 || e.lastAction !== 'rotate') return null;
+    const cx = p.x + 1, cy = p.y + 1;
+    function occ(x, y) { if (x < 0 || x >= COLS || y >= ROWS) return true; if (y < 0) return false; return e.board[y][x] !== 0; }
+    const tl = occ(cx - 1, cy - 1), tr = occ(cx + 1, cy - 1), bl = occ(cx - 1, cy + 1), br = occ(cx + 1, cy + 1);
+    const count = (tl ? 1 : 0) + (tr ? 1 : 0) + (bl ? 1 : 0) + (br ? 1 : 0);
+    if (count < 3) return null;
+    let front;
+    if (p.rot === 0) front = [tl, tr];
+    else if (p.rot === 1) front = [tr, br];
+    else if (p.rot === 2) front = [br, bl];
+    else front = [bl, tl];
+    if (front[0] && front[1]) return 'full';
+    if (e.lastKick === 4) return 'full';
+    return 'mini';
+  }
+  function lockPiece(e) {
+    if (!e.alive || !e.active) return null;
+    const p = e.active;
+    const tspin = detectTSpin(e);
+    const cells = getCells(p.type, p.rot, p.x, p.y);
+    let above = false;
+    for (let i = 0; i < cells.length; i++) {
+      const c = cells[i];
+      if (c.y < 0) { above = true; continue; }
+      if (c.y < ROWS && c.x >= 0 && c.x < COLS) e.board[c.y][c.x] = p.type;
+    }
+    e.active = null; e.pieces += 1; e.canHold = true;
+    const full = [];
+    for (let y = 0; y < ROWS; y++) {
+      let ok = true;
+      for (let x = 0; x < COLS; x++) if (e.board[y][x] === 0) { ok = false; break; }
+      if (ok) full.push(y);
+    }
+    const cleared = full.length;
+    if (cleared > 0) {
+      const nb = [];
+      for (let y = 0; y < ROWS; y++) if (full.indexOf(y) < 0) nb.push(e.board[y]);
+      while (nb.length < ROWS) nb.unshift(emptyRow());
+      e.board = nb;
+    }
+    const lvl = e.level;
+    let base = 0, label = '', difficult = false;
+    if (tspin === 'full') { base = [400, 800, 1200, 1600][cleared] * lvl; difficult = cleared > 0; label = cleared === 0 ? 'T-SPIN' : (cleared === 1 ? 'T-SPIN SINGLE' : (cleared === 2 ? 'T-SPIN DOUBLE' : 'T-SPIN TRIPLE')); }
+    else if (tspin === 'mini') { base = [100, 200, 400, 600][cleared] * lvl; label = cleared === 0 ? 'T-SPIN MINI' : (cleared === 1 ? 'T-SPIN MINI SINGLE' : (cleared === 2 ? 'T-SPIN MINI DOUBLE' : 'T-SPIN MINI TRIPLE')); }
+    else if (cleared > 0) { base = [0, 100, 300, 500, 800][cleared] * lvl; difficult = cleared === 4; label = cleared === 4 ? 'TETRIS' : (cleared === 3 ? 'TRIPLE' : (cleared === 2 ? 'DOUBLE' : 'SINGLE')); }
+    let b2bBonus = 0, comboBonus = 0;
+    if (cleared > 0) {
+      if (difficult && e.b2b) { b2bBonus = Math.floor(base * 0.5); label = 'B2B ' + label; }
+      e.combo += 1;
+      if (e.combo > e.maxCombo) e.maxCombo = e.combo;
+      if (e.combo > 0) comboBonus = 50 * e.combo * lvl;
+      e.b2b = difficult ? 1 : 0;
+    } else { e.combo = -1; }
+    const gain = base + b2bBonus + comboBonus;
+    e.score += gain;
+    e.lines += cleared;
+    let didLevelUp = false;
+    if (cleared > 0) { const nl = Math.min(15, Math.floor(e.lines / 10) + 1); if (nl > e.level) { e.level = nl; didLevelUp = true; } if (e.level > e.maxLevel) e.maxLevel = e.level; }
+    if (cleared === 4) e.tetrises += 1;
+    if (tspin) e.tspins += 1;
+    let attack = 0;
+    if (cleared > 0) {
+      let atk;
+      if (tspin === 'full') atk = [0, 2, 4, 6][cleared] || 0;
+      else if (tspin === 'mini') atk = [0, 0, 1, 2][cleared] || 0;
+      else atk = [0, 0, 1, 2, 4][cleared] || 0;
+      attack += atk;
+      if (b2bBonus > 0) attack += 1;
+      if (e.combo >= 1) attack += 1;
+      if (e.combo >= 3) attack += 1;
+      if (e.combo >= 6) attack += 1;
+      attack = Math.min(8, attack);
+    }
+    if (cleared > 0 && e.pending.length) e.pending.splice(0, Math.min(cleared, e.pending.length));
+    if (label) { e.lastLabel = label; e.eventNo += 1; }
+    const info = { lines: cleared, tspin: tspin || '', label: label, base: base, b2bBonus: b2bBonus, comboBonus: comboBonus, gain: gain, attack: attack, rows: full.slice(), levelUp: didLevelUp, level: e.level, combo: e.combo, b2b: e.b2b, eventNo: e.eventNo, topout: false };
+    if (typeof e.onLock === 'function') e.onLock(info, e);
+    if (above) { info.topout = true; topOut(e, 'lockout'); return info; }
+    applyGarbage(e);
+    if (!e.alive) { info.topout = true; return info; }
+    ensureQueue(e);
+    const nextType = e.queue.shift(); ensureQueue(e);
+    if (!spawnType(e, nextType)) info.topout = true;
+    return info;
+  }
+  function hardDrop(e) {
+    if (!e.alive || !e.active) return 0;
+    const p = e.active; let d = 0;
+    while (!collides(e, p.type, p.rot, p.x, p.y + 1)) { p.y += 1; d += 1; }
+    e.score += d * 2; e.gravAcc = 0;
+    lockPiece(e);
+    return d;
+  }
+  function queueGarbage(e, gaps) {
+    if (!e || !e.alive || !Array.isArray(gaps) || !gaps.length) return 0;
+    let added = 0;
+    for (let i = 0; i < gaps.length && e.pending.length < 20; i++) { e.pending.push(clamp(Math.floor(Number(gaps[i]) || 0), 0, 9)); added += 1; }
+    return added;
+  }
+  function applyGarbage(e) {
+    if (!e.pending.length) return 0;
+    let added = 0, overflow = false;
+    while (e.pending.length > 0 && added < 20) {
+      const gap = clamp(e.pending.shift() | 0, 0, 9);
+      if (e.board[0].some(function (v) { return v !== 0; })) overflow = true;
+      e.board.shift();
+      const row = new Array(COLS).fill(8); row[gap] = 0; e.board.push(row);
+      added += 1;
+    }
+    e.received += added;
+    if (overflow) topOut(e, 'garbage');
+    return added;
+  }
+  function updateEngine(e, dt) {
+    if (!e.alive || !e.active) return;
+    const p = e.active;
+    const speed = SPEEDS[clamp(e.level - 1, 0, SPEEDS.length - 1)];
+    e.gravAcc += dt;
+    let guard = 0;
+    while (e.gravAcc >= speed && guard < 30) {
+      e.gravAcc -= speed; guard += 1;
+      if (!e.alive || !e.active) return;
+      const cur = e.active;
+      if (!collides(e, cur.type, cur.rot, cur.x, cur.y + 1)) {
+        cur.y += 1; refreshGrounded(e, false);
+      } else { e.gravAcc = 0; break; }
+    }
+    if (!e.alive || !e.active) return;
+    const cur = e.active;
+    if (collides(e, cur.type, cur.rot, cur.x, cur.y + 1)) {
+      e.grounded = true; e.lockTimer += dt;
+      if (e.lockTimer >= LOCK_DELAY) lockPiece(e);
+    } else { e.grounded = false; e.lockTimer = 0; }
+  }
+
+  /* ---------- NEON-BOT：启发式落点 AI ---------- */
+  function collidesBoard(board, cells, px, py) {
+    for (let i = 0; i < cells.length; i++) {
+      const x = px + cells[i].x, y = py + cells[i].y;
+      if (x < 0 || x >= COLS || y >= ROWS) return true;
+      if (y >= 0 && board[y][x] !== 0) return true;
+    }
+    return false;
+  }
+  function evaluateBoard(board, cleared) {
+    const heights = new Array(COLS).fill(0);
+    let agg = 0, holes = 0, bump = 0, maxH = 0;
+    for (let x = 0; x < COLS; x++) {
+      let h = 0, seen = false;
+      for (let y = 0; y < ROWS; y++) {
+        if (board[y][x] !== 0) { if (!seen) { seen = true; h = ROWS - y; } }
+        else if (seen) holes += 1;
+      }
+      heights[x] = h; agg += h; if (h > maxH) maxH = h;
+      if (x > 0) bump += Math.abs(h - heights[x - 1]);
+    }
+    return cleared * 2.7 - agg * 0.55 - holes * 4.2 - bump * 0.24 - maxH * 0.12 + (cleared >= 2 ? cleared * 0.55 : 0);
+  }
+  function botChoose(e) {
+    const type = e.active.type;
+    let best = null;
+    for (let rot = 0; rot < 4; rot++) {
+      const cells = PIECE[type].states[rot];
+      let minX = 99, maxX = -99, minY = 99;
+      for (let i = 0; i < cells.length; i++) { if (cells[i].x < minX) minX = cells[i].x; if (cells[i].x > maxX) maxX = cells[i].x; if (cells[i].y < minY) minY = cells[i].y; }
+      for (let x = -minX; x <= COLS - 1 - maxX; x++) {
+        let y = -minY;
+        if (collidesBoard(e.board, cells, x, y)) continue;
+        while (!collidesBoard(e.board, cells, x, y + 1)) y += 1;
+        const g = [];
+        for (let r = 0; r < ROWS; r++) g.push(e.board[r].slice());
+        let ok = true;
+        for (let i = 0; i < cells.length; i++) { const yy = y + cells[i].y, xx = x + cells[i].x; if (yy < 0) { ok = false; break; } g[yy][xx] = 1; }
+        if (!ok) continue;
+        let cleared = 0; const ng = [];
+        for (let r = 0; r < ROWS; r++) { let fullRow = true; for (let c = 0; c < COLS; c++) if (g[r][c] === 0) { fullRow = false; break; } if (fullRow) cleared += 1; else ng.push(g[r]); }
+        while (ng.length < ROWS) ng.unshift(emptyRow());
+        const sc = evaluateBoard(ng, cleared);
+        if (!best || sc > best.score) best = { rot: rot, x: x, score: sc };
+      }
+    }
+    return best || { rot: 0, x: e.active.x, score: -1e9 };
+  }
+  function updateBot(e, dt) {
+    if (!e.alive || !e.active) return;
+    if (!e.bot) e.bot = { plan: null, planUid: -1, think: 0, action: 0 };
+    const b = e.bot;
+    if (b.planUid !== e.activeUid) {
+      b.think += dt;
+      const thinkDelay = Math.max(0.16, 0.78 - (e.level - 1) * 0.04);
+      if (b.think >= thinkDelay) { b.plan = botChoose(e); b.planUid = e.activeUid; b.think = 0; b.action = 0; }
+      return;
+    }
+    if (!b.plan) return;
+    b.action += dt;
+    const actDelay = Math.max(0.032, 0.088 - e.level * 0.0034);
+    if (b.action < actDelay) return;
+    b.action = 0;
+    const p = e.active;
+    if (!p) return;
+    if (p.rot !== b.plan.rot) { if (!rotate(e, 1)) b.planUid = -1; return; }
+    if (p.x !== b.plan.x) { if (!move(e, p.x < b.plan.x ? 1 : -1)) b.planUid = -1; return; }
+    let stepped = false;
+    for (let i = 0; i < 4; i++) { if (softDrop(e)) stepped = true; else break; }
+    if (!stepped || !e.active || collides(e, p.type, p.rot, p.x, p.y + 1)) { hardDrop(e); b.planUid = -1; }
+  }
+
+  /* ---------- 棋盘编码 / 引擎序列化 ---------- */
+  function boardToString(board, active) {
+    let g = board;
+    if (active) {
+      g = board.map(function (r) { return r.slice(); });
+      const cells = getCells(active.type, active.rot, active.x, active.y);
+      for (let i = 0; i < cells.length; i++) { const c = cells[i]; if (c.y >= 0 && c.y < ROWS && c.x >= 0 && c.x < COLS && g[c.y][c.x] === 0) g[c.y][c.x] = active.type; }
+    }
+    return g.map(function (r) { return r.join(''); }).join('/');
+  }
+  function decodeBoardRows(src) {
+    const out = emptyBoard();
+    let rows = null;
+    if (typeof src === 'string') rows = src.split('/');
+    else if (Array.isArray(src) && src.length === ROWS) rows = src.map(function (r) { return Array.isArray(r) ? r.map(function (v) { return clamp(Number(v) | 0, 0, 8); }).join('') : String(r); });
+    if (!rows || rows.length !== ROWS) return null;
+    for (let y = 0; y < ROWS; y++) {
+      const row = rows[y];
+      if (typeof row !== 'string' || row.length !== COLS) return null;
+      for (let x = 0; x < COLS; x++) { const n = row.charCodeAt(x) - 48; if (n < 0 || n > 8) return null; out[y][x] = n; }
+    }
+    return out;
+  }
+  function encodeBoard(e) { return boardToString(e.board, e.active); }
+  function serializeEngine(e, forPeer) {
+    return {
+      v: 1, board: e.board.map(function (r) { return r.join(''); }),
+      active: e.active ? { type: e.active.type, rot: e.active.rot, x: e.active.x, y: e.active.y, uid: e.active.uid } : null,
+      hold: e.hold, canHold: !!e.canHold, bag: forPeer ? [] : e.bag.slice(), queue: forPeer ? e.queue.slice(0, 3) : e.queue.slice(), score: Math.floor(e.score), level: e.level, lines: e.lines,
+      combo: e.combo, b2b: e.b2b ? 1 : 0, pending: e.pending.slice(0, 20), alive: !!e.alive, topout: !!e.topout,
+      pieces: e.pieces, tspins: e.tspins, tetrises: e.tetrises, maxCombo: e.maxCombo, maxLevel: e.maxLevel, sent: e.sent, received: e.received,
+      eventNo: e.eventNo, lastLabel: e.lastLabel, activeUid: e.activeUid, lastAction: e.lastAction, lastKick: e.lastKick
+    };
+  }
+  function validType(v) { v = Number(v); return v >= 1 && v <= 7 && Math.floor(v) === v; }
+  function deserializeEngine(data, seat) {
+    const e = newEngine(seat, true);
+    if (!data || typeof data !== 'object') { ensureQueue(e); spawnType(e, e.queue.shift()); return e; }
+    let b = decodeBoardRows(data.board);
+    e.board = b || emptyBoard();
+    e.score = Math.max(0, Math.floor(Number(data.score) || 0));
+    e.level = clamp(Math.floor(Number(data.level) || 1), 1, 15);
+    e.lines = Math.max(0, Math.floor(Number(data.lines) || 0));
+    e.combo = Number.isFinite(Number(data.combo)) ? Math.floor(Number(data.combo)) : -1;
+    e.b2b = data.b2b ? 1 : 0;
+    e.pending = Array.isArray(data.pending) ? data.pending.slice(0, 20).map(function (v) { return clamp(Math.floor(Number(v) || 0), 0, 9); }) : [];
+    e.alive = data.alive !== false && !data.topout; e.topout = !e.alive;
+    e.pieces = Math.max(0, Math.floor(Number(data.pieces) || 0));
+    e.tspins = Math.max(0, Math.floor(Number(data.tspins) || 0)); e.tetrises = Math.max(0, Math.floor(Number(data.tetrises) || 0));
+    e.maxCombo = Number.isFinite(Number(data.maxCombo)) ? Math.floor(Number(data.maxCombo)) : -1;
+    e.maxLevel = clamp(Math.floor(Number(data.maxLevel) || e.level), 1, 15);
+    e.sent = Math.max(0, Math.floor(Number(data.sent) || 0)); e.received = Math.max(0, Math.floor(Number(data.received) || 0));
+    e.eventNo = Math.max(0, Math.floor(Number(data.eventNo) || 0)); e.lastLabel = typeof data.lastLabel === 'string' ? data.lastLabel : '';
+    e.activeUid = Math.max(0, Math.floor(Number(data.activeUid) || 0));
+    e.lastAction = typeof data.lastAction === 'string' ? data.lastAction : ''; e.lastKick = Math.max(0, Math.floor(Number(data.lastKick) || 0));
+    e.hold = validType(data.hold) ? Math.floor(Number(data.hold)) : null;
+    e.canHold = data.canHold !== false;
+    e.bag = Array.isArray(data.bag) ? data.bag.filter(validType).map(Number) : [];
+    e.queue = Array.isArray(data.queue) ? data.queue.filter(validType).map(Number) : [];
+    ensureQueue(e);
+    if (data.active && typeof data.active === 'object' && validType(data.active.type)) {
+      const rot = clamp(Math.floor(Number(data.active.rot) || 0), 0, 3);
+      const ax = clamp(Math.floor(Number(data.active.x) || 0), -3, 9), ay = clamp(Math.floor(Number(data.active.y) || 0), -4, ROWS);
+      const uid = Math.max(1, Math.floor(Number(data.active.uid) || (e.activeUid + 1)));
+      e.active = { type: Math.floor(Number(data.active.type)), rot: rot, x: ax, y: ay, uid: uid };
+      e.activeUid = Math.max(e.activeUid, uid);
+      if (collides(e, e.active.type, rot, ax, ay)) { e.active = null; if (e.alive) spawnType(e, e.queue.shift()); }
+    } else if (e.alive) { spawnType(e, e.queue.shift()); }
+    ensureQueue(e);
+    return e;
+  }
+  /* ---------- 座位 / 远端状态 ---------- */
+  function getSeatInfo(info, seat) {
+    if (!info || !Array.isArray(info.seats)) return null;
+    for (let i = 0; i < info.seats.length; i++) { const s = info.seats[i]; if (s && Number(s.seat) === Number(seat)) return s; }
+    return null;
+  }
+  function getActiveRoomInfo() {
+    const a = G.roomInfo, b = room.info;
+    if (a && a.roomCode && Array.isArray(a.seats)) return a;
+    if (b && b.roomCode) return b;
+    return a || b || null;
+  }
+  function myName() {
+    if (!isOnlineMode()) return 'YOU';
+    const inf = G.roomInfo || room.info;
+    const s = getSeatInfo(inf, G.mySeat);
+    let n = s && s.nickname ? String(s.nickname) : ((S.player && S.player.nickname) ? String(S.player.nickname) : 'YOU');
+    n = n.trim(); if (!n) n = 'YOU';
+    return n.slice(0, 12);
+  }
+  function seatName(seat) {
+    seat = Number(seat);
+    if (G.mode === 'classic') return 'YOU';
+    if (G.mode === 'bot') return seat === 0 ? 'YOU' : 'NEON-BOT';
+    if (G.mode === 'online_bot') return seat === G.mySeat ? myName() : 'NEON-BOT';
+    if (G.remote && seat === G.oppSeat) return G.remote.name || 'RIVAL';
+    const inf = G.roomInfo || room.info;
+    const s = getSeatInfo(inf, seat);
+    if (s && s.isBot) return 'NEON-BOT';
+    if (s && s.nickname) return String(s.nickname).slice(0, 12);
+    return seat === G.mySeat ? myName() : 'RIVAL';
+  }
+  function seatAccent(seat, th) { return isDualMode() && Number(seat) === 1 ? th.accent : th.primary; }
+  function ensureRemote() {
+    if (G.remote) return G.remote;
+    const inf = G.roomInfo || room.info;
+    const s = getSeatInfo(inf, G.oppSeat);
+    let nm = 'RIVAL';
+    if (G.oppIsBot || (s && s.isBot)) nm = 'NEON-BOT';
+    else if (s && s.nickname) nm = String(s.nickname).slice(0, 12);
+    G.remote = { name: nm, board: emptyBoard(), score: 0, level: 1, lines: 0, combo: -1, b2b: false, alive: true, pending: 0, sent: 0, hold: null, next: [], evt: 0, lastEvt: 0, lastLabel: '', lastUpdate: Date.now() };
+    return G.remote;
+  }
+  function isRemoteOffline() {
+    if (!G.remote || G.oppIsBot || G.mode !== 'online' || G.state !== 'PLAYING' || !G.roundActive) return false;
+    const inf = G.roomInfo || room.info;
+    const s = getSeatInfo(inf, G.oppSeat);
+    if (s && s.isBot) return false;
+    if (s && s.online === false) return true;
+    return !!(G.remote.lastUpdate && (Date.now() - G.remote.lastUpdate > 4500));
+  }
+  function getPlayerView(seat) {
+    const e = G.engines[seat];
+    if (e) {
+      return {
+        kind: 'engine', seat: seat, name: seatName(seat), board: e.board, active: e.active, ghost: e.active ? ghostY(e) : 0,
+        score: e.score, level: e.level, lines: e.lines, combo: e.combo, b2b: e.b2b, pending: e.pending.length, sent: e.sent || 0,
+        hold: e.hold, canHold: e.canHold, next: e.queue.slice(0, 3), alive: e.alive, engine: e, offline: false
+      };
+    }
+    const r = G.remote;
+    if (r) {
+      return {
+        kind: 'remote', seat: seat, name: r.name || seatName(seat), board: r.board, active: null, ghost: 0,
+        score: r.score || 0, level: clamp(Number(r.level) || 1, 1, 15), lines: r.lines || 0, combo: typeof r.combo === 'number' ? r.combo : -1,
+        b2b: r.b2b ? 1 : 0, pending: r.pending || 0, sent: r.sent || 0, hold: r.hold || null, canHold: true,
+        next: Array.isArray(r.next) ? r.next.slice(0, 3) : [], alive: r.alive !== false, engine: null, offline: isRemoteOffline()
+      };
+    }
+    return null;
+  }
+  function applyRemoteSnapshot(sp) {
+    if (!sp) return;
+    const r = ensureRemote();
+    const b = decodeBoardRows(sp.board); if (b) r.board = b;
+    r.score = Math.max(0, Math.floor(Number(sp.score) || 0));
+    r.level = clamp(Math.floor(Number(sp.level) || 1), 1, 15);
+    r.lines = Math.max(0, Math.floor(Number(sp.lines) || 0));
+    r.combo = Number.isFinite(Number(sp.combo)) ? Math.floor(Number(sp.combo)) : -1;
+    r.b2b = !!sp.b2b; r.alive = sp.alive !== false;
+    r.pending = clamp(Math.floor(Number(sp.pending) || 0), 0, 20);
+    r.sent = Math.max(0, Math.floor(Number(sp.sent) || 0));
+    r.hold = validType(sp.hold) ? Math.floor(Number(sp.hold)) : null;
+    r.next = Array.isArray(sp.next) ? sp.next.filter(validType).map(Number).slice(0, 3) : [];
+    if (sp.name) r.name = String(sp.name).slice(0, 12);
+    r.evt = Math.max(0, Math.floor(Number(sp.evt) || 0)); r.lastEvt = r.evt; r.lastLabel = '';
+    r.lastUpdate = Date.now();
+  }
+  function handleRemoteState(data) {
+    if (!data || typeof data !== 'object' || !isOnlineMode() || G.oppIsBot) return;
+    if (data.seat !== undefined && Number(data.seat) !== G.oppSeat) return;
+    if (data.roundNo !== undefined && Number(data.roundNo) !== G.roundNo) return;
+    const r = ensureRemote();
+    const b = decodeBoardRows(data.board); if (b) r.board = b;
+    if (typeof data.score === 'number') r.score = Math.max(0, Math.floor(data.score));
+    if (typeof data.level === 'number') r.level = clamp(Math.floor(data.level), 1, 15);
+    if (typeof data.lines === 'number') r.lines = Math.max(0, Math.floor(data.lines));
+    if (typeof data.combo === 'number') r.combo = Math.floor(data.combo);
+    if (typeof data.b2b === 'number') r.b2b = !!data.b2b;
+    if (typeof data.alive === 'boolean') r.alive = data.alive;
+    if (typeof data.pending === 'number') r.pending = clamp(Math.floor(data.pending), 0, 20);
+    if (typeof data.sent === 'number') r.sent = Math.max(0, Math.floor(data.sent));
+    if (data.hold !== undefined) r.hold = validType(data.hold) ? Math.floor(Number(data.hold)) : null;
+    if (Array.isArray(data.next)) r.next = data.next.filter(validType).map(Number).slice(0, 3);
+    if (typeof data.name === 'string' && data.name) r.name = data.name.slice(0, 12);
+    if (typeof data.evt === 'number' && data.evt > 0 && data.evt !== r.lastEvt) {
+      r.lastEvt = data.evt;
+      if (typeof data.label === 'string' && data.label) addPopup(G.oppSeat, data.label, '', { color: getTheme().highlight, dur: fxOff() ? 0.72 : 0.96, small: true });
+    }
+    if (data.snap && typeof data.snap === 'object') G.remoteEngineSnap = data.snap;
+    r.lastUpdate = Date.now();
+    if (G.isHost && G.roundActive && !G.matchEnded && data.alive === false) { const me = G.engines[G.mySeat]; if (me && me.alive) hostFinalize(G.mySeat, '矩阵堆叠超限'); }
+    if (G.isHost) G.snapDirty = true;
+  }
+
+  /* ---------- 视觉反馈：震屏 / 闪光 / 粒子 / 飘字 / 冲击弹 ---------- */
+  function addShake(seat, amp) { if (fxOff()) return; G.shake[seat] = Math.max(G.shake[seat] || 0, amp || 0); }
+  function addFlash(color, alpha) { if (fxOff() || !alpha) return; G.flash.color = color; G.flash.a = Math.max(G.flash.a || 0, alpha); }
+  function addPopup(seat, text, sub, opts) {
+    opts = opts || {};
+    if (!text) return;
+    const dur = opts.dur || 1.1;
+    G.popups = G.popups.filter(function (p) { return p.seat !== seat || p.age >= p.dur * 0.55; });
+    G.popups.push({ seat: seat, text: String(text), sub: sub ? String(sub) : '', age: 0, dur: dur, color: opts.color || null, small: !!opts.small });
+    if (G.popups.length > 8) G.popups.splice(0, G.popups.length - 8);
+  }
+  function spawnLineParticles(seat, rows, lines, tspin) {
+    if (fxOff() || !Array.isArray(rows) || !rows.length) return;
+    const r = getBoardRect(seat), cs = r.cell, colors = getColors(getTheme());
+    for (let ri = 0; ri < rows.length && ri < 4; ri++) {
+      const y = r.y + (rows[ri] + 0.5) * cs, count = Math.min(16, 6 + lines * 2 + (tspin ? 3 : 0));
+      for (let i = 0; i < count; i++) {
+        if (G.particles.length >= 220) return;
+        const col = colors[tspin ? 6 : (1 + Math.floor(Math.random() * 7))];
+        G.particles.push({ x: r.x + Math.random() * r.w, y: y + (Math.random() - 0.5) * cs * 0.7, vx: (Math.random() - 0.5) * 260, vy: (Math.random() - 0.5) * 190 - 50, life: 0, max: 0.42 + Math.random() * 0.38, size: 2 + Math.random() * 3.6, color: col });
+      }
+    }
+  }
+  function addBolt(fromSeat, count) {
+    if (fxOff()) return;
+    G.bolts.push({ from: fromSeat, to: 1 - fromSeat, age: 0, dur: 0.42, count: Math.min(5, Math.max(1, count | 0)) });
+    if (G.bolts.length > 10) G.bolts.shift();
+  }
+  function updateEffects(dt) {
+    for (let i = G.fx.length - 1; i >= 0; i--) { G.fx[i].age += dt; if (G.fx[i].age >= G.fx[i].dur) G.fx.splice(i, 1); }
+    for (let i = G.popups.length - 1; i >= 0; i--) { G.popups[i].age += dt; if (G.popups[i].age >= G.popups[i].dur) G.popups.splice(i, 1); }
+    for (let i = G.bolts.length - 1; i >= 0; i--) { G.bolts[i].age += dt; if (G.bolts[i].age >= G.bolts[i].dur) G.bolts.splice(i, 1); }
+    for (let i = G.particles.length - 1; i >= 0; i--) {
+      const p = G.particles[i]; p.life += dt; p.vy += 260 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.985;
+      if (p.life >= p.max) G.particles.splice(i, 1);
+    }
+    G.shake[0] = Math.max(0, (G.shake[0] || 0) - dt * 26);
+    G.shake[1] = Math.max(0, (G.shake[1] || 0) - dt * 26);
+    G.flash.a = Math.max(0, (G.flash.a || 0) - dt * 2.0);
+  }
+  function resetMatchState() {
+    G.fx = []; G.particles = []; G.popups = []; G.bolts = [];
+    G.shake = { 0: 0, 1: 0 }; G.flash = { a: 0, color: '#ffffff' };
+    G.time = 0; G.elapsed = 0; clearInputs();
+    G.netAcc = 0; G.netDirty = false; G.lastNetSent = 0; G.snapAcc = 0; G.lastSnapAt = 0; G.snapDirty = false; G.attackSeq = 0; G.pauseReason = null;
+  }
+  function makeGaps(n) {
+    const out = [], count = clamp(Math.floor(Number(n) || 0), 0, 8);
+    for (let i = 0; i < count; i++) out.push(Math.floor(Math.random() * COLS));
+    return out;
+  }
+
+  /* ---------- 锁定 / 垃圾行 / 顶出事件 ---------- */
+  function attachEngine(seat, e) {
+    e.seat = seat;
+    e.onLock = function (info) { handleLock(seat, info, e); };
+    e.onTopout = function (eng, reason) { handleTopout(seat, eng, reason); };
+  }
+  function onIncomingGarbage(n, fromSeat) {
+    if (!n || n <= 0) return;
+    const th = getTheme();
+    addPopup(G.mySeat, 'INCOMING +' + n, '垃圾行即将落下', { color: th.danger, dur: fxOff() ? 0.8 : 1.02 });
+    addShake(G.mySeat, 2.6);
+    addFlash(th.danger, 0.075);
+    AudioFX.garbage(n);
+    try { NeonGame.haptic(25); } catch (_) {}
+  }
+  function handleLock(seat, info, e) {
+    if (G.engines[seat] !== e) return;
+    const th = getTheme(), local = seat === G.mySeat, dual = isDualMode();
+    if (info.lines > 0 || info.tspin) {
+      G.fx.push({ seat: seat, rows: info.rows.slice(0, 4), age: 0, dur: fxOff() ? 0.16 : 0.36, lines: info.lines, tspin: info.tspin });
+      spawnLineParticles(seat, info.rows, info.lines, info.tspin);
+      const col = info.tspin ? th.highlight : (info.lines >= 4 ? th.highlight : (info.lines === 3 ? th.primary : (info.lines === 2 ? th.success : th.primary)));
+      let sub = '';
+      if (info.combo > 0) sub += 'COMBO x' + (info.combo + 1) + '  ';
+      sub += '+' + fmt(info.gain);
+      addPopup(seat, info.label || 'CLEAR', sub, { color: col, dur: fxOff() ? 0.85 : 1.12, small: dual && !local && seat === G.oppSeat });
+    }
+    if (info.lines >= 4 || info.tspin) {
+      addShake(seat, info.lines >= 4 ? 4.5 : 3.2);
+      if (local && !fxOff()) addFlash(th.primary, info.lines >= 4 ? 0.16 : 0.09);
+    }
+    if (info.attack > 0 && G.roundActive && !G.matchEnded && G.mode !== 'classic') {
+      e.sent += info.attack;
+      const targetSeat = 1 - seat, targetE = G.engines[targetSeat], gaps = makeGaps(info.attack);
+      if (targetE && targetE !== e) {
+        queueGarbage(targetE, gaps);
+        addBolt(seat, info.attack);
+        G.netDirty = true; G.snapDirty = true;
+        if (targetSeat === G.mySeat) onIncomingGarbage(info.attack, seat);
+      } else if (isOnlineMode() && seat === G.mySeat) {
+        safeSendTo(G.oppSeat, 'garbage', { rows: gaps, roundNo: G.roundNo, seq: ++G.attackSeq });
+        addBolt(seat, info.attack);
+        G.netDirty = true; G.snapDirty = true;
+      }
+    }
+    if (isOnlineMode() && G.roundActive && !G.matchEnded) { G.netDirty = true; if (G.isHost) G.snapDirty = true; }
+    if (local || G.mode === 'classic') {
+      if (info.tspin) AudioFX.tspin();
+      if (info.lines > 0) AudioFX.clear(info.lines);
+      else if (!info.tspin) AudioFX.lock();
+      if (info.levelUp) AudioFX.levelUp();
+      if (info.lines >= 4) { try { NeonGame.haptic(35); } catch (_) {} }
+    }
+  }
+  function handleTopout(seat, e, reason) {
+    if (G.engines[seat] !== e) return;
+    if ((G.state !== 'PLAYING' && G.state !== 'PAUSED') || !G.roundActive) return;
+    const rtxt = reason === 'garbage' ? '垃圾行冲破矩阵上限' : '矩阵堆叠超限';
+    if (G.mode === 'classic') { if (seat === 0) endSoloGame(); return; }
+    if (G.mode === 'bot') { endBotGame(seat === 0 ? 1 : 0, rtxt); return; }
+    if (!isOnlineMode()) return;
+    if (seat === G.mySeat) {
+      if (G.mode === 'online_bot') {
+        if (G.isHost) hostFinalize(G.oppSeat, rtxt);
+        else endOnlineMatch({ winnerSeats: [G.oppSeat], scores: buildLocalScores(), summary: rtxt });
+      } else if (G.isHost) {
+        hostFinalize(G.oppSeat, rtxt);
+      } else {
+        safeSendTo(G.oppSeat, 'topout', { seat: G.mySeat, score: Math.floor(e.score), level: e.level, lines: e.lines, roundNo: G.roundNo });
+        endOnlineMatch({ winnerSeats: [G.oppSeat], scores: buildLocalScores(), summary: rtxt });
+      }
+    } else if (G.isHost) {
+      hostFinalize(G.mySeat, 'NEON-BOT 溢出');
+    } else {
+      endOnlineMatch({ winnerSeats: [G.mySeat], scores: buildLocalScores(), summary: 'NEON-BOT 溢出' });
+    }
+  }
+
+  /* ---------- 联机广播 / 快照 ---------- */
+  function safeBroadcast(type, data) {
+    if (!room.isMultiplayer) return;
+    try { const p = NeonGame.room.broadcast(type, data); if (p && p.catch) p.catch(function () {}); } catch (_) {}
+  }
+  function safeSendTo(seat, type, data) {
+    if (!room.isMultiplayer) return;
+    try { const p = NeonGame.room.sendTo(seat, type, data); if (p && p.catch) p.catch(function () {}); } catch (_) {}
+  }
+  function scoreOfSeat(seat) {
+    const e = G.engines[seat];
+    if (e) return Math.max(0, Math.floor(e.score));
+    if (G.remote && Number(seat) === G.oppSeat) return Math.max(0, Math.floor(G.remote.score || 0));
+    return 0;
+  }
+  function buildLocalScores() { return { '0': scoreOfSeat(0), '1': scoreOfSeat(1) }; }
+  function broadcastMyState(force) {
+    if (!isOnlineMode() || !room.isMultiplayer) return;
+    const e = G.engines[G.mySeat]; if (!e) return;
+    if (!G.roundActive && !force) return;
+    const now = performance.now();
+    if (!force && now - G.lastNetSent < 120) { G.netDirty = true; return; }
+    G.lastNetSent = now; G.netDirty = false;
+    safeBroadcast('state', {
+      seat: G.mySeat, roundNo: G.roundNo, board: encodeBoard(e), score: Math.floor(e.score), level: e.level, lines: e.lines,
+      combo: e.combo, b2b: e.b2b ? 1 : 0, alive: !!e.alive, pending: e.pending.length, sent: e.sent || 0,
+      hold: e.hold || 0, next: e.queue.slice(0, 3), name: myName(), ts: Date.now(), evt: e.eventNo || 0, label: e.lastLabel || '',
+      snap: serializeEngine(e, true)
+    });
+  }
+  function seatSnapshot(seat) {
+    const e = G.engines[seat];
+    if (e) {
+      return {
+        name: seatName(seat), board: encodeBoard(e), score: Math.floor(e.score), level: e.level, lines: e.lines, combo: e.combo,
+        b2b: e.b2b ? 1 : 0, alive: !!e.alive, pending: e.pending.length, sent: e.sent || 0, hold: e.hold || 0, next: e.queue.slice(0, 3), evt: e.eventNo || 0, label: e.lastLabel || ''
+      };
+    }
+    if (seat === G.oppSeat && G.remote) {
+      const r = G.remote;
+      return {
+        name: r.name || 'RIVAL', board: boardToString(r.board, null), score: Math.max(0, Math.floor(r.score || 0)), level: r.level || 1, lines: r.lines || 0,
+        combo: typeof r.combo === 'number' ? r.combo : -1, b2b: r.b2b ? 1 : 0, alive: r.alive !== false, pending: r.pending || 0,
+        sent: r.sent || 0, hold: r.hold || 0, next: Array.isArray(r.next) ? r.next.slice(0, 3) : [], evt: r.evt || 0, label: r.lastLabel || ''
+      };
+    }
+    return { name: seat === G.mySeat ? myName() : 'RIVAL', board: boardToString(emptyBoard(), null), score: 0, level: 1, lines: 0, combo: -1, b2b: 0, alive: true, pending: 0, sent: 0, hold: 0, next: [], evt: 0, label: '' };
+  }
+  function buildPublicSnapshot() {
+    return {
+      v: 1, roundNo: G.roundNo, roundKey: G.roundKey, ended: !G.roundActive || G.matchEnded, updatedAt: Date.now(),
+      elapsed: Math.round(G.elapsed * 1000), seats: { '0': seatSnapshot(0), '1': seatSnapshot(1) }
+    };
+  }
+  let snapBusy = false, snapRetryForce = false;
+  async function saveSnapshotNow(force) {
+    if (!isOnlineMode() || !room.isMultiplayer || !G.isHost) return;
+    const now = performance.now();
+    if (!force && now - G.lastSnapAt < 300) { G.snapDirty = true; return; }
+    if (snapBusy) { if (force) snapRetryForce = true; else G.snapDirty = true; return; }
+    G.lastSnapAt = now; G.snapDirty = false; snapBusy = true;
+    try {
+      const pub = buildPublicSnapshot(), priv = {}, hostEng = {};
+      for (let s = 0; s < 2; s++) {
+        const e = G.engines[s];
+        if (e) { const ser = serializeEngine(e); priv[String(s)] = ser; hostEng[String(s)] = ser; }
+        else if (s === G.oppSeat && !G.oppIsBot && G.remoteEngineSnap) { priv[String(s)] = G.remoteEngineSnap; hostEng[String(s)] = G.remoteEngineSnap; }
+      }
+      await NeonGame.room.saveSnapshot({ publicState: pub, privateStates: priv, hostState: { roundNo: G.roundNo, hostSeat: G.hostSeat, engines: hostEng } });
+    } catch (_) {}
+    snapBusy = false;
+    if (snapRetryForce) { snapRetryForce = false; saveSnapshotNow(true); }
+  }
+  function setupOnlineContext(info) {
+    const inf = info || room.info || {};
+    G.roomInfo = inf;
+    G.isHost = inf.isHost === true || (typeof inf.isHost !== 'boolean' && inf.mySeat === inf.hostSeat);
+    G.hostSeat = (typeof inf.hostSeat === 'number' && inf.hostSeat >= 0 && inf.hostSeat <= 1) ? inf.hostSeat : 0;
+    G.mySeat = (typeof inf.mySeat === 'number' && inf.mySeat >= 0 && inf.mySeat <= 1) ? inf.mySeat : 0;
+    G.oppSeat = 1 - G.mySeat;
+    G.roundNo = Math.max(1, Math.floor(Number(inf.roundNo) || 1));
+    const os = getSeatInfo(inf, G.oppSeat);
+    G.oppIsBot = !!(os && os.isBot);
+    G.mode = G.oppIsBot ? 'online_bot' : 'online';
+    G.roundKey = String(G.roundNo);
+  }
+  function startOnlineRound(info, opts) {
+    opts = opts || {};
+    if (!info || !info.roomCode) info = room.info || G.roomInfo;
+    if (!info) return false;
+    setupOnlineContext(info);
+    if (opts.snapshot && restoreOnlineFromSnapshot(info, opts.snapshot)) return true;
+    resetMatchState();
+    G.engines = { 0: null, 1: null }; G.remote = null; G.remoteEngineSnap = null; G.resultInfo = null; G.onlineMessage = '';
+    G.matchEnded = false; G.roundActive = true; G.scoreSubmitted = false; G.resultCounted = false;
+    ensureRemote();
+    const myE = newEngine(G.mySeat); attachEngine(G.mySeat, myE); G.engines[G.mySeat] = myE;
+    if (G.oppIsBot) { const be = newEngine(G.oppSeat); attachEngine(G.oppSeat, be); G.engines[G.oppSeat] = be; }
+    G.state = 'PLAYING'; G.time = 0; G.elapsed = 0;
+    hideOverlays(); clearInputs(); updateTouchVisibility();
+    G.netDirty = true; G.snapDirty = G.isHost; G.lastNetSent = 0; G.lastSnapAt = 0; G.netAcc = 0; G.snapAcc = 0;
+    broadcastMyState(true);
+    if (G.isHost && room.isMultiplayer) saveSnapshotNow(true);
+    if (!opts.noSound) AudioFX.ui();
+    return true;
+  }
+  function restoreOnlineFromSnapshot(info, snap) {
+    if (!snap || !snap.publicState) return false;
+    setupOnlineContext(info);
+    const pub = snap.publicState;
+    const ownSer = snap.privateState || (snap.hostState && snap.hostState.engines && snap.hostState.engines[String(G.mySeat)]);
+    if (!ownSer) return false;
+    let myE;
+    try { myE = deserializeEngine(ownSer, G.mySeat); } catch (_) { return false; }
+    if (!myE || !myE.alive) return false;
+    resetMatchState();
+    G.engines = { 0: null, 1: null }; G.remote = null; G.remoteEngineSnap = null; G.resultInfo = null; G.onlineMessage = '';
+    G.matchEnded = false; G.roundActive = true; G.scoreSubmitted = false; G.resultCounted = false;
+    attachEngine(G.mySeat, myE); G.engines[G.mySeat] = myE;
+    if (G.oppIsBot) {
+      let botE = null;
+      const bs = snap.hostState && snap.hostState.engines && snap.hostState.engines[String(G.oppSeat)];
+      if (bs) { try { botE = deserializeEngine(bs, G.oppSeat); } catch (_) { botE = null; } }
+      if (!botE) botE = newEngine(G.oppSeat);
+      attachEngine(G.oppSeat, botE); G.engines[G.oppSeat] = botE;
+    } else if (snap.hostState && snap.hostState.engines && snap.hostState.engines[String(G.oppSeat)]) {
+      G.remoteEngineSnap = snap.hostState.engines[String(G.oppSeat)];
+    }
+    ensureRemote();
+    if (pub.seats && pub.seats[String(G.oppSeat)]) applyRemoteSnapshot(pub.seats[String(G.oppSeat)]);
+    G.elapsed = Math.max(0, (Number(pub.elapsed) || 0) / 1000);
+    G.state = 'PLAYING';
+    hideOverlays(); clearInputs(); updateTouchVisibility();
+    G.netDirty = true; G.snapDirty = G.isHost; G.lastNetSent = 0; G.lastSnapAt = 0; G.netAcc = 0; G.snapAcc = 0;
+    broadcastMyState(true);
+    if (G.isHost) safeBroadcast('state_request', { roundNo: G.roundNo });
+    else safeSendTo(G.oppSeat, 'state_request', { roundNo: G.roundNo });
+    if (G.isHost && room.isMultiplayer) saveSnapshotNow(true);
+    return true;
+  }
+
+  /* ---------- 结算 / 存档 ---------- */
+  function submitLocalScore(score, mode, duration, summary) {
+    score = Math.max(0, Math.floor(Number(score) || 0)); duration = Math.max(0, Math.floor(Number(duration) || 0));
+    (async function () { try { await NeonGame.submitScore(score, { mode: mode, durationMs: duration }); } catch (_) {} })();
+    try { NeonGame.gameOver({ score: score, mode: mode, durationMs: duration, summary: summary }); } catch (_) {}
+  }
+  function showGameOverFields(score, lines, level, maxCombo, eyebrow, title, summary) {
+    el.overEyebrow.textContent = eyebrow; el.overTitle.textContent = title;
+    el.overScore.textContent = fmt(score); el.overLines.textContent = String(lines); el.overLevel.textContent = String(level);
+    el.overCombo.textContent = 'x' + (maxCombo >= 0 ? (maxCombo + 1) : 0);
+    el.overSummary.textContent = summary;
+  }
+  function endSoloGame() {
+    if (G.scoreSubmitted) return;
+    const e = G.engines[0]; if (!e) return;
+    G.scoreSubmitted = true; G.roundActive = false; G.matchEnded = true; G.state = 'GAME_OVER'; G.pauseReason = null; clearInputs();
+    const score = Math.max(0, Math.floor(e.score)), duration = Math.round(G.elapsed * 1000);
+    const newBest = score > saved.bestClassic;
+    if (newBest) saved.bestClassic = score;
+    saved.totalLines += e.lines; if (e.maxCombo > saved.maxCombo) saved.maxCombo = e.maxCombo;
+    persistSaved();
+    const comboShow = e.maxCombo >= 0 ? (e.maxCombo + 1) : 0;
+    const summary = '经典无尽：消行 ' + e.lines + ' 行，达到 ' + e.level + ' 级，最高连击 x' + comboShow + '，T-Spin ' + e.tspins + ' 次' + (newBest ? '，刷新个人最佳！' : '。');
+    showGameOverFields(score, e.lines, e.level, e.maxCombo, 'GAME OVER // 经典无尽', newBest ? '新纪录 · 方块堆叠超限' : '方块堆叠超限', summary);
+    el.btnRetry.hidden = false; el.btnRetry.disabled = false; el.btnHome.textContent = '返回主菜单';
+    el.titleOverlay.hidden = true; el.pauseOverlay.hidden = true; el.gameOverOverlay.hidden = false;
+    updateTouchVisibility(); AudioFX.gameOver();
+    submitLocalScore(score, 'classic', duration, summary);
+  }
+  function endBotGame(winner, rtxt) {
+    if (G.scoreSubmitted) return;
+    const e0 = G.engines[0], e1 = G.engines[1]; if (!e0) return;
+    G.scoreSubmitted = true; G.roundActive = false; G.matchEnded = true; G.state = 'GAME_OVER'; G.pauseReason = null; clearInputs();
+    const won = winner === 0;
+    if (won) saved.wins += 1; else saved.losses += 1;
+    const score = Math.max(0, Math.floor(e0.score)), duration = Math.round(G.elapsed * 1000);
+    if (score > saved.bestBot) saved.bestBot = score;
+    saved.totalLines += e0.lines; if (e0.maxCombo > saved.maxCombo) saved.maxCombo = e0.maxCombo;
+    persistSaved();
+    const comboShow = e0.maxCombo >= 0 ? (e0.maxCombo + 1) : 0;
+    const bs = e1 ? Math.floor(e1.score) : 0;
+    const summary = won
+      ? ('你击破了 NEON-BOT！' + (rtxt || '矩阵超限') + '，比分 ' + fmt(score) + ' : ' + fmt(bs) + '，消行 ' + e0.lines + '，最高连击 x' + comboShow + '。')
+      : ('NEON-BOT 以 ' + fmt(bs) + ' : ' + fmt(score) + ' 赢下对攻，你消行 ' + e0.lines + ' 行，最高连击 x' + comboShow + '。');
+    showGameOverFields(score, e0.lines, e0.level, e0.maxCombo, won ? 'VICTORY // 对战机器人' : 'DEFEAT // 对战机器人', won ? '击破 NEON-BOT' : '惜败于 NEON-BOT', summary);
+    el.btnRetry.hidden = false; el.btnRetry.disabled = false; el.btnHome.textContent = '返回主菜单';
+    el.titleOverlay.hidden = true; el.pauseOverlay.hidden = true; el.gameOverOverlay.hidden = false;
+    updateTouchVisibility(); if (won) AudioFX.win(); else AudioFX.gameOver();
+    submitLocalScore(score, 'bot', duration, summary);
+  }
+  function endOnlineMatch(res) {
+    if (G.scoreSubmitted || G.state === 'GAME_OVER') return;
+    const e = G.engines[G.mySeat]; if (!e) return;
+    G.scoreSubmitted = true; G.roundActive = false; G.matchEnded = true; G.state = 'GAME_OVER'; G.pauseReason = null; clearInputs();
+    G.resultInfo = res || {};
+    const winners = Array.isArray(G.resultInfo.winnerSeats) ? G.resultInfo.winnerSeats : [];
+    const localWon = winners.indexOf(G.mySeat) >= 0;
+    if (!G.resultCounted) { G.resultCounted = true; if (localWon) saved.wins += 1; else saved.losses += 1; saved.totalLines += e.lines; if (e.maxCombo > saved.maxCombo) saved.maxCombo = e.maxCombo; persistSaved(); }
+    const score = Math.max(0, Math.floor(e.score)), duration = Math.round(G.elapsed * 1000);
+    const sc = G.resultInfo.scores || buildLocalScores();
+    const s0 = Math.max(0, Math.floor(Number(sc['0']) || 0)), s1 = Math.max(0, Math.floor(Number(sc['1']) || 0));
+    const summary = (localWon ? '我方获胜' : '对手获胜') + ' · ' + (G.resultInfo.summary || '联机对局结束') + ' · 比分 ' + fmt(s0) + ' : ' + fmt(s1) + (localWon ? '' : ' · 我方得分 ' + fmt(score));
+    showGameOverFields(score, e.lines, e.level, e.maxCombo, (localWon ? 'VICTORY' : 'DEFEAT') + ' // 联机对战', localWon ? '联机对战胜利' : '联机对战惜败', summary);
+    el.btnRetry.hidden = true; el.btnRetry.disabled = true; el.btnHome.textContent = '返回主菜单';
+    el.titleOverlay.hidden = true; el.pauseOverlay.hidden = true; el.gameOverOverlay.hidden = false;
+    updateTouchVisibility(); if (localWon) AudioFX.win(); else AudioFX.gameOver();
+    submitLocalScore(score, 'multiplayer', duration, summary);
+  }
+  function hostFinalize(winnerSeat, rtxt) {
+    if (!isOnlineMode() || G.matchEnded) return;
+    G.matchEnded = true; G.roundActive = false;
+    const res = { winnerSeats: [winnerSeat], scores: buildLocalScores(), summary: rtxt || '对局结束' };
+    safeBroadcast('match_end', { roundNo: G.roundNo, winnerSeats: res.winnerSeats, scores: res.scores, summary: res.summary });
+    try { const q = NeonGame.room.finishMatch(res); if (q && q.catch) q.catch(function () {}); } catch (_) {}
+    if (G.isHost && room.isMultiplayer) saveSnapshotNow(true);
+    endOnlineMatch(res);
+  }
+  function applySaved(d) {
+    if (!d || typeof d !== 'object') return;
+    saved.bestClassic = Math.max(0, Math.floor(Number(d.bestClassic) || 0));
+    saved.bestBot = Math.max(0, Math.floor(Number(d.bestBot) || 0));
+    saved.wins = Math.max(0, Math.floor(Number(d.wins) || 0));
+    saved.losses = Math.max(0, Math.floor(Number(d.losses) || 0));
+    saved.totalLines = Math.max(0, Math.floor(Number(d.totalLines) || 0));
+    saved.maxCombo = Number.isFinite(Number(d.maxCombo)) ? Math.floor(Number(d.maxCombo)) : -1;
+  }
+  function loadSaved() {
+    try {
+      const p = NeonGame.load('main');
+      if (p && typeof p.then === 'function') { p.then(function (d) { if (d && typeof d === 'object') { applySaved(d); updateTitleUI(); } }).catch(function () {}); }
+    } catch (_) {}
+  }
+  function persistSaved() {
+    try {
+      const p = NeonGame.save('main', { v: 1, bestClassic: saved.bestClassic, bestBot: saved.bestBot, wins: saved.wins, losses: saved.losses, totalLines: saved.totalLines, maxCombo: saved.maxCombo });
+      if (p && typeof p.catch === 'function') p.catch(function () {});
+    } catch (_) {}
+  }
+
+  /* ---------- 房间状态机与流程 ---------- */
+  function updateTitleUI() {
+    const mp = !!(room.isMultiplayer && G.roomInfo && G.roomInfo.roomCode);
+    if (mp) {
+      el.modeGrid.hidden = true; el.btnStart.hidden = true; el.onlineNotice.hidden = false;
+      const code = G.roomInfo.roomCode || '------';
+      const msg = G.onlineMessage || (G.roomInfo.status === 'finished' ? '上一局已结束，等待房主发起再战' : '等待房主开始对局');
+      el.onlineNotice.textContent = '联机房间 #' + code + ' · ' + msg + '（双人 2P 实时对攻）';
+    } else {
+      el.modeGrid.hidden = false; el.btnStart.hidden = false; el.onlineNotice.hidden = true;
+    }
+    G.selectedMode = G.selectedMode === 'bot' ? 'bot' : 'classic';
+    el.btnClassic.classList.toggle('selected', G.selectedMode === 'classic'); el.btnBot.classList.toggle('selected', G.selectedMode === 'bot');
+    el.btnClassic.setAttribute('aria-pressed', G.selectedMode === 'classic' ? 'true' : 'false'); el.btnBot.setAttribute('aria-pressed', G.selectedMode === 'bot' ? 'true' : 'false');
+    el.bestLine.textContent = '经典最高 ' + fmt(saved.bestClassic) + '  ·  对战战绩 ' + saved.wins + ' 胜 ' + saved.losses + ' 负  ·  累计消行 ' + fmt(saved.totalLines);
+  }
+  function selectMode(mode) {
+    if (room.isMultiplayer && G.roomInfo) return;
+    G.selectedMode = mode === 'bot' ? 'bot' : 'classic';
+    updateTitleUI(); AudioFX.ensure(); AudioFX.ui();
+  }
+  function startSelectedMode() {
+    if (room.isMultiplayer) { showToast('等待房主开始对局'); return; }
+    startSolo(G.selectedMode);
+  }
+  function showTitleOverlay() { el.titleOverlay.hidden = false; el.pauseOverlay.hidden = true; el.gameOverOverlay.hidden = true; updateTouchVisibility(); }
+  function hideOverlays() { el.titleOverlay.hidden = true; el.pauseOverlay.hidden = true; el.gameOverOverlay.hidden = true; updateTouchVisibility(); }
+  function updateTouchVisibility() {
+    const active = G.state === 'PLAYING' && !!(S.touch || document.body.classList.contains('touch'));
+    el.touchUi.classList.toggle('active', active);
+  }
+  function applySettingsClasses() {
+    document.body.classList.toggle('touch', !!S.touch);
+    document.body.classList.toggle('reduced-motion', !!(S.reducedMotion || S.lowFx));
+  }
+  function startSolo(mode) {
+    mode = mode === 'bot' ? 'bot' : 'classic';
+    resetMatchState();
+    G.mode = mode; G.selectedMode = mode; G.mySeat = 0; G.oppSeat = 1; G.oppIsBot = false; G.isHost = false; G.hostSeat = 0;
+    G.roomInfo = null; G.onlineMessage = ''; G.roundNo = 1; G.roundKey = '';
+    G.engines = { 0: null, 1: null }; G.remote = null; G.remoteEngineSnap = null; G.resultInfo = null;
+    G.matchEnded = false; G.roundActive = true; G.scoreSubmitted = false; G.resultCounted = false; G.pauseReason = null;
+    const e0 = newEngine(0); attachEngine(0, e0); G.engines[0] = e0;
+    if (mode === 'bot') { const e1 = newEngine(1); attachEngine(1, e1); G.engines[1] = e1; }
+    G.state = 'PLAYING'; G.time = 0; G.elapsed = 0;
+    hideOverlays(); updateTouchVisibility(); AudioFX.ensure(); AudioFX.ui();
+  }
+  function pauseGame(reason) {
+    if (G.state !== 'PLAYING') return;
+    G.state = 'PAUSED'; G.pauseReason = reason || 'user'; clearInputs();
+    let msg = '按 P 或 Esc 继续对局。';
+    if (isOnlineMode()) msg = '联机提示：暂停只冻结你的矩阵，对手的倒计时仍在继续；重新连接后会通过快照恢复战局。';
+    else if (G.mode === 'bot') msg = '双屏战场已冻结，NEON-BOT 也会等你回来。';
+    el.pauseDesc.textContent = msg;
+    el.btnQuit.hidden = isOnlineMode();
+    el.titleOverlay.hidden = true; el.gameOverOverlay.hidden = true; el.pauseOverlay.hidden = false;
+    updateTouchVisibility();
+  }
+  function resumeGame() {
+    if (G.state !== 'PAUSED') return;
+    G.state = 'PLAYING'; G.pauseReason = null; el.pauseOverlay.hidden = true; clearInputs(); updateTouchVisibility(); AudioFX.ensure(); AudioFX.ui();
+  }
+  function togglePause() {
+    if (G.state === 'PLAYING') pauseGame('user');
+    else if (G.state === 'PAUSED') resumeGame();
+  }
+  function returnToTitle() {
+    G.state = 'TITLE'; G.roundActive = false; G.matchEnded = false; G.scoreSubmitted = false; G.resultCounted = false; G.pauseReason = null; G.resultInfo = null;
+    G.engines = { 0: null, 1: null }; G.remote = null; G.remoteEngineSnap = null; resetMatchState();
+    if (room.isMultiplayer && G.roomInfo) G.onlineMessage = G.roomInfo.status === 'finished' ? '上一局已结束，等待房主发起再战' : '等待房主开始对局';
+    else G.onlineMessage = '';
+    showTitleOverlay(); updateTitleUI();
+  }
+  function retryCurrent() {
+    if (isOnlineMode()) { showToast('等待房主发起再来一局'); return; }
+    if (room.isMultiplayer) return;
+    startSolo(G.mode === 'bot' ? 'bot' : 'classic');
+  }
+  function updateOnlineInfo(info) {
+    G.roomInfo = info;
+    if (typeof info.isHost === 'boolean') G.isHost = info.isHost;
+    if (typeof info.hostSeat === 'number') G.hostSeat = info.hostSeat;
+    if (G.remote && !G.oppIsBot) { const s = getSeatInfo(info, G.oppSeat); if (s && s.nickname) G.remote.name = String(s.nickname).slice(0, 12); }
+  }
+  function resetToWaiting(info, msg) {
+    G.roomInfo = info || null; G.state = 'TITLE'; G.roundActive = false; G.matchEnded = false; G.scoreSubmitted = false; G.resultCounted = false;
+    G.pauseReason = null; G.resultInfo = null; G.engines = { 0: null, 1: null }; G.remote = null; G.remoteEngineSnap = null;
+    resetMatchState(); G.onlineMessage = msg || '';
+    showTitleOverlay(); updateTitleUI();
+  }
+  function handleRoomState(info) {
+    if (!info || !info.roomCode) return;
+    const prevCode = G.roomInfo && G.roomInfo.roomCode ? G.roomInfo.roomCode : (room.info && room.info.roomCode);
+    const sameRoom = !!prevCode && prevCode === info.roomCode;
+    G.roomInfo = info;
+    const roundNo = Math.max(1, Math.floor(Number(info.roundNo) || 1));
+    const activeSame = isOnlineMode() && sameRoom && G.roundNo === roundNo && (((G.state === 'PLAYING' || G.state === 'PAUSED') && G.roundActive) || G.state === 'GAME_OVER');
+    if (activeSame) { updateOnlineInfo(info); return; }
+    const play = info.status === 'playing';
+    const snap = info.snapshot || null;
+    const pub = snap && snap.publicState ? snap.publicState : null;
+    if (play) {
+      if (pub && Number(pub.roundNo) === roundNo && pub.ended === true) { resetToWaiting(info, '本局已结束，等待房主发起再战'); return; }
+      if (pub && Number(pub.roundNo) === roundNo && !pub.ended) { if (restoreOnlineFromSnapshot(info, snap)) return; }
+      startOnlineRound(info, { noSound: true });
+    } else {
+      const msg = info.status === 'finished' ? '上一局已结束，等待房主发起再战' : '等待房主开始对局';
+      resetToWaiting(info, msg);
+    }
+  }
+  function handleRoomStart(info, isRematch) {
+    if (!info || !info.roomCode) info = room.info || G.roomInfo;
+    if (!info) return;
+    if (!Array.isArray(info.seats)) { const base = (G.roomInfo && Array.isArray(G.roomInfo.seats)) ? G.roomInfo : room.info; if (base && Array.isArray(base.seats)) info = Object.assign({}, base, info, { seats: base.seats }); }
+    startOnlineRound(info, { noSound: false });
+  }
+  function handleRoomEvent(ev) {
+    if (!ev || typeof ev !== 'object' || !isOnlineMode()) return;
+    const from = Number(ev.fromSeat), type = ev.type, data = ev.data || {};
+    if (from === G.mySeat || from !== G.oppSeat) return;
+    if (type === 'state') { handleRemoteState(data); return; }
+    if (data && data.roundNo !== undefined && Number(data.roundNo) !== G.roundNo && type !== 'state_request' && type !== 'restart_req') return;
+    if (type === 'garbage') {
+      if (G.roundActive && !G.matchEnded) {
+        const me = G.engines[G.mySeat];
+        if (me && me.alive && Array.isArray(data.rows)) {
+          const rows = data.rows.slice(0, 8).map(function (v) { return clamp(Math.floor(Number(v) || 0), 0, 9); });
+          const n = queueGarbage(me, rows);
+          if (n > 0) { onIncomingGarbage(n, from); if (G.isHost) G.snapDirty = true; }
+        }
+      }
+    } else if (type === 'topout') {
+      if (G.isHost && G.roundActive && !G.matchEnded) {
+        const r = ensureRemote();
+        if (typeof data.score === 'number') r.score = Math.max(0, Math.floor(data.score));
+        if (typeof data.level === 'number') r.level = clamp(Math.floor(data.level), 1, 15);
+        if (typeof data.lines === 'number') r.lines = Math.max(0, Math.floor(data.lines));
+        r.alive = false;
+        hostFinalize(G.mySeat, '矩阵堆叠超限');
+      }
+    } else if (type === 'match_end') {
+      if (!G.matchEnded && G.state !== 'GAME_OVER') endOnlineMatch({ winnerSeats: Array.isArray(data.winnerSeats) ? data.winnerSeats : [], scores: data.scores || {}, summary: typeof data.summary === 'string' ? data.summary : '' });
+    } else if (type === 'round_reset') {
+      const inf = getActiveRoomInfo();
+      if (inf) startOnlineRound(inf, { noSound: true });
+    } else if (type === 'restart_req') {
+      if (G.isHost) { const inf = getActiveRoomInfo(); if (inf) { safeBroadcast('round_reset', { roundNo: G.roundNo }); startOnlineRound(inf, { noSound: false }); } }
+    } else if (type === 'state_request') {
+      if (G.roundActive && !G.matchEnded) { broadcastMyState(true); if (G.isHost) saveSnapshotNow(true); }
+    }
+  }
+  function handleRoomClosed() {
+    const wasRoom = !!G.roomInfo || isOnlineMode();
+    G.roomInfo = null; G.state = 'TITLE'; G.roundActive = false; G.matchEnded = false; G.scoreSubmitted = false; G.resultCounted = false;
+    G.resultInfo = null; G.engines = { 0: null, 1: null }; G.remote = null; G.remoteEngineSnap = null; G.onlineMessage = '';
+    resetMatchState(); showTitleOverlay(); updateTitleUI();
+    if (wasRoom) showToast('联机房间已关闭，可继续单机游玩');
+  }
+  function onExternalRestart() {
+    if (room.isMultiplayer) {
+      if (isOnlineMode()) {
+        const inf = getActiveRoomInfo(); if (!inf) return;
+        if (G.isHost) { safeBroadcast('round_reset', { roundNo: G.roundNo }); startOnlineRound(inf, { noSound: false }); }
+        else safeSendTo(G.oppSeat, 'restart_req', { roundNo: G.roundNo });
+      }
+      return;
+    }
+    startSolo(G.state === 'TITLE' ? G.selectedMode : (G.mode === 'bot' ? 'bot' : 'classic'));
+  }
+  /* ---------- 输入：键盘 + 触屏虚拟按键 ---------- */
+  function clearInputs() {
+    const ip = G.input; ip.left = false; ip.right = false; ip.down = false; ip.leftT = 0; ip.rightT = 0; ip.downT = 0;
+  }
+  function myEngine() { return G.engines[G.mySeat]; }
+  function pressMove(dir) {
+    if (G.state !== 'PLAYING') return;
+    const e = myEngine(); if (!e || !e.alive) return;
+    const key = dir < 0 ? 'left' : 'right';
+    G.input[key] = true; G.input[dir < 0 ? 'leftT' : 'rightT'] = DAS;
+    if (move(e, dir)) { AudioFX.move(); G.netDirty = true; }
+  }
+  function pressSoft() {
+    if (G.state !== 'PLAYING') return;
+    const e = myEngine(); if (!e || !e.alive) return;
+    if (!G.input.down) { G.input.down = true; G.input.downT = SOFT_REPEAT; }
+    if (softDrop(e)) G.netDirty = true;
+  }
+  function rotateMy(dir) {
+    if (G.state !== 'PLAYING') return;
+    const e = myEngine(); if (!e || !e.alive) return;
+    if (rotate(e, dir)) { AudioFX.rotate(); G.netDirty = true; }
+  }
+  function holdMy() {
+    if (G.state !== 'PLAYING') return;
+    const e = myEngine(); if (!e || !e.alive) return;
+    if (holdPiece(e)) { AudioFX.hold(); G.netDirty = true; }
+  }
+  function hardDropMy() {
+    if (G.state !== 'PLAYING') return;
+    const e = myEngine(); if (!e || !e.alive || !e.active) return;
+    const d = hardDrop(e);
+    AudioFX.hard(); addShake(G.mySeat, Math.min(3.2, 1 + d * 0.16));
+    G.netDirty = true; if (G.isHost) G.snapDirty = true;
+  }
+  function handleHeldInput(dt) {
+    const ip = G.input, e = myEngine(); if (!e || !e.alive || !e.active) return;
+    if (ip.left && !ip.right) { ip.leftT -= dt; if (ip.leftT <= 0) { ip.leftT = ARR; if (move(e, -1)) { AudioFX.move(); G.netDirty = true; } } }
+    if (ip.right && !ip.left) { ip.rightT -= dt; if (ip.rightT <= 0) { ip.rightT = ARR; if (move(e, 1)) { AudioFX.move(); G.netDirty = true; } } }
+    if (ip.down) { ip.downT -= dt; if (ip.downT <= 0) { ip.downT = SOFT_REPEAT; if (softDrop(e)) G.netDirty = true; } }
+  }
+  function keyAct(e) {
+    const c = e.code || '', k = e.key || '', kl = k.length === 1 ? k.toLowerCase() : k;
+    if (c === 'ArrowLeft' || c === 'KeyA' || kl === 'ArrowLeft' || kl === 'a') return 'left';
+    if (c === 'ArrowRight' || c === 'KeyD' || kl === 'ArrowRight' || kl === 'd') return 'right';
+    if (c === 'ArrowDown' || c === 'KeyS' || kl === 'ArrowDown' || kl === 's') return 'down';
+    if (c === 'ArrowUp' || c === 'KeyW' || c === 'KeyX' || kl === 'ArrowUp' || kl === 'w' || kl === 'x') return 'cw';
+    if (c === 'KeyZ' || kl === 'z') return 'ccw';
+    if (c === 'KeyC' || c === 'ShiftLeft' || c === 'ShiftRight' || kl === 'c' || kl === 'Shift') return 'hold';
+    if (c === 'Space' || k === ' ' || kl === 'Spacebar') return 'drop';
+    if (c === 'KeyP' || c === 'Escape' || kl === 'p' || kl === 'Escape') return 'pause';
+    if (c === 'Enter' || kl === 'Enter') return 'enter';
+    return '';
+  }
+  function onKeyDown(e) {
+    const act = keyAct(e); if (!act) return;
+    const tag = e.target && e.target.tagName ? String(e.target.tagName).toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.preventDefault) e.preventDefault();
+    if (act === 'left' || act === 'right' || act === 'down' || act === 'cw' || act === 'ccw' || act === 'hold' || act === 'drop' || act === 'pause' || act === 'enter') AudioFX.ensure();
+    if (G.state === 'TITLE') {
+      if (e.repeat) return;
+      if (room.isMultiplayer && G.roomInfo) { if (act === 'enter' || act === 'drop') showToast('等待房主开始对局'); return; }
+      if (act === 'left' || act === 'right') { selectMode(G.selectedMode === 'classic' ? 'bot' : 'classic'); return; }
+      if (act === 'enter' || act === 'drop') { if (!room.isMultiplayer) startSolo(G.selectedMode); }
+      return;
+    }
+    if (G.state === 'PAUSED') {
+      if (e.repeat) return;
+      if (act === 'pause' || act === 'enter') resumeGame();
+      return;
+    }
+    if (G.state === 'GAME_OVER') {
+      if (e.repeat) return;
+      if (act === 'enter' || act === 'drop') retryCurrent();
+      else if (act === 'pause') returnToTitle();
+      return;
+    }
+    if (G.state !== 'PLAYING') return;
+    if (act === 'pause') { if (!e.repeat) togglePause(); return; }
+    if (act === 'left' || act === 'right' || act === 'down') {
+      if (e.repeat) return;
+      if (act === 'left') pressMove(-1); else if (act === 'right') pressMove(1); else pressSoft();
+      return;
+    }
+    if (e.repeat) return;
+    if (act === 'cw') rotateMy(1);
+    else if (act === 'ccw') rotateMy(-1);
+    else if (act === 'hold') holdMy();
+    else if (act === 'drop') hardDropMy();
+  }
+  function onKeyUp(e) {
+    const act = keyAct(e); if (!act) return;
+    if (act === 'left') { G.input.left = false; G.input.leftT = 0; }
+    else if (act === 'right') { G.input.right = false; G.input.rightT = 0; }
+    else if (act === 'down') { G.input.down = false; G.input.downT = 0; }
+    if (e.preventDefault) e.preventDefault();
+  }
+  function bindTouch() {
+    const btns = el.touchUi.querySelectorAll('[data-act]');
+    for (let i = 0; i < btns.length; i++) {
+      (function (btn) {
+        const act = btn.getAttribute('data-act');
+        function down(ev) {
+          ev.preventDefault(); ev.stopPropagation(); AudioFX.ensure(); btn.classList.add('down');
+          try { btn.setPointerCapture(ev.pointerId); } catch (_) {}
+          if (act === 'left') pressMove(-1);
+          else if (act === 'right') pressMove(1);
+          else if (act === 'down') pressSoft();
+          else if (act === 'cw') rotateMy(1);
+          else if (act === 'ccw') rotateMy(-1);
+          else if (act === 'hold') holdMy();
+          else if (act === 'drop') hardDropMy();
+          else if (act === 'pause') togglePause();
+        }
+        function up(ev) {
+          if (ev) ev.preventDefault();
+          btn.classList.remove('down');
+          if (act === 'left') { G.input.left = false; G.input.leftT = 0; }
+          else if (act === 'right') { G.input.right = false; G.input.rightT = 0; }
+          else if (act === 'down') { G.input.down = false; G.input.downT = 0; }
+        }
+        btn.addEventListener('pointerdown', down);
+        btn.addEventListener('pointerup', up);
+        btn.addEventListener('pointercancel', up);
+        btn.addEventListener('lostpointercapture', up);
+        btn.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+      })(btns[i]);
+    }
+  }
+  function bindButton(node, fn) {
+    node.addEventListener('click', function (ev) {
+      try { node.blur(); } catch (_) {}
+      AudioFX.ensure();
+      fn(ev);
+    });
+  }
+
+  /* ---------- Canvas 绘图：通用 ---------- */
+  const ATTRACT = [];
+  (function () {
+    const shapes = [1, 2, 3, 4, 5, 6, 7];
+    for (let i = 0; i < 18; i++) {
+      ATTRACT.push({ type: shapes[i % 7], x: (i * 97 + 53) % W, y: (i * 131 + 41) % (H + 160) - 80, size: 13 + ((i * 7) % 5) * 4, speed: 14 + ((i * 13) % 5) * 9, rot: (i * 3) % 4, alpha: 0.10 + ((i * 5) % 4) * 0.045 });
+    }
+  })();
+  function fontDisplay(px, weight, th) { return (weight || 800) + ' ' + px + 'px ' + (th.fontDisplay || 'Impact, "Arial Black", sans-serif') + ', Impact, "Arial Black", sans-serif'; }
+  function fontMono(px, weight, th) { return (weight || 700) + ' ' + px + 'px ' + (th.fontMono || 'Consolas, monospace') + ', Consolas, "Microsoft YaHei", "PingFang SC", monospace'; }
+  function fontCN(px, weight) { return (weight || 700) + ' ' + px + 'px "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif'; }
+  function rr(c, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    c.beginPath(); c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r); c.quadraticCurveTo(x + w, y + h, x + w - r, y + h); c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r); c.lineTo(x, y + r); c.quadraticCurveTo(x, y, x + r, y); c.closePath();
+  }
+  function hexPath(c, cx, cy, r) {
+    c.beginPath();
+    for (let i = 0; i < 6; i++) { const a = -Math.PI / 2 + i * Math.PI / 3; const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r; if (i === 0) c.moveTo(px, py); else c.lineTo(px, py); }
+    c.closePath();
+  }
+  function drawText(str, x, y, font, color, align, alpha, glowColor, glowBlur, baseline) {
+    ctx.save(); ctx.font = font; ctx.textAlign = align || 'left'; ctx.textBaseline = baseline || 'alphabetic';
+    ctx.globalAlpha = alpha === undefined ? 1 : clamp(alpha, 0, 1);
+    if (glowColor && !fxOff()) { ctx.shadowColor = glowColor; ctx.shadowBlur = glowBlur === undefined ? 10 : glowBlur; }
+    ctx.fillStyle = color; ctx.fillText(String(str), x, y); ctx.restore();
+  }
+  function drawPanel(x, y, w, h, th, color, opts) {
+    opts = opts || {}; const col = color || th.primary, rad = opts.r === undefined ? 12 : opts.r;
+    ctx.save(); rr(ctx, x, y, w, h, rad);
+    const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, 'rgba(9,15,36,.86)'); g.addColorStop(1, 'rgba(4,6,16,.93)');
+    ctx.fillStyle = g; ctx.fill();
+    ctx.strokeStyle = rgb(col, opts.ba === undefined ? 0.34 : opts.ba); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.strokeStyle = rgb(opts.corner || th.accent, 0.85); ctx.lineWidth = 2.2;
+    const k = Math.min(14, w * 0.2, h * 0.3);
+    ctx.beginPath(); ctx.moveTo(x, y + k); ctx.lineTo(x, y); ctx.lineTo(x + k, y);
+    ctx.moveTo(x + w - k, y + h); ctx.lineTo(x + w, y + h); ctx.lineTo(x + w, y + h - k); ctx.stroke();
+    ctx.restore();
+  }
+  function panelTitle(x, y, en, cn, th, color, size) {
+    size = size || 12.5; const off = size < 12 ? 12 : 16;
+    ctx.save(); ctx.fillStyle = color; ctx.fillRect(x + off, y + 13, 3, 13);
+    drawText(en + '  //  ' + cn, x + off + 10, y + 25, fontMono(size, 800, th), color, 'left', 1, fxOff() ? null : color, 8);
+    ctx.restore();
+  }
+  function drawCell(px, py, cs, color, th, opts) {
+    opts = opts || {};
+    const inset = Math.max(1, cs * 0.045), x = px + inset, y = py + inset, w = cs - inset * 2, h = w, r = Math.max(2, cs * 0.12);
+    ctx.save();
+    if (opts.ghost) {
+      const a = opts.alpha === undefined ? 0.55 : opts.alpha;
+      rr(ctx, x, y, w, h, r); ctx.fillStyle = rgb(color, a * 0.16); ctx.fill();
+      ctx.strokeStyle = rgb(color, a); ctx.lineWidth = Math.max(1, cs * 0.075);
+      ctx.setLineDash([Math.max(3, cs * 0.24), Math.max(2, cs * 0.15)]); ctx.stroke(); ctx.restore(); return;
+    }
+    const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+    grad.addColorStop(0, shade(color, 0.45)); grad.addColorStop(0.45, color); grad.addColorStop(1, shade(color, -0.4));
+    if (opts.glow && !fxOff()) { ctx.shadowColor = rgb(color, 0.8); ctx.shadowBlur = cs * (opts.active ? 0.55 : 0.3); }
+    rr(ctx, x, y, w, h, r); ctx.fillStyle = grad; ctx.fill();
+    ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = rgb(shade(color, 0.72), 0.85); ctx.lineWidth = Math.max(1, cs * 0.055);
+    ctx.beginPath(); ctx.moveTo(x + r, y + Math.max(1.5, cs * 0.06)); ctx.lineTo(x + w - r, y + Math.max(1.5, cs * 0.06)); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.38)'; ctx.lineWidth = Math.max(1, cs * 0.07);
+    ctx.beginPath(); ctx.moveTo(x + w - Math.max(1.5, cs * 0.06), y + r); ctx.lineTo(x + w - Math.max(1.5, cs * 0.06), y + h - r);
+    ctx.moveTo(x + r, y + h - Math.max(1.5, cs * 0.06)); ctx.lineTo(x + w - r, y + h - Math.max(1.5, cs * 0.06)); ctx.stroke();
+    if (cs >= 16) {
+      const cw = w * 0.36, ch = h * 0.36;
+      rr(ctx, x + (w - cw) / 2, y + (h - ch) / 2, cw, ch, Math.max(1.5, r * 0.45));
+      ctx.fillStyle = rgb(shade(color, 0.6), 0.24); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.3)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    if (opts.garbage) {
+      ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = Math.max(1, cs * 0.09);
+      ctx.beginPath(); ctx.moveTo(x + w * 0.22, y + h * 0.78); ctx.lineTo(x + w * 0.78, y + h * 0.22); ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function drawPreview(type, cx, cy, cell, th, alpha, colors) {
+    if (!type || !PIECE[type]) return;
+    const cells = PIECE[type].states[0];
+    let minX = 9, maxX = -9, minY = 9, maxY = -9;
+    for (let i = 0; i < cells.length; i++) { const c = cells[i]; if (c.x < minX) minX = c.x; if (c.x > maxX) maxX = c.x; if (c.y < minY) minY = c.y; if (c.y > maxY) maxY = c.y; }
+    const w = (maxX - minX + 1) * cell, h = (maxY - minY + 1) * cell;
+    const ox = cx - w / 2 - minX * cell, oy = cy - h / 2 - minY * cell;
+    ctx.save(); ctx.globalAlpha = alpha === undefined ? 1 : alpha;
+    for (let i = 0; i < cells.length; i++) drawCell(ox + cells[i].x * cell, oy + cells[i].y * cell, cell, colors[type] || colors[1], th, { glow: false });
+    ctx.restore();
+  }
+  function getBoardRect(seat) {
+    if (G.mode === 'classic') return { x: 490, y: 86, w: 300, h: 600, cell: 30 };
+    return seat === 0 ? { x: 180, y: 112, w: 270, h: 540, cell: 27 } : { x: 830, y: 112, w: 270, h: 540, cell: 27 };
+  }
+
+  /* ---------- Canvas 绘图：棋盘 / 场景 ---------- */
+  function drawBoard(seat, view, th) {
+    if (!view) return;
+    const r = getBoardRect(seat), sh = fxOff() ? 0 : (G.shake[seat] || 0);
+    const bx = r.x + (sh > 0 ? Math.sin(G.time * 95 + seat * 1.7) * sh : 0), by = r.y + (sh > 0 ? Math.cos(G.time * 80 + seat) * sh * 0.55 : 0);
+    const w = r.w, h = r.h, cs = r.cell, accent = seatAccent(seat, th), colors = getColors(th);
+    ctx.save();
+    if (!fxOff()) { ctx.shadowColor = rgb(accent, 0.45); ctx.shadowBlur = 20; }
+    rr(ctx, bx - 7, by - 7, w + 14, h + 14, 12);
+    const fg = ctx.createLinearGradient(bx, by, bx + w, by + h); fg.addColorStop(0, 'rgba(10,16,38,.92)'); fg.addColorStop(1, 'rgba(3,5,14,.95)');
+    ctx.fillStyle = fg; ctx.fill(); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = rgb(accent, 0.85); ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+
+    ctx.save(); rr(ctx, bx, by, w, h, 6); ctx.clip();
+    ctx.fillStyle = 'rgba(3,6,16,.93)'; ctx.fillRect(bx, by, w, h);
+    const ig = ctx.createLinearGradient(bx, by, bx, by + h); ig.addColorStop(0, rgb(accent, 0.10)); ig.addColorStop(0.35, 'rgba(0,0,0,0)'); ig.addColorStop(1, rgb(accent, 0.06));
+    ctx.fillStyle = ig; ctx.fillRect(bx, by, w, h);
+    ctx.strokeStyle = rgb(accent, 0.075); ctx.lineWidth = 1; ctx.beginPath();
+    for (let c = 1; c < COLS; c++) { ctx.moveTo(bx + c * cs, by); ctx.lineTo(bx + c * cs, by + h); }
+    for (let ry = 1; ry < ROWS; ry++) { ctx.moveTo(bx, by + ry * cs); ctx.lineTo(bx + w, by + ry * cs); }
+    ctx.stroke();
+    ctx.strokeStyle = rgb(accent, 0.1); ctx.beginPath(); ctx.moveTo(bx + w / 2, by); ctx.lineTo(bx + w / 2, by + h); ctx.stroke();
+
+    const board = view.board || emptyBoard();
+    for (let y = 0; y < ROWS; y++) {
+      const row = board[y]; if (!row) continue;
+      for (let x = 0; x < COLS; x++) { const v = row[x]; if (v) drawCell(bx + x * cs, by + y * cs, cs, colors[v] || colors[8], th, { garbage: v === 8 }); }
+    }
+    if (view.active) {
+      const p = view.active, st = PIECE[p.type].states[p.rot], gy = view.ghost || p.y;
+      if (gy > p.y) {
+        for (let i = 0; i < st.length; i++) { const c = st[i], cy = gy + c.y; if (cy >= 0 && cy < ROWS) drawCell(bx + (p.x + c.x) * cs, by + cy * cs, cs, colors[p.type], th, { ghost: true, alpha: 0.55 }); }
+      }
+      for (let i = 0; i < st.length; i++) { const c = st[i], cy = p.y + c.y; if (cy >= 0 && cy < ROWS) drawCell(bx + (p.x + c.x) * cs, by + cy * cs, cs, colors[p.type], th, { active: true, glow: true }); }
+    }
+    for (let fi = 0; fi < G.fx.length; fi++) {
+      const f = G.fx[fi]; if (f.seat !== seat) continue;
+      const t = clamp(f.age / f.dur, 0, 1), a = Math.sin(Math.PI * t); if (a <= 0.01) continue;
+      for (let ri = 0; ri < f.rows.length; ri++) {
+        const row = f.rows[ri]; if (row < 0 || row >= ROWS) continue;
+        const y = by + (row + 0.5) * cs, bh = cs * (0.2 + 0.55 * t);
+        const lg = ctx.createLinearGradient(bx, y, bx + w, y);
+        lg.addColorStop(0, rgb(th.primary, 0)); lg.addColorStop(0.2, rgb(th.primary, a * 0.9)); lg.addColorStop(0.5, 'rgba(255,255,255,' + clamp(a * 0.95, 0, 1).toFixed(3) + ')');
+        lg.addColorStop(0.8, rgb(th.highlight, a * 0.9)); lg.addColorStop(1, rgb(th.accent, 0));
+        ctx.fillStyle = lg; ctx.fillRect(bx, y - bh / 2, w, bh);
+        ctx.fillStyle = 'rgba(255,255,255,' + clamp(a * 0.9, 0, 1).toFixed(3) + ')'; ctx.fillRect(bx, y - 1.5, w, 3);
+      }
+    }
+    if (view.pending > 0 && view.alive) {
+      const pulse = 0.55 + 0.35 * Math.sin(G.time * 10 + seat);
+      ctx.save(); ctx.strokeStyle = rgb(th.danger, 0.5 + 0.35 * pulse); ctx.lineWidth = 3; rr(ctx, bx + 2, by + 2, w - 4, h - 4, 5); ctx.stroke();
+      const bh2 = Math.max(4, cs * 0.2); ctx.fillStyle = rgb(th.danger, 0.55 + 0.3 * pulse); ctx.fillRect(bx, by + h - bh2, w, bh2); ctx.restore();
+    }
+    ctx.restore();
+
+    ctx.save(); rr(ctx, bx, by, w, h, 6); ctx.strokeStyle = rgb(accent, 0.42); ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+
+    if (view.kind === 'remote' && view.offline) {
+      ctx.save(); rr(ctx, bx, by, w, h, 6); ctx.fillStyle = 'rgba(4,6,14,.6)'; ctx.fill();
+      const pulse = 0.55 + 0.35 * Math.sin(G.time * 6);
+      drawText('SIGNAL LOST', bx + w / 2, by + h * 0.43, fontDisplay(isDualMode() ? 20 : 26, 900, th), rgb(th.danger, 0.9), 'center', pulse, th.danger, 12);
+      drawText('等待快照重连', bx + w / 2, by + h * 0.43 + 26, fontMono(12.5, 700, th), th.fg2, 'center', 0.95);
+      ctx.restore();
+    } else if (!view.alive) {
+      ctx.save(); rr(ctx, bx, by, w, h, 6); ctx.fillStyle = 'rgba(4,6,14,.5)'; ctx.fill();
+      drawText(seat === G.mySeat ? 'TOP OUT' : 'RIVAL DOWN', bx + w / 2, by + h * 0.43, fontDisplay(isDualMode() ? 20 : 24, 900, th), rgb(th.danger, 0.94), 'center', 0.95, th.danger, 12);
+      ctx.restore();
+    }
+    if (view.pending > 0 && view.alive) {
+      const label = 'INCOMING x' + view.pending, bw = Math.min(w - 24, 34 + label.length * 7.2), px = bx + w / 2 - bw / 2, py = by + h - 30;
+      ctx.save(); rr(ctx, px, py, bw, 20, 10); ctx.fillStyle = 'rgba(10,4,12,.88)'; ctx.fill(); ctx.strokeStyle = rgb(th.danger, 0.85); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+      drawText(label, bx + w / 2, by + h - 20, fontMono(11, 800, th), th.danger, 'center', 1, fxOff() ? null : th.danger, 8, 'middle');
+    }
+  }
+
+  function drawClassic(th) {
+    const view = getPlayerView(0); if (!view) return;
+    const colors = getColors(th);
+    ctx.save(); const g = ctx.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, 'rgba(4,7,19,.88)'); g.addColorStop(1, 'rgba(4,7,19,.25)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 64); ctx.strokeStyle = rgb(th.primary, 0.32); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(24, 64.5); ctx.lineTo(W - 24, 64.5); ctx.stroke(); ctx.restore();
+    drawText('NEON TETRIS', 32, 41, fontDisplay(28, 900, th), th.primary, 'left', 1, fxOff() ? null : th.primary, 12);
+    drawText('/ 赛博方块', 246, 40, fontCN(18, 800), th.highlight, 'left', 0.95);
+    drawText('CLASSIC // 经典无尽', 1248, 40, fontMono(14, 800, th), th.accent, 'right', 1, fxOff() ? null : th.accent, 8);
+
+    let x = 100, y = 86, w = 370, h = 150;
+    drawPanel(x, y, w, h, th, th.primary); panelTitle(x, y, 'HOLD', '暂存', th, th.primary);
+    if (view.hold) {
+      drawPreview(view.hold, x + w / 2, y + 92, 22, th, view.canHold ? 1 : 0.42, colors);
+      if (!view.canHold) drawText('USED', x + w - 16, y + 25, fontMono(11, 800, th), rgb(th.danger, 0.9), 'right', 0.95);
+    } else {
+      ctx.save(); rr(ctx, x + w / 2 - 46, y + 58, 92, 68, 10); ctx.setLineDash([5, 4]); ctx.strokeStyle = rgb(th.fg2, 0.28); ctx.lineWidth = 1.3; ctx.stroke(); ctx.restore();
+      drawText('EMPTY', x + w / 2, y + 97, fontMono(12, 700, th), rgb(th.fg2, 0.55), 'center', 0.8);
+    }
+
+    y = 250; h = 196; drawPanel(100, y, 370, h, th, th.primary); panelTitle(100, y, 'SCORE', '得分', th, th.primary);
+    const scStr = fmt(view.score), fs = scStr.length > 9 ? 34 : (scStr.length > 7 ? 42 : 54);
+    drawText(scStr, 120, y + 122, fontDisplay(fs, 900, th), th.primary, 'left', 1, fxOff() ? null : th.primary, 14);
+    drawText('BEST', 120, y + 152, fontMono(10.5, 700, th), th.fg2, 'left', 0.9);
+    drawText(fmt(Math.max(saved.bestClassic, view.score)), 120, y + 174, fontMono(17, 800, th), th.highlight, 'left', 1);
+    drawText('TIME', 300, y + 152, fontMono(10.5, 700, th), th.fg2, 'left', 0.9);
+    drawText(formatTime(G.elapsed), 300, y + 174, fontMono(17, 800, th), th.fg1, 'left', 1);
+
+    y = 460; h = 226; drawPanel(100, y, 370, h, th, th.primary); panelTitle(100, y, 'TELEMETRY', '战况', th, th.primary);
+    const cells = [
+      ['LEVEL', pad2(view.level), th.highlight], ['LINES', String(view.lines), th.primary], ['COMBO', view.combo >= 0 ? 'x' + (view.combo + 1) : '-', th.accent],
+      ['B2B', view.b2b ? 'ON' : '-', th.success], ['T-SPIN', String(view.engine ? view.engine.tspins : 0), th.private], ['PENDING', String(view.pending), view.pending > 0 ? th.danger : th.fg2]
+    ];
+    for (let i = 0; i < 6; i++) {
+      const cx = 116 + (i % 3) * 118, cy = y + 40 + Math.floor(i / 3) * 84, cw = 108, ch = 74;
+      ctx.save(); rr(ctx, cx, cy, cw, ch, 8); ctx.fillStyle = 'rgba(4,8,20,.62)'; ctx.fill(); ctx.strokeStyle = rgb(th.primary, 0.14); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+      drawText(cells[i][0], cx + 10, cy + 22, fontMono(10.5, 700, th), th.fg2, 'left', 0.9);
+      drawText(cells[i][1], cx + 10, cy + 58, fontDisplay(24, 800, th), cells[i][2], 'left', 1, fxOff() ? null : cells[i][2], 8);
+    }
+
+    x = 810; y = 86; w = 370; h = 150; drawPanel(x, y, w, h, th, th.accent); panelTitle(x, y, 'NEXT', '预览', th, th.accent);
+    for (let i = 0; i < 3; i++) {
+      const sx = 824 + i * 118, sy = 128, sw = 108, sh = 88;
+      ctx.save(); rr(ctx, sx, sy, sw, sh, 8); ctx.fillStyle = 'rgba(4,8,20,.62)'; ctx.fill(); ctx.strokeStyle = rgb(th.accent, 0.16); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+      drawText('0' + (i + 1), sx + 8, sy + 15, fontMono(9, 700, th), rgb(th.fg2, 0.55), 'left', 0.8);
+      if (view.next[i]) drawPreview(view.next[i], sx + sw / 2, sy + sh / 2 + 3, 17, th, 1, colors);
+    }
+
+    y = 250; h = 226; drawPanel(810, y, 370, h, th, th.accent); panelTitle(810, y, 'LEVEL', '速度曲线', th, th.accent);
+    drawText('LV ' + pad2(view.level), 832, y + 92, fontDisplay(44, 900, th), th.highlight, 'left', 1, fxOff() ? null : th.highlight, 12);
+    drawText(SPEEDS[clamp(view.level - 1, 0, 14)].toFixed(2) + 's', 1160, y + 82, fontMono(16, 800, th), th.primary, 'right', 1);
+    drawText('PER ROW', 1160, y + 100, fontMono(9.5, 700, th), th.fg2, 'right', 0.85);
+    const barBottom = y + 166;
+    for (let i = 0; i < 15; i++) {
+      const bx2 = 832 + i * 22, bh = 12 + (i / 14) * 38, on = i < view.level, isCur = i === view.level - 1;
+      ctx.save(); if (on && !fxOff()) { ctx.shadowColor = rgb(isCur ? th.highlight : th.primary, 0.5); ctx.shadowBlur = 8; }
+      rr(ctx, bx2, barBottom - bh, 17, bh, 3); ctx.fillStyle = isCur ? th.highlight : (on ? th.primary : rgb(th.primary, 0.13)); ctx.fill(); ctx.restore();
+    }
+    const need = 10 - (view.lines % 10);
+    drawText(view.level >= 15 ? 'MAX SPEED // 极速已解锁' : 'NEXT LV 还需 ' + need + ' 行', 832, y + 196, fontMono(12.5, 700, th), view.level >= 15 ? th.highlight : th.fg2, 'left', 0.92);
+
+    x = 810; y = 490; h = 196; drawPanel(x, y, w, h, th, th.accent); panelTitle(x, y, 'CONTROLS', '操作', th, th.accent);
+    drawText('P / ESC 暂停', 1164, y + 25, fontMono(11, 700, th), rgb(th.fg2, 0.9), 'right', 0.9);
+    const rows = [['← → / A D', '左右移动'], ['↑ / W / X', '顺时针旋转'], ['Z', '逆时针旋转'], ['↓ / S', '软降加速'], ['SPACE', '硬降到底部'], ['C / SHIFT', '暂存方块 (Hold)']];
+    for (let i = 0; i < rows.length; i++) {
+      const ry = y + 56 + i * 22;
+      drawText(rows[i][0], 832, ry, fontMono(12.5, 800, th), th.highlight, 'left', 0.95);
+      drawText(rows[i][1], 1004, ry, fontCN(12.5, 600), rgb(th.fg2, 0.95), 'left', 1);
+    }
+
+    drawBoard(0, view, th);
+  }
+
+  function drawDual(th) {
+    const v0 = getPlayerView(0), v1 = getPlayerView(1), colors = getColors(th);
+    ctx.save(); const g = ctx.createLinearGradient(0, 0, 0, 60); g.addColorStop(0, 'rgba(4,7,19,.9)'); g.addColorStop(1, 'rgba(4,7,19,.2)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, 60); ctx.strokeStyle = rgb(th.primary, 0.32); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(24, 60.5); ctx.lineTo(W - 24, 60.5); ctx.stroke(); ctx.restore();
+    drawText('NEON TETRIS', 28, 39, fontDisplay(25, 900, th), th.primary, 'left', 1, fxOff() ? null : th.primary, 12);
+    drawText('// 赛博方块', 224, 38, fontCN(16, 800), th.highlight, 'left', 0.95);
+    let modeTxt = G.mode === 'bot' ? 'BOT BATTLE // 双屏人机对战' : (G.mode === 'online_bot' ? 'ONLINE // NEON-BOT 补位' : 'ONLINE 2P // 双人联机对战');
+    if (isOnlineMode() && G.roomInfo && G.roomInfo.roomCode) modeTxt = 'ROOM #' + (G.roomInfo.roomCode || '------') + '  //  ' + modeTxt;
+    drawText(modeTxt, 1252, 38, fontMono(12.5, 800, th), G.mode === 'online' ? th.accent : th.highlight, 'right', 1, fxOff() ? null : th.accent, 8);
+
+    for (let s = 0; s < 2; s++) {
+      const v = s === 0 ? v0 : v1, r = getBoardRect(s), accent = seatAccent(s, th), isLocal = s === G.mySeat;
+      ctx.save(); rr(ctx, r.x, 68, r.w, 36, 8); ctx.fillStyle = isLocal ? 'rgba(8,16,36,.9)' : 'rgba(6,10,24,.72)'; ctx.fill();
+      ctx.strokeStyle = rgb(accent, isLocal ? 0.75 : 0.36); ctx.lineWidth = isLocal ? 1.5 : 1; ctx.stroke();
+      ctx.fillStyle = rgb(accent, 0.9); ctx.fillRect(r.x + 2, 71, 3, 30); ctx.restore();
+      let nm = (v ? v.name : 'RIVAL') + ((isLocal && (!v || v.name !== 'YOU')) ? ' [YOU]' : '');
+      if (v && v.kind === 'remote' && v.offline) nm += ' · OFFLINE';
+      drawText(nm.slice(0, 18), r.x + 13, 93, fontMono(12.5, 800, th), (v && !v.alive) ? rgb(accent, 0.5) : accent, 'left', 0.95, fxOff() ? null : accent, 6);
+      drawText(fmt(v ? v.score : 0), r.x + r.w - 12, 94, fontDisplay(21, 800, th), (v && !v.alive) ? rgb(accent, 0.5) : accent, 'right', 1, fxOff() ? null : accent, 8);
+    }
+
+    drawBoard(0, v0, th); drawBoard(1, v1, th);
+
+    for (let s = 0; s < 2; s++) {
+      const v = s === 0 ? v0 : v1, px = s === 0 ? 24 : 1116, pw = 140, accent = seatAccent(s, th);
+      let py = 112, ph = 134;
+      drawPanel(px, py, pw, ph, th, accent, { r: 10 }); panelTitle(px, py, 'HOLD', '暂存', th, accent, 10.5);
+      if (v && v.hold) drawPreview(v.hold, px + pw / 2, py + 82, 15, th, v.canHold ? 1 : 0.4, colors);
+      else {
+        ctx.save(); rr(ctx, px + pw / 2 - 28, py + 50, 56, 58, 8); ctx.setLineDash([4, 3]); ctx.strokeStyle = rgb(accent, 0.25); ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+        drawText('EMPTY', px + pw / 2, py + 82, fontMono(9.5, 700, th), rgb(th.fg2, 0.55), 'center', 0.8);
+      }
+      py = 256; ph = 232;
+      drawPanel(px, py, pw, ph, th, accent, { r: 10 }); panelTitle(px, py, 'NEXT', '预览', th, accent, 10.5);
+      for (let i = 0; i < 3; i++) {
+        const sx = px + 12, sy = py + 32 + i * 64, sw = 116, sh = 56;
+        ctx.save(); rr(ctx, sx, sy, sw, sh, 7); ctx.fillStyle = 'rgba(4,8,20,.6)'; ctx.fill(); ctx.strokeStyle = rgb(accent, 0.14); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+        drawText('0' + (i + 1), sx + 6, sy + 13, fontMono(8, 700, th), rgb(th.fg2, 0.5), 'left', 0.8);
+        const t = v && v.next ? v.next[i] : 0;
+        if (t) drawPreview(t, sx + sw / 2, sy + sh / 2 + 2, 10, th, 1, colors);
+        else drawText('SYNC', sx + sw / 2, sy + sh / 2 + 3, fontMono(8.5, 700, th), rgb(th.fg2, 0.38), 'center', 0.8);
+      }
+      py = 494; ph = 158;
+      drawPanel(px, py, pw, ph, th, accent, { r: 10 }); panelTitle(px, py, 'STATS', '数据', th, accent, 10.5);
+      const rows = v ? [
+        ['LV', pad2(v.level), th.fg1], ['LINES', String(v.lines), th.primary], ['COMBO', v.combo >= 0 ? 'x' + (v.combo + 1) : '-', th.accent],
+        ['B2B', v.b2b ? 'ON' : '-', th.success], ['SENT', String(v.sent || 0), th.highlight], ['INCOMING', String(v.pending || 0), v.pending > 0 ? th.danger : th.fg2]
+      ] : [['LV', '--', th.fg2], ['LINES', '0', th.fg2], ['COMBO', '-', th.fg2], ['B2B', '-', th.fg2], ['SENT', '0', th.fg2], ['INCOMING', '0', th.fg2]];
+      for (let i = 0; i < rows.length; i++) {
+        const ry = py + 44 + i * 20.5;
+        drawText(rows[i][0], px + 12, ry, fontMono(10, 700, th), th.fg2, 'left', 0.9);
+        drawText(rows[i][1], px + pw - 12, ry, fontMono(11, 800, th), rows[i][2], 'right', 1, fxOff() ? null : rows[i][2], 6);
+      }
+    }
+
+    const cx = 640;
+    ctx.save(); hexPath(ctx, cx, 158, 40); ctx.fillStyle = 'rgba(5,8,22,.92)'; ctx.fill();
+    if (!fxOff()) { ctx.shadowColor = rgb(th.highlight, 0.6); ctx.shadowBlur = 18; }
+    ctx.strokeStyle = th.highlight; ctx.lineWidth = 2; ctx.stroke(); ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+    hexPath(ctx, cx, 158, 32); ctx.strokeStyle = rgb(th.accent, 0.7); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+    if (G.roundActive && !fxOff()) { ctx.save(); hexPath(ctx, cx, 158, 47 + 2 * Math.sin(G.time * 3)); ctx.strokeStyle = rgb(th.primary, 0.22); ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore(); }
+    drawText('VS', cx, 169, fontDisplay(30, 900, th), th.highlight, 'center', 1, fxOff() ? null : th.highlight, 14);
+    const roundTxt = 'ROUND ' + pad2(G.roundNo) + '  //  ' + (G.mode === 'bot' ? 'BOT BATTLE' : (G.mode === 'online_bot' ? 'ONLINE + BOT' : 'ONLINE 2P'));
+    drawText(roundTxt, cx, 224, fontMono(12, 700, th), th.fg2, 'center', 0.9);
+    if (isOnlineMode()) drawText('ROOM #' + ((G.roomInfo && G.roomInfo.roomCode) || '------'), cx, 243, fontMono(11.5, 700, th), rgb(th.primary, 0.85), 'center', 0.9);
+
+    drawPanel(478, 266, 324, 132, th, th.primary, { r: 10 });
+    drawText('BATTLE DATA  //  对攻数据', cx, 288, fontMono(11.5, 800, th), th.primary, 'center', 1, fxOff() ? null : th.primary, 8);
+    ctx.save(); ctx.strokeStyle = rgb(th.primary, 0.22); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, 300); ctx.lineTo(cx, 386); ctx.stroke(); ctx.restore();
+    for (let s = 0; s < 2; s++) {
+      const v = s === 0 ? v0 : v1, vx = s === 0 ? 559 : 721, accent = seatAccent(s, th);
+      drawText((v ? v.name : '--').slice(0, 10), vx, 312, fontMono(11, 800, th), accent, 'center', 0.95);
+      drawText(fmt(v ? v.sent || 0 : 0), vx, 347, fontDisplay(27, 900, th), s === 0 ? th.highlight : th.accent, 'center', 1, fxOff() ? null : accent, 10);
+      const pend = v ? v.pending || 0 : 0;
+      drawText('待接收 ' + pend, vx, 370, fontMono(10.5, 700, th), pend > 0 ? th.danger : rgb(th.fg2, 0.85), 'center', 0.95);
+    }
+
+    const me = G.engines[G.mySeat], rv = G.remote, off = isRemoteOffline();
+    let statusTxt, statusCol;
+    if (off) { statusTxt = '! 对手连接中断 · 正在等待快照重连'; statusCol = th.danger; }
+    else {
+      const mp = me ? me.pending.length : 0, op = rv ? rv.pending || 0 : 0;
+      if (mp > 0) { statusTxt = '! 垃圾行 x' + mp + ' 即将落下'; statusCol = th.danger; }
+      else if (op > 0) { statusTxt = '对手承压 · 待接收垃圾行 x' + op; statusCol = th.highlight; }
+      else { statusTxt = '矩阵稳定 // NO THREAT'; statusCol = rgb(th.fg2, 0.85); }
+    }
+    const pulse = (off || (me && me.pending && me.pending.length > 0)) ? (0.62 + 0.38 * Math.sin(G.time * 8)) : 1;
+    drawText(statusTxt, cx, 426, fontMono(12.5, 800, th), statusCol, 'center', pulse, statusCol === th.danger ? th.danger : null, 8);
+    drawText('MATCH TIME', cx, 468, fontMono(10, 700, th), th.fg2, 'center', 0.85);
+    drawText(formatTime(G.elapsed), cx, 504, fontDisplay(32, 800, th), th.primary, 'center', 1, fxOff() ? null : th.primary, 12);
+    drawText(isOnlineMode() ? 'P / ESC 暂停  ·  先堆满者出局' : 'P / ESC 暂停  ·  先用垃圾行击穿 NEON-BOT', cx, 540, fontCN(12, 600), rgb(th.fg2, 0.9), 'center', 0.95);
+    drawText('NEON ARCADE // 2P TETRIS', cx, 604, fontMono(10, 700, th), rgb(th.fg2, 0.3), 'center', 0.8);
+  }
+
+  function drawPopups(th) {
+    for (let i = 0; i < G.popups.length; i++) {
+      const p = G.popups[i], r = getBoardRect(p.seat);
+      const t = clamp(p.age / p.dur, 0, 1), alpha = t < 0.1 ? t / 0.1 : Math.pow(1 - (t - 0.1) / 0.9, 1.4);
+      const base = G.mode === 'classic' ? 34 : (p.small ? 17 : 24);
+      const fs = Math.min(base, (r.w * 0.94) / Math.max(3.5, p.text.length * 0.58));
+      const cx = r.x + r.w / 2, y = r.y + r.h * (p.small ? 0.24 : 0.28) - t * 34, col = p.color || th.highlight;
+      ctx.save(); ctx.globalAlpha = clamp(alpha, 0, 1);
+      ctx.font = fontDisplay(fs, 900, th); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (!fxOff()) { ctx.shadowColor = col; ctx.shadowBlur = 16; }
+      ctx.lineWidth = Math.max(3, fs * 0.14); ctx.strokeStyle = 'rgba(3,5,14,.86)';
+      ctx.strokeText(p.text, cx, y); ctx.fillStyle = col; ctx.fillText(p.text, cx, y);
+      ctx.shadowBlur = 0;
+      if (p.sub) {
+        ctx.font = fontMono(Math.max(11, fs * 0.45), 800, th); ctx.fillStyle = th.fg1;
+        ctx.strokeText(p.sub, cx, y + fs * 0.82); ctx.fillText(p.sub, cx, y + fs * 0.82);
+      }
+      ctx.restore();
+    }
+  }
+  function drawBolts(th) {
+    for (let i = 0; i < G.bolts.length; i++) {
+      const b = G.bolts[i], t = clamp(b.age / b.dur, 0, 1);
+      const rFrom = getBoardRect(b.from), rTo = getBoardRect(b.to), leftToRight = b.from === 0;
+      const sx = leftToRight ? rFrom.x + rFrom.w + 8 : rFrom.x - 8;
+      const ex = leftToRight ? rTo.x - 8 : rTo.x + rTo.w + 8;
+      const yBase = rFrom.y + rFrom.h * 0.42, col = b.from === 0 ? th.danger : th.accent;
+      for (let k = 0; k < b.count; k++) {
+        const tt = t - k * 0.055; if (tt <= 0 || tt >= 1) continue;
+        const x = sx + (ex - sx) * tt, y = yBase - Math.sin(tt * Math.PI) * 64 + (k % 2 ? 7 : -7);
+        const sz = 9 - k * 0.8, a = clamp(1 - k * 0.17, 0.25, 1) * (1 - Math.abs(tt - 0.5) * 0.6);
+        ctx.save(); if (!fxOff()) { ctx.shadowColor = col; ctx.shadowBlur = 12; }
+        ctx.translate(x, y); ctx.rotate(tt * 4 + k); rr(ctx, -sz / 2, -sz / 2, sz, sz, 2);
+        ctx.fillStyle = rgb(k === 0 ? th.highlight : col, a); ctx.fill(); ctx.restore();
+      }
+    }
+  }
+  function drawParticles() {
+    for (let i = 0; i < G.particles.length; i++) {
+      const p = G.particles[i], a = clamp(1 - p.life / p.max, 0, 1);
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = p.color; ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size); ctx.restore();
+    }
+  }
+  function drawFlash() {
+    if (G.flash.a > 0.01) { ctx.save(); ctx.fillStyle = rgb(G.flash.color, G.flash.a); ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  }
+  function drawEffects() { drawBolts(getTheme()); drawParticles(); drawFlash(); }
+  function drawAttract(th) {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, th.bg0); g.addColorStop(0.55, th.bg1); g.addColorStop(1, shade(th.bg0, 0.06));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    let rg = ctx.createRadialGradient(200, 360, 0, 200, 360, 470); rg.addColorStop(0, rgb(th.primary, 0.16)); rg.addColorStop(1, rgb(th.primary, 0)); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    rg = ctx.createRadialGradient(1080, 360, 0, 1080, 360, 470); rg.addColorStop(0, rgb(th.accent, 0.14)); rg.addColorStop(1, rgb(th.accent, 0)); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    const horizon = H * 0.64;
+    ctx.save();
+    ctx.strokeStyle = rgb(th.primary, 0.38); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0, horizon); ctx.lineTo(W, horizon); ctx.stroke();
+    for (let i = -8; i <= 8; i++) { const xb = W / 2 + i * 170; ctx.strokeStyle = rgb(i % 2 === 0 ? th.primary : th.accent, 0.13); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(W / 2, horizon); ctx.lineTo(xb, H); ctx.stroke(); }
+    for (let i = 1; i <= 9; i++) { const t = i / 9, y = horizon + Math.pow(t, 1.8) * (H - horizon); ctx.strokeStyle = rgb(th.primary, 0.08 + t * 0.12); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.strokeStyle = rgb(th.primary, 0.035); ctx.lineWidth = 1; ctx.beginPath();
+    for (let x = 0; x <= W; x += 64) { ctx.moveTo(x, 0); ctx.lineTo(x, horizon); }
+    for (let y = 0; y < horizon; y += 64) { ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke(); ctx.restore();
+    const colors = getColors(th);
+    for (let i = 0; i < ATTRACT.length; i++) {
+      const p = ATTRACT[i];
+      const yy = fxOff() ? p.y : (((p.y + G.time * p.speed) % (H + 180)) + (H + 180)) % (H + 180) - 90;
+      const cells = PIECE[p.type].states[p.rot];
+      ctx.save(); ctx.globalAlpha = p.alpha;
+      for (let k = 0; k < cells.length; k++) drawCell(p.x + cells[k].x * p.size, yy + cells[k].y * p.size, p.size, colors[p.type], th, { glow: false });
+      ctx.restore();
+    }
+  }
+  function drawBackdrop(th) {
+    const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, shade(th.bg0, 0.03)); g.addColorStop(0.55, th.bg1); g.addColorStop(1, shade(th.bg0, -0.05));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    let rg = ctx.createRadialGradient(180, 380, 0, 180, 380, 520); rg.addColorStop(0, rgb(th.primary, 0.14)); rg.addColorStop(1, rgb(th.primary, 0)); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    rg = ctx.createRadialGradient(1100, 380, 0, 1100, 380, 520); rg.addColorStop(0, rgb(th.accent, 0.12)); rg.addColorStop(1, rgb(th.accent, 0)); ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+    const horizon = H * 0.76;
+    ctx.save(); ctx.strokeStyle = rgb(th.primary, 0.055); ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = -6; i <= 6; i++) { ctx.moveTo(W / 2 + i * 120, horizon); ctx.lineTo(W / 2 + i * 260, H); }
+    for (let i = 1; i <= 4; i++) { const y = horizon + Math.pow(i / 4, 1.6) * (H - horizon); ctx.moveTo(0, y); ctx.lineTo(W, y); }
+    ctx.stroke(); ctx.restore();
+    if (!S.lowFx && !S.reducedMotion) { ctx.save(); ctx.fillStyle = rgb(th.fg1, 0.018); for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1); ctx.restore(); }
+  }
+  function render() {
+    const th = getTheme();
+    ctx.setTransform(el.game.width / W, 0, 0, el.game.height / H, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    if (G.state === 'TITLE') { drawAttract(th); return; }
+    drawBackdrop(th);
+    if (G.mode === 'classic') drawClassic(th); else drawDual(th);
+    drawEffects();
+    drawPopups(th);
+  }
+  /* ---------- 主循环与初始化 ---------- */
+  function update(dt) {
+    if (G.state === 'TITLE') { G.time += dt; updateEffects(dt); return; }
+    if (G.state === 'PAUSED') return;
+    if (G.state === 'GAME_OVER') { G.time += dt * 0.35; updateEffects(dt); return; }
+    if (G.state !== 'PLAYING') return;
+    G.time += dt; G.elapsed += dt;
+    handleHeldInput(dt);
+    const myE = G.engines[G.mySeat]; if (myE && myE.alive) updateEngine(myE, dt);
+    if (G.state === 'PLAYING') {
+      for (let s = 0; s < 2; s++) {
+        if (s === G.mySeat) continue;
+        const be = G.engines[s];
+        if (be && be.alive && (G.mode === 'bot' || G.mode === 'online_bot')) updateBot(be, dt);
+      }
+    }
+    if (G.state !== 'PLAYING') { updateEffects(dt); return; }
+    if (isOnlineMode() && G.roundActive && !G.matchEnded) {
+      const ae = G.engines[G.mySeat];
+      if (ae && ae.alive) {
+        const now = performance.now(); G.netAcc += dt;
+        if (G.netAcc >= 0.34) { G.netAcc = 0; broadcastMyState(true); }
+        if (G.netDirty && now - G.lastNetSent >= 120) broadcastMyState(true);
+        if (G.isHost) {
+          G.snapAcc += dt; if (G.snapAcc >= 1.4) { G.snapAcc = 0; G.snapDirty = true; }
+          if (G.snapDirty) saveSnapshotNow(false);
+        }
+      }
+    }
+    updateEffects(dt);
+  }
+  let lastTs = 0, frameAcc = 0;
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    if (!lastTs) lastTs = ts;
+    let dt = (ts - lastTs) / 1000; lastTs = ts;
+    if (!(dt > 0)) dt = 0; if (dt > 0.1) dt = 0.1;
+    frameAcc += dt; let steps = 0;
+    while (frameAcc >= STEP && steps < 6) { update(STEP); frameAcc -= STEP; steps += 1; }
+    if (steps >= 6) frameAcc = 0;
+    render();
+  }
+  function resize() {
+    const rect = el.frame.getBoundingClientRect();
+    const cssW = rect.width || 1280, dpr = Math.min(2, window.devicePixelRatio || 1);
+    const bw = clamp(Math.round(cssW * dpr), 640, 2560);
+    el.game.width = bw; el.game.height = Math.round(bw * 9 / 16);
+  }
+
+  bindButton(el.btnClassic, function () { selectMode('classic'); });
+  bindButton(el.btnBot, function () { selectMode('bot'); });
+  bindButton(el.btnStart, function () { AudioFX.ensure(); startSelectedMode(); });
+  bindButton(el.btnResume, function () { resumeGame(); });
+  bindButton(el.btnQuit, function () { returnToTitle(); });
+  bindButton(el.btnRetry, function () { retryCurrent(); });
+  bindButton(el.btnHome, function () { returnToTitle(); });
+
+  window.addEventListener('keydown', onKeyDown, { passive: false });
+  window.addEventListener('keyup', onKeyUp, { passive: false });
+  window.addEventListener('blur', clearInputs);
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', resize);
+  window.addEventListener('pointerdown', function () { AudioFX.ensure(); }, { passive: true });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) clearInputs(); });
+
+  NeonGame.on('settings', function (s) {
+    applySettingsClasses();
+    AudioFX.apply();
+    updateTouchVisibility();
+    updateTitleUI();
+  });
+  NeonGame.on('pause', function () { if (G.state === 'PLAYING') pauseGame('host'); });
+  NeonGame.on('resume', function () { if (G.state === 'PAUSED' && G.pauseReason === 'host') resumeGame(); });
+  NeonGame.on('restart', function () { onExternalRestart(); });
+
+  NeonGame.room.on('state', function (info) { handleRoomState(info); });
+  NeonGame.room.on('start', function (info) { handleRoomStart(info, false); });
+  NeonGame.room.on('event', function (ev) { handleRoomEvent(ev); });
+  NeonGame.room.on('rematch', function (info) { handleRoomStart(info, true); });
+  NeonGame.room.on('closed', function () { handleRoomClosed(); });
+
+  function init() {
+    resize();
+    applySettingsClasses();
+    resetMatchState();
+    updateTitleUI();
+    bindTouch();
+    loadSaved();
+    if (room && room.isMultiplayer && room.info) handleRoomState(room.info);
+    NeonGame.ready({ title: '赛博方块', slug: 'neon-tetris', version: '1.0.0' });
+    requestAnimationFrame(frame);
+  }
+  init();
+})();
+</script>
+</body>
+</html>

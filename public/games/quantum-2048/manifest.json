@@ -1,0 +1,27 @@
+{
+  "slug": "quantum-2048",
+  "title": "量子 2048",
+  "subtitle_en": "QUANTUM 2048",
+  "summary": "赛博朋克数字合成益智神作：丝滑方块滑动与连击能量充能，融合量子撤回、相位交换与坍缩清理三大战术技能，冲刺 2048 乃至无尽高分。",
+  "genre": "puzzle",
+  "aspect": "1:1",
+  "supports_touch": true,
+  "players": "1",
+  "status": "published",
+  "entry": "index.html",
+  "version": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/quantum-2048/cover.svg",
+  "multiplayer_mode": "solo",
+  "tags": ["数字合成", "益智解压", "赛博技能", "高分冲榜"],
+  "controls": [
+    { "keys": "方向键 / WASD / 滑动", "desc": "全盘滑动合成方块" },
+    { "keys": "1 / Z", "desc": "量子撤回（回退一步）" },
+    { "keys": "2", "desc": "相位交换（点击两格互换）" },
+    { "keys": "3", "desc": "坍缩清理（清除全场最小数字）" },
+    { "keys": "R", "desc": "重新开始" },
+    { "keys": "P / Esc", "desc": "暂停 / 继续" }
+  ]
+}

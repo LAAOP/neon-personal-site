@@ -143,21 +143,54 @@ export function mountScriptViewer(stageEl, work, ctx = {}) {
       const roomTitle = Array.from(String(work.title || '原创剧本战局').trim())
         .slice(0, 60)
         .join('');
+      let parsedMeta = {};
+      if (work.gen_meta && typeof work.gen_meta === 'object') {
+        parsedMeta = work.gen_meta;
+      } else if (typeof work.gen_meta === 'string' && work.gen_meta.trim()) {
+        try {
+          parsedMeta = JSON.parse(work.gen_meta);
+        } catch {
+          parsedMeta = {};
+        }
+      }
+      const pack = parsedMeta && typeof parsedMeta.trpg_pack === 'object' ? parsedMeta.trpg_pack : null;
       const mergedSynopsis = [work.summary || '', rawMd]
         .filter(Boolean)
         .join('\n\n');
-      const synopsis = Array.from(mergedSynopsis).slice(0, 800).join('');
+      const synopsis = Array.from(pack ? work.summary || mergedSynopsis : mergedSynopsis)
+        .slice(0, 800)
+        .join('');
 
-      const { room } = await api('/api/trpg/rooms', {
+      const payload = pack
+        ? {
+            title: roomTitle,
+            room_type: pack.room_type || '剧本杀',
+            max_players: Number(pack.max_players) || 6,
+            synopsis,
+            acts: Array.isArray(pack.acts) ? pack.acts : undefined,
+            ai_kp_enabled: true,
+            ai_kp_persona: pack.ai_kp_persona || '',
+            ai_kp_outline: pack.ai_kp_outline || '',
+            scene: pack.scene || undefined,
+            initial_npcs: Array.isArray(pack.initial_npcs) ? pack.initial_npcs : undefined,
+            initial_clues: Array.isArray(pack.initial_clues) ? pack.initial_clues : undefined,
+          }
+        : {
+            title: roomTitle,
+            room_type: '赛博剧本杀',
+            max_players: 6,
+            synopsis,
+          };
+
+      const { room, seeded } = await api('/api/trpg/rooms', {
         method: 'POST',
-        body: JSON.stringify({
-          title: roomTitle,
-          room_type: '赛博剧本杀',
-          max_players: 6,
-          synopsis,
-        }),
+        body: JSON.stringify(payload),
       });
-      showToast(`🎲 已基于《${roomTitle}》创建跑团房间！`, 'ok');
+      const extra =
+        seeded && (seeded.npcs || seeded.clues)
+          ? `（已装配大纲、${seeded.npcs} 名 NPC 与 ${seeded.clues} 条线索）`
+          : '';
+      showToast(`🎲 已基于《${roomTitle}》创建战局${extra}！`, 'ok');
       ctx.closeInspect?.();
       ctx.jumpToTrpgRoom?.(room.id);
     } catch (err) {

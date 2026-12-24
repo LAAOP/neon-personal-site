@@ -1,0 +1,195 @@
+<svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#03040f"/>
+<stop offset=".55" stop-color="#07162a"/>
+<stop offset="1" stop-color="#15071f"/>
+</linearGradient>
+<linearGradient id="tg" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#a6ffff"/>
+<stop offset=".55" stop-color="#2ee9ff"/>
+<stop offset="1" stop-color="#ff5bd8"/>
+</linearGradient>
+<linearGradient id="shg" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#05304b" stop-opacity=".95"/>
+<stop offset=".55" stop-color="#151447" stop-opacity=".92"/>
+<stop offset="1" stop-color="#3a0e39" stop-opacity=".94"/>
+</linearGradient>
+<radialGradient id="core">
+<stop offset="0" stop-color="#ffffff"/>
+<stop offset=".35" stop-color="#62f8ff"/>
+<stop offset="1" stop-color="#6c5cff"/>
+</radialGradient>
+<radialGradient id="rg">
+<stop offset="0" stop-color="#ff1450" stop-opacity=".36"/>
+<stop offset="1" stop-color="#ff1450" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="cg">
+<stop offset="0" stop-color="#15dfff" stop-opacity=".22"/>
+<stop offset="1" stop-color="#15dfff" stop-opacity="0"/>
+</radialGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+<path d="M32 0H0V32" fill="none" stroke="#0d3552" stroke-width=".7"/>
+<circle cx="0" cy="0" r=".9" fill="#1b5b7a" opacity=".7"/>
+</pattern>
+<filter id="g" x="-40%" y="-40%" width="180%" height="180%">
+<feGaussianBlur stdDeviation="2.6" result="b"/>
+<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<filter id="g6" x="-60%" y="-60%" width="220%" height="220%">
+<feGaussianBlur stdDeviation="5.5" result="b"/>
+<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<g id="v">
+<polygon points="-9,-5 0,-10 9,-5 9,4 0,9 -9,4" fill="#ff1e4d" stroke="#ffb3c4" stroke-width="1"/>
+<rect x="-4" y="-3" width="8" height="5" fill="#5b0018"/>
+<circle cx="0" cy="-4" r="1.3" fill="#fff"/>
+</g>
+</defs>
+
+<rect width="640" height="360" fill="url(#bg)"/>
+<rect width="640" height="360" fill="url(#grid)" opacity=".55"/>
+<circle cx="575" cy="85" r="150" fill="url(#rg)"/>
+<ellipse cx="160" cy="290" rx="220" ry="110" fill="url(#cg)"/>
+
+<g fill="none" stroke="#0d4a66" stroke-width="1" opacity=".45">
+<path d="M0 152 H76 V124 H142"/>
+<path d="M318 360 V322 H402 V282"/>
+<path d="M640 182 H584 V214 H530"/>
+<path d="M28 180 H92 V210"/>
+<path d="M500 42 V88 H560"/>
+</g>
+
+<g fill="none" stroke="#17d9ff" stroke-width="2" filter="url(#g)" opacity=".75">
+<path d="M-10 330 H80 V285 H150 V315 H225 V275 H300 V300 H360 V265 H430 V295 H470"/>
+<path d="M80 285 V240 H130 V210 H185" stroke-width="1.4"/>
+<path d="M225 275 V235 H285 V205 H345" stroke-width="1.4"/>
+<path d="M360 265 V220 H415 V190 H452" stroke-width="1.4"/>
+</g>
+<g fill="#82fbff">
+<circle cx="80" cy="285" r="3"/>
+<circle cx="150" cy="315" r="2.6"/>
+<circle cx="225" cy="275" r="3"/>
+<circle cx="300" cy="300" r="2.6"/>
+<circle cx="360" cy="265" r="3"/>
+<circle cx="430" cy="295" r="2.6"/>
+<circle cx="130" cy="240" r="2"/>
+<circle cx="285" cy="205" r="2"/>
+<circle cx="415" cy="190" r="2"/>
+<circle cx="470" cy="295" r="3.2"/>
+</g>
+
+<g fill="none" stroke="#ff2a55" opacity=".55" stroke-width="1">
+<path d="M624 28 L548 106" stroke-dasharray="2 6"/>
+<path d="M634 72 L570 156" stroke-dasharray="1 7"/>
+<path d="M596 186 L520 224" stroke-dasharray="2 5"/>
+</g>
+
+<g filter="url(#g)" opacity=".96">
+<use href="#v" transform="translate(610,42) scale(1.2)"/>
+<use href="#v" transform="translate(590,62) scale(1)"/>
+<use href="#v" transform="translate(610,82) scale(.8)"/>
+<use href="#v" transform="translate(568,86) scale(1)"/>
+<use href="#v" transform="translate(548,106) scale(.9)"/>
+<use href="#v" transform="translate(590,118) scale(.7)"/>
+<use href="#v" transform="translate(524,130) scale(1)"/>
+<use href="#v" transform="translate(560,138) scale(.7)"/>
+<use href="#v" transform="translate(500,146) scale(.9)"/>
+<use href="#v" transform="translate(536,162) scale(.65)"/>
+<use href="#v" transform="translate(464,188) scale(.7)"/>
+<use href="#v" transform="translate(430,188) scale(.85)"/>
+<use href="#v" transform="translate(408,204) scale(.7)"/>
+<use href="#v" transform="translate(584,166) scale(.65)"/>
+<use href="#v" transform="translate(554,184) scale(.8)"/>
+<use href="#v" transform="translate(530,202) scale(.75)"/>
+<use href="#v" transform="translate(505,220) scale(.85)"/>
+<use href="#v" transform="translate(568,206) scale(.6)"/>
+</g>
+
+<g filter="url(#g)" fill="none" stroke="#2ff6ff">
+<circle cx="188" cy="232" r="3.5" stroke-width="1.5"/>
+<circle cx="240" cy="212" r="5" stroke-width="1.8"/>
+<circle cx="298" cy="196" r="7" stroke-width="2"/>
+<circle cx="354" cy="188" r="6" stroke-width="2"/>
+<circle cx="408" cy="204" r="11" stroke-width="2"/>
+<circle cx="408" cy="204" r="4" fill="#d4ffff" stroke="none"/>
+</g>
+
+<g filter="url(#g)" fill="none" stroke="#9ef5ff">
+<path d="M276 230 Q315 210 365 208" stroke-width="2" opacity=".9"/>
+<path d="M284 218 Q325 190 385 192" stroke-width="1.8" opacity=".8"/>
+<path d="M294 206 Q340 176 410 186" stroke-width="1.5" opacity=".7"/>
+</g>
+<g filter="url(#g)" stroke="#aef8ff" fill="none">
+<circle cx="430" cy="188" r="12" stroke-width="1.5" stroke-dasharray="4 3"/>
+<path d="M430 174 V202 M416 188 H444 M420 178 L440 198 M440 178 L420 198" stroke-width="1.2"/>
+</g>
+
+<g filter="url(#g)">
+<line x1="405" y1="236" x2="525" y2="128" stroke="#ff32c8" stroke-width="7" opacity=".4"/>
+<line x1="405" y1="236" x2="525" y2="128" stroke="#ff5be0" stroke-width="3"/>
+<line x1="405" y1="236" x2="525" y2="128" stroke="#fff" stroke-width="1"/>
+</g>
+<g filter="url(#g)">
+<circle cx="525" cy="128" r="14" fill="none" stroke="#ff5be0" stroke-width="2"/>
+<circle cx="525" cy="128" r="6" fill="#fff" opacity=".9"/>
+<path d="M525 110 V102 M525 144 V152 M507 128 H498 M543 128 H552 M512 115 L505 108 M538 141 L546 148" stroke="#ff8be5" stroke-width="2"/>
+</g>
+
+<g>
+<polygon points="118,304 162,304 154,287 126,287" fill="#071d31" stroke="#22eaff" stroke-width="1.5"/>
+<rect x="133" y="252" width="14" height="36" rx="2" fill="#061626" stroke="#2cf3ff" stroke-width="1.5"/>
+<path d="M126 262 H154 M130 272 H150" stroke="#1c9bb8" stroke-width="1"/>
+<circle cx="140" cy="248" r="9" fill="#071d31" stroke="#37f6ff" stroke-width="2"/>
+<circle cx="140" cy="248" r="3.5" fill="#c7ffff" filter="url(#g)"/>
+<path d="M140 239 V232" stroke="#37f6ff" stroke-width="2"/>
+</g>
+
+<g>
+<polygon points="242,304 278,304 270,289 250,289" fill="#071a2f" stroke="#6ce9ff" stroke-width="1.5"/>
+<polygon points="260,236 275,268 260,287 245,268" fill="#071a2f" stroke="#7cecff" stroke-width="1.8"/>
+<path d="M260 240 V280 M248 268 L260 262 L272 268" stroke="#2aaacf" stroke-width="1.2"/>
+<path d="M260 228 L251 250 L260 246 L269 250 Z" fill="#0b2c4a" stroke="#b6fbff" stroke-width="1.2"/>
+<circle cx="260" cy="240" r="3" fill="#b8fdff" filter="url(#g)"/>
+</g>
+
+<g>
+<polygon points="360,304 404,304 394,287 370,287" fill="#0b1428" stroke="#ff47d0" stroke-width="1.5"/>
+<rect x="375" y="254" width="15" height="34" rx="2" fill="#120f2a" stroke="#ff5cd9" stroke-width="1.5"/>
+<path d="M378 254 L370 242 L372 232 M388 254 L400 240 L406 232" stroke="#ff5cd9" stroke-width="2" fill="none"/>
+<path d="M376 254 H390" stroke="#ff78e2" stroke-width="1"/>
+<circle cx="383" cy="248" r="4" fill="#ff9bf0" filter="url(#g)"/>
+</g>
+
+<g filter="url(#g)" fill="none">
+<circle cx="488" cy="242" r="4" stroke="#9c8cff" stroke-width="1.5"/>
+<circle cx="496" cy="231" r="6" stroke="#9df7ff" stroke-width="1.8"/>
+<circle cx="505" cy="220" r="10" stroke="#9df7ff" stroke-width="2"/>
+<circle cx="505" cy="220" r="3.5" fill="#e0ffff" stroke="none"/>
+</g>
+
+<g>
+<polygon points="460,304 468,290 494,290 502,304 494,317 468,317" fill="#0a1830" stroke="#9a7bff" stroke-width="1.5"/>
+<path d="M474 290 V269 L482 258 L490 269 V290 Z" fill="#0a1530" stroke="#8df9ff" stroke-width="1.5"/>
+<circle cx="482" cy="258" r="7" fill="#14103a" stroke="#b588ff" stroke-width="2"/>
+<circle cx="482" cy="258" r="2.5" fill="#d8ffff" filter="url(#g)"/>
+</g>
+
+<g>
+<path d="M560 254 L600 268 V305 C600 326 560 345 560 345 C560 345 520 326 520 305 V268 Z" fill="url(#shg)" stroke="#5ff5ff" stroke-width="2.5" filter="url(#g)"/>
+<path d="M560 265 L590 276 V303 C590 319 560 334 560 334 C560 334 530 319 530 303 V276 Z" fill="none" stroke="#b27bff" stroke-width="1.2" opacity=".8"/>
+<circle cx="560" cy="300" r="18" fill="#0b1d3a" stroke="#7df8ff" stroke-width="2"/>
+<circle cx="560" cy="300" r="10" fill="url(#core)" filter="url(#g6)"/>
+<path d="M560 282 V318 M542 300 H578" stroke="#c7ffff" stroke-width="1" opacity=".6"/>
+<path d="M534 274 A42 42 0 0 0 586 274" fill="none" stroke="#ff5bd8" stroke-width="1.2" opacity=".75"/>
+<ellipse cx="560" cy="342" rx="36" ry="5" fill="#22eaff" opacity=".16"/>
+</g>
+
+<g filter="url(#g6)">
+<text x="34" y="38" font-family="Arial,Helvetica,sans-serif" font-size="8" letter-spacing="2.6" fill="#4de8ff">CYBER DEFENSE GRID</text>
+<text x="32" y="86" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="50" font-weight="900" letter-spacing="1.5" fill="url(#tg)" stroke="#061a2e" stroke-width="1.2" paint-order="stroke">霓虹防火墙</text>
+<text x="35" y="110" font-family="Arial,Helvetica,sans-serif" font-size="13.5" font-weight="700" letter-spacing="3.2" fill="#9ef9ff">NEON FIREWALL</text>
+</g>
+<path d="M32 120 H240" stroke="#ff55d6" stroke-width="1.5" opacity=".8" filter="url(#g)"/>
+<circle cx="246" cy="120" r="2.5" fill="#8efaff" filter="url(#g)"/>
+</svg>
