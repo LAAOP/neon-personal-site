@@ -279,12 +279,17 @@ test(
       assert.equal(updateRes.status, 200);
       assert.equal((await updateRes.json()).project.tagline, '极简高效的 Node.js 后端基石');
 
-      // 7. 分类 / 标签 / 关键词搜索与分页
+      // 7. 分类 / 标签 / 关键词搜索、分页、名称排序与 featuredTop
       const page1 = await (await fetch(`${base}/api/oss?limit=1&offset=0&sort=stars`)).json();
       assert.equal(page1.total, 2);
       assert.equal(page1.projects.length, 1);
       assert.equal(page1.hasMore, true);
       assert.equal(page1.projects[0].slug, 'open-webui');
+      assert.ok(Array.isArray(page1.featuredTop) && page1.featuredTop.length === 2);
+      assert.equal(page1.featuredTop[0].slug, 'express-demo');
+
+      const byName = await (await fetch(`${base}/api/oss?sort=name`)).json();
+      assert.equal(byName.projects[0].slug, 'express-demo');
 
       const byTag = await (await fetch(`${base}/api/oss?tag=docker`)).json();
       assert.equal(byTag.total, 1);

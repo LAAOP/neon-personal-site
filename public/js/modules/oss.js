@@ -25,8 +25,11 @@ const OSS_CATEGORIES = [
   '其他精选',
 ];
 
-const VALID_SORTS = new Set(['featured', 'stars', 'latest', 'popular']);
-const PAGE_LIMIT = 24;
+const VALID_SORTS = new Set(['featured', 'stars', 'latest', 'popular', 'name']);
+const OSS_PAGE_SIZE_KEY = 'neon_oss_page_size';
+const VALID_OSS_PAGE_SIZES = [8, 12, 20];
+const MAX_VISIBLE_OSS_CATS = 7;
+const MAX_VISIBLE_OSS_TAGS = 10;
 
 const state = {
   category: '',
@@ -34,11 +37,25 @@ const state = {
   tag: '',
   q: '',
   sort: 'featured',
-  offset: 0,
+  page: 1,
+  pageSize: (() => {
+    try {
+      const saved = Number(localStorage.getItem(OSS_PAGE_SIZE_KEY));
+      return VALID_OSS_PAGE_SIZES.includes(saved) ? saved : 8;
+    } catch {
+      return 8;
+    }
+  })(),
   total: 0,
   hasMore: false,
   loading: false,
   items: [],
+  featuredTop: [],
+  featuredIndex: 0,
+  featuredPaused: false,
+  previewSlug: '',
+  showAllCats: false,
+  showAllTags: false,
   facets: null,
   activeDetail: null,
   detailImages: [],
@@ -54,6 +71,7 @@ let getUserFn = () => null;
 let searchDebounceTimer = null;
 let detailModalParticlesPaused = false;
 let openAdminMenuId = null;
+let featuredTimer = null;
 
 function formatStars(count) {
   const n = Math.max(0, Number(count) || 0);
@@ -117,6 +135,27 @@ function slugifyName(raw) {
     .slice(0, 60);
 }
 
+function prefersReducedMotionOrLowFx() {
+  return Boolean(
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.dataset.fx === 'low'
+  );
+}
+
+function buildPageNumbers(page, totalPages) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  const left = Math.max(2, page - 1);
+  const right = Math.min(totalPages - 1, page + 1);
+  if (left > 2) pages.push('…');
+  for (let i = left; i <= right; i++) pages.push(i);
+  if (right < totalPages - 1) pages.push('…');
+  pages.push(totalPages);
+  return pages;
+}
+
 /* ==================== URL Hash 筛选状态同步 ==================== */
 function readFiltersFromHash() {
   const h = window.location.hash || '';
@@ -129,6 +168,8 @@ function readFiltersFromHash() {
   state.q = String(params.get('q') || '').trim();
   const s = params.get('sort') || 'featured';
   state.sort = VALID_SORTS.has(s) ? s : 'featured';
+  const p = Number.parseInt(params.get('page') || '1', 10);
+  state.page = Number.isInteger(p) && p >= 1 ? p : 1;
   return true;
 }
 
@@ -139,6 +180,7 @@ function buildFilterHash() {
   if (state.tag) params.set('tag', state.tag);
   if (state.q) params.set('q', state.q);
   if (state.sort && state.sort !== 'featured') params.set('sort', state.sort);
+  if (state.page > 1) params.set('page', String(state.page));
   const qs = params.toString();
   return qs ? `#oss?${qs}` : '#oss';
 }
@@ -151,27 +193,249 @@ function syncFilterHashToUrl() {
   }
 }
 
+function renderSortTabs() {
+  $$('#ossSortTabs [data-oss-sort]').forEach((btn) => {
+    const isAct = btn.dataset.ossSort === state.sort;
+    btn.classList.toggle('active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
+}
+
+function renderActiveFiltersBar() {
+  const bar = $('#ossActiveFiltersBar');
+  if (!bar) return;
+
+  const pills = [];
+  if (state.category) {
+    pills.push(`
+      <button class="arcade-active-pill" type="button" data-oss-clear="category" aria-label="清除分类筛选">
+        <span>分类: ${escapeHtml(state.category)}</span>
+        <span class="arcade-pill-x" aria-hidden="true">×</span>
+      </button>
+    `);
+  }
+  if (state.tag) {
+    pills.push(`
+      <button class="arcade-active-pill" type="button" data-oss-clear="tag" aria-label="清除标签筛选">
+        <span>#${escapeHtml(state.tag)}</span>
+        <span class="arcade-pill-x" aria-hidden="true">×</span>
+      </button>
+    `);
+  }
+  if (state.lang) {
+    pills.push(`
+      <button class="arcade-active-pill is-creator" type="button" data-oss-clear="lang" aria-label="清除语言筛选">
+        <span>语言: ${escapeHtml(state.lang)}</span>
+        <span class="arcade-pill-x" aria-hidden="true">×</span>
+      </button>
+    `);
+  }
+
+  if (!pills.length) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+
+  bar.style.display = 'flex';
+  bar.innerHTML = `
+    <span class="arcade-active-label">已选条件：</span>
+    ${pills.join('')}
+    <button class="arcade-clear-all-link" type="button" data-oss-clear="all">清除全部筛选</button>
+  `;
+}
+
 function syncToolbarControls() {
   const searchInput = $('#ossSearchInput');
   if (searchInput && searchInput.value !== state.q) searchInput.value = state.q;
-  const sortSel = $('#ossSortSelect');
-  if (sortSel) sortSel.value = state.sort;
   const langSel = $('#ossLangSelect');
   if (langSel) langSel.value = state.lang;
+  renderSortTabs();
+  renderActiveFiltersBar();
+}
 
-  const activeTagBar = $('#ossActiveTagChip');
-  if (activeTagBar) {
-    if (state.tag) {
-      activeTagBar.style.display = 'inline-flex';
-      activeTagBar.innerHTML = `#${escapeHtml(state.tag)} <button type="button" class="oss-tag-clear-x" id="ossClearTagBtn" aria-label="清除标签筛选">×</button>`;
-    } else {
-      activeTagBar.style.display = 'none';
-      activeTagBar.innerHTML = '';
-    }
+/* ==================== Steam 风格：顶部开源精选大横幅舞台 ==================== */
+function stopFeaturedAutoplay() {
+  if (featuredTimer) {
+    clearInterval(featuredTimer);
+    featuredTimer = null;
   }
 }
 
-/* ==================== 渲染统计、分类芯片与语言下拉 ==================== */
+function startFeaturedAutoplay() {
+  stopFeaturedAutoplay();
+  if (state.featuredTop.length <= 1 || state.featuredPaused || prefersReducedMotionOrLowFx()) {
+    return;
+  }
+  featuredTimer = setInterval(() => {
+    const viewEl = $('#view-oss');
+    if (state.featuredPaused || !viewEl?.classList.contains('active') || document.hidden) return;
+    state.featuredIndex = (state.featuredIndex + 1) % state.featuredTop.length;
+    renderFeaturedStage(false);
+  }, 6000);
+}
+
+function buildOssVisualHtml(p, { size = 'row' } = {}) {
+  const safeCover = sanitizeLocalImg(p.cover_url);
+  if (safeCover) {
+    const cls = size === 'hero' ? 'arcade-hero-img' : '';
+    return `<img ${cls ? `class="${cls}" ` : ''}src="${escapeHtml(safeCover)}" alt="${escapeHtml(p.name)}" ${size === 'hero' ? '' : 'loading="lazy" '}decoding="async" />`;
+  }
+  const shortPath = extractRepoShortPath(p.repo_url, p.repo_path);
+  const tone = getLangTone(p.language);
+  return `
+    <div class="oss-cover-terminal oss-term-${size}" data-lang-tone="${escapeHtml(tone)}">
+      <div class="oss-term-top">
+        <span class="oss-term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="oss-term-path">${escapeHtml(shortPath)}</span>
+      </div>
+      <div class="oss-term-center">
+        <strong class="oss-term-name">${escapeHtml(p.name)}</strong>
+        <div class="oss-term-meta">
+          ${p.language ? `<span>${escapeHtml(p.language)}</span>` : '<span>OPEN SOURCE</span>'}
+          <span>★ ${escapeHtml(formatStars(p.stars_count))}</span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderFeaturedStage(restartTimer = true) {
+  const stage = $('#ossFeaturedStage');
+  if (!stage) return;
+
+  if (!state.featuredTop.length) {
+    stage.style.display = 'none';
+    stage.innerHTML = '';
+    stopFeaturedAutoplay();
+    return;
+  }
+
+  if (state.featuredIndex < 0 || state.featuredIndex >= state.featuredTop.length) {
+    state.featuredIndex = 0;
+  }
+
+  const p = state.featuredTop[state.featuredIndex];
+  const rankNo = state.featuredIndex + 1;
+  const safeRepo = sanitizeSafeExternalUrl(p.repo_url);
+  const shortPath = extractRepoShortPath(p.repo_url, p.repo_path);
+  const tagsHtml = (p.tags || [])
+    .slice(0, 5)
+    .map(
+      (t) =>
+        `<button class="arcade-tag-chip" type="button" data-oss-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`
+    )
+    .join('');
+
+  const thumbsHtml = state.featuredTop
+    .map((item, idx) => {
+      const act = idx === state.featuredIndex ? 'active' : '';
+      const thumbImg = sanitizeLocalImg(item.cover_url);
+      return `
+        <button class="arcade-hero-thumb ${act}" type="button" data-oss-hero-idx="${idx}" aria-label="切换到第 ${idx + 1} 个精选：${escapeHtml(item.name)}" aria-pressed="${idx === state.featuredIndex}">
+          <div class="arcade-hero-thumb-media">
+            ${
+              thumbImg
+                ? `<img src="${escapeHtml(thumbImg)}" alt="${escapeHtml(item.name)}" loading="lazy" />`
+                : `<span class="arcade-thumb-glyph">📦</span>`
+            }
+            <span class="arcade-hero-thumb-rank">#${idx + 1}</span>
+          </div>
+          <span class="arcade-hero-thumb-title">${escapeHtml(item.name)}</span>
+        </button>
+      `;
+    })
+    .join('');
+
+  stage.style.display = 'block';
+  stage.innerHTML = `
+    <div class="arcade-featured-head">
+      <div class="arcade-sub-kicker">FEATURED REPOS // 精选开源推荐</div>
+      <div class="arcade-featured-meta-right">
+        <span class="arcade-featured-hint">悬停大封面查看推荐简介</span>
+        <span class="arcade-featured-counter">${String(rankNo).padStart(2, '0')} / ${String(state.featuredTop.length).padStart(2, '0')}</span>
+      </div>
+    </div>
+
+    <div class="arcade-hero-viewport" tabindex="0" data-oss-open="${escapeHtml(p.slug)}">
+      ${buildOssVisualHtml(p, { size: 'hero' })}
+      <div class="arcade-hero-vignette" aria-hidden="true"></div>
+      <span class="arcade-hud-corner tl" aria-hidden="true"></span>
+      <span class="arcade-hud-corner tr" aria-hidden="true"></span>
+      <span class="arcade-hud-corner bl" aria-hidden="true"></span>
+      <span class="arcade-hud-corner br" aria-hidden="true"></span>
+
+      ${
+        state.featuredTop.length > 1
+          ? `
+            <button class="arcade-hero-nav prev" type="button" data-oss-hero-step="-1" aria-label="上一个精选项目">‹</button>
+            <button class="arcade-hero-nav next" type="button" data-oss-hero-step="1" aria-label="下一个精选项目">›</button>
+          `
+          : ''
+      }
+
+      <div class="arcade-hero-minimal">
+        <div class="arcade-hero-minimal-badges">
+          <span class="arcade-rank-pill">★ 开源精选 #${rankNo}</span>
+          <span class="arcade-hero-mp-pill">★ ${escapeHtml(formatStars(p.stars_count))}</span>
+          ${p.language ? `<span class="arcade-hero-play-pill">${escapeHtml(p.language)}</span>` : ''}
+        </div>
+        <h3 class="arcade-hero-minimal-title">${escapeHtml(p.name)}</h3>
+      </div>
+
+      <div class="arcade-hero-hover-card">
+        <div class="arcade-hero-hover-top">
+          <span class="arcade-rank-pill">★ 开源精选 #${rankNo}</span>
+          <span class="arcade-hero-genre-tag">${escapeHtml(p.category)}</span>
+          ${p.language ? `<button class="arcade-creator-chip" type="button" data-oss-lang-pick="${escapeHtml(p.language)}">✦ ${escapeHtml(p.language)}</button>` : ''}
+        </div>
+        <div class="arcade-hero-hover-title-block">
+          <h3 class="arcade-hero-hover-title">${escapeHtml(p.name)}</h3>
+          <span class="arcade-hero-subtitle-en">${escapeHtml(shortPath)}</span>
+        </div>
+        <p class="arcade-hero-hover-summary">${escapeHtml(p.tagline || '点击查看详细介绍、截图画廊与部署指南。')}</p>
+        ${tagsHtml ? `<div class="arcade-hero-hover-tags">${tagsHtml}</div>` : ''}
+        <div class="arcade-hero-hover-stats">
+          <span>★ ${escapeHtml(formatStars(p.stars_count))} Stars</span>
+          ${p.license ? `<span>⚖ ${escapeHtml(p.license)}</span>` : ''}
+          <span>♥ ${Number(p.likes || 0)} 推荐</span>
+        </div>
+        <div class="arcade-hero-hover-actions">
+          <button class="btn btn-primary btn-sm" type="button" data-oss-open="${escapeHtml(p.slug)}">📖 查看详情</button>
+          ${
+            safeRepo
+              ? `<a class="btn btn-ghost-accent btn-sm" href="${escapeHtml(safeRepo)}" target="_blank" rel="noopener noreferrer" data-stop-open="1">🐙 GitHub ↗</a>`
+              : ''
+          }
+        </div>
+      </div>
+    </div>
+
+    <div class="arcade-hero-touch-bar">
+      <div class="arcade-hero-touch-info">
+        <div class="arcade-hero-touch-head">
+          <strong>${escapeHtml(p.name)}</strong>
+          <span class="badge">★ ${escapeHtml(formatStars(p.stars_count))}</span>
+        </div>
+        <p>${escapeHtml(p.tagline || shortPath)}</p>
+      </div>
+      <div class="arcade-hero-touch-actions">
+        <button class="btn btn-ghost-accent btn-sm" type="button" data-oss-open="${escapeHtml(p.slug)}">详情</button>
+        ${
+          safeRepo
+            ? `<a class="btn btn-ghost btn-sm" href="${escapeHtml(safeRepo)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>`
+            : ''
+        }
+      </div>
+    </div>
+
+    ${state.featuredTop.length > 1 ? `<div class="arcade-hero-thumbs">${thumbsHtml}</div>` : ''}
+  `;
+
+  if (restartTimer) startFeaturedAutoplay();
+}
+
+/* ==================== 渲染统计、动态分类芯片、热门标签与语言下拉 ==================== */
 function renderHeaderAndFacets() {
   const isAdmin = getUserFn()?.role === 'admin';
   const addBtn = $('#ossAddProjectBtn');
@@ -185,15 +449,56 @@ function renderHeaderAndFacets() {
 
   const catBar = $('#ossCategoryChips');
   if (catBar && facets) {
+    const rawCats = facets.categories || [];
+    const activeCats = rawCats.filter((c) => Number(c.count || 0) > 0 || c.name === state.category);
+    const listCats = activeCats.length ? activeCats : rawCats;
+    const hasOverflow = listCats.length > MAX_VISIBLE_OSS_CATS;
+    const visible = state.showAllCats ? listCats : listCats.slice(0, MAX_VISIBLE_OSS_CATS);
+    if (!state.showAllCats && state.category && !visible.some((c) => c.name === state.category)) {
+      const chosen = listCats.find((c) => c.name === state.category);
+      if (chosen) visible.push(chosen);
+    }
+
     const chips = [
-      `<button type="button" class="chip-btn oss-cat-chip ${state.category === '' ? 'active' : ''}" data-oss-cat="">全部 <span>${facets.totalAll || 0}</span></button>`,
+      `<button type="button" class="chip-btn oss-cat-chip ${state.category === '' ? 'active' : ''}" data-oss-cat=""><span>全部</span> <span class="arcade-chip-cnt">${facets.totalAll || 0}</span></button>`,
     ];
-    for (const c of facets.categories || []) {
+    for (const c of visible) {
       chips.push(
-        `<button type="button" class="chip-btn oss-cat-chip ${state.category === c.name ? 'active' : ''}" data-oss-cat="${escapeHtml(c.name)}">${escapeHtml(c.name)} <span>${c.count || 0}</span></button>`
+        `<button type="button" class="chip-btn oss-cat-chip ${state.category === c.name ? 'active' : ''}" data-oss-cat="${escapeHtml(c.name)}"><span>${escapeHtml(c.name)}</span> <span class="arcade-chip-cnt">${c.count || 0}</span></button>`
+      );
+    }
+    if (hasOverflow) {
+      const rest = listCats.length - MAX_VISIBLE_OSS_CATS;
+      chips.push(
+        `<button type="button" class="chip-btn arcade-more-toggle-chip" data-oss-toggle-cats="1">${state.showAllCats ? '收起分类 ▲' : `更多分类 +${rest} ▾`}</button>`
       );
     }
     catBar.innerHTML = chips.join('');
+  }
+
+  const hotTagsRow = $('#ossHotTagsRow');
+  const hotTagsBar = $('#ossHotTagsBar');
+  if (hotTagsRow && hotTagsBar && facets) {
+    const allTags = facets.tags || [];
+    if (!allTags.length) {
+      hotTagsRow.style.display = 'none';
+      hotTagsBar.innerHTML = '';
+    } else {
+      hotTagsRow.style.display = 'flex';
+      const hasOverflow = allTags.length > MAX_VISIBLE_OSS_TAGS;
+      const visibleTags = state.showAllTags ? allTags : allTags.slice(0, MAX_VISIBLE_OSS_TAGS);
+      const html = visibleTags.map((t) => {
+        const isAct = state.tag && state.tag.toLowerCase() === String(t.name).toLowerCase();
+        return `<button type="button" class="arcade-tag-chip ${isAct ? 'active' : ''}" data-oss-tag="${escapeHtml(t.name)}">#${escapeHtml(t.name)} <span class="arcade-chip-cnt">${t.count}</span></button>`;
+      });
+      if (hasOverflow) {
+        const rest = allTags.length - MAX_VISIBLE_OSS_TAGS;
+        html.push(
+          `<button type="button" class="arcade-tag-chip arcade-more-toggle-chip" data-oss-toggle-tags="1">${state.showAllTags ? '收起 ▲' : `更多标签 +${rest} ▾`}</button>`
+        );
+      }
+      hotTagsBar.innerHTML = html.join('');
+    }
   }
 
   const langSel = $('#ossLangSelect');
@@ -212,41 +517,24 @@ function renderHeaderAndFacets() {
   }
 }
 
-/* ==================== 项目卡片网格渲染 ==================== */
-function buildProjectCardHtml(p, isAdmin) {
-  const safeCover = sanitizeLocalImg(p.cover_url);
+/* ==================== Steam 风格：横向条目 + 右侧实时悬停预览 + 分页 ==================== */
+function buildProjectRowHtml(p, isAdmin) {
   const safeRepo = sanitizeSafeExternalUrl(p.repo_url);
   const shortPath = extractRepoShortPath(p.repo_url, p.repo_path);
   const tone = getLangTone(p.language);
-  const tagsHtml = (p.tags || [])
-    .slice(0, 3)
-    .map(
-      (t) =>
-        `<button type="button" class="oss-tag-pill" data-oss-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`
-    )
-    .join('');
+  const isPreviewing = p.slug === state.previewSlug;
 
-  const coverMediaHtml = safeCover
-    ? `<img class="oss-card-img" src="${escapeHtml(safeCover)}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async" />`
-    : `
-      <div class="oss-cover-terminal" data-lang-tone="${escapeHtml(tone)}">
-        <div class="oss-term-top">
-          <span class="oss-term-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="oss-term-path">${escapeHtml(shortPath)}</span>
-        </div>
-        <div class="oss-term-center">
-          <strong class="oss-term-name">${escapeHtml(p.name)}</strong>
-          <div class="oss-term-meta">
-            ${p.language ? `<span>${escapeHtml(p.language)}</span>` : '<span>OPEN SOURCE</span>'}
-            <span>★ ${escapeHtml(formatStars(p.stars_count))}</span>
-          </div>
-        </div>
-      </div>
-    `;
+  const tagsHtml = (p.tags || [])
+    .slice(0, 5)
+    .map((t) => {
+      const isAct = state.tag && state.tag.toLowerCase() === String(t).toLowerCase();
+      return `<button type="button" class="arcade-tag-chip ${isAct ? 'active' : ''}" data-stop-open="1" data-oss-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`;
+    })
+    .join('');
 
   const adminMenuHtml = isAdmin
     ? `
-      <div class="oss-admin-menu-wrap dropdown-wrap">
+      <div class="oss-admin-menu-wrap dropdown-wrap" data-stop-open="1">
         <button type="button" class="icon-act-btn oss-admin-menu-btn" data-oss-admin-trigger="${p.id}" aria-label="站长管理菜单" title="编辑或删除">⋯</button>
         <div class="cyber-dropdown oss-admin-dropdown ${openAdminMenuId === p.id ? 'open' : ''}" data-oss-admin-menu="${p.id}">
           <button type="button" class="dropdown-item" data-oss-edit="${p.id}">✎ 编辑项目</button>
@@ -257,57 +545,206 @@ function buildProjectCardHtml(p, isAdmin) {
     : '';
 
   return `
-    <article class="oss-card deck-card ${p.featured ? 'is-featured' : ''}" data-oss-card="${p.id}" data-oss-slug="${escapeHtml(p.slug)}">
-      <div class="oss-card-cover" data-oss-open="${escapeHtml(p.slug)}" role="button" tabindex="0" aria-label="查看 ${escapeHtml(p.name)} 详情">
-        ${coverMediaHtml}
-        <span class="oss-cat-badge">${escapeHtml(p.category)}</span>
-        ${p.featured ? '<span class="oss-featured-badge">★ 精选</span>' : ''}
-        <span class="oss-star-chip" title="GitHub Stars">★ ${escapeHtml(formatStars(p.stars_count))}</span>
+    <article class="arcade-row oss-row ${isPreviewing ? 'is-previewing' : ''}" tabindex="0" data-oss-row-slug="${escapeHtml(p.slug)}" data-oss-open="${escapeHtml(p.slug)}" aria-label="${escapeHtml(p.name)}">
+      <div class="arcade-row-thumb oss-row-thumb">
+        ${buildOssVisualHtml(p, { size: 'row' })}
+        <span class="oss-row-star-badge" title="GitHub Stars">★ ${escapeHtml(formatStars(p.stars_count))}</span>
       </div>
 
-      <div class="oss-card-body">
-        <div class="oss-card-head">
-          <h3 class="oss-card-title" data-oss-open="${escapeHtml(p.slug)}" role="button" tabindex="0">${escapeHtml(p.name)}</h3>
-          ${adminMenuHtml}
-        </div>
-
-        <div class="oss-meta-line">
+      <div class="arcade-row-main">
+        <div class="arcade-row-title-line">
+          <h3 class="arcade-row-title">${escapeHtml(p.name)}</h3>
+          ${p.featured ? '<span class="arcade-featured-star">⭐ 精选</span>' : ''}
           ${
             p.language
               ? `<span class="oss-lang-pill"><i class="oss-lang-dot" data-lang-tone="${escapeHtml(tone)}" aria-hidden="true"></i>${escapeHtml(p.language)}</span>`
               : ''
           }
           ${p.license ? `<span class="oss-license-pill">${escapeHtml(p.license)}</span>` : ''}
-          <span class="oss-views-pill" title="浏览量">👁 ${Number(p.views || 0)}</span>
         </div>
 
-        <p class="oss-card-tagline">${escapeHtml(p.tagline || '精选开源项目，点击查看详细介绍与部署指南。')}</p>
+        <div class="arcade-row-tags-line" data-stop-open="1">
+          <span class="oss-row-cat-pill">${escapeHtml(p.category)}</span>
+          ${tagsHtml}
+        </div>
 
-        <div class="oss-tags-row">${tagsHtml}</div>
+        <div class="arcade-row-meta-line">
+          <span class="oss-row-repo-mono">${escapeHtml(shortPath)}</span>
+          <span class="arcade-meta-dot" aria-hidden="true">·</span>
+          <span>👁 ${Number(p.views || 0)} 浏览</span>
+          <span class="arcade-meta-dot" aria-hidden="true">·</span>
+          <span>♥ ${Number(p.likes || 0)} 推荐</span>
+        </div>
+
+        <p class="arcade-row-compact-summary">${escapeHtml(p.tagline || '点击查看详细介绍与部署指南。')}</p>
       </div>
 
-      <div class="oss-card-foot">
-        <button type="button" class="like-btn oss-like-btn ${p.liked_by_me ? 'liked' : ''}" data-oss-like="${p.id}" title="点赞推荐">♥ <span>${Number(p.likes || 0)}</span></button>
-        <div class="oss-card-links">
-          <button type="button" class="btn btn-sm btn-ghost" data-oss-open="${escapeHtml(p.slug)}">查看详情</button>
+      <div class="arcade-row-actions oss-row-actions" data-stop-open="1">
+        <div class="arcade-row-btn-stack">
+          <button type="button" class="btn btn-sm btn-ghost-accent arcade-row-act-btn" data-oss-open="${escapeHtml(p.slug)}">📖 详情</button>
           ${
             safeRepo
-              ? `<a class="btn btn-sm btn-ghost-accent" href="${escapeHtml(safeRepo)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>`
+              ? `<a class="btn btn-sm btn-ghost arcade-row-act-btn" href="${escapeHtml(safeRepo)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>`
               : ''
           }
+        </div>
+        <div class="oss-row-side-tools">
+          <button type="button" class="like-btn oss-like-btn ${p.liked_by_me ? 'liked' : ''}" data-oss-like="${p.id}" title="点赞推荐">♥ <span>${Number(p.likes || 0)}</span></button>
+          ${adminMenuHtml}
         </div>
       </div>
     </article>
   `;
 }
 
+function renderHoverPreview(slug) {
+  const panel = $('#ossHoverPreview');
+  if (!panel) return;
+
+  const p = state.items.find((it) => it.slug === slug) || state.items[0] || null;
+  if (!p) {
+    panel.innerHTML = `
+      <div class="arcade-preview-empty">
+        <div class="arcade-preview-empty-ico">📦</div>
+        <strong>暂无可预览项目</strong>
+        <p class="gb-time">调整上方分类、语言或搜索条件以浏览开源项目。</p>
+      </div>
+    `;
+    return;
+  }
+
+  state.previewSlug = p.slug;
+  const safeRepo = sanitizeSafeExternalUrl(p.repo_url);
+  const safeHome = sanitizeSafeExternalUrl(p.homepage_url);
+  const shortPath = extractRepoShortPath(p.repo_url, p.repo_path);
+  const tone = getLangTone(p.language);
+  const tagsHtml = (p.tags || [])
+    .map((t) => {
+      const isAct = state.tag && state.tag.toLowerCase() === String(t).toLowerCase();
+      return `<button type="button" class="arcade-tag-chip ${isAct ? 'active' : ''}" data-oss-tag="${escapeHtml(t)}">#${escapeHtml(t)}</button>`;
+    })
+    .join('');
+
+  panel.innerHTML = `
+    <div class="arcade-preview-head">
+      <div class="arcade-preview-title-wrap">
+        <h3 class="arcade-preview-title">${escapeHtml(p.name)}</h3>
+        <div class="arcade-preview-subtitle">${escapeHtml(shortPath)}</div>
+      </div>
+      <div class="arcade-preview-badges">
+        <span class="arcade-preview-mp-pill">★ ${escapeHtml(formatStars(p.stars_count))}</span>
+        <span class="arcade-preview-stat-pill">${escapeHtml(p.category)}</span>
+      </div>
+    </div>
+
+    <div class="arcade-preview-cover oss-preview-cover" data-oss-open="${escapeHtml(p.slug)}" role="button" tabindex="0" title="点击打开完整详情与评测笔记">
+      ${buildOssVisualHtml(p, { size: 'preview' })}
+    </div>
+
+    <p class="arcade-preview-summary">${escapeHtml(p.tagline || '点击下方按钮查看完整推荐理由、截图画廊与部署指南。')}</p>
+
+    <div class="arcade-preview-taxo">
+      ${tagsHtml ? `<div class="arcade-preview-tags">${tagsHtml}</div>` : ''}
+      <div class="arcade-preview-creator-row">
+        ${
+          p.language
+            ? `<button class="arcade-creator-chip ${state.lang && state.lang.toLowerCase() === p.language.toLowerCase() ? 'active' : ''}" type="button" data-oss-lang-pick="${escapeHtml(p.language)}"><i class="oss-lang-dot" data-lang-tone="${escapeHtml(tone)}" aria-hidden="true"></i> ${escapeHtml(p.language)}</button>`
+            : ''
+        }
+        ${p.license ? `<span class="arcade-preview-genre-meta">协议：${escapeHtml(p.license)}</span>` : ''}
+      </div>
+    </div>
+
+    <div class="arcade-preview-scores">
+      <div class="arcade-preview-score-box">
+        <span>👁 累计浏览</span>
+        <strong>${Number(p.views || 0)}</strong>
+      </div>
+      <div class="arcade-preview-score-box">
+        <span>♥ 站友推荐</span>
+        <strong>${Number(p.likes || 0)}</strong>
+      </div>
+    </div>
+
+    <div class="arcade-preview-actions">
+      <button type="button" class="btn btn-ghost-accent arcade-preview-cta" data-oss-open="${escapeHtml(p.slug)}">📖 查看完整详情</button>
+      ${
+        safeRepo
+          ? `<a class="btn btn-ghost arcade-preview-cta" href="${escapeHtml(safeRepo)}" target="_blank" rel="noopener noreferrer">🐙 GitHub ↗</a>`
+          : ''
+      }
+      ${
+        safeHome
+          ? `<a class="btn btn-ghost arcade-preview-cta" href="${escapeHtml(safeHome)}" target="_blank" rel="noopener noreferrer">🌐 官网 ↗</a>`
+          : ''
+      }
+    </div>
+  `;
+}
+
+function updatePreviewSelection(slug) {
+  if (!slug || slug === state.previewSlug) return;
+  state.previewSlug = slug;
+  $$('#ossProjectsGrid .oss-row').forEach((row) => {
+    row.classList.toggle('is-previewing', row.dataset.ossRowSlug === slug);
+  });
+  renderHoverPreview(slug);
+}
+
+function renderPaginationBar() {
+  const bar = $('#ossPaginationBar');
+  if (!bar) return;
+
+  const total = state.total;
+  const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+  if (total === 0) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+
+  const startIdx = (state.page - 1) * state.pageSize + 1;
+  const endIdx = Math.min(total, state.page * state.pageSize);
+  const nums = buildPageNumbers(state.page, totalPages);
+
+  const pagesHtml =
+    totalPages > 1
+      ? `
+        <div class="steam-page-btns" role="navigation" aria-label="开源项目分页">
+          <button class="btn btn-sm btn-ghost steam-page-btn" type="button" data-oss-page="${state.page - 1}" ${state.page <= 1 ? 'disabled' : ''} aria-label="上一页">‹ 上一页</button>
+          ${nums
+            .map((n) =>
+              n === '…'
+                ? '<span class="steam-page-ellipsis" aria-hidden="true">…</span>'
+                : `<button class="btn btn-sm ${n === state.page ? 'btn-ghost-accent active' : 'btn-ghost'} steam-page-num" type="button" data-oss-page="${n}" ${n === state.page ? 'aria-current="page"' : ''}>${n}</button>`
+            )
+            .join('')}
+          <button class="btn btn-sm btn-ghost steam-page-btn" type="button" data-oss-page="${state.page + 1}" ${state.page >= totalPages ? 'disabled' : ''} aria-label="下一页">下一页 ›</button>
+        </div>
+      `
+      : '';
+
+  const sizeOpts = VALID_OSS_PAGE_SIZES.map(
+    (sz) => `<option value="${sz}"${sz === state.pageSize ? ' selected' : ''}>每页 ${sz} 项</option>`
+  ).join('');
+
+  bar.style.display = 'flex';
+  bar.innerHTML = `
+    <div class="steam-page-summary">
+      <span>显示第 <strong>${startIdx}–${endIdx}</strong> 项 · 共 <strong>${total}</strong> 项</span>
+      <select class="steam-page-size-sel" id="ossPageSizeSelect" aria-label="每页显示数量">${sizeOpts}</select>
+    </div>
+    ${pagesHtml}
+  `;
+}
+
 function renderGrid() {
   const grid = $('#ossProjectsGrid');
-  const loadMoreWrap = $('#ossLoadMoreWrap');
   if (!grid) return;
 
   const isAdmin = getUserFn()?.role === 'admin';
   if (!state.items.length) {
+    state.previewSlug = '';
     const hasFilter = Boolean(state.category || state.lang || state.tag || state.q);
     grid.innerHTML = `
       <div class="cyber-card oss-empty-state">
@@ -316,39 +753,53 @@ function renderGrid() {
         ${hasFilter ? '<button type="button" class="btn btn-sm btn-ghost" id="ossResetFiltersBtn">重置全部筛选</button>' : ''}
       </div>
     `;
-  } else {
-    grid.innerHTML = state.items.map((p) => buildProjectCardHtml(p, isAdmin)).join('');
+    renderPaginationBar();
+    renderHoverPreview('');
+    return;
   }
 
-  if (loadMoreWrap) {
-    loadMoreWrap.style.display = state.hasMore ? 'flex' : 'none';
+  if (!state.items.some((p) => p.slug === state.previewSlug)) {
+    state.previewSlug = state.items[0].slug;
   }
+
+  grid.innerHTML = state.items.map((p) => buildProjectRowHtml(p, isAdmin)).join('');
+  renderPaginationBar();
+  renderHoverPreview(state.previewSlug);
 }
 
-async function fetchProjects({ append = false } = {}) {
+async function fetchProjects({ resetPage = false } = {}) {
   if (state.loading) return;
+  if (resetPage) state.page = 1;
   state.loading = true;
-  const loadMoreBtn = $('#ossLoadMoreBtn');
-  if (loadMoreBtn) loadMoreBtn.disabled = true;
 
   try {
+    const offset = Math.max(0, (state.page - 1) * state.pageSize);
     const params = new URLSearchParams();
     if (state.category) params.set('category', state.category);
     if (state.lang) params.set('lang', state.lang);
     if (state.tag) params.set('tag', state.tag);
     if (state.q) params.set('q', state.q);
     params.set('sort', state.sort);
-    params.set('limit', String(PAGE_LIMIT));
-    params.set('offset', String(append ? state.offset : 0));
+    params.set('limit', String(state.pageSize));
+    params.set('offset', String(offset));
 
     const res = await api(`/api/oss?${params.toString()}`);
-    const list = res.projects || [];
-    state.items = append ? [...state.items, ...list] : list;
-    state.offset = state.items.length;
-    state.total = Number(res.total || 0);
+    const total = Number(res.total || 0);
+    const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+    if (state.page > totalPages && total > 0) {
+      state.page = totalPages;
+      state.loading = false;
+      syncFilterHashToUrl();
+      return fetchProjects({ resetPage: false });
+    }
+
+    state.items = res.projects || [];
+    state.featuredTop = res.featuredTop || state.featuredTop;
+    state.total = total;
     state.hasMore = Boolean(res.hasMore);
     state.facets = res.facets || state.facets;
 
+    renderFeaturedStage(true);
     renderHeaderAndFacets();
     syncToolbarControls();
     renderGrid();
@@ -356,7 +807,6 @@ async function fetchProjects({ append = false } = {}) {
     showToast(err.message || '加载开源项目失败', 'err');
   } finally {
     state.loading = false;
-    if (loadMoreBtn) loadMoreBtn.disabled = false;
   }
 }
 
@@ -686,6 +1136,11 @@ async function handleLike(id) {
       item.likes = res.likes;
       item.liked_by_me = true;
     }
+    const feat = state.featuredTop.find((p) => p.id === id);
+    if (feat) {
+      feat.likes = res.likes;
+      feat.liked_by_me = true;
+    }
     if (state.activeDetail?.id === id) {
       state.activeDetail.likes = res.likes;
       state.activeDetail.liked_by_me = true;
@@ -695,6 +1150,9 @@ async function handleLike(id) {
       const span = btn.querySelector('span');
       if (span) span.textContent = String(res.likes);
     });
+    if (item && state.previewSlug === item.slug) {
+      renderHoverPreview(state.previewSlug);
+    }
     if (res.alreadyLiked) {
       showToast('你已经推荐点亮过这个项目啦', 'ok');
     } else {
@@ -710,8 +1168,8 @@ async function handleSoftDelete(id) {
     const res = await api(`/api/oss/${id}`, { method: 'DELETE' });
     openAdminMenuId = null;
     if (state.activeDetail?.id === id) closeOssDetail();
-    await fetchProjects({ append: false });
-    showUndoToast('开源项目', res.undoKind || 'oss', res.undoId || id, () => fetchProjects({ append: false }));
+    await fetchProjects({ resetPage: false });
+    showUndoToast('开源项目', res.undoKind || 'oss', res.undoId || id, () => fetchProjects({ resetPage: false }));
   } catch (err) {
     showToast(err.message || '删除失败', 'err');
   }
@@ -723,13 +1181,102 @@ export function initOss(getUser) {
   if (initialized) return;
   initialized = true;
 
-  // 分类芯片筛选
+  // 顶部精选大横幅交互（悬停暂停、左右切换、缩略图、筛选、打开详情）
+  const featStage = $('#ossFeaturedStage');
+  if (featStage) {
+    featStage.addEventListener('pointerenter', () => {
+      state.featuredPaused = true;
+    });
+    featStage.addEventListener('pointerleave', () => {
+      state.featuredPaused = false;
+    });
+    featStage.addEventListener('click', (e) => {
+      const stepBtn = e.target.closest('[data-oss-hero-step]');
+      if (stepBtn && state.featuredTop.length > 1) {
+        e.stopPropagation();
+        const delta = Number(stepBtn.dataset.ossHeroStep) || 1;
+        state.featuredIndex = (state.featuredIndex + delta + state.featuredTop.length) % state.featuredTop.length;
+        renderFeaturedStage(true);
+        return;
+      }
+      const thumb = e.target.closest('[data-oss-hero-idx]');
+      if (thumb) {
+        e.stopPropagation();
+        const idx = Number(thumb.dataset.ossHeroIdx);
+        if (idx >= 0 && idx < state.featuredTop.length) {
+          state.featuredIndex = idx;
+          renderFeaturedStage(true);
+        }
+        return;
+      }
+      const tagBtn = e.target.closest('[data-oss-tag]');
+      if (tagBtn) {
+        e.stopPropagation();
+        const nextTag = tagBtn.dataset.ossTag || '';
+        state.tag = state.tag.toLowerCase() === nextTag.toLowerCase() ? '' : nextTag;
+        state.page = 1;
+        syncFilterHashToUrl();
+        fetchProjects({ resetPage: true });
+        return;
+      }
+      const langBtn = e.target.closest('[data-oss-lang-pick]');
+      if (langBtn) {
+        e.stopPropagation();
+        const nextLang = langBtn.dataset.ossLangPick || '';
+        state.lang = state.lang.toLowerCase() === nextLang.toLowerCase() ? '' : nextLang;
+        state.page = 1;
+        syncFilterHashToUrl();
+        fetchProjects({ resetPage: true });
+        return;
+      }
+      if (e.target.closest('[data-stop-open]')) return;
+      const openEl = e.target.closest('[data-oss-open]');
+      if (openEl) {
+        openOssDetail(openEl.dataset.ossOpen);
+      }
+    });
+  }
+
+  // Steam 排序分栏 Tab
+  $('#ossSortTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-oss-sort]');
+    if (!btn) return;
+    const v = btn.dataset.ossSort || 'featured';
+    state.sort = VALID_SORTS.has(v) ? v : 'featured';
+    state.page = 1;
+    syncFilterHashToUrl();
+    fetchProjects({ resetPage: true });
+  });
+
+  // 分类芯片筛选 & 更多分类展开
   $('#ossCategoryChips')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-oss-toggle-cats]')) {
+      state.showAllCats = !state.showAllCats;
+      renderHeaderAndFacets();
+      return;
+    }
     const btn = e.target.closest('[data-oss-cat]');
     if (!btn) return;
     state.category = btn.dataset.ossCat || '';
+    state.page = 1;
     syncFilterHashToUrl();
-    fetchProjects({ append: false });
+    fetchProjects({ resetPage: true });
+  });
+
+  // 热门标签筛选 & 展开
+  $('#ossHotTagsBar')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-oss-toggle-tags]')) {
+      state.showAllTags = !state.showAllTags;
+      renderHeaderAndFacets();
+      return;
+    }
+    const btn = e.target.closest('[data-oss-tag]');
+    if (!btn) return;
+    const nextTag = btn.dataset.ossTag || '';
+    state.tag = state.tag.toLowerCase() === nextTag.toLowerCase() ? '' : nextTag;
+    state.page = 1;
+    syncFilterHashToUrl();
+    fetchProjects({ resetPage: true });
   });
 
   // 搜索（300ms 防抖）
@@ -737,41 +1284,108 @@ export function initOss(getUser) {
     clearTimeout(searchDebounceTimer);
     searchDebounceTimer = setTimeout(() => {
       state.q = String(e.target.value || '').trim();
+      state.page = 1;
       syncFilterHashToUrl();
-      fetchProjects({ append: false });
+      fetchProjects({ resetPage: true });
     }, 300);
   });
 
-  // 语言 & 排序
+  // 语言筛选
   $('#ossLangSelect')?.addEventListener('change', (e) => {
     state.lang = String(e.target.value || '').trim();
+    state.page = 1;
     syncFilterHashToUrl();
-    fetchProjects({ append: false });
-  });
-  $('#ossSortSelect')?.addEventListener('change', (e) => {
-    const v = String(e.target.value || 'featured');
-    state.sort = VALID_SORTS.has(v) ? v : 'featured';
-    syncFilterHashToUrl();
-    fetchProjects({ append: false });
+    fetchProjects({ resetPage: true });
   });
 
-  // 清除标签筛选
-  $('#ossActiveTagChip')?.addEventListener('click', (e) => {
-    if (!e.target.closest('#ossClearTagBtn')) return;
-    state.tag = '';
+  // 已选筛选条件胶囊一键移除
+  $('#ossActiveFiltersBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-oss-clear]');
+    if (!btn) return;
+    const kind = btn.dataset.ossClear;
+    if (kind === 'category') state.category = '';
+    else if (kind === 'tag') state.tag = '';
+    else if (kind === 'lang') state.lang = '';
+    else {
+      state.category = '';
+      state.tag = '';
+      state.lang = '';
+      state.q = '';
+    }
+    state.page = 1;
     syncFilterHashToUrl();
-    fetchProjects({ append: false });
+    fetchProjects({ resetPage: true });
   });
 
-  // 加载更多
-  $('#ossLoadMoreBtn')?.addEventListener('click', () => {
-    fetchProjects({ append: true });
+  // 分页条（页码切换 + 每页数量切换）
+  $('#ossPaginationBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-oss-page]');
+    if (!btn || btn.disabled) return;
+    const next = Number(btn.dataset.ossPage);
+    const totalPages = Math.max(1, Math.ceil(state.total / state.pageSize));
+    if (!Number.isInteger(next) || next < 1 || next > totalPages || next === state.page) return;
+    state.page = next;
+    syncFilterHashToUrl();
+    fetchProjects({ resetPage: false }).then(() => {
+      $('#ossSortTabs')?.scrollIntoView({ behavior: prefersReducedMotionOrLowFx() ? 'auto' : 'smooth', block: 'start' });
+    });
+  });
+
+  $('#ossPaginationBar')?.addEventListener('change', (e) => {
+    if (e.target.id !== 'ossPageSizeSelect') return;
+    const nextSize = Number(e.target.value);
+    if (!VALID_OSS_PAGE_SIZES.includes(nextSize)) return;
+    state.pageSize = nextSize;
+    state.page = 1;
+    try {
+      localStorage.setItem(OSS_PAGE_SIZE_KEY, String(state.pageSize));
+    } catch {
+      // ignore
+    }
+    syncFilterHashToUrl();
+    fetchProjects({ resetPage: true });
   });
 
   // 站长新增按钮
   $('#ossAddProjectBtn')?.addEventListener('click', () => openOssPublishDrawer(null));
 
-  // 项目网格事件委托
+  // 左侧条目悬停 / 聚焦联动右侧预览面板
+  $('#ossProjectsGrid')?.addEventListener('pointerover', (e) => {
+    const row = e.target.closest('.oss-row[data-oss-row-slug]');
+    if (row) updatePreviewSelection(row.dataset.ossRowSlug);
+  });
+  $('#ossProjectsGrid')?.addEventListener('focusin', (e) => {
+    const row = e.target.closest('.oss-row[data-oss-row-slug]');
+    if (row) updatePreviewSelection(row.dataset.ossRowSlug);
+  });
+
+  // 右侧悬停预览面板交互
+  $('#ossHoverPreview')?.addEventListener('click', (e) => {
+    const tagBtn = e.target.closest('[data-oss-tag]');
+    if (tagBtn) {
+      const nextTag = tagBtn.dataset.ossTag || '';
+      state.tag = state.tag.toLowerCase() === nextTag.toLowerCase() ? '' : nextTag;
+      state.page = 1;
+      syncFilterHashToUrl();
+      fetchProjects({ resetPage: true });
+      return;
+    }
+    const langBtn = e.target.closest('[data-oss-lang-pick]');
+    if (langBtn) {
+      const nextLang = langBtn.dataset.ossLangPick || '';
+      state.lang = state.lang.toLowerCase() === nextLang.toLowerCase() ? '' : nextLang;
+      state.page = 1;
+      syncFilterHashToUrl();
+      fetchProjects({ resetPage: true });
+      return;
+    }
+    const openEl = e.target.closest('[data-oss-open]');
+    if (openEl) {
+      openOssDetail(openEl.dataset.ossOpen);
+    }
+  });
+
+  // 项目条目列表事件委托
   $('#ossProjectsGrid')?.addEventListener('click', (e) => {
     const resetBtn = e.target.closest('#ossResetFiltersBtn');
     if (resetBtn) {
@@ -780,8 +1394,9 @@ export function initOss(getUser) {
       state.tag = '';
       state.q = '';
       state.sort = 'featured';
+      state.page = 1;
       syncFilterHashToUrl();
-      fetchProjects({ append: false });
+      fetchProjects({ resetPage: true });
       return;
     }
 
@@ -819,11 +1434,15 @@ export function initOss(getUser) {
     const tagBtn = e.target.closest('[data-oss-tag]');
     if (tagBtn) {
       e.stopPropagation();
-      state.tag = tagBtn.dataset.ossTag || '';
+      const nextTag = tagBtn.dataset.ossTag || '';
+      state.tag = state.tag.toLowerCase() === nextTag.toLowerCase() ? '' : nextTag;
+      state.page = 1;
       syncFilterHashToUrl();
-      fetchProjects({ append: false });
+      fetchProjects({ resetPage: true });
       return;
     }
+
+    if (e.target.closest('[data-stop-open]')) return;
 
     const openEl = e.target.closest('[data-oss-open]');
     if (openEl) {
@@ -1072,7 +1691,7 @@ export function initOss(getUser) {
         showToast('✅ 开源项目已发布推荐', 'ok');
       }
       closeOssPublishDrawer();
-      await fetchProjects({ append: false });
+      await fetchProjects({ resetPage: false });
     } catch (err) {
       setNotice('#ossDrawerNotice', err.message || '保存失败', 'err');
     }
@@ -1096,8 +1715,10 @@ export function initOss(getUser) {
 export async function loadOss(_user, options = {}) {
   if (options.reset !== true) {
     readFiltersFromHash();
+  } else {
+    state.page = 1;
   }
-  await fetchProjects({ append: false });
+  await fetchProjects({ resetPage: false });
   if (options.deepLinkSlug) {
     await openOssDetail(options.deepLinkSlug, { updateHash: false });
   }

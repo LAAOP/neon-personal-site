@@ -224,6 +224,8 @@ router.get('/', (req, res) => {
     orderBy = 'id DESC';
   } else if (sort === 'popular') {
     orderBy = 'likes DESC, views DESC, stars_count DESC, id DESC';
+  } else if (sort === 'name') {
+    orderBy = 'name COLLATE NOCASE ASC, id ASC';
   }
 
   const whereSql = where.join(' AND ');
@@ -240,14 +242,27 @@ router.get('/', (req, res) => {
     )
     .all(...params, limit, offset);
 
+  // 顶部 Steam 精选横屏舞台数据（Top 5 精选/高星，不受当前分页影响）
+  const featuredRows = db
+    .prepare(
+      `SELECT id, slug, name, tagline, repo_url, homepage_url, cover_url, gallery_json,
+              category, tags, language, license, stars_count, featured, sort_order,
+              views, likes, created_at, updated_at
+       FROM oss_projects
+       WHERE deleted_at IS NULL
+       ORDER BY featured DESC, stars_count DESC, likes DESC, id DESC
+       LIMIT 5`
+    )
+    .all();
+
   const fp = clientFingerprint(req);
   const likedSet = new Set();
-  if (rows.length) {
-    const ids = rows.map((r) => r.id);
-    const placeholders = ids.map(() => '?').join(',');
+  const allReturnedIds = Array.from(new Set([...rows.map((r) => r.id), ...featuredRows.map((r) => r.id)]));
+  if (allReturnedIds.length) {
+    const placeholders = allReturnedIds.map(() => '?').join(',');
     const likedRows = db
       .prepare(`SELECT project_id FROM oss_likes WHERE fingerprint = ? AND project_id IN (${placeholders})`)
-      .all(fp, ...ids);
+      .all(fp, ...allReturnedIds);
     for (const lr of likedRows) likedSet.add(lr.project_id);
   }
 
@@ -289,6 +304,7 @@ router.get('/', (req, res) => {
 
   return res.json({
     projects: rows.map((r) => formatProjectRow(r, likedSet, false)),
+    featuredTop: featuredRows.map((r) => formatProjectRow(r, likedSet, false)),
     total,
     hasMore: offset + rows.length < total,
     facets,

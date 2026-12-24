@@ -15179,3 +15179,238 @@ body.arcade-player-open .cyber-footer {
     min-height: 44px;
   }
 }
+
+
+/* ==========================================================================
+   Steam 风格分页栏、动态细分标签 & 开源软件推荐（#oss）Steam 风格适配
+   ========================================================================== */
+.arcade-list-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.arcade-hot-tags-row {
+  align-items: flex-start;
+}
+
+.arcade-hot-tags-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.arcade-more-toggle-chip {
+  border-style: dashed;
+  color: var(--c-primary);
+}
+
+/* 通用 Steam 风格页码分页条（游戏厅 & 开源推荐共用） */
+.steam-pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  background: var(--deck-glass);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.steam-page-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.84rem;
+  color: var(--fg-2);
+}
+
+.steam-page-summary strong {
+  color: var(--c-primary);
+  font-family: var(--font-mono);
+}
+
+.steam-page-size-sel {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-2);
+  color: var(--fg-1);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.steam-page-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.steam-page-num {
+  min-width: 34px;
+  padding-inline: 8px;
+  font-family: var(--font-mono);
+}
+
+.steam-page-num.active {
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-primary) 16%, var(--bg-2));
+}
+
+.steam-page-ellipsis {
+  padding: 0 4px;
+  color: var(--fg-3);
+  font-family: var(--font-mono);
+  user-select: none;
+}
+
+/* 开源推荐（#view-oss）Steam 商店风格定制细节 */
+.oss-lang-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.oss-inline-select {
+  height: 36px;
+  min-width: 140px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-2);
+  color: var(--fg-1);
+  font-size: 0.84rem;
+}
+
+.oss-row-thumb {
+  position: relative;
+}
+
+.oss-row-star-badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(5, 8, 16, 0.86);
+  border: 1px solid color-mix(in srgb, var(--c-highlight) 55%, transparent);
+  color: var(--c-highlight);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.oss-row-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--c-primary);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--c-primary) 10%, var(--bg-2));
+}
+
+.oss-row-repo-mono {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--fg-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 240px;
+}
+
+.oss-row-actions {
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.oss-row-side-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.oss-preview-cover {
+  cursor: pointer;
+}
+
+/* 开源终端封面在不同尺寸（大横幅 / 预览板 / 列表缩略）的排版自适应 */
+.oss-term-hero {
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+  padding: 26px 32px;
+}
+
+.oss-term-hero .oss-term-name {
+  font-size: clamp(1.5rem, 2.8vw, 2.3rem);
+}
+
+.oss-term-preview {
+  width: 100%;
+  height: 100%;
+  padding: 12px 14px;
+}
+
+.oss-term-row {
+  width: 100%;
+  height: 100%;
+  padding: 8px 10px;
+}
+
+.oss-term-row .oss-term-top {
+  font-size: 0.65rem;
+}
+
+.oss-term-row .oss-term-name {
+  font-size: 0.84rem;
+  -webkit-line-clamp: 2;
+}
+
+.oss-term-row .oss-term-meta {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .steam-pagination-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .steam-page-summary {
+    justify-content: space-between;
+  }
+
+  .steam-page-btns {
+    justify-content: center;
+  }
+
+  .steam-page-btn,
+  .steam-page-num {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .oss-term-hero {
+    min-height: 200px;
+    padding: 14px 16px;
+  }
+
+  .oss-row-repo-mono {
+    max-width: 160px;
+  }
+}

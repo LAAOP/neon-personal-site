@@ -98,14 +98,21 @@ function formatMultiplayerConstraintText(meta = {}) {
 }
 
 const GENRE_CN = {
-  action: '动作',
-  puzzle: '益智',
-  casual: '休闲',
-  arcade: '街机',
-  strategy: '策略',
-  text: '文字冒险',
-  party: '多人同屏',
-  experimental: '实验',
+  board: '棋类对战',
+  card: '牌类桌游',
+  party: '派对聚会',
+  puzzle: '益智解谜',
+  arcade: '街机经典',
+  action: '动作射击',
+  strategy: '策略塔防',
+  casual: '轻松休闲',
+  rpg: '角色冒险',
+  text: '文字剧情',
+  racing: '竞速体育',
+  music: '音乐节奏',
+  sim: '模拟经营',
+  coop: '合作闯关',
+  experimental: '实验工具',
 };
 
 export function formatLintSummaryLines(lint) {

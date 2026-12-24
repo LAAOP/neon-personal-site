@@ -8,13 +8,20 @@ export const UPLOADED_GAMES_DIR = path.join(ROOT_DIR, 'data', 'games');
 
 export const SLUG_REGEX = /^[a-z0-9-]{2,40}$/;
 export const VALID_GENRES = new Set([
-  'action',
-  'puzzle',
-  'casual',
-  'arcade',
-  'strategy',
-  'text',
+  'board',
+  'card',
   'party',
+  'puzzle',
+  'arcade',
+  'action',
+  'strategy',
+  'casual',
+  'rpg',
+  'text',
+  'racing',
+  'music',
+  'sim',
+  'coop',
   'experimental',
 ]);
 export const VALID_ASPECTS = new Set(['16:9', '4:3', '1:1', '9:16']);

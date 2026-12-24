@@ -1239,6 +1239,10 @@
             <span class="arcade-filter-label">分类</span>
             <div class="arcade-genre-bar" id="arcadeGenreBar" role="tablist" aria-label="玩法分类筛选"></div>
           </div>
+          <div class="arcade-filter-group arcade-hot-tags-row" id="arcadeHotTagsRow" style="display:none;">
+            <span class="arcade-filter-label">标签</span>
+            <div class="arcade-hot-tags-bar" id="arcadeHotTagsBar" aria-label="热门细分标签"></div>
+          </div>
           <div class="arcade-filter-group">
             <span class="arcade-filter-label">人数</span>
             <div class="arcade-players-bar" id="arcadePlayersModeBar" role="tablist" aria-label="支持人数筛选">
@@ -1256,22 +1260,24 @@
         <div class="arcade-active-filters" id="arcadeActiveFiltersBar" style="display:none;" aria-live="polite"></div>
       </div>
 
-      <!-- Steam 商店双栏主体：左侧 66% 条目化列表 + 右侧 34% 实时悬停预览面板 -->
+      <!-- Steam 商店双栏主体：左侧 66% 条目化列表 + 分页栏 | 右侧 34% 实时悬停预览面板 -->
       <div class="arcade-steam-layout" id="arcadeSteamLayout">
-        <div class="arcade-list-rows" id="arcadeGamesGrid" aria-live="polite"></div>
+        <div class="arcade-list-col">
+          <div class="arcade-list-rows" id="arcadeGamesGrid" aria-live="polite"></div>
+          <div class="steam-pagination-bar" id="arcadePaginationBar" style="display:none;"></div>
+        </div>
         <aside class="arcade-hover-preview cyber-card" id="arcadeHoverPreview" aria-label="游戏详情预览"></aside>
       </div>
     </div>
   </section>
 
-  <!-- ==================== 7. 开源软件推荐 // OPEN SOURCE RADAR ==================== -->
+  <!-- ==================== 7. 开源软件推荐 // OPEN SOURCE RADAR（Steam 商店风格） ==================== -->
   <section class="view-section" id="view-oss">
     <div class="container page-pad">
       <div class="section-head">
         <div>
           <span class="section-kicker">OPEN SOURCE // 开源兵器库</span>
-          <h1>开源软件推荐</h1>
-          <p class="section-sub">精选高口碑 GitHub 开源项目、实战评测笔记、界面截图与一键外链直达。</p>
+          <h1>📦 开源软件推荐</h1>
         </div>
         <div class="section-tools">
           <span class="oss-header-stats" id="ossHeaderStats">0 个精选项目 · 累计 ★ 0</span>
@@ -1279,33 +1285,49 @@
         </div>
       </div>
 
-      <!-- 分类芯片 + 检索/语言/排序工具栏 -->
-      <div class="oss-filter-bar cyber-card">
-        <div class="oss-cat-chips" id="ossCategoryChips" role="tablist" aria-label="开源项目分类筛选"></div>
-        <div class="oss-toolbar-row">
-          <div class="oss-search-wrap">
-            <input id="ossSearchInput" type="search" maxlength="80" placeholder="🔍 搜索项目名、简介、#标签、语言…" aria-label="搜索开源项目" />
-            <span class="oss-active-tag-chip" id="ossActiveTagChip" style="display:none;"></span>
+      <!-- Steam 风格：开源精选大横幅舞台（Top 5 轮播） -->
+      <div class="arcade-featured-stage oss-featured-stage" id="ossFeaturedStage" style="display:none;" aria-label="精选开源项目推荐"></div>
+
+      <!-- Steam 商店风：排序分栏 Tab + 动态分类/标签/语言/搜索筛选面板 -->
+      <div class="arcade-catalog-controls oss-catalog-controls">
+        <div class="arcade-sort-tabs" id="ossSortTabs" role="tablist" aria-label="开源项目排序方式">
+          <button class="arcade-sort-tab active" type="button" role="tab" aria-selected="true" data-oss-sort="featured">⭐ 站长精选</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-oss-sort="stars">★ Star 最高</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-oss-sort="popular">🔥 最受欢迎</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-oss-sort="latest">🆕 最新收录</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-oss-sort="name">🔤 名称排序</button>
+        </div>
+
+        <div class="arcade-filter-panel">
+          <div class="arcade-filter-group">
+            <span class="arcade-filter-label">分类</span>
+            <div class="oss-cat-chips" id="ossCategoryChips" role="tablist" aria-label="开源项目分类筛选"></div>
           </div>
-          <div class="oss-selects-wrap">
-            <select id="ossLangSelect" aria-label="按编程语言筛选">
+          <div class="arcade-filter-group arcade-hot-tags-row" id="ossHotTagsRow" style="display:none;">
+            <span class="arcade-filter-label">标签</span>
+            <div class="arcade-hot-tags-bar" id="ossHotTagsBar" aria-label="热门开源标签"></div>
+          </div>
+          <div class="arcade-filter-group oss-lang-search-row">
+            <span class="arcade-filter-label">语言</span>
+            <select id="ossLangSelect" class="oss-inline-select" aria-label="按编程语言筛选">
               <option value="">全部语言</option>
             </select>
-            <select id="ossSortSelect" aria-label="排序方式">
-              <option value="featured">推荐优先</option>
-              <option value="stars">Star 最高</option>
-              <option value="latest">最新收录</option>
-              <option value="popular">最受欢迎</option>
-            </select>
+            <div class="arcade-search-wrap oss-search-wrap">
+              <input id="ossSearchInput" type="search" maxlength="80" placeholder="🔍 搜索项目名、简介、#标签、语言、仓库…" aria-label="搜索开源项目" />
+            </div>
           </div>
         </div>
+
+        <div class="arcade-active-filters" id="ossActiveFiltersBar" style="display:none;" aria-live="polite"></div>
       </div>
 
-      <!-- 项目卡片网格 -->
-      <div class="oss-grid" id="ossProjectsGrid" aria-live="polite"></div>
-
-      <div class="oss-load-more-wrap" id="ossLoadMoreWrap" style="display:none;">
-        <button class="btn btn-ghost" id="ossLoadMoreBtn" type="button">加载更多开源项目 ↓</button>
+      <!-- Steam 商店双栏主体：左侧 66% 条目化列表 + 分页栏 | 右侧 34% 实时悬停预览面板 -->
+      <div class="arcade-steam-layout oss-steam-layout" id="ossSteamLayout">
+        <div class="arcade-list-col">
+          <div class="arcade-list-rows oss-list-rows" id="ossProjectsGrid" aria-live="polite"></div>
+          <div class="steam-pagination-bar" id="ossPaginationBar" style="display:none;"></div>
+        </div>
+        <aside class="arcade-hover-preview oss-hover-preview cyber-card" id="ossHoverPreview" aria-label="开源项目详情预览"></aside>
       </div>
     </div>
   </section>
@@ -1654,14 +1676,21 @@
               <div class="form-field">
                 <label for="stGameGenre">游戏类型</label>
                 <select id="stGameGenre">
-                  <option value="arcade">街机 (arcade)</option>
-                  <option value="action">动作 (action)</option>
-                  <option value="puzzle">益智 (puzzle)</option>
-                  <option value="casual">休闲 (casual)</option>
-                  <option value="strategy">策略 (strategy)</option>
-                  <option value="text">文字冒险 (text)</option>
-                  <option value="party">多人同屏 (party)</option>
-                  <option value="experimental">实验 (experimental)</option>
+                  <option value="board">棋类对战 (board)</option>
+                  <option value="card">牌类桌游 (card)</option>
+                  <option value="party">派对聚会 (party)</option>
+                  <option value="puzzle">益智解谜 (puzzle)</option>
+                  <option value="arcade">街机经典 (arcade)</option>
+                  <option value="action">动作射击 (action)</option>
+                  <option value="strategy">策略塔防 (strategy)</option>
+                  <option value="casual">轻松休闲 (casual)</option>
+                  <option value="rpg">角色冒险 (rpg)</option>
+                  <option value="text">文字剧情 (text)</option>
+                  <option value="racing">竞速体育 (racing)</option>
+                  <option value="music">音乐节奏 (music)</option>
+                  <option value="sim">模拟经营 (sim)</option>
+                  <option value="coop">合作闯关 (coop)</option>
+                  <option value="experimental">实验工具 (experimental)</option>
                 </select>
               </div>
               <div class="form-field">

@@ -22,29 +22,32 @@ import { createGameBridge } from './arcade-bridge.js';
 
 const RECENT_STORAGE_KEY = 'neon_arcade_recent';
 const GUEST_NICK_KEY = 'neon_arcade_guest_nick';
+const PAGE_SIZE_STORAGE_KEY = 'neon_arcade_page_size';
+const VALID_PAGE_SIZES = [8, 12, 20];
+const MAX_VISIBLE_GENRES = 7;
+const MAX_VISIBLE_HOT_TAGS = 10;
 
 const GENRE_META = [
   { id: '', label: '全部' },
-  { id: 'action', label: '动作' },
-  { id: 'puzzle', label: '益智' },
-  { id: 'casual', label: '休闲' },
-  { id: 'arcade', label: '街机' },
-  { id: 'strategy', label: '棋牌策略' },
-  { id: 'text', label: '解谜推理' },
-  { id: 'party', label: '派对联机' },
-  { id: 'experimental', label: '实验' },
+  { id: 'board', label: '棋类对战', icon: '♟' },
+  { id: 'card', label: '牌类桌游', icon: '🃏' },
+  { id: 'party', label: '派对聚会', icon: '🎉' },
+  { id: 'puzzle', label: '益智解谜', icon: '🧩' },
+  { id: 'arcade', label: '街机经典', icon: '🕹' },
+  { id: 'action', label: '动作射击', icon: '⚔' },
+  { id: 'strategy', label: '策略塔防', icon: '🏰' },
+  { id: 'casual', label: '轻松休闲', icon: '☕' },
+  { id: 'rpg', label: '角色冒险', icon: '🗡' },
+  { id: 'text', label: '文字剧情', icon: '📜' },
+  { id: 'racing', label: '竞速体育', icon: '🏎' },
+  { id: 'music', label: '音乐节奏', icon: '🎵' },
+  { id: 'sim', label: '模拟经营', icon: '🏗' },
+  { id: 'coop', label: '合作闯关', icon: '🤝' },
+  { id: 'experimental', label: '实验工具', icon: '🧪' },
 ];
 
 const GENRE_LABELS = Object.fromEntries(GENRE_META.filter((g) => g.id).map((g) => [g.id, g.label]));
-
-const GENRE_GROUPS = [
-  { id: '', label: '全部', genres: [] },
-  { id: 'strategy', label: '棋牌策略', genres: ['strategy'] },
-  { id: 'casual_party', label: '派对休闲', genres: ['casual', 'party'] },
-  { id: 'puzzle_text', label: '益智解谜', genres: ['puzzle', 'text'] },
-  { id: 'arcade_action', label: '街机动作', genres: ['arcade', 'action'] },
-  { id: 'experimental', label: '实验', genres: ['experimental'], onlyWhenPresent: true },
-];
+const GENRE_ICONS = Object.fromEntries(GENRE_META.filter((g) => g.id).map((g) => [g.id, g.icon || '']));
 
 const ASPECT_CSS_MAP = {
   '16:9': '16 / 9',
@@ -76,6 +79,17 @@ let featuredTimer = null;
 let featuredPaused = false;
 let previewSlug = '';
 let expandedRowSlug = '';
+let currentPage = 1;
+let pageSize = (() => {
+  try {
+    const saved = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY));
+    return VALID_PAGE_SIZES.includes(saved) ? saved : 8;
+  } catch {
+    return 8;
+  }
+})();
+let showAllGenres = false;
+let showAllHotTags = false;
 
 // 联机房间运行态（关闭游戏舱时必定彻底释放）
 let isRoomMode = false;
@@ -393,29 +407,173 @@ function renderGenreBar() {
 
   const countsByGenre = {};
   for (const g of allGamesCache) {
-    countsByGenre[g.genre] = (countsByGenre[g.genre] || 0) + 1;
+    const k = String(g.genre || 'arcade').trim().toLowerCase();
+    countsByGenre[k] = (countsByGenre[k] || 0) + 1;
   }
 
-  const items = GENRE_GROUPS.filter((grp) => {
-    if (!grp.onlyWhenPresent) return true;
-    return grp.genres.some((id) => (countsByGenre[id] || 0) > 0);
+  // 动态按“当前有游戏”的分类自动生长，按游戏数降序排列；确保已选分类始终可见
+  const activeCatalog = GENRE_META.filter((m) => m.id).filter(
+    (m) => (countsByGenre[m.id] || 0) > 0 || activeGenre === m.id
+  );
+  // 若有未来扩展出的自定义 genre 也自动纳入
+  for (const k of Object.keys(countsByGenre)) {
+    if (!activeCatalog.some((m) => m.id === k)) {
+      activeCatalog.push({ id: k, label: GENRE_LABELS[k] || k, icon: '🎮' });
+    }
+  }
+  activeCatalog.sort(
+    (a, b) => (countsByGenre[b.id] || 0) - (countsByGenre[a.id] || 0)
+  );
+
+  const hasOverflow = activeCatalog.length > MAX_VISIBLE_GENRES;
+  const visibleCatalog = showAllGenres ? activeCatalog : activeCatalog.slice(0, MAX_VISIBLE_GENRES);
+  if (!showAllGenres && activeGenre && !visibleCatalog.some((m) => m.id === activeGenre)) {
+    const chosen = activeCatalog.find((m) => m.id === activeGenre);
+    if (chosen) visibleCatalog.push(chosen);
+  }
+
+  const parts = [
+    `<button class="chip-btn ${activeGenre === '' ? 'active' : ''}" type="button" role="tab" aria-selected="${activeGenre === ''}" data-arcade-genre="">
+      <span>全部</span>
+      <span class="arcade-chip-cnt">${allGamesCache.length}</span>
+    </button>`,
+  ];
+
+  for (const m of visibleCatalog) {
+    const cnt = countsByGenre[m.id] || 0;
+    const isAct = activeGenre === m.id;
+    const ico = GENRE_ICONS[m.id] || m.icon || '';
+    parts.push(`
+      <button class="chip-btn ${isAct ? 'active' : ''}" type="button" role="tab" aria-selected="${isAct}" data-arcade-genre="${escapeHtml(m.id)}">
+        <span>${ico ? `${ico} ` : ''}${escapeHtml(m.label)}</span>
+        <span class="arcade-chip-cnt">${cnt}</span>
+      </button>
+    `);
+  }
+
+  if (hasOverflow) {
+    const hiddenCount = activeCatalog.length - MAX_VISIBLE_GENRES;
+    parts.push(`
+      <button class="chip-btn arcade-more-toggle-chip" type="button" data-toggle-more-genres="1" aria-expanded="${showAllGenres}">
+        <span>${showAllGenres ? '收起分类 ▲' : `更多分类 +${hiddenCount} ▾`}</span>
+      </button>
+    `);
+  }
+
+  bar.innerHTML = parts.join('');
+}
+
+function renderHotTagsBar() {
+  const row = $('#arcadeHotTagsRow');
+  const bar = $('#arcadeHotTagsBar');
+  if (!row || !bar) return;
+
+  const tagCounts = new Map();
+  for (const g of allGamesCache) {
+    for (const raw of Array.isArray(g.tags) ? g.tags : []) {
+      const t = String(raw || '').trim();
+      if (!t) continue;
+      tagCounts.set(t, (tagCounts.get(t) || 0) + 1);
+    }
+  }
+
+  const sortedTags = Array.from(tagCounts.entries())
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'zh-CN'));
+
+  if (!sortedTags.length) {
+    row.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+
+  row.style.display = 'flex';
+  const hasOverflow = sortedTags.length > MAX_VISIBLE_HOT_TAGS;
+  const visibleTags = showAllHotTags ? sortedTags : sortedTags.slice(0, MAX_VISIBLE_HOT_TAGS);
+
+  const html = visibleTags.map((t) => {
+    const isAct = activeTag && activeTag.toLowerCase() === t.name.toLowerCase();
+    return `
+      <button class="arcade-tag-chip ${isAct ? 'active' : ''}" type="button" data-hot-tag="${escapeHtml(t.name)}">
+        #${escapeHtml(t.name)} <span class="arcade-chip-cnt">${t.count}</span>
+      </button>
+    `;
   });
 
-  bar.innerHTML = items
-    .map((grp) => {
-      const cnt =
-        grp.id === ''
-          ? allGamesCache.length
-          : grp.genres.reduce((sum, id) => sum + (countsByGenre[id] || 0), 0);
-      const isAct = activeGenre === grp.id;
-      return `
-        <button class="chip-btn ${isAct ? 'active' : ''}" type="button" role="tab" aria-selected="${isAct}" data-arcade-genre="${escapeHtml(grp.id)}">
-          <span>${escapeHtml(grp.label)}</span>
-          <span class="arcade-chip-cnt">${cnt}</span>
-        </button>
-      `;
-    })
-    .join('');
+  if (hasOverflow) {
+    const rest = sortedTags.length - MAX_VISIBLE_HOT_TAGS;
+    html.push(`
+      <button class="arcade-tag-chip arcade-more-toggle-chip" type="button" data-toggle-more-tags="1" aria-expanded="${showAllHotTags}">
+        ${showAllHotTags ? '收起 ▲' : `更多标签 +${rest} ▾`}
+      </button>
+    `);
+  }
+
+  bar.innerHTML = html.join('');
+}
+
+function buildPageNumbers(page, totalPages) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  const left = Math.max(2, page - 1);
+  const right = Math.min(totalPages - 1, page + 1);
+  if (left > 2) pages.push('…');
+  for (let i = left; i <= right; i++) pages.push(i);
+  if (right < totalPages - 1) pages.push('…');
+  pages.push(totalPages);
+  return pages;
+}
+
+function renderPaginationBar() {
+  const bar = $('#arcadePaginationBar');
+  if (!bar) return;
+
+  const total = filteredGamesCache.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (total === 0) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+
+  const startIdx = (currentPage - 1) * pageSize + 1;
+  const endIdx = Math.min(total, currentPage * pageSize);
+  const nums = buildPageNumbers(currentPage, totalPages);
+
+  const pagesHtml =
+    totalPages > 1
+      ? `
+        <div class="steam-page-btns" role="navigation" aria-label="游戏列表分页">
+          <button class="btn btn-sm btn-ghost steam-page-btn" type="button" data-arcade-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled' : ''} aria-label="上一页">‹ 上一页</button>
+          ${nums
+            .map((n) =>
+              n === '…'
+                ? '<span class="steam-page-ellipsis" aria-hidden="true">…</span>'
+                : `<button class="btn btn-sm ${n === currentPage ? 'btn-ghost-accent active' : 'btn-ghost'} steam-page-num" type="button" data-arcade-page="${n}" ${n === currentPage ? 'aria-current="page"' : ''}>${n}</button>`
+            )
+            .join('')}
+          <button class="btn btn-sm btn-ghost steam-page-btn" type="button" data-arcade-page="${currentPage + 1}" ${currentPage >= totalPages ? 'disabled' : ''} aria-label="下一页">下一页 ›</button>
+        </div>
+      `
+      : '';
+
+  const sizeOpts = VALID_PAGE_SIZES.map(
+    (sz) => `<option value="${sz}"${sz === pageSize ? ' selected' : ''}>每页 ${sz} 款</option>`
+  ).join('');
+
+  bar.style.display = 'flex';
+  bar.innerHTML = `
+    <div class="steam-page-summary">
+      <span>显示第 <strong>${startIdx}–${endIdx}</strong> 款 · 共 <strong>${total}</strong> 款</span>
+      <select class="steam-page-size-sel" id="arcadePageSizeSelect" aria-label="每页显示数量">${sizeOpts}</select>
+    </div>
+    ${pagesHtml}
+  `;
 }
 
 function renderActiveFiltersBar() {
@@ -689,6 +847,7 @@ function renderGamesGrid() {
 
   if (!filteredGamesCache.length) {
     previewSlug = '';
+    renderPaginationBar();
     if (!allGamesCache.length) {
       grid.innerHTML = isAdmin
         ? `
@@ -719,12 +878,19 @@ function renderGamesGrid() {
     return;
   }
 
-  if (!filteredGamesCache.some((g) => g.slug === previewSlug)) {
-    previewSlug = filteredGamesCache[0].slug;
+  const totalPages = Math.max(1, Math.ceil(filteredGamesCache.length / pageSize));
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+  const pageStart = (currentPage - 1) * pageSize;
+  const pageItems = filteredGamesCache.slice(pageStart, pageStart + pageSize);
+
+  if (!pageItems.some((g) => g.slug === previewSlug)) {
+    previewSlug = pageItems[0].slug;
   }
 
-  grid.innerHTML = filteredGamesCache
-    .map((g, idx) => {
+  grid.innerHTML = pageItems
+    .map((g, localIdx) => {
+      const idx = pageStart + localIdx;
       const genreLabel = GENRE_LABELS[g.genre] || g.genre;
       const creator = getGameCreator(g);
       const playersText = getPlayersDisplayText(g);
@@ -837,6 +1003,7 @@ function renderGamesGrid() {
     })
     .join('');
 
+  renderPaginationBar();
   renderHoverPreview(previewSlug);
 }
 
@@ -870,13 +1037,14 @@ function resetAllFilters() {
   activeTag = '';
   activeCreator = '';
   searchQuery = '';
+  currentPage = 1;
   if ($('#arcadeSearchInput')) $('#arcadeSearchInput').value = '';
 }
 
 export async function loadArcade(_user, options = {}) {
   syncFocusWarnBanner();
-  const groupObj = GENRE_GROUPS.find((g) => g.id === activeGenre);
-  const genreParam = groupObj && groupObj.genres.length ? groupObj.genres.join(',') : '';
+  if (options.resetPage) currentPage = 1;
+  const genreParam = activeGenre || '';
 
   const qs = new URLSearchParams();
   qs.set('sort', activeSort || 'popular');
@@ -915,6 +1083,7 @@ export async function loadArcade(_user, options = {}) {
     renderLiveRoomsStrip();
     renderSortTabs();
     renderGenreBar();
+    renderHotTagsBar();
     renderPlayersModeBar();
     renderActiveFiltersBar();
     renderGamesGrid();
@@ -2254,12 +2423,14 @@ export function initArcade(getUser, deps = {}) {
     const tagBtn = e.target.closest('[data-filter-tag]');
     if (tagBtn) {
       activeTag = tagBtn.dataset.filterTag || '';
+      currentPage = 1;
       loadArcade(getUserFn()).catch(() => {});
       return;
     }
     const creatorBtn = e.target.closest('[data-filter-creator]');
     if (creatorBtn) {
       activeCreator = creatorBtn.dataset.filterCreator || '';
+      currentPage = 1;
       loadArcade(getUserFn()).catch(() => {});
       return;
     }
@@ -2280,15 +2451,37 @@ export function initArcade(getUser, deps = {}) {
     const btn = e.target.closest('[data-arcade-sort]');
     if (!btn) return;
     activeSort = btn.dataset.arcadeSort || 'popular';
+    currentPage = 1;
     renderSortTabs();
     loadArcade(getUserFn()).catch(() => {});
   });
 
-  // 分类筛选
+  // 分类筛选 & 更多分类展开
   $('#arcadeGenreBar')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-toggle-more-genres]')) {
+      showAllGenres = !showAllGenres;
+      renderGenreBar();
+      return;
+    }
     const btn = e.target.closest('[data-arcade-genre]');
     if (!btn) return;
     activeGenre = btn.dataset.arcadeGenre || '';
+    currentPage = 1;
+    loadArcade(getUserFn()).catch(() => {});
+  });
+
+  // 热门细分标签筛选 & 展开
+  $('#arcadeHotTagsBar')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-toggle-more-tags]')) {
+      showAllHotTags = !showAllHotTags;
+      renderHotTagsBar();
+      return;
+    }
+    const btn = e.target.closest('[data-hot-tag]');
+    if (!btn) return;
+    const nextTag = btn.dataset.hotTag || '';
+    activeTag = activeTag.toLowerCase() === nextTag.toLowerCase() ? '' : nextTag;
+    currentPage = 1;
     loadArcade(getUserFn()).catch(() => {});
   });
 
@@ -2297,6 +2490,7 @@ export function initArcade(getUser, deps = {}) {
     const btn = e.target.closest('[data-arcade-players]');
     if (!btn) return;
     activePlayersMode = btn.dataset.arcadePlayers || 'all';
+    currentPage = 1;
     renderPlayersModeBar();
     loadArcade(getUserFn()).catch(() => {});
   });
@@ -2309,6 +2503,7 @@ export function initArcade(getUser, deps = {}) {
     if (kind === 'tag') activeTag = '';
     else if (kind === 'creator') activeCreator = '';
     else resetAllFilters();
+    currentPage = 1;
     loadArcade(getUserFn()).catch(() => {});
   });
 
@@ -2317,8 +2512,36 @@ export function initArcade(getUser, deps = {}) {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(() => {
       searchQuery = String(e.target.value || '').trim();
+      currentPage = 1;
       loadArcade(getUserFn()).catch(() => {});
     }, 300);
+  });
+
+  // 分页条交互（页码切换 + 每页数量切换）
+  $('#arcadePaginationBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-arcade-page]');
+    if (!btn || btn.disabled) return;
+    const next = Number(btn.dataset.arcadePage);
+    const totalPages = Math.max(1, Math.ceil(filteredGamesCache.length / pageSize));
+    if (!Number.isInteger(next) || next < 1 || next > totalPages || next === currentPage) return;
+    currentPage = next;
+    expandedRowSlug = '';
+    renderGamesGrid();
+    $('#arcadeSortTabs')?.scrollIntoView({ behavior: prefersReducedMotionOrLowFx() ? 'auto' : 'smooth', block: 'start' });
+  });
+
+  $('#arcadePaginationBar')?.addEventListener('change', (e) => {
+    if (e.target.id !== 'arcadePageSizeSelect') return;
+    const nextSize = Number(e.target.value);
+    if (!VALID_PAGE_SIZES.includes(nextSize)) return;
+    pageSize = nextSize;
+    currentPage = 1;
+    try {
+      localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(pageSize));
+    } catch {
+      // ignore
+    }
+    renderGamesGrid();
   });
 
   // 右侧实时悬停预览面板交互（标签/创建者筛选 + 开玩/联机）
@@ -2327,6 +2550,7 @@ export function initArcade(getUser, deps = {}) {
     if (tagBtn) {
       const nextTag = tagBtn.dataset.filterTag || '';
       activeTag = activeTag.toLowerCase() === nextTag.toLowerCase() ? '' : nextTag;
+      currentPage = 1;
       loadArcade(getUserFn()).catch(() => {});
       return;
     }
@@ -2334,6 +2558,7 @@ export function initArcade(getUser, deps = {}) {
     if (creatorBtn) {
       const nextCreator = creatorBtn.dataset.filterCreator || '';
       activeCreator = activeCreator.toLowerCase() === nextCreator.toLowerCase() ? '' : nextCreator;
+      currentPage = 1;
       loadArcade(getUserFn()).catch(() => {});
       return;
     }
@@ -2582,6 +2807,7 @@ export function initArcade(getUser, deps = {}) {
       e.stopPropagation();
       const nextTag = tagBtn.dataset.filterTag || '';
       activeTag = activeTag.toLowerCase() === nextTag.toLowerCase() ? '' : nextTag;
+      currentPage = 1;
       loadArcade(getUserFn()).catch(() => {});
       return;
     }
@@ -2591,6 +2817,7 @@ export function initArcade(getUser, deps = {}) {
       e.stopPropagation();
       const nextCreator = creatorBtn.dataset.filterCreator || '';
       activeCreator = activeCreator.toLowerCase() === nextCreator.toLowerCase() ? '' : nextCreator;
+      currentPage = 1;
       loadArcade(getUserFn()).catch(() => {});
       return;
     }
