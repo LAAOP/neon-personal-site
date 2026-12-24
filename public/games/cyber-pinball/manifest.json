@@ -1,0 +1,28 @@
+{
+  "slug": "cyber-pinball",
+  "title": "霓虹弹球肉鸽",
+  "subtitle_en": "CYBER PINBALL",
+  "genre": "action",
+  "tags": ["单机", "动作", "弹球", "肉鸽"],
+  "multiplayer_mode": "solo",
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1",
+  "score_label": "弹球积分",
+  "score_order": "desc",
+  "score_max": 999999,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 22,
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/cyber-pinball/cover.svg",
+  "summary": "在霓虹赛博机台上弹射发光钢球，击碎数据靶标与黑墙核心，三选一装配肉鸽芯片，打出超长连击与多球狂欢，挑战你的最高分！",
+  "description_md": "# 霓虹弹球肉鸽 // CYBER PINBALL\n\n一款赛博朋克风格的物理弹球肉鸽街机。在霓虹机台上按住蓄力发射钢球，用左右挡板操控反弹，击打 6 枚发光保险杠、3 组顶部数据靶标与左侧加速轨道。\n\n每清空一轮靶标或打满充能槽，即可暂停物理并进入 **三选一赛博芯片强化**：量子分裂（立刻多球）、电磁过载（保险杠 2× 暴击连击）、引力黑洞（顶部吸球加倍弹射）、护盾底网（自动防掉落）、连锁电弧（电弧引爆相邻靶标）、重炮挡板（击球初速 +25%）。\n\n每 3 轮出现「黑墙核心 Boss 靶」，反复轰击破防可斩获巨额积分与专属成就。初始 3 颗弹球，支持多球警报、金属合成音效与连击升调，最高分与芯片图鉴自动持久化。",
+  "controls": [
+    "A / ← 或触屏左半区：控制左挡板",
+    "D / → 或触屏右半区：控制右挡板",
+    "Space 长按蓄力松开发球（触屏右下发球钮）；Shift 推台；Esc / P 暂停"
+  ]
+}

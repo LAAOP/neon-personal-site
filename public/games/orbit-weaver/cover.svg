@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="引力织网 ORBIT WEAVER 赛博轨道封面">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#02060f"/>
+      <stop offset="0.55" stop-color="#06152d"/>
+      <stop offset="1" stop-color="#0a0b20"/>
+    </linearGradient>
+    <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#fff8dc" stop-opacity="0.95"/>
+      <stop offset="0.3" stop-color="#ffd166" stop-opacity="0.62"/>
+      <stop offset="0.64" stop-color="#ff9d3c" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#ff9d3c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bhGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ff4fd8" stop-opacity="0.62"/>
+      <stop offset="0.5" stop-color="#ff4fd8" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#ff4fd8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="core" cx="36%" cy="32%" r="76%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.5" stop-color="#fff0b8"/>
+      <stop offset="1" stop-color="#ffb347"/>
+    </radialGradient>
+    <linearGradient id="cyanLine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2ee6ff" stop-opacity="0.08"/>
+      <stop offset="0.45" stop-color="#2ee6ff" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#9ff8ff" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="goldLine" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd166" stop-opacity="0.1"/>
+      <stop offset="0.5" stop-color="#ffe6a3" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="dashLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#bff6ff" stop-opacity="0.35"/>
+      <stop offset="0.62" stop-color="#e6fdff" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#5cffb0" stop-opacity="0.95"/>
+    </linearGradient>
+    <filter id="softGlow" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="3.6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="bigGlow" x="-90%" y="-90%" width="280%" height="280%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#2ee6ff" stroke-opacity="0.075" stroke-width="1"/>
+    </pattern>
+    <radialGradient id="vignette" cx="50%" cy="50%" r="76%">
+      <stop offset="0" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="0.68" stop-color="#000000" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.74"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  <ellipse cx="318" cy="160" rx="300" ry="190" fill="#2ee6ff" opacity="0.045"/>
+  <ellipse cx="486" cy="252" rx="150" ry="110" fill="#ff4fd8" opacity="0.06"/>
+
+  <g fill="#dff6ff">
+    <circle cx="44" cy="92" r="1.2" opacity="0.8"/>
+    <circle cx="96" cy="150" r="1" opacity="0.55"/>
+    <circle cx="128" cy="70" r="1.5" opacity="0.7"/>
+    <circle cx="172" cy="112" r="0.9" opacity="0.6"/>
+    <circle cx="222" cy="64" r="1.2" opacity="0.75"/>
+    <circle cx="408" cy="78" r="1.1" opacity="0.65"/>
+    <circle cx="446" cy="62" r="1.4" opacity="0.7"/>
+    <circle cx="540" cy="88" r="1" opacity="0.6"/>
+    <circle cx="604" cy="124" r="1.3" opacity="0.7"/>
+    <circle cx="584" cy="202" r="1.1" opacity="0.8"/>
+    <circle cx="620" cy="286" r="1.4" opacity="0.55"/>
+    <circle cx="408" cy="322" r="1.2" opacity="0.6"/>
+    <circle cx="158" cy="318" r="1.1" opacity="0.6"/>
+    <circle cx="62" cy="304" r="1.5" opacity="0.7"/>
+    <circle cx="356" cy="300" r="0.9" opacity="0.55"/>
+    <circle cx="540" cy="322" r="1" opacity="0.6"/>
+  </g>
+
+  <g fill="none" stroke="#36e8ff" stroke-width="2" opacity="0.8" stroke-linecap="square">
+    <path d="M18 48 L18 18 L54 18"/>
+    <path d="M622 48 L622 18 L586 18"/>
+    <path d="M18 312 L18 342 L54 342"/>
+    <path d="M622 312 L622 342 L586 342"/>
+  </g>
+  <g fill="none" stroke="#36e8ff" stroke-width="1" opacity="0.4">
+    <path d="M74 18 L120 18"/>
+    <path d="M566 18 L520 18"/>
+    <path d="M74 342 L120 342"/>
+    <path d="M566 342 L520 342"/>
+    <path d="M18 82 L18 108"/>
+    <path d="M622 82 L622 108"/>
+    <path d="M18 278 L18 252"/>
+    <path d="M622 278 L622 252"/>
+  </g>
+
+  <text x="320" y="33" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="11.5" font-weight="700" letter-spacing="3" fill="#d6fbff" opacity="0.95">ORBIT WEAVER // GRAVITY SANDBOX</text>
+  <text x="36" y="33" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="11" font-weight="700" letter-spacing="2" fill="#2ee6ff" opacity="0.9">引力织网</text>
+  <text x="604" y="33" text-anchor="end" font-family="ui-monospace, Consolas, monospace" font-size="9" letter-spacing="1.4" fill="#7fa9c6" opacity="0.9">V1.0 // 16:9</text>
+  <text x="36" y="336" font-family="ui-monospace, Consolas, monospace" font-size="8.5" letter-spacing="1.6" fill="#7fa9c6" opacity="0.9">SLINGSHOT PUZZLE × STAR TRAIL SANDBOX</text>
+  <text x="604" y="336" text-anchor="end" font-family="ui-monospace, Consolas, monospace" font-size="8.5" letter-spacing="1.4" fill="#7fa9c6" opacity="0.85">12 SECTORS + FREE WORKSHOP</text>
+
+  <g opacity="0.95">
+    <ellipse cx="286" cy="172" rx="156" ry="82" transform="rotate(-16 286 172)" fill="none" stroke="url(#goldLine)" stroke-width="1.6" stroke-dasharray="96 520" stroke-linecap="round" filter="url(#softGlow)"/>
+    <ellipse cx="286" cy="172" rx="120" ry="56" transform="rotate(-16 286 172)" fill="none" stroke="url(#cyanLine)" stroke-width="2.2" stroke-dasharray="214 420" stroke-linecap="round" filter="url(#softGlow)"/>
+    <ellipse cx="286" cy="172" rx="78" ry="34" transform="rotate(-16 286 172)" fill="none" stroke="#2ee6ff" stroke-width="1" stroke-dasharray="3 9" opacity="0.5"/>
+  </g>
+
+  <circle cx="286" cy="172" r="96" fill="url(#starGlow)"/>
+  <g stroke="#ffe6a3" stroke-width="1.6" opacity="0.78" stroke-linecap="round">
+    <line x1="286" y1="145" x2="286" y2="136"/>
+    <line x1="305" y1="153" x2="312" y2="146"/>
+    <line x1="313" y1="172" x2="322" y2="172"/>
+    <line x1="305" y1="191" x2="312" y2="198"/>
+    <line x1="286" y1="199" x2="286" y2="208"/>
+    <line x1="267" y1="191" x2="260" y2="198"/>
+    <line x1="259" y1="172" x2="250" y2="172"/>
+    <line x1="267" y1="153" x2="260" y2="146"/>
+  </g>
+  <circle cx="286" cy="172" r="20" fill="url(#core)" filter="url(#softGlow)"/>
+  <circle cx="286" cy="172" r="25" fill="none" stroke="#ffd166" stroke-width="1.2" opacity="0.55"/>
+  <text x="286" y="226" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="7.5" letter-spacing="1.6" fill="#ffd166" opacity="0.8">GRAVITY WELL</text>
+
+  <circle cx="486" cy="252" r="68" fill="url(#bhGlow)"/>
+  <g transform="translate(486 252) rotate(-18)">
+    <ellipse rx="59" ry="17" fill="none" stroke="#ffd166" stroke-width="1.4" stroke-dasharray="22 13" opacity="0.65"/>
+    <ellipse rx="48" ry="13" fill="none" stroke="#ff4fd8" stroke-width="4" stroke-linecap="round" stroke-dasharray="120 26" filter="url(#softGlow)"/>
+    <ellipse rx="35" ry="9" fill="none" stroke="#ff9be8" stroke-width="2" opacity="0.75" stroke-dasharray="38 18"/>
+  </g>
+  <circle cx="486" cy="252" r="15.5" fill="#010207" stroke="#ff4fd8" stroke-width="2.2" filter="url(#softGlow)"/>
+  <circle cx="486" cy="252" r="10.5" fill="none" stroke="#ffb86b" stroke-width="1" opacity="0.4"/>
+  <text x="486" y="302" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="7.5" letter-spacing="1.6" fill="#ff8fe6" opacity="0.8">ACCRETION DISK</text>
+
+  <path d="M 88 268 C 144 304 212 300 252 258 C 288 220 300 156 354 130 C 414 101 494 108 546 140" fill="none" stroke="url(#dashLine)" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="9 7" filter="url(#softGlow)"/>
+
+  <g>
+    <circle cx="88" cy="268" r="16" fill="#04101f" opacity="0.7"/>
+    <circle cx="88" cy="268" r="12" fill="none" stroke="#2ee6ff" stroke-width="2" filter="url(#softGlow)"/>
+    <circle cx="88" cy="268" r="20" fill="none" stroke="#2ee6ff" stroke-width="1" stroke-dasharray="3 3" opacity="0.55"/>
+    <circle cx="88" cy="268" r="3.2" fill="#f2ffff"/>
+    <path d="M98 258 L112 250 L105 262 Z" fill="#2ee6ff" opacity="0.9"/>
+    <path d="M74 286 L64 296" stroke="#2ee6ff" stroke-width="1.2" opacity="0.5"/>
+    <text x="82" y="252" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="7.5" letter-spacing="1.4" fill="#8fefff" opacity="0.9">LAUNCH</text>
+  </g>
+
+  <g>
+    <g transform="translate(174 288) rotate(45)">
+      <rect x="-6.5" y="-6.5" width="13" height="13" fill="#071a2b" stroke="#2ee6ff" stroke-width="2" filter="url(#softGlow)"/>
+      <rect x="-2.6" y="-2.6" width="5.2" height="5.2" fill="#eaffff"/>
+    </g>
+    <g transform="translate(252 258) rotate(45)">
+      <rect x="-6.5" y="-6.5" width="13" height="13" fill="#1c1508" stroke="#ffd166" stroke-width="2" filter="url(#softGlow)"/>
+      <rect x="-2.6" y="-2.6" width="5.2" height="5.2" fill="#fff6d8"/>
+    </g>
+    <g transform="translate(346 132) rotate(45)">
+      <rect x="-6.5" y="-6.5" width="13" height="13" fill="#071a2b" stroke="#2ee6ff" stroke-width="2" filter="url(#softGlow)"/>
+      <rect x="-2.6" y="-2.6" width="5.2" height="5.2" fill="#eaffff"/>
+    </g>
+    <g transform="translate(462 110) rotate(45)">
+      <rect x="-6.5" y="-6.5" width="13" height="13" fill="#1c1508" stroke="#ffd166" stroke-width="2" filter="url(#softGlow)"/>
+      <rect x="-2.6" y="-2.6" width="5.2" height="5.2" fill="#fff6d8"/>
+    </g>
+  </g>
+
+  <g>
+    <circle cx="562" cy="146" r="26" fill="#5cffb0" opacity="0.08"/>
+    <circle cx="562" cy="146" r="21" fill="none" stroke="#5cffb0" stroke-width="1.2" stroke-dasharray="4 5" opacity="0.65"/>
+    <circle cx="562" cy="146" r="14.5" fill="#03140f" stroke="#5cffb0" stroke-width="2.4" filter="url(#softGlow)"/>
+    <path d="M562 138 L569 142 L569 150 L562 154 L555 150 L555 142 Z" fill="none" stroke="#9fffd0" stroke-width="1.4"/>
+    <circle cx="562" cy="146" r="3" fill="#effff7"/>
+    <path d="M536 132 L544 137" stroke="#5cffb0" stroke-width="1.4" opacity="0.75"/>
+    <text x="562" y="178" text-anchor="middle" font-family="ui-monospace, Consolas, monospace" font-size="7.5" letter-spacing="1.4" fill="#5cffb0" opacity="0.9">DOCK</text>
+  </g>
+
+  <circle cx="404" cy="152" r="4.2" fill="#f2ffff" filter="url(#softGlow)"/>
+  <circle cx="404" cy="152" r="8" fill="none" stroke="#2ee6ff" stroke-width="1.2" opacity="0.55"/>
+  <circle cx="191" cy="234" r="3.6" fill="#fff3cf" filter="url(#softGlow)"/>
+  <circle cx="191" cy="234" r="7" fill="none" stroke="#ffd166" stroke-width="1.2" opacity="0.55"/>
+
+  <text x="128" y="238" font-family="ui-monospace, Consolas, monospace" font-size="7.5" letter-spacing="1.5" fill="#bff6ff" opacity="0.78">FORECAST 120 STEPS</text>
+
+  <rect width="640" height="360" fill="url(#vignette)"/>
+</svg>

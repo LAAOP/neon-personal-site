@@ -1,0 +1,1871 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>神经共振 · NEURAL SYNC</title>
+<style>
+:root{
+  --ng-primary:#00F3FF; --ng-accent:#FF00FF; --ng-highlight:#FCEE0A; --ng-danger:#FF003C;
+  --ng-success:#00FF9D; --ng-private:#B26BFF; --ng-bg0:#05050A; --ng-bg1:#0b101e;
+  --ng-fg1:#E2F1F8; --ng-fg2:#9fb8cc;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--ng-bg0,#05050A);color:var(--ng-fg1,#E2F1F8);font-family:"JetBrains Mono",Consolas,"Microsoft YaHei","PingFang SC",monospace;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+input{user-select:text;-webkit-user-select:text}
+#app{position:relative;width:100%;height:100%;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 18%,rgba(0,243,255,.10),transparent 62%),linear-gradient(160deg,var(--ng-bg1,#0b101e),var(--ng-bg0,#05050A))}
+#hud{height:52px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;border-bottom:1px solid rgba(0,243,255,.22);background:rgba(5,5,10,.55);overflow:hidden}
+.hud-left{display:flex;align-items:baseline;gap:8px;min-width:0}
+.hud-left .logo{font-weight:800;letter-spacing:.14em;font-size:15px;color:var(--ng-primary,#00F3FF);text-shadow:0 0 10px rgba(0,243,255,.55);white-space:nowrap}
+.hud-left .cn{font-size:12px;color:var(--ng-fg2,#9fb8cc);white-space:nowrap}
+.hud-mid{display:flex;align-items:center;gap:6px;min-width:0}
+.hud-right{display:flex;align-items:center;gap:6px;min-width:0;justify-content:flex-end}
+.chip{font-size:12px;padding:5px 9px;border-radius:999px;border:1px solid rgba(0,243,255,.3);background:rgba(0,243,255,.06);white-space:nowrap;color:var(--ng-fg1,#E2F1F8);line-height:1.2}
+.chip-role{border-color:rgba(255,0,255,.45);color:#fff;text-shadow:0 0 8px rgba(255,0,255,.55)}
+.chip-timer{border-color:rgba(252,238,10,.55);color:var(--ng-highlight,#FCEE0A);min-width:50px;text-align:center;font-weight:700}
+#main{flex:1;min-height:0;display:flex;gap:12px;padding:10px 14px 12px;overflow:hidden}
+#gaugeCol{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+#clueBox{flex:0 0 auto;text-align:center;padding:8px 12px;border:1px solid rgba(255,0,255,.26);background:rgba(11,16,30,.72);border-radius:10px;min-height:66px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.clue-meta{font-size:11px;letter-spacing:.14em;color:var(--ng-fg2,#9fb8cc)}
+#clueText{font-size:clamp(17px,2.4vw,28px);font-weight:800;color:var(--ng-highlight,#FCEE0A);text-shadow:0 0 14px rgba(252,238,10,.42);line-height:1.35;word-break:break-all}
+#gaugeWrap{position:relative;flex:1;min-height:0;border-radius:12px;overflow:hidden;border:1px solid rgba(0,243,255,.12);background:rgba(5,5,10,.35)}
+#gaugeCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+.pole{position:absolute;bottom:6px;max-width:26%;padding:5px 10px;font-size:clamp(11px,1.35vw,15px);font-weight:700;border:1px solid;border-radius:999px;background:rgba(5,5,10,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.pole-left{left:8px;color:var(--ng-primary,#00F3FF);border-color:rgba(0,243,255,.55);text-shadow:0 0 10px rgba(0,243,255,.5)}
+.pole-right{right:8px;color:var(--ng-accent,#FF00FF);border-color:rgba(255,0,255,.55);text-shadow:0 0 10px rgba(255,0,255,.5)}
+#gaugeHint{flex:0 0 auto;text-align:center;font-size:12px;color:var(--ng-fg2,#9fb8cc);min-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ctrlCol{flex:0 0 274px;display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
+#scoreCard{border:1px solid rgba(0,243,255,.2);background:rgba(11,16,30,.7);border-radius:10px;padding:10px;overflow:auto;min-height:0}
+.card-title{font-size:11px;letter-spacing:.18em;color:var(--ng-fg2,#9fb8cc);margin-bottom:6px}
+#scoreBoard{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.sb-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 7px;border-radius:6px;background:rgba(0,243,255,.05);line-height:1.35}
+.sb-row .nm{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sb-row .sc{font-weight:700;color:var(--ng-primary,#00F3FF);white-space:nowrap}
+.sb-row.me{background:rgba(252,238,10,.10)}
+.sb-row.psy{background:rgba(255,0,255,.10)}
+.tag{font-size:10px;padding:1px 5px;border-radius:999px;border:1px solid currentColor;white-space:nowrap}
+.tag-me{color:var(--ng-highlight,#FCEE0A)}
+.tag-psy{color:var(--ng-accent,#FF00FF)}
+.st{font-size:10px;color:var(--ng-fg2,#9fb8cc);white-space:nowrap}
+.st-ok{color:var(--ng-success,#00FF9D)}
+.st-wait{color:var(--ng-fg2,#9fb8cc)}
+#clueForm,#tuneCtrl,#revealPanel,#waitBox{display:none;flex-direction:column;gap:10px;border:1px solid rgba(255,0,255,.24);background:rgba(11,16,30,.74);border-radius:10px;padding:12px}
+#clueForm.show,#tuneCtrl.show,#waitBox.show,#revealPanel.show{display:flex}
+#revealPanel{overflow:auto;min-height:0;flex:0 1 auto}
+#waitBox{align-items:center;justify-content:center;text-align:center;color:var(--ng-fg2,#9fb8cc);font-size:13px;min-height:92px;line-height:1.6}
+.form-title{font-size:12px;color:var(--ng-fg2,#9fb8cc);line-height:1.5}
+#clueInput{width:100%;padding:11px 12px;border-radius:8px;border:1px solid rgba(0,243,255,.4);background:rgba(5,5,10,.85);color:var(--ng-fg1,#E2F1F8);font:inherit;font-size:16px;outline:none}
+#clueInput:focus{border-color:var(--ng-primary,#00F3FF);box-shadow:0 0 12px rgba(0,243,255,.35)}
+#angleReadout{font-size:14px;font-weight:700;text-align:center;color:var(--ng-fg1,#E2F1F8)}
+.tune-btns{display:flex;gap:8px}
+.tune-btns .btn{flex:1}
+.btn{border:1px solid var(--ng-primary,#00F3FF);background:transparent;color:var(--ng-fg1,#E2F1F8);font:inherit;font-size:14px;padding:10px 14px;border-radius:8px;cursor:pointer;min-height:44px;letter-spacing:.04em;transition:box-shadow .15s,background .15s,opacity .15s;touch-action:manipulation}
+.btn:hover:not(:disabled){box-shadow:0 0 14px rgba(0,243,255,.45)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:linear-gradient(90deg,rgba(0,243,255,.24),rgba(255,0,255,.24));border-color:var(--ng-primary,#00F3FF);color:#fff;font-weight:700;text-shadow:0 0 8px rgba(0,243,255,.6)}
+.btn-ghost{border-color:rgba(159,184,204,.4);color:var(--ng-fg2,#9fb8cc);min-height:40px;padding:8px 10px;font-size:13px}
+#revealTitle{font-size:16px;font-weight:800;color:var(--ng-highlight,#FCEE0A);text-shadow:0 0 10px rgba(252,238,10,.4);text-align:center;letter-spacing:.04em}
+#revealDetail{display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.5}
+.rv-big{font-size:30px;font-weight:800;text-align:center;color:var(--ng-highlight,#FCEE0A);text-shadow:0 0 16px rgba(252,238,10,.45)}
+.rv-line{display:flex;justify-content:space-between;gap:8px;color:var(--ng-fg1,#E2F1F8)}
+.rv-line.rv-res span:last-child{color:var(--ng-primary,#00F3FF);font-weight:700;white-space:nowrap}
+.rv-wait{font-size:12px;color:var(--ng-fg2,#9fb8cc);text-align:center;padding-top:4px}
+#startPanel{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(3,5,12,.84);z-index:20;padding:16px}
+#startPanel.show{display:flex}
+#startPanel .panel{width:min(560px,94vw);max-height:100%;overflow:auto;border:1px solid rgba(0,243,255,.36);border-radius:14px;background:linear-gradient(160deg,rgba(11,16,30,.97),rgba(5,5,10,.97));padding:22px 24px;box-shadow:0 0 40px rgba(0,243,255,.16);text-align:center;display:flex;flex-direction:column;gap:12px}
+#startKicker{font-size:11px;letter-spacing:.3em;color:var(--ng-accent,#FF00FF)}
+#startTitle{font-size:clamp(26px,4vw,38px);color:var(--ng-primary,#00F3FF);text-shadow:0 0 18px rgba(0,243,255,.5);letter-spacing:.06em}
+#onlineStatus{font-size:14px;color:var(--ng-fg2,#9fb8cc);line-height:1.65;word-break:break-word}
+#startActions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+#startRules{font-size:12px;color:var(--ng-fg2,#9fb8cc);line-height:1.85;text-align:left;border-top:1px dashed rgba(0,243,255,.22);padding-top:10px}
+#startRules b{color:var(--ng-primary,#00F3FF);font-weight:700}
+#toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,20px);opacity:0;transition:opacity .2s,transform .2s;background:rgba(5,5,10,.94);border:1px solid var(--ng-primary,#00F3FF);color:var(--ng-fg1,#E2F1F8);padding:8px 16px;border-radius:999px;font-size:13px;pointer-events:none;z-index:30;max-width:86%;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (max-width:700px){
+  #hud{height:46px;padding:0 8px}
+  .hud-left .cn{display:none}
+  #main{padding:8px;gap:8px}
+  #ctrlCol{flex-basis:204px}
+  .chip{font-size:10px;padding:4px 7px}
+  #gaugeHint{font-size:10px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="hud">
+    <div class="hud-left">
+      <span class="logo">NEURAL SYNC</span>
+      <span class="cn">神经共振</span>
+    </div>
+    <div class="hud-mid">
+      <span id="roundLabel" class="chip">等待开始</span>
+      <span id="roleLabel" class="chip chip-role">调频者</span>
+      <span id="timerLabel" class="chip chip-timer">--</span>
+    </div>
+    <div class="hud-right">
+      <span id="modeLabel" class="chip">单人演练</span>
+      <span id="bestLabel" class="chip">最高 0</span>
+    </div>
+  </header>
+  <div id="main">
+    <section id="gaugeCol">
+      <div id="clueBox">
+        <div id="clueMeta" class="clue-meta">WAVELENGTH PARTY</div>
+        <div id="clueText">准备开始</div>
+      </div>
+      <div id="gaugeWrap">
+        <canvas id="gaugeCanvas"></canvas>
+        <div id="leftPole" class="pole pole-left">毫无用处</div>
+        <div id="rightPole" class="pole pole-right">改变世界</div>
+      </div>
+      <div id="gaugeHint">拖动或用方向键调频</div>
+    </section>
+    <aside id="ctrlCol">
+      <div id="scoreCard">
+        <div class="card-title">共振积分</div>
+        <div id="scoreBoard"></div>
+      </div>
+      <div id="clueForm">
+        <div class="form-title">你是电台主：看着频谱上的靶心，输入一个不超过 16 字的中文概念提示词</div>
+        <input id="clueInput" type="text" maxlength="16" placeholder="最多 16 字，别直接照抄两极词" autocomplete="off" spellcheck="false">
+        <button id="clueSubmit" class="btn btn-primary" type="button">发送提示词</button>
+      </div>
+      <div id="tuneCtrl">
+        <div id="angleReadout">当前频率 90°</div>
+        <div class="tune-btns">
+          <button id="angleMinus" class="btn btn-ghost" type="button">− 3°</button>
+          <button id="anglePlus" class="btn btn-ghost" type="button">+ 3°</button>
+        </div>
+        <button id="lockBtn" class="btn btn-primary" type="button">锁定频率</button>
+      </div>
+      <div id="waitBox">等待电台主给出提示词…</div>
+      <div id="revealPanel">
+        <div id="revealTitle">揭晓</div>
+        <div id="revealDetail"></div>
+        <button id="nextBtn" class="btn btn-primary" type="button">下一回合</button>
+      </div>
+    </aside>
+  </div>
+  <div id="startPanel" class="show">
+    <div class="panel">
+      <div id="startKicker">WAVELENGTH PARTY</div>
+      <h1 id="startTitle">神经共振</h1>
+      <p id="onlineStatus">单人演练：8 回合频谱猜频，凭直觉调频冲击 20000 分满分榜</p>
+      <div id="startActions">
+        <button id="soloBtn" class="btn btn-primary" type="button">单人演练</button>
+        <button id="hostStartBtn" class="btn btn-primary" type="button" style="display:none">开始联机对局</button>
+      </div>
+      <div id="startRules">
+        <div><b>联机派对 2–6 人</b>：5 回合轮流担任电台主，靶心只存在于电台主的私密状态，全部玩家锁定指针后由房主激光揭晓。</div>
+        <div><b>计分分区</b>：金区 ±6° 得 4 分，青区 ±15° 得 3 分，紫区 ±25° 得 2 分；电台主按全场最高命中档位获得共振分。</div>
+        <div><b>单人演练 8 回合</b>：内置 60+ 组预设靶心与提示词，金区 2500 分，冲击 20000 分满分。</div>
+        <div><b>操作</b>：鼠标 / 触屏拖动或点击半圆频谱调频，方向键微调，空格 / 回车锁定频率。</div>
+      </div>
+    </div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<script>
+(function(){
+'use strict';
+
+var NeonGame = window.NeonGame;
+var $ = function(id){ return document.getElementById(id); };
+var el = {
+  roundLabel: $('roundLabel'), roleLabel: $('roleLabel'), timerLabel: $('timerLabel'),
+  modeLabel: $('modeLabel'), bestLabel: $('bestLabel'),
+  clueMeta: $('clueMeta'), clueText: $('clueText'),
+  leftPole: $('leftPole'), rightPole: $('rightPole'),
+  gaugeWrap: $('gaugeWrap'), gaugeCanvas: $('gaugeCanvas'), gaugeHint: $('gaugeHint'),
+  scoreBoard: $('scoreBoard'),
+  clueForm: $('clueForm'), clueInput: $('clueInput'), clueSubmit: $('clueSubmit'),
+  tuneCtrl: $('tuneCtrl'), angleReadout: $('angleReadout'), angleMinus: $('angleMinus'), anglePlus: $('anglePlus'),
+  lockBtn: $('lockBtn'), waitBox: $('waitBox'),
+  revealPanel: $('revealPanel'), revealTitle: $('revealTitle'), revealDetail: $('revealDetail'), nextBtn: $('nextBtn'),
+  startPanel: $('startPanel'), startTitle: $('startTitle'), onlineStatus: $('onlineStatus'),
+  soloBtn: $('soloBtn'), hostStartBtn: $('hostStartBtn'),
+  toast: $('toast')
+};
+
+var ROUNDS_SOLO = 8, ROUNDS_ONLINE = 5, TUNE_MS = 35000;
+var BAND4 = 6, BAND3 = 15, BAND2 = 25;
+var SOLO_PTS = { 0: 0, 2: 700, 3: 1500, 4: 2500 };
+var ONLINE_PTS = { 0: 0, 2: 600, 3: 1200, 4: 2000 };
+
+var PAIRS = [
+['毫无用处','改变世界'],['完全合法','赛博犯罪'],['超级冷门','国民爆款'],['极度社恐','社交悍匪'],
+['便宜地摊','天价奢侈'],['软绵绵','硬邦邦'],['童年回忆','未来科技'],['纯天然','人工合成'],
+['安静图书馆','狂欢夜店'],['早餐豆浆','午夜烧烤'],['手工慢造','流水量产'],['土味情话','高级浪漫'],
+['养生枸杞','能量饮料'],['慢如蜗牛','快过闪电'],['温柔治愈','硬核致郁'],['无聊日常','史诗冒险'],
+['极简主义','堆料狂欢'],['透明公开','绝密档案'],['传统戏曲','电子音乐'],['纯素轻食','热量炸弹'],
+['老实巴交','腹黑狡诈'],['治愈猫猫','凶悍猛兽'],['网络热梗','古典诗词'],['年度烂片','影史神作'],
+['随手涂鸦','卢浮名画'],['廉价塑料','顶级合金'],['居家宅人','户外狂魔'],['理性分析','玄学直觉'],
+['复古像素','8K 超清'],['隔壁邻居','星际旅人'],['白开水','浓缩咖啡'],['早晨闹钟','深夜灵感'],
+['乖乖学生','叛逆朋克'],['免费试用','氪金尊享'],['平平无奇','惊为天人'],['人工客服','贴心知己'],
+['教科书式','离谱荒诞'],['单机离线','全球联机'],['手工饺子','分子料理'],['广场舞曲','交响乐章'],
+['朴素白墙','赛博霓虹'],['慢热型','一见钟情'],['硬核考试','轻松郊游'],['温顺绵羊','狼性团队'],
+['旧书摊','云端图书馆'],['塑料玩具','精密仪器'],['随缘点赞','疯狂打榜'],['冷静克制','情绪失控'],
+['大排档','米其林'],['手写信','即时消息'],['早睡早起','通宵修仙'],['极客代码','诗意散文'],
+['实用工具','艺术收藏'],['简笔画','超写实'],['小巷苍蝇馆','网红打卡店'],['传统武术','赛博格斗'],
+['旧磁带','无损音频'],['害羞微笑','放声大笑'],['剧本套路','即兴神作'],['冷板凳','C 位主角'],
+['雨天宅家','晴天露营'],['机械重复','自由创作'],['科幻设定','现实新闻'],['甜甜奶茶','苦涩黑咖'],
+['角落透明人','全场焦点'],['1 分努力','满分天分'],['虚拟偶像','真人歌手'],['深夜emo','元气满满'],
+['拼音缩写','文言文'],['复古胶片','手机直出'],['安静观星','激烈球赛'],['迷你掌机','巨型超算'],
+['手工拉面','速食泡面'],['电子宠物','真实萌宠'],['严肃会议','摸鱼时刻'],['深山隐居','都市繁华'],
+['圆润可爱','凌厉酷炫'],['烧脑谜题','无脑爽剧'],['自制表情包','印刷海报'],['低配凑合','顶配拉满'],
+['传统红包','数字货币'],['简单直线','复杂迷宫'],['老派绅士','野生赛博'],['随机抽奖','精准命中'],
+['温暖被窝','凛冽寒风'],['无名小卒','传说英雄'],['纸质地图','全息导航'],['保守估计','大胆预言']
+];
+
+var LEVELS = [
+[0,'每天多睡十分钟',38],[1,'偷改邻居网络名字',78],[2,'广场舞神曲',84],[3,'公司团建抢麦',88],
+[4,'一瓶矿泉水',12],[5,'隔夜法棍',86],[6,'小霸王学习机',34],[7,'森林里的蜂蜜',16],
+[8,'期末复习周',20],[9,'凌晨两点外卖',86],[10,'奶奶织的毛衣',18],[11,'你像我的充电器',72],
+[12,'保温杯泡红枣',15],[13,'早高峰地铁',55],[14,'看完想哭的电影',35],[15,'周末大扫除',22],
+[16,'只有一个按钮',14],[17,'朋友圈官宣',26],[18,'戏腔混搭电音',55],[19,'深夜炸鸡配可乐',90],
+[20,'装傻充愣',68],[21,'橘猫打哈欠',12],[22,'举头望明月',15],[23,'《黑客帝国》',82],
+[24,'美术馆里的速写',55],[25,'三块钱包邮',8],[26,'周末爬山露营',84],[27,'星座运势说',78],
+[28,'CRT 显示器',18],[29,'住在对门',8],[30,'凌晨三点加班',88],[31,'凌晨一点写代码',86],
+[32,'染一头绿发',82],[33,'先白嫖再充钱',58],[34,'路人甲',8],[35,'凌晨陪你聊天',76],
+[36,'标准答案',8],[37,'断网也能玩',10],[38,'奶奶包的饺子',12],[39,'贝多芬第九',88],
+[40,'出租屋里的灯带',76],[41,'认识十年才表白',14],[42,'期末周',18],[43,'社畜开会',52],
+[44,'纸质旧书',10],[45,'十几块的变形金刚',14],[46,'粉丝通宵刷数据',92],[47,'表面稳如老狗',12],
+[48,'路边炒粉',10],[49,'寄给未来的信',10],[50,'十点就上床',8],[51,'一行注释都没写',55],
+[52,'能拧螺丝的摆件',58],[53,'三笔画出的小人',8],[54,'排队两小时的奶茶',82],[55,'太极大师上擂台',42],
+[56,'随身听',8],[57,'憋笑憋到发抖',48],[58,'没有台词的表演',76],[59,'万年替补',8],
+[60,'连下三天雨',16],[61,'流水线拧螺丝',8],[62,'机器人送外卖',86],[63,'全糖加珍珠',10],
+[64,'团建时的我',10],[65,'熬夜刷题到天亮',22],[66,'全息演唱会',12],[67,'凌晨两点朋友圈',80],
+[68,'yyds',85],[69,'胶片冲洗店',14],[70,'山上露营看流星',28],[71,'掌上游戏机',10],
+[72,'兰州拉面',22],[73,'电子小鸡',10],[74,'周一早会',8],[75,'没有信号的山村',8],
+[76,'胖嘟嘟的机器人',22],[77,'猜不到的结局',22],[78,'微信斗图',40],[79,'够用就行',10],
+[80,'扫码发压岁钱',40],[81,'一笔画完',8],[82,'戴礼帽的机械臂',45],[83,'闭眼盲狙',45],
+[84,'冬日起床',25],[85,'游戏里的路人 NPC',22],[86,'折叠地图',12],[87,'我猜这次能满分',80]
+];
+
+var PAL = { primary:'#00F3FF', accent:'#FF00FF', highlight:'#FCEE0A', danger:'#FF003C', success:'#00FF9D', private:'#B26BFF', bg0:'#05050A', bg1:'#0b101e', fg1:'#E2F1F8', fg2:'#9fb8cc' };
+
+var S = {
+  screen: 'start',
+  mode: 'solo',
+  paused: false,
+  dragging: false,
+  angle: 90,
+  revealT: 1,
+  particles: [],
+  rings: [],
+  lowFx: false,
+  reducedMotion: false,
+  muted: false,
+  touch: false,
+  stats: { bestScore: 0, bestCombo: 0, bestHits: 0, plays: 0 },
+  levelIdx: null,
+  startedAt: 0,
+  lastNewBest: false,
+  net: null
+};
+
+var G = {
+  phase: 'start',
+  round: 0,
+  total: ROUNDS_SOLO,
+  pair: ['毫无用处', '改变世界'],
+  clue: '',
+  secret: null,
+  revealedAngle: null,
+  guesses: {},
+  locked: {},
+  scores: {},
+  players: [],
+  mySeat: 0,
+  hostSeat: 0,
+  psychicSeat: -1,
+  deadline: 0,
+  lastResult: null,
+  finalRank: null,
+  winnerSeats: [],
+  soloScore: 0,
+  combo: 0,
+  bestCombo: 0,
+  hits: 0,
+  resultBand: -1,
+  resultPts: 0,
+  resultDiff: 0,
+  ach: {}
+};
+
+var canvas = el.gaugeCanvas;
+var toastTimer = null;
+
+function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+function esc(s){
+  return ('' + s).replace(/[&<>"']/g, function(c){
+    return c === '&' ? '&amp;' : (c === '<' ? '&lt;' : (c === '>' ? '&gt;' : (c === '"' ? '&quot;' : '&#39;')));
+  });
+}
+function hexA(col, a){
+  col = ('' + col).trim();
+  if(col.charAt(0) === '#'){
+    if(col.length === 4) col = '#' + col.charAt(1) + col.charAt(1) + col.charAt(2) + col.charAt(2) + col.charAt(3) + col.charAt(3);
+    if(col.length === 7){
+      var r = parseInt(col.slice(1,3), 16), g = parseInt(col.slice(3,5), 16), b = parseInt(col.slice(5,7), 16);
+      if(isFinite(r) && isFinite(g) && isFinite(b)) return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+    }
+  }
+  return col;
+}
+function showToast(msg){
+  if(!el.toast) return;
+  el.toast.textContent = msg;
+  el.toast.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.toast.classList.remove('show'); }, 1900);
+}
+function bandOf(diff){
+  if(diff <= BAND4) return 4;
+  if(diff <= BAND3) return 3;
+  if(diff <= BAND2) return 2;
+  return 0;
+}
+function applyPalette(){
+  try {
+    var cs = getComputedStyle(document.documentElement);
+    ['primary','accent','highlight','danger','success','private','bg0','bg1','fg1','fg2'].forEach(function(k){
+      var v = cs.getPropertyValue('--ng-' + k).trim();
+      if(v) PAL[k] = v;
+    });
+  } catch(e){}
+}
+
+var AU = { ctx: null, hum: null, humGain: null, timer: null };
+function audioCtx(){
+  try {
+    if(!AU.ctx){
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      AU.ctx = new AC();
+    }
+    if(AU.ctx.state === 'suspended'){ try { AU.ctx.resume(); } catch(e){} }
+    return AU.ctx;
+  } catch(e){ return null; }
+}
+function startHum(){
+  if(S.muted || S.lowFx) return;
+  var ctx = audioCtx();
+  if(!ctx) return;
+  try {
+    if(!AU.hum){
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.value = 300;
+      g.gain.value = 0.0001;
+      o.connect(g); g.connect(ctx.destination);
+      o.start();
+      AU.hum = o; AU.humGain = g;
+    }
+    var t = ctx.currentTime;
+    AU.hum.frequency.setTargetAtTime(180 + S.angle * 3, t, 0.025);
+    AU.humGain.gain.setTargetAtTime(0.04, t, 0.04);
+    if(AU.timer) clearTimeout(AU.timer);
+    AU.timer = setTimeout(stopHum, 260);
+  } catch(e){}
+}
+function stopHum(){
+  if(AU.timer){ clearTimeout(AU.timer); AU.timer = null; }
+  if(AU.humGain && AU.ctx){
+    try { AU.humGain.gain.setTargetAtTime(0.0001, AU.ctx.currentTime, 0.05); } catch(e){}
+  }
+}
+function playTone(freq, delay, dur, type, vol){
+  if(S.muted) return;
+  var ctx = audioCtx();
+  if(!ctx) return;
+  try {
+    var t0 = ctx.currentTime + (delay || 0);
+    var o = ctx.createOscillator();
+    var g = ctx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol || 0.12, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + (dur || 0.2));
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t0); o.stop(t0 + (dur || 0.2) + 0.03);
+  } catch(e){}
+}
+function playLock(){
+  playTone(880, 0, 0.08, 'triangle', 0.10);
+  playTone(1320, 0.055, 0.09, 'sine', 0.09);
+}
+function playRevealChord(band){
+  if(S.muted) return;
+  var notes, base = 0.09;
+  if(band === 4){ notes = [523.25, 659.25, 783.99, 1046.5]; }
+  else if(band === 3){ notes = [440, 554.37, 659.25]; }
+  else if(band === 2){ notes = [349.23, 440]; }
+  else { notes = [220, 196]; base = 0.07; }
+  if(S.lowFx) notes = [notes[notes.length - 1]];
+  for(var i = 0; i < notes.length; i++){
+    playTone(notes[i], i * 0.045, band === 4 ? 0.75 : 0.42, band === 4 ? 'sine' : 'triangle', base);
+  }
+  if(band === 4 && !S.lowFx) playTone(261.63, 0, 0.85, 'triangle', 0.05);
+}
+
+function trackAch(id, title, desc){
+  if(!G.ach) G.ach = {};
+  if(G.ach[id]) return;
+  G.ach[id] = 1;
+  if(NeonGame && NeonGame.achievement) NeonGame.achievement(id, { title: title, desc: desc });
+}
+function haptic(ms){
+  try { if(NeonGame && NeonGame.haptic) NeonGame.haptic(ms); } catch(e){}
+}
+
+function resizeCanvas(){
+  var wrap = el.gaugeWrap;
+  if(!wrap) return;
+  var r = wrap.getBoundingClientRect();
+  var dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var w = Math.max(220, Math.floor(r.width));
+  var h = Math.max(160, Math.floor(r.height));
+  if(canvas._w === w && canvas._h === h && canvas._dpr === dpr) return;
+  canvas.width = Math.floor(w * dpr);
+  canvas.height = Math.floor(h * dpr);
+  canvas._w = w; canvas._h = h; canvas._dpr = dpr;
+}
+function gaugeGeometry(){
+  var w = canvas._w || 320, h = canvas._h || 220;
+  var cx = w / 2, cy = h - 44;
+  var R = Math.min(w * 0.36, cy - 22);
+  if(R < 46) R = Math.max(46, Math.min(w * 0.42, cy - 10));
+  return { w: w, h: h, cx: cx, cy: cy, R: R };
+}
+function angToRad(thetaDeg){ return Math.PI + thetaDeg * Math.PI / 180; }
+
+function pointerAngle(){
+  if(S.screen !== 'game') return null;
+  if(S.mode === 'solo') return Math.round(S.angle);
+  if(G.phase === 'tune'){
+    if(G.mySeat === G.psychicSeat) return null;
+    if(G.locked && G.locked[G.mySeat]) return G.guesses[G.mySeat];
+    return Math.round(S.angle);
+  }
+  if(G.phase === 'reveal' || G.phase === 'final'){
+    if(G.mySeat === G.psychicSeat) return null;
+    if(G.guesses && typeof G.guesses[G.mySeat] === 'number') return G.guesses[G.mySeat];
+    return null;
+  }
+  return null;
+}
+function visibleCenter(){
+  if(S.screen !== 'game') return null;
+  if(S.mode === 'solo'){
+    if(G.phase === 'reveal' || G.phase === 'final') return (typeof G.revealedAngle === 'number') ? G.revealedAngle : null;
+    return null;
+  }
+  if(G.phase === 'clue' || G.phase === 'tune'){
+    if(G.mySeat === G.psychicSeat && typeof G.secret === 'number') return G.secret;
+    return null;
+  }
+  if(G.phase === 'reveal' || G.phase === 'final'){
+    return (typeof G.revealedAngle === 'number') ? G.revealedAngle : null;
+  }
+  return null;
+}
+
+function drawSector(ctx, cx, cy, R, center, half, color, alpha){
+  var t1 = clamp(center - half, 0, 180);
+  var t2 = clamp(center + half, 0, 180);
+  if(t2 <= t1) return;
+  var a1 = angToRad(t1), a2 = angToRad(t2);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, R, a1, a2, false);
+  ctx.closePath();
+  ctx.fillStyle = hexA(color, alpha);
+  ctx.fill();
+  ctx.strokeStyle = hexA(color, 0.95);
+  ctx.lineWidth = 7;
+  if(!S.lowFx){ ctx.shadowColor = color; ctx.shadowBlur = 18; }
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 3, a1, a2, false);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawGauge(now){
+  if(!canvas._w) resizeCanvas();
+  var geo = gaugeGeometry();
+  var w = geo.w, h = geo.h, cx = geo.cx, cy = geo.cy, R = geo.R;
+  var ctx = canvas.getContext('2d');
+  if(!ctx) return;
+  var dpr = canvas._dpr || 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  try {
+    var rg = ctx.createRadialGradient(cx, cy, 8, cx, cy, R * 1.25);
+    rg.addColorStop(0, hexA(PAL.primary, 0.15));
+    rg.addColorStop(0.55, hexA(PAL.accent, 0.07));
+    rg.addColorStop(1, hexA(PAL.bg0, 0));
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 1.25, Math.PI, 2 * Math.PI, false);
+    ctx.closePath();
+    ctx.fill();
+  } catch(e){}
+
+  ctx.save();
+  ctx.strokeStyle = hexA(PAL.primary, 0.28);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - R - 26, cy);
+  ctx.lineTo(cx + R + 26, cy);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  try {
+    var grad = ctx.createLinearGradient(cx - R, 0, cx + R, 0);
+    grad.addColorStop(0, PAL.primary);
+    grad.addColorStop(0.5, PAL.private || PAL.accent);
+    grad.addColorStop(1, PAL.accent);
+    ctx.strokeStyle = grad;
+  } catch(e){ ctx.strokeStyle = PAL.primary; }
+  ctx.globalAlpha = 0.2;
+  ctx.lineWidth = 16;
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, Math.PI, 2 * Math.PI, false);
+  ctx.stroke();
+  ctx.globalAlpha = 0.9;
+  ctx.lineWidth = 2.5;
+  if(!S.lowFx){ ctx.shadowColor = PAL.primary; ctx.shadowBlur = 12; }
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, Math.PI, 2 * Math.PI, false);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.save();
+  for(var d = 0; d <= 180; d += 5){
+    var a = angToRad(d);
+    var major = (d % 15 === 0);
+    var r1 = R - (major ? 18 : 10);
+    ctx.strokeStyle = major ? hexA(PAL.fg1, 0.55) : hexA(PAL.fg2, 0.26);
+    ctx.lineWidth = major ? 2 : 1;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    ctx.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R);
+    ctx.stroke();
+  }
+  ctx.fillStyle = hexA(PAL.fg2, 0.72);
+  ctx.font = Math.max(9, Math.round(R * 0.06)) + 'px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for(var dd = 30; dd <= 150; dd += 30){
+    var aa = angToRad(dd);
+    var rr = R - 32;
+    if(rr > 26) ctx.fillText(dd + '°', cx + Math.cos(aa) * rr, cy + Math.sin(aa) * rr);
+  }
+  ctx.restore();
+
+  var center = visibleCenter();
+  if(typeof center === 'number'){
+    ctx.save();
+    if(G.phase === 'reveal' && S.revealT < 1){
+      var sweep = Math.max(0.01, S.revealT * 180);
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, R + 8, Math.PI, angToRad(sweep), false);
+      ctx.closePath();
+      ctx.clip();
+    }
+    drawSector(ctx, cx, cy, R, center, 25, PAL.private || PAL.accent, 0.15);
+    drawSector(ctx, cx, cy, R, center, 15, PAL.primary, 0.22);
+    drawSector(ctx, cx, cy, R, center, 6, PAL.highlight, 0.42);
+    var widths = [6, 15, 25];
+    for(var wi = 0; wi < widths.length; wi++){
+      var hw = widths[wi];
+      var col = hw === 6 ? PAL.highlight : (hw === 15 ? PAL.primary : (PAL.private || PAL.accent));
+      var edges = [center - hw, center + hw];
+      for(var ei = 0; ei < 2; ei++){
+        var th = edges[ei];
+        if(th < 0 || th > 180) continue;
+        var ea = angToRad(th);
+        ctx.strokeStyle = hexA(col, 0.55);
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(ea) * (R - 26), cy + Math.sin(ea) * (R - 26));
+        ctx.lineTo(cx + Math.cos(ea) * R, cy + Math.sin(ea) * R);
+        ctx.stroke();
+      }
+    }
+    var ac = angToRad(center);
+    ctx.strokeStyle = PAL.highlight;
+    ctx.lineWidth = 3;
+    if(!S.lowFx){ ctx.shadowColor = PAL.highlight; ctx.shadowBlur = 14; }
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ac) * (R - 34), cy + Math.sin(ac) * (R - 34));
+    ctx.lineTo(cx + Math.cos(ac) * R, cy + Math.sin(ac) * R);
+    ctx.stroke();
+    ctx.restore();
+    if(G.phase === 'reveal' && S.revealT < 1){
+      var asw = angToRad(S.revealT * 180);
+      ctx.save();
+      ctx.strokeStyle = PAL.highlight;
+      ctx.lineWidth = 3;
+      if(!S.lowFx){ ctx.shadowColor = PAL.highlight; ctx.shadowBlur = 20; }
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(asw) * R, cy + Math.sin(asw) * R);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  if(S.rings && S.rings.length){
+    for(var ri = 0; ri < S.rings.length; ri++){
+      var rg2 = S.rings[ri];
+      var fade = 1 - (rg2.life / rg2.dur);
+      ctx.save();
+      ctx.strokeStyle = hexA(rg2.color, Math.max(0, fade));
+      ctx.lineWidth = 3;
+      if(!S.lowFx){ ctx.shadowColor = rg2.color; ctx.shadowBlur = 14; }
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.max(1, rg2.r), Math.PI, 2 * Math.PI, false);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+  ctx.fillStyle = hexA(PAL.bg1, 0.95);
+  ctx.fill();
+  ctx.strokeStyle = hexA(PAL.primary, 0.8);
+  ctx.lineWidth = 2;
+  if(!S.lowFx){ ctx.shadowColor = PAL.primary; ctx.shadowBlur = 10; }
+  ctx.stroke();
+  ctx.restore();
+
+  var pAng = pointerAngle();
+  if(typeof pAng === 'number'){
+    var pa = angToRad(clamp(pAng, 0, 180));
+    ctx.save();
+    ctx.strokeStyle = PAL.danger;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 4;
+    if(!S.lowFx){ ctx.shadowColor = PAL.danger; ctx.shadowBlur = 16; }
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(pa) * 20, cy + Math.sin(pa) * 20);
+    ctx.lineTo(cx + Math.cos(pa) * R, cy + Math.sin(pa) * R);
+    ctx.stroke();
+    ctx.fillStyle = PAL.danger;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(pa) * (R + 13), cy + Math.sin(pa) * (R + 13));
+    ctx.lineTo(cx + Math.cos(pa + 0.05) * (R - 2), cy + Math.sin(pa + 0.05) * (R - 2));
+    ctx.lineTo(cx + Math.cos(pa - 0.05) * (R - 2), cy + Math.sin(pa - 0.05) * (R - 2));
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(pa) * 20, cy + Math.sin(pa) * 20, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.fillStyle = PAL.fg1;
+  ctx.font = 'bold ' + Math.max(10, Math.round(R * 0.08)) + 'px monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  var hubTxt = (typeof pAng === 'number') ? (Math.round(pAng) + '°') : ((typeof center === 'number') ? (Math.round(center) + '°') : '--');
+  ctx.fillText(hubTxt, cx, cy - 1);
+  ctx.restore();
+
+  if(S.particles && S.particles.length){
+    ctx.save();
+    try { ctx.globalCompositeOperation = 'lighter'; } catch(e){}
+    for(var pi = 0; pi < S.particles.length; pi++){
+      var p = S.particles[pi];
+      var al = clamp(1 - p.life / p.max, 0, 1);
+      ctx.fillStyle = hexA(p.color, al);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
+function burstParticles(){
+  if(S.lowFx || S.reducedMotion) return;
+  var geo = gaugeGeometry();
+  var cx = geo.cx, cy = geo.cy, R = geo.R;
+  var center = (typeof G.revealedAngle === 'number') ? G.revealedAngle : 90;
+  var a = angToRad(center);
+  var ox = cx + Math.cos(a) * R, oy = cy + Math.sin(a) * R;
+  for(var i = 0; i < 48; i++){
+    var ang = Math.random() * Math.PI * 2;
+    var sp = 50 + Math.random() * 230;
+    S.particles.push({
+      x: ox, y: oy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 40,
+      life: 0, max: 0.55 + Math.random() * 0.75,
+      color: i % 3 === 0 ? PAL.highlight : (i % 3 === 1 ? PAL.primary : PAL.accent),
+      size: 1.4 + Math.random() * 2.6
+    });
+  }
+  if(!S.rings) S.rings = [];
+  S.rings.push({ r: 10, max: R * 1.12, life: 0, dur: 0.85, color: PAL.highlight });
+  S.rings.push({ r: 10, max: R * 0.9, life: -0.08, dur: 0.75, color: PAL.primary });
+}
+function updateFx(dt){
+  for(var i = S.particles.length - 1; i >= 0; i--){
+    var p = S.particles[i];
+    p.life += dt;
+    if(p.life >= p.max){ S.particles.splice(i, 1); continue; }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vx *= 0.965;
+    p.vy = p.vy * 0.965 + 170 * dt;
+  }
+  if(S.rings){
+    for(var j = S.rings.length - 1; j >= 0; j--){
+      var r = S.rings[j];
+      r.life += dt;
+      if(r.life >= r.dur){ S.rings.splice(j, 1); continue; }
+      var t = Math.max(0, r.life / r.dur);
+      r.r = 10 + (r.max - 10) * t;
+    }
+  }
+}
+
+function canTuneNow(){
+  if(S.screen !== 'game' || G.phase !== 'tune') return false;
+  if(S.mode === 'online'){
+    if(G.mySeat === G.psychicSeat) return false;
+    if(G.locked && G.locked[G.mySeat]) return false;
+  }
+  return true;
+}
+function setAngleFromPointer(e){
+  var rect = canvas.getBoundingClientRect();
+  var geo = gaugeGeometry();
+  var px = (e.clientX - rect.left) * (geo.w / Math.max(1, rect.width));
+  var py = (e.clientY - rect.top) * (geo.h / Math.max(1, rect.height));
+  var dx = px - geo.cx;
+  var dy = geo.cy - py;
+  var deg = Math.atan2(dy, -dx) * 180 / Math.PI;
+  if(deg < 0) deg += 360;
+  deg = clamp(deg, 0, 180);
+  S.angle = Math.round(deg);
+  updateAngleReadout();
+  startHum();
+}
+function adjustAngle(delta){
+  if(!canTuneNow()) return;
+  S.angle = clamp(Math.round(S.angle) + delta, 0, 180);
+  updateAngleReadout();
+  if(S.dragging) startHum();
+  else playTone(300 + S.angle * 2.2, 0, 0.05, 'sine', 0.04);
+}
+
+function updateAngleReadout(){
+  if(!el.angleReadout) return;
+  if(S.mode === 'online' && G.locked && G.locked[G.mySeat] && typeof G.guesses[G.mySeat] === 'number'){
+    el.angleReadout.textContent = '已锁定频率 ' + Math.round(G.guesses[G.mySeat]) + '°';
+  } else {
+    el.angleReadout.textContent = '当前频率 ' + Math.round(S.angle) + '°';
+  }
+}
+
+function pickLevels(n){
+  var arr = [];
+  for(var i = 0; i < LEVELS.length; i++) arr.push(i);
+  for(var j = arr.length - 1; j > 0; j--){
+    var k = Math.floor(Math.random() * (j + 1));
+    var t = arr[j]; arr[j] = arr[k]; arr[k] = t;
+  }
+  return arr.slice(0, n);
+}
+function pickPairs(n){
+  var arr = [];
+  for(var i = 0; i < PAIRS.length; i++) arr.push(i);
+  for(var j = arr.length - 1; j > 0; j--){
+    var k = Math.floor(Math.random() * (j + 1));
+    var t = arr[j]; arr[j] = arr[k]; arr[k] = t;
+  }
+  var out = [];
+  for(var m = 0; m < n; m++){
+    var p = PAIRS[arr[m % arr.length]];
+    out.push([p[0], p[1]]);
+  }
+  return out;
+}
+
+function startSolo(){
+  stopHum();
+  S.mode = 'solo'; S.net = null; S.screen = 'game';
+  S.angle = 90; S.revealT = 1; S.particles = []; S.rings = []; S.paused = false; S.dragging = false;
+  G.phase = 'tune'; G.round = 0; G.total = ROUNDS_SOLO;
+  G.soloScore = 0; G.combo = 0; G.bestCombo = 0; G.hits = 0;
+  G.resultBand = -1; G.resultPts = 0; G.resultDiff = 0;
+  G.lastResult = null; G.finalRank = null; G.revealedAngle = null; G.secret = null;
+  G.guesses = {}; G.locked = {}; G.deadline = 0; G.psychicSeat = -1;
+  G.players = [{ seat: 0, name: '调频者' }]; G.scores = { 0: 0 };
+  G.mySeat = 0; G.hostSeat = 0; G.ach = {};
+  S.startedAt = Date.now();
+  S.levelIdx = pickLevels(ROUNDS_SOLO);
+  loadSoloRound();
+  updateUI();
+}
+function loadSoloRound(){
+  var lv = LEVELS[S.levelIdx[G.round]];
+  var pair = PAIRS[lv[0]];
+  G.pair = [pair[0], pair[1]];
+  G.clue = lv[1];
+  G.secret = lv[2];
+  G.revealedAngle = null;
+  G.resultBand = -1; G.resultPts = 0; G.resultDiff = 0;
+  G.phase = 'tune';
+  S.angle = 90; S.revealT = 1; S.particles = []; S.rings = [];
+  updateUI();
+}
+function enterReveal(){
+  var band = -1;
+  if(S.mode === 'solo'){
+    band = G.resultBand;
+  } else if(G.lastResult){
+    if(G.mySeat === G.psychicSeat){
+      band = G.lastResult.maxBand;
+    } else {
+      var rs = G.lastResult.results || [];
+      for(var i = 0; i < rs.length; i++){
+        if(rs[i].seat === G.mySeat) band = rs[i].band;
+      }
+    }
+  }
+  if(band === 4){
+    burstParticles();
+    playRevealChord(4);
+    haptic(80);
+    trackAch('resonance_hit', '满频共振', '命中 4 分金区触发满屏共振');
+  } else {
+    playRevealChord(band);
+    haptic(30);
+  }
+}
+function lockSolo(){
+  if(G.phase !== 'tune') return;
+  var a = Math.round(clamp(S.angle, 0, 180));
+  S.angle = a;
+  stopHum();
+  playLock();
+  haptic(20);
+  var diff = Math.round(Math.abs(a - G.secret) * 10) / 10;
+  var band = bandOf(diff);
+  var pts = SOLO_PTS[band] || 0;
+  G.resultDiff = diff; G.resultBand = band; G.resultPts = pts;
+  G.soloScore += pts;
+  if(band >= 3) G.combo++; else G.combo = 0;
+  if(G.combo > G.bestCombo) G.bestCombo = G.combo;
+  if(band === 4) G.hits++;
+  G.revealedAngle = G.secret;
+  G.phase = 'reveal';
+  S.revealT = 0; S.revealStart = performance.now();
+  if(band === 4) trackAch('first_hit', '首次共振', '第一次命中 4 分金区');
+  if(G.combo >= 3) trackAch('combo_3', '三连同频', '连续 3 回合命中 3 分及以上');
+  if(G.combo >= 5) trackAch('combo_5', '五连共振', '连续 5 回合命中 3 分及以上');
+  if(G.hits >= 3) trackAch('hit_3', '共振捕手', '单局命中 3 次金区');
+  if(G.soloScore >= 10000) trackAch('score_10k', '万分共鸣', '单局共振积分突破 10000');
+  enterReveal();
+  updateUI();
+}
+function nextSolo(){
+  if(G.phase !== 'reveal') return;
+  if(G.round < G.total - 1){
+    G.round++;
+    loadSoloRound();
+  } else {
+    finishSolo();
+  }
+}
+function finishSolo(){
+  G.phase = 'final';
+  G.revealedAngle = G.secret;
+  S.revealT = 1;
+  var prevBest = (S.stats && S.stats.bestScore) || 0;
+  var newBest = G.soloScore > prevBest;
+  if(newBest) S.stats.bestScore = G.soloScore;
+  if(G.bestCombo > (S.stats.bestCombo || 0)) S.stats.bestCombo = G.bestCombo;
+  if(G.hits > (S.stats.bestHits || 0)) S.stats.bestHits = G.hits;
+  S.stats.plays = (S.stats.plays || 0) + 1;
+  S.lastNewBest = newBest;
+  if(newBest && G.soloScore > 0) trackAch('new_best', '刷新纪录', '刷新单人演练最高共振积分');
+  if(G.hits === G.total) trackAch('all_gold', '全频共振', '8 回合全部命中 4 分金区');
+  trackAch('solo_done', '完成演练', '完成一轮 8 回合单人演练');
+  try {
+    if(NeonGame && NeonGame.save) NeonGame.save('stats', S.stats);
+  } catch(e){}
+  try {
+    if(NeonGame && NeonGame.submitScore) NeonGame.submitScore(G.soloScore, { mode: 'solo', durationMs: Math.max(0, Date.now() - S.startedAt) });
+  } catch(e){}
+  try {
+    if(NeonGame && NeonGame.gameOver) NeonGame.gameOver({ score: G.soloScore, hits: G.hits, bestCombo: G.bestCombo, newBest: newBest });
+  } catch(e){}
+  updateUI();
+}
+
+function sanitizeClue(v){
+  var s = ('' + (v === undefined || v === null ? '' : v)).trim().replace(/\s+/g, ' ');
+  if(s.length > 16) s = s.slice(0, 16);
+  return s;
+}
+function seatName(seat){
+  var arr = (S.net && S.net.seats && S.net.seats.length) ? S.net.seats : G.players;
+  for(var i = 0; i < arr.length; i++){
+    if(arr[i].seat === seat) return arr[i].name;
+  }
+  for(var j = 0; j < G.players.length; j++){
+    if(G.players[j].seat === seat) return G.players[j].name;
+  }
+  return '玩家' + (seat + 1);
+}
+function seatList(){
+  if(S.net && S.net.seats && S.net.seats.length) return S.net.seats;
+  return G.players;
+}
+function isSeat(seat){
+  var arr = seatList();
+  for(var i = 0; i < arr.length; i++) if(arr[i].seat === seat) return true;
+  return false;
+}
+function parsePlayers(raw){
+  var out = [];
+  if(!Array.isArray(raw)) return out;
+  for(var i = 0; i < raw.length; i++){
+    var p = raw[i];
+    if(p === null || p === undefined) continue;
+    if(typeof p === 'number'){ out.push({ seat: p, name: '玩家' + (p + 1) }); continue; }
+    if(typeof p !== 'object') continue;
+    var st = (typeof p.seat === 'number') ? p.seat : ((typeof p.seatId === 'number') ? p.seatId : i);
+    var nm = p.name || p.nickname || p.nick || p.displayName || ('玩家' + (st + 1));
+    out.push({ seat: st, name: '' + nm });
+  }
+  return out;
+}
+function pickNum(){
+  for(var i = 0; i < arguments.length; i++){
+    var v = arguments[i];
+    if(typeof v === 'number' && isFinite(v)) return v;
+    if(typeof v === 'string' && v.trim() !== '' && isFinite(Number(v))) return Number(v);
+  }
+  return null;
+}
+function parseSeats(info){
+  var raw = null;
+  if(info){
+    raw = info.seats || info.players || info.members || info.participants || null;
+    if(!raw && info.room) raw = info.room.seats || info.room.players || info.room.members || null;
+    if(!raw && info.snapshot && info.snapshot.publicState && info.snapshot.publicState.players) raw = info.snapshot.publicState.players;
+    if(!raw && info.publicState && info.publicState.players) raw = info.publicState.players;
+  }
+  var list = parsePlayers(raw);
+  if(!list.length && info){
+    var cnt = pickNum(info.seatCount, info.playerCount, info.playersCount, info.totalSeats, info.capacity);
+    if(cnt && cnt > 0){
+      for(var k = 0; k < Math.min(cnt, 6); k++) list.push({ seat: k, name: '玩家' + (k + 1) });
+    } else {
+      var mine = pickNum(info.mySeat, info.seat, 0);
+      var me = info.player || info.me || info.you || {};
+      list.push({ seat: mine, name: '' + (me.nickname || me.name || (NeonGame && NeonGame.settings && NeonGame.settings.player && NeonGame.settings.player.nickname) || '玩家' + (mine + 1)) });
+    }
+  }
+  list.sort(function(a, b){ return a.seat - b.seat; });
+  var seen = {}, out = [];
+  for(var j = 0; j < list.length; j++){
+    if(!seen[list[j].seat]){ seen[list[j].seat] = 1; out.push(list[j]); }
+  }
+  return out.slice(0, 6);
+}
+function readSnapshot(info){
+  if(!info) return null;
+  var cands = [info.snapshot, info.roomSnapshot, (info.room && typeof info.room === 'object') ? info.room.snapshot : null, info.room, info.state, info];
+  var pub = null, priv = null;
+  for(var i = 0; i < cands.length; i++){
+    var c = cands[i];
+    if(!c || typeof c !== 'object') continue;
+    if(!pub && c.publicState) pub = c.publicState;
+    if(!priv && c.privateStates) priv = c.privateStates;
+    if(!pub && typeof c.phase === 'string' && (c.pair || c.round !== undefined)) pub = c;
+  }
+  if(typeof pub === 'string'){ try { pub = JSON.parse(pub); } catch(e){ pub = null; } }
+  if(typeof priv === 'string'){ try { priv = JSON.parse(priv); } catch(e){ priv = {}; } }
+  if(!pub || typeof pub !== 'object') return null;
+  return { publicState: pub, privateStates: priv || {} };
+}
+function getPriv(priv, seat){
+  if(!priv || seat === null || seat === undefined) return null;
+  if(Array.isArray(priv)) return priv[seat] || null;
+  if(priv[seat] !== undefined) return priv[seat];
+  if(priv[String(seat)] !== undefined) return priv[String(seat)];
+  return null;
+}
+
+function setupOnline(info){
+  var base = (NeonGame && NeonGame.room && NeonGame.room.info) || {};
+  info = info || base;
+  if(!info && !base) return;
+  var merged = {};
+  var k;
+  for(k in base) merged[k] = base[k];
+  if(info && typeof info === 'object') for(k in info) merged[k] = info[k];
+  var roomCode = merged.roomCode;
+  if(!roomCode) return;
+  var mySeat = pickNum(merged.mySeat, merged.seat, merged.seatIndex,
+    merged.you && merged.you.seat, merged.self && merged.self.seat, merged.me && merged.me.seat,
+    merged.player && merged.player.seat, 0);
+  if(mySeat === null) mySeat = 0;
+  var seats = parseSeats(merged);
+  var hostSeat = pickNum(merged.hostSeat, merged.host && merged.host.seat, merged.ownerSeat, seats.length ? seats[0].seat : 0);
+  if(hostSeat === null) hostSeat = seats.length ? seats[0].seat : 0;
+  var prevNet = S.net;
+  var sameRoom = !!(prevNet && prevNet.code === roomCode);
+  S.net = {
+    code: '' + roomCode,
+    seats: seats,
+    mySeat: mySeat,
+    hostSeat: hostSeat,
+    isHost: mySeat === hostSeat,
+    rounds: sameRoom ? prevNet.rounds : null
+  };
+  S.mode = 'online';
+  G.players = seats;
+  G.mySeat = mySeat;
+  G.hostSeat = hostSeat;
+  G.total = ROUNDS_ONLINE;
+  var snap = readSnapshot(merged);
+  if(snap && snap.publicState && typeof snap.publicState.phase === 'string'){
+    applyOnlineState(snap.publicState, snap.privateStates);
+  } else {
+    if(G.phase !== 'start' && !wasInOnlineGame(merged)) { G.phase = 'start'; }
+    if(S.screen === 'start' || !S.startedAt && !S.net.rounds){ S.screen = 'start'; }
+    S.screen = 'start';
+  }
+  updateUI();
+}
+function wasInOnlineGame(){ return false; }
+
+function applyOnlineState(pub, priv){
+  if(!pub || typeof pub !== 'object') return;
+  var prevPhase = G.phase, prevRound = G.round;
+  var wasGame = (S.screen === 'game' && S.mode === 'online');
+  S.mode = 'online'; S.screen = 'game';
+  if(Array.isArray(pub.players) && pub.players.length){
+    var pls = parsePlayers(pub.players);
+    if(pls.length) G.players = pls;
+  }
+  var newRound = (typeof pub.round === 'number') ? pub.round : G.round;
+  if(typeof pub.totalRounds === 'number') G.total = pub.totalRounds;
+  if(Array.isArray(pub.pair) && pub.pair.length >= 2) G.pair = ['' + pub.pair[0], '' + pub.pair[1]];
+  G.clue = (pub.clue === undefined || pub.clue === null) ? '' : ('' + pub.clue);
+  if(typeof pub.psychicSeat === 'number') G.psychicSeat = pub.psychicSeat;
+  G.guesses = (pub.guesses && typeof pub.guesses === 'object') ? pub.guesses : {};
+  G.locked = (pub.locked && typeof pub.locked === 'object') ? pub.locked : {};
+  G.scores = (pub.scores && typeof pub.scores === 'object') ? pub.scores : {};
+  G.deadline = (typeof pub.deadline === 'number') ? pub.deadline : 0;
+  var newPhase = (typeof pub.phase === 'string') ? pub.phase : G.phase;
+  G.lastResult = pub.lastResult || null;
+  G.finalRank = Array.isArray(pub.finalRank) ? pub.finalRank : G.finalRank;
+  G.round = newRound;
+
+  var my = G.mySeat;
+  var pvMy = getPriv(priv, my);
+  var pvPsy = getPriv(priv, G.psychicSeat);
+  if(newPhase === 'clue' || newPhase === 'tune'){
+    G.revealedAngle = null;
+    if(S.net && S.net.isHost){
+      if(pvPsy && typeof pvPsy.center === 'number') G.secret = pvPsy.center;
+    } else if(my === G.psychicSeat){
+      if(pvMy && typeof pvMy.center === 'number') G.secret = pvMy.center;
+      else if(prevRound !== newRound || !wasGame) G.secret = null;
+    } else {
+      G.secret = null;
+    }
+  } else if(newPhase === 'reveal' || newPhase === 'final'){
+    if(typeof pub.revealCenter === 'number') G.revealedAngle = pub.revealCenter;
+    else if(G.lastResult && typeof G.lastResult.center === 'number') G.revealedAngle = G.lastResult.center;
+    if(my !== G.psychicSeat) G.secret = null;
+  }
+
+  if(!wasGame || prevRound !== newRound){
+    S.angle = 90;
+    S.particles = [];
+    S.rings = [];
+    S.dragging = false;
+  }
+  G.phase = newPhase;
+
+  if(newPhase === 'reveal'){
+    if(prevPhase !== 'reveal' || prevRound !== newRound){
+      if(wasGame){
+        S.revealT = 0;
+        S.revealStart = performance.now();
+        enterReveal();
+      } else {
+        S.revealT = 1;
+      }
+    }
+  } else {
+    S.revealT = 1;
+  }
+  updateUI();
+}
+
+function buildPublic(){
+  return {
+    round: G.round,
+    totalRounds: ROUNDS_ONLINE,
+    phase: G.phase,
+    pair: [G.pair[0], G.pair[1]],
+    clue: G.clue,
+    psychicSeat: G.psychicSeat,
+    guesses: G.guesses,
+    locked: G.locked,
+    scores: G.scores,
+    players: G.players,
+    deadline: G.deadline,
+    revealCenter: (G.phase === 'reveal' || G.phase === 'final') ? G.revealedAngle : null,
+    lastResult: G.lastResult,
+    finalRank: G.finalRank,
+    matchOver: G.phase === 'final'
+  };
+}
+function hostPush(bcastType, bcastData){
+  if(!S.net || !S.net.isHost) return;
+  var pub = buildPublic();
+  var priv = {};
+  if((G.phase === 'clue' || G.phase === 'tune') && typeof G.secret === 'number' && typeof G.psychicSeat === 'number' && G.psychicSeat >= 0){
+    priv[G.psychicSeat] = { center: G.secret };
+  }
+  try {
+    NeonGame.room.saveSnapshot({ publicState: pub, privateStates: priv });
+  } catch(e){}
+  if(bcastType){
+    var d = {};
+    if(bcastData && typeof bcastData === 'object'){ for(var k in bcastData) d[k] = bcastData[k]; }
+    d.state = pub;
+    try {
+      NeonGame.room.broadcast(bcastType, d).catch(function(){});
+    } catch(e){}
+  }
+}
+function hostStartMatch(){
+  if(!S.net || !S.net.isHost) return;
+  stopHum();
+  S.paused = false; S.particles = []; S.rings = []; S.dragging = false;
+  var seats = S.net.seats;
+  if(!seats || !seats.length) seats = G.players;
+  if(!seats || !seats.length) return;
+  S.mode = 'online'; S.screen = 'game';
+  G.players = seats.slice(0, 6);
+  G.hostSeat = S.net.hostSeat;
+  G.mySeat = S.net.mySeat;
+  G.guesses = {}; G.locked = {}; G.scores = {};
+  for(var i = 0; i < G.players.length; i++) G.scores[G.players[i].seat] = 0;
+  G.round = 0; G.total = ROUNDS_ONLINE; G.lastResult = null; G.finalRank = null; G.winnerSeats = []; G.deadline = 0;
+  G.ach = {};
+  S.startedAt = Date.now();
+  S.net.rounds = pickPairs(ROUNDS_ONLINE);
+  hostInitRound(0);
+  updateUI();
+}
+function hostInitRound(i){
+  var seats = (S.net && S.net.seats && S.net.seats.length) ? S.net.seats : G.players;
+  var n = seats.length;
+  if(!S.net.rounds || !S.net.rounds[i]) S.net.rounds = pickPairs(ROUNDS_ONLINE);
+  G.round = i;
+  G.total = ROUNDS_ONLINE;
+  G.players = seats;
+  G.psychicSeat = seats[i % n].seat;
+  G.pair = S.net.rounds[i];
+  G.clue = '';
+  G.secret = 12 + Math.floor(Math.random() * 157);
+  G.phase = 'clue';
+  G.guesses = {}; G.locked = {}; G.deadline = 0;
+  G.revealedAngle = null; G.lastResult = null;
+  S.angle = 90; S.revealT = 1; S.particles = []; S.rings = []; S.dragging = false;
+  for(var j = 0; j < seats.length; j++){
+    if(typeof G.scores[seats[j].seat] !== 'number') G.scores[seats[j].seat] = 0;
+  }
+  G.mySeat = S.net.mySeat;
+  hostPush('round:begin', { round: i });
+  if(G.psychicSeat !== G.mySeat){
+    try {
+      NeonGame.room.sendTo(G.psychicSeat, 'secret', { round: i, center: G.secret });
+    } catch(e){}
+  }
+  updateUI();
+}
+function hostClue(raw){
+  if(G.phase !== 'clue') return;
+  var c = sanitizeClue(raw);
+  if(!c || c === G.pair[0] || c === G.pair[1]) return;
+  G.clue = c;
+  G.phase = 'tune';
+  G.deadline = Date.now() + TUNE_MS;
+  S.angle = 90; S.revealT = 1;
+  hostPush('clue:set', { round: G.round });
+  updateUI();
+}
+function hostLock(seat, rawAngle, round){
+  if(G.phase !== 'tune') return;
+  if(typeof seat !== 'number' || seat === G.psychicSeat) return;
+  if(!isSeat(seat)) return;
+  if(typeof round === 'number' && round !== G.round) return;
+  if(G.locked[seat]) return;
+  var a = Number(rawAngle);
+  if(!isFinite(a)) return;
+  a = Math.round(clamp(a, 0, 180));
+  G.guesses[seat] = a;
+  G.locked[seat] = true;
+  hostPush('lock:ack', { seat: seat, angle: a });
+  if(allGuessersLocked()){
+    hostResolve();
+  } else {
+    updateUI();
+  }
+}
+function allGuessersLocked(){
+  var seats = seatList();
+  var count = 0;
+  for(var i = 0; i < seats.length; i++){
+    if(seats[i].seat === G.psychicSeat) continue;
+    count++;
+    if(!G.locked[seats[i].seat]) return false;
+  }
+  return count > 0;
+}
+function hostResolve(){
+  if(G.phase !== 'tune') return;
+  stopHum();
+  var c = G.secret;
+  var seats = seatList();
+  var maxBand = 0;
+  var results = [];
+  for(var i = 0; i < seats.length; i++){
+    var st = seats[i].seat;
+    if(st === G.psychicSeat) continue;
+    var ang = G.guesses[st];
+    var band = (typeof ang === 'number') ? bandOf(Math.abs(ang - c)) : 0;
+    var pts = ONLINE_PTS[band] || 0;
+    if(band > maxBand) maxBand = band;
+    if(typeof ang === 'number') G.scores[st] = (G.scores[st] || 0) + pts;
+    results.push({ seat: st, angle: (typeof ang === 'number') ? ang : null, band: band, pts: pts });
+  }
+  var psychPts = ONLINE_PTS[maxBand] || 0;
+  if(typeof G.psychicSeat === 'number' && G.psychicSeat >= 0){
+    G.scores[G.psychicSeat] = (G.scores[G.psychicSeat] || 0) + psychPts;
+  }
+  G.lastResult = { center: c, results: results, psychicSeat: G.psychicSeat, psychicPts: psychPts, maxBand: maxBand };
+  G.phase = 'reveal';
+  G.revealedAngle = c;
+  G.deadline = 0;
+  S.revealT = 0; S.revealStart = performance.now();
+  enterReveal();
+  hostPush('reveal', { round: G.round });
+  updateUI();
+}
+function hostFinal(){
+  G.phase = 'final';
+  G.deadline = 0;
+  if(G.lastResult && typeof G.lastResult.center === 'number') G.revealedAngle = G.lastResult.center;
+  var seats = seatList();
+  var arr = [];
+  for(var i = 0; i < seats.length; i++){
+    arr.push({ seat: seats[i].seat, name: seats[i].name, score: G.scores[seats[i].seat] || 0 });
+  }
+  arr.sort(function(a, b){ return b.score - a.score || a.seat - b.seat; });
+  G.finalRank = arr;
+  var top = arr.length ? arr[0].score : 0;
+  var winners = [];
+  var scores = {};
+  for(var j = 0; j < arr.length; j++){
+    scores[arr[j].seat] = arr[j].score;
+    if(arr[j].score === top) winners.push(arr[j].seat);
+  }
+  G.winnerSeats = winners;
+  var summary = '神经共振 5 回合结束，' + (arr.length ? arr[0].name : '冠军') + ' 以 ' + top + ' 分夺冠';
+  hostPush('final', { round: G.round });
+  try {
+    NeonGame.room.finishMatch({ winnerSeats: winners, scores: scores, summary: summary }).catch(function(){});
+  } catch(e){}
+  updateUI();
+}
+function hostNext(){
+  if(!S.net || !S.net.isHost) return;
+  if(G.phase === 'reveal'){
+    if(G.round < ROUNDS_ONLINE - 1){
+      hostInitRound(G.round + 1);
+    } else {
+      hostFinal();
+    }
+  } else if(G.phase === 'final'){
+    hostStartMatch();
+  }
+}
+
+function submitClue(){
+  if(S.screen !== 'game' || G.phase !== 'clue') return;
+  if(S.mode !== 'online' || G.mySeat !== G.psychicSeat) return;
+  var raw = sanitizeClue(el.clueInput.value);
+  if(!raw){ showToast('请输入一个概念提示词'); return; }
+  if(raw === G.pair[0] || raw === G.pair[1]){ showToast('不能直接照抄两极原词'); return; }
+  el.clueInput.value = '';
+  if(S.net && S.net.isHost){
+    hostClue(raw);
+  } else if(NeonGame && NeonGame.room && NeonGame.room.sendToHost){
+    try {
+      NeonGame.room.sendToHost('clue', { seat: G.mySeat, round: G.round, clue: raw }).catch(function(){
+        showToast('提示词发送失败，请重试');
+        el.clueInput.value = raw;
+      });
+      showToast('提示词已发出，等待电波同步');
+    } catch(e){
+      showToast('提示词发送失败，请重试');
+      el.clueInput.value = raw;
+    }
+  }
+}
+function lockCurrent(){
+  if(S.screen !== 'game' || G.phase !== 'tune') return;
+  if(S.mode === 'solo'){ lockSolo(); return; }
+  if(!S.net || G.mySeat === G.psychicSeat) return;
+  if(G.locked && G.locked[G.mySeat]) return;
+  var a = Math.round(clamp(S.angle, 0, 180));
+  S.angle = a;
+  stopHum();
+  playLock();
+  haptic(20);
+  if(S.net.isHost){
+    hostLock(G.mySeat, a, G.round);
+  } else {
+    G.locked[G.mySeat] = true;
+    G.guesses[G.mySeat] = a;
+    updateUI();
+    try {
+      NeonGame.room.sendToHost('lock', { seat: G.mySeat, round: G.round, angle: a }).catch(function(){
+        if(G.locked && G.locked[G.mySeat]){
+          delete G.locked[G.mySeat];
+          delete G.guesses[G.mySeat];
+        }
+        showToast('锁定发送失败，请重试');
+        updateUI();
+      });
+    } catch(e){
+      if(G.locked && G.locked[G.mySeat]){
+        delete G.locked[G.mySeat];
+        delete G.guesses[G.mySeat];
+      }
+      showToast('锁定发送失败，请重试');
+      updateUI();
+    }
+  }
+}
+
+function handleEvent(payload){
+  if(!payload || S.mode !== 'online' || !S.net) return;
+  var type = payload.type || '';
+  if(!type && payload.event && payload.event.type) type = payload.event.type;
+  var data = (payload.data !== undefined) ? payload.data : ((payload.payload !== undefined) ? payload.payload : {});
+  if(!data || typeof data !== 'object') data = {};
+  var from = null;
+  if(typeof payload.fromSeat === 'number') from = payload.fromSeat;
+  else if(typeof payload.seat === 'number') from = payload.seat;
+  else if(typeof payload.senderSeat === 'number') from = payload.senderSeat;
+  else if(typeof payload.from === 'number') from = payload.from;
+  else if(typeof payload.sender === 'number') from = payload.sender;
+  else if(typeof data.seat === 'number') from = data.seat;
+
+  if(S.net.isHost){
+    if(from === G.mySeat) return;
+    if(type === 'clue'){
+      if(from !== G.psychicSeat) return;
+      hostClue(data.clue);
+    } else if(type === 'lock'){
+      if(from === null) return;
+      hostLock(from, data.angle, data.round);
+    } else if(type === 'hello' || type === 'syncReq'){
+      hostPush('sync', { round: G.round });
+    }
+    return;
+  }
+
+  if(type === 'secret'){
+    if(G.mySeat === G.psychicSeat && typeof data.center === 'number'){
+      if(data.round === undefined || data.round === G.round){
+        G.secret = data.center;
+        updateUI();
+      }
+    }
+    return;
+  }
+  if(type === 'round:begin' || type === 'sync' || type === 'clue:set' || type === 'lock:ack' || type === 'reveal' || type === 'final'){
+    if(data.state && typeof data.state === 'object'){
+      applyOnlineState(data.state, null);
+    } else if(type === 'sync' || type === 'round:begin'){
+      try {
+        if(NeonGame.room && typeof NeonGame.room.broadcast === 'function'){
+          NeonGame.room.sendToHost('syncReq', { seat: G.mySeat });
+        }
+      } catch(e){}
+    }
+  }
+}
+
+function roleText(){
+  if(S.mode === 'solo') return '调频者';
+  if(S.screen !== 'game') return (S.mode === 'online' ? '联机派对' : '调频者');
+  if(G.phase === 'final') return '结算';
+  return (G.mySeat === G.psychicSeat) ? '电台主' : '调频者';
+}
+function timerText(){
+  if(S.screen !== 'game') return '--';
+  if(S.mode === 'online' && G.phase === 'tune' && G.deadline > 0){
+    var rem = Math.max(0, Math.ceil((G.deadline - Date.now()) / 1000));
+    return rem + 's';
+  }
+  return '--';
+}
+function clueMetaText(){
+  if(S.screen !== 'game') return 'WAVELENGTH PARTY';
+  if(S.mode === 'solo') return '电台提示词';
+  var isPsychic = (G.mySeat === G.psychicSeat);
+  if(G.phase === 'clue') return isPsychic ? '你是电台主 · 看着靶心给出提示词' : '等待电台主给出提示词';
+  if(isPsychic) return '你是电台主 · 已发送提示词';
+  return '电台主提示词';
+}
+function clueEmptyText(){
+  if(S.screen !== 'game') return '准备开始';
+  var isPsychic = (S.mode === 'online' && G.mySeat === G.psychicSeat);
+  if(G.phase === 'clue'){
+    return isPsychic ? '输入不超过 16 字的提示词，别直接照抄两极词' : '…… 电波同步中 ……';
+  }
+  return '—';
+}
+function gaugeHintText(){
+  if(S.screen !== 'game') return '拖动或用方向键调频';
+  var isPsychic = (S.mode === 'online' && G.mySeat === G.psychicSeat);
+  if(G.phase === 'clue'){
+    return isPsychic ? '只有你能看到靶心扇区，给出一个巧妙的提示词' : '等待电台主给出提示词…';
+  }
+  if(G.phase === 'tune'){
+    if(isPsychic) return '等待其他玩家拖动霓虹指针并锁定频率…';
+    if(S.mode === 'online' && G.locked && G.locked[G.mySeat]) return '已锁定，等待其他玩家锁定频率…';
+    return S.touch ? '拖动或点击半圆频谱调频，然后点击「锁定频率」' : '拖动或点击半圆频谱调频，方向键微调，点击「锁定频率」';
+  }
+  if(G.phase === 'reveal') return '激光扫描揭晓靶心扇区…';
+  if(G.phase === 'final') return '本轮共振结算完成';
+  return '';
+}
+
+function renderScoreBoard(){
+  if(!el.scoreBoard) return;
+  var html = '';
+  if(S.mode === 'solo'){
+    html += '<div class="sb-row"><span class="nm">共振积分</span><span class="sc">' + G.soloScore + ' / ' + (G.total * 2500) + '</span></div>';
+    html += '<div class="sb-row"><span class="nm">连续共振</span><span class="sc">' + G.combo + '</span></div>';
+    html += '<div class="sb-row"><span class="nm">金区命中</span><span class="sc">' + G.hits + ' / ' + G.total + '</span></div>';
+    if((G.phase === 'reveal' || G.phase === 'final') && G.resultBand >= 0){
+      html += '<div class="sb-row"><span class="nm">上一回合</span><span class="sc">+' + G.resultPts + '（' + G.resultBand + ' 分）</span></div>';
+    }
+    el.scoreBoard.innerHTML = html;
+    return;
+  }
+  var arr = G.players.slice().sort(function(a, b){
+    return (G.scores[b.seat] || 0) - (G.scores[a.seat] || 0) || a.seat - b.seat;
+  });
+  for(var i = 0; i < arr.length; i++){
+    var p = arr[i];
+    var cls = 'sb-row';
+    if(p.seat === G.mySeat) cls += ' me';
+    if(p.seat === G.psychicSeat) cls += ' psy';
+    var tags = '';
+    if(p.seat === G.mySeat) tags += '<span class="tag tag-me">你</span>';
+    if(p.seat === G.psychicSeat) tags += '<span class="tag tag-psy">电台主</span>';
+    var st = '';
+    if(G.phase === 'tune' && p.seat !== G.psychicSeat){
+      st = G.locked[p.seat] ? '<span class="st st-ok">已锁定</span>' : '<span class="st st-wait">调频中</span>';
+    } else if(G.phase === 'clue' && p.seat === G.psychicSeat){
+      st = '<span class="st st-wait">出题中</span>';
+    }
+    html += '<div class="' + cls + '"><span class="nm">' + esc(p.name) + tags + st + '</span><span class="sc">' + (G.scores[p.seat] || 0) + '</span></div>';
+  }
+  el.scoreBoard.innerHTML = html;
+}
+
+function renderReveal(){
+  if(!el.revealTitle || !el.revealDetail) return;
+  if(G.phase === 'reveal'){
+    if(S.mode === 'solo'){
+      var names = { 0: '频率错位', 2: '微弱共鸣', 3: '高度同步', 4: '完美共振！' };
+      el.revealTitle.textContent = names[G.resultBand] || '已揭晓';
+      var extra = '';
+      if(G.resultBand === 4){
+        if(G.combo >= 3) extra = '<div class="rv-line">连续 ' + G.combo + ' 回合共振 · 状态火热</div>';
+        else extra = '<div class="rv-line">金区满格命中 · 共振特效触发</div>';
+      }
+      el.revealDetail.innerHTML = '<div class="rv-big">+' + G.resultPts + ' 分</div>' +
+        '<div class="rv-line"><span>偏差角度</span><span>' + G.resultDiff + '°</span></div>' +
+        '<div class="rv-line"><span>命中分区</span><span>' + G.resultBand + ' 分</span></div>' +
+        '<div class="rv-line"><span>总分</span><span>' + G.soloScore + '</span></div>' + extra;
+      el.nextBtn.textContent = (G.round < G.total - 1) ? '下一回合 →' : '查看总结算 →';
+      el.nextBtn.style.display = '';
+    } else {
+      el.revealTitle.textContent = '靶心频率揭晓';
+      var lr = G.lastResult;
+      var html = '';
+      if(lr){
+        html += '<div class="rv-line"><span>真实靶心</span><span>' + Math.round(lr.center) + '°</span></div>';
+        var res = lr.results || [];
+        for(var i = 0; i < res.length; i++){
+          var r = res[i];
+          var angTxt = (typeof r.angle === 'number') ? (Math.round(r.angle) + '°') : '未锁定';
+          var hitTxt = r.band > 0 ? ('+' + r.pts + '（' + r.band + ' 分）') : '+0（偏了）';
+          html += '<div class="rv-line rv-res"><span>' + esc(seatName(r.seat)) + ' · ' + angTxt + '</span><span>' + hitTxt + '</span></div>';
+        }
+        html += '<div class="rv-line"><span>电台主 ' + esc(seatName(lr.psychicSeat)) + '</span><span>+' + lr.psychicPts + '（最高 ' + lr.maxBand + ' 分）</span></div>';
+      }
+      if(S.net && S.net.isHost){
+        el.nextBtn.textContent = (G.round < G.total - 1) ? '下一回合 →' : '公布最终排名 →';
+        el.nextBtn.style.display = '';
+      } else {
+        html += '<div class="rv-wait">等待房主继续…</div>';
+        el.nextBtn.style.display = 'none';
+      }
+      el.revealDetail.innerHTML = html;
+    }
+  } else if(G.phase === 'final'){
+    if(S.mode === 'solo'){
+      el.revealTitle.textContent = S.lastNewBest ? '新纪录 · 演练完成' : '演练完成';
+      el.revealDetail.innerHTML = '<div class="rv-big">' + G.soloScore + ' 分</div>' +
+        '<div class="rv-line"><span>金区命中</span><span>' + G.hits + ' / ' + G.total + '</span></div>' +
+        '<div class="rv-line"><span>最高连击</span><span>' + G.bestCombo + '</span></div>' +
+        '<div class="rv-line"><span>历史最高</span><span>' + ((S.stats && S.stats.bestScore) || 0) + ' 分</span></div>';
+      el.nextBtn.textContent = '再来一局';
+      el.nextBtn.style.display = '';
+    } else {
+      el.revealTitle.textContent = '共振冠军诞生';
+      var rank = G.finalRank || [];
+      var html2 = '';
+      for(var k = 0; k < rank.length; k++){
+        var medal = k === 0 ? '冠军' : (k === 1 ? '亚军' : (k === 2 ? '季军' : ('第 ' + (k + 1) + ' 名')));
+        html2 += '<div class="rv-line rv-res"><span>' + medal + ' · ' + esc(rank[k].name) + (rank[k].seat === G.mySeat ? '（你）' : '') + '</span><span>' + rank[k].score + ' 分</span></div>';
+      }
+      if(S.net && S.net.isHost){
+        el.nextBtn.textContent = '再来一局';
+        el.nextBtn.style.display = '';
+      } else {
+        html2 += '<div class="rv-wait">等待房主开始新对局…</div>';
+        el.nextBtn.style.display = 'none';
+      }
+      el.revealDetail.innerHTML = html2;
+    }
+  }
+}
+
+function updateUISafe(){
+  try { updateUI(); } catch(e){}
+}
+function updateUI(){
+  if(!el.startPanel) return;
+  el.startPanel.classList.toggle('show', S.screen === 'start');
+  var multiRoom = !!(S.net && NeonGame && NeonGame.room && NeonGame.room.isMultiplayer);
+  if(multiRoom){
+    el.soloBtn.style.display = 'none';
+    el.hostStartBtn.style.display = S.net.isHost ? '' : 'none';
+  } else {
+    el.soloBtn.style.display = '';
+    el.hostStartBtn.style.display = 'none';
+  }
+  if(S.screen === 'start'){
+    if(multiRoom && S.net){
+      var names = [];
+      for(var i = 0; i < G.players.length; i++) names.push(G.players[i].name);
+      el.startTitle.textContent = '神经共振 · 联机派对';
+      el.hostStartBtn.textContent = '开始联机对局（5 回合）';
+      el.onlineStatus.textContent = '房间 ' + S.net.code + ' · 已就位 ' + G.players.length + ' 人（' + names.join('、') + '） · ' +
+        (S.net.isHost ? '你是房主，点击下方按钮开始 5 回合对局' : '等待房主开始对局…');
+    } else {
+      el.startTitle.textContent = '神经共振';
+      el.onlineStatus.textContent = '单人演练：8 回合频谱猜频，凭直觉调频冲击 20000 分满分榜';
+    }
+  }
+
+  el.modeLabel.textContent = S.mode === 'solo' ? '单人演练' : ('联机房间 ' + (S.net && S.net.code ? S.net.code : ''));
+  if(S.screen !== 'game'){
+    el.roundLabel.textContent = '等待开始';
+    el.roleLabel.textContent = roleText();
+    el.timerLabel.textContent = '--';
+  } else {
+    el.roundLabel.textContent = '第 ' + Math.min(G.round + 1, G.total) + ' / ' + G.total + ' 回合';
+    el.roleLabel.textContent = roleText();
+    el.timerLabel.textContent = timerText();
+  }
+
+  el.leftPole.textContent = G.pair[0] || '—';
+  el.rightPole.textContent = G.pair[1] || '—';
+  if(S.screen === 'game'){
+    el.clueMeta.textContent = clueMetaText();
+    el.clueText.textContent = G.clue ? ('「' + G.clue + '」') : clueEmptyText();
+  } else {
+    el.clueMeta.textContent = 'WAVELENGTH PARTY';
+    el.clueText.textContent = '准备开始';
+  }
+
+  var isGame = (S.screen === 'game');
+  var isPsychic = (S.mode === 'online' && G.mySeat === G.psychicSeat);
+  var canClue = isGame && G.phase === 'clue' && isPsychic;
+  var canTune = isGame && G.phase === 'tune' && !isPsychic;
+  var showWait = isGame && G.phase === 'clue' && !isPsychic;
+  var showReveal = isGame && (G.phase === 'reveal' || G.phase === 'final');
+
+  el.clueForm.classList.toggle('show', canClue);
+  el.tuneCtrl.classList.toggle('show', canTune);
+  el.waitBox.classList.toggle('show', showWait);
+  el.revealPanel.classList.toggle('show', showReveal);
+
+  if(canClue){
+    el.clueInput.disabled = false;
+    el.clueSubmit.disabled = false;
+    el.clueInput.maxLength = 16;
+  } else {
+    el.clueInput.disabled = true;
+    el.clueSubmit.disabled = true;
+  }
+  if(canTune){
+    var locked = (S.mode === 'online' && G.locked && G.locked[G.mySeat]);
+    el.lockBtn.disabled = !!locked;
+    el.lockBtn.textContent = locked ? '已锁定 · 等待结算' : '锁定频率';
+    el.angleMinus.disabled = !!locked;
+    el.anglePlus.disabled = !!locked;
+  } else {
+    el.lockBtn.disabled = true;
+  }
+  updateAngleReadout();
+
+  if(showReveal) renderReveal();
+  el.gaugeHint.textContent = gaugeHintText();
+  renderScoreBoard();
+  el.bestLabel.textContent = '最高 ' + ((S.stats && S.stats.bestScore) || 0);
+}
+
+function resetToStart(){
+  stopHum();
+  S.paused = false; S.dragging = false; S.revealT = 1;
+  S.particles = []; S.rings = [];
+  G.phase = 'start'; G.round = 0; G.clue = ''; G.secret = null; G.revealedAngle = null;
+  G.guesses = {}; G.locked = {}; G.lastResult = null; G.finalRank = null;
+  G.psychicSeat = -1; G.deadline = 0; G.resultBand = -1; G.resultPts = 0; G.diff = 0;
+  G.total = S.mode === 'online' ? ROUNDS_ONLINE : ROUNDS_SOLO;
+  S.screen = 'start';
+  if(S.net && NeonGame && NeonGame.room && NeonGame.room.isMultiplayer){
+    S.net.rounds = null;
+    setupOnline(NeonGame.room.info);
+  } else {
+    S.net = null;
+    S.mode = 'solo';
+    updateUI();
+  }
+}
+
+function onNetEvent(payload){ handleEvent(payload); }
+
+function bindEvents(){
+  el.soloBtn.addEventListener('click', function(){ startSolo(); });
+  el.hostStartBtn.addEventListener('click', function(){ hostStartMatch(); });
+
+  el.clueForm.addEventListener('submit', function(e){ e.preventDefault(); submitClue(); });
+  el.clueSubmit.addEventListener('click', function(){ submitClue(); });
+  el.clueInput.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      submitClue();
+    }
+  });
+
+  el.lockBtn.addEventListener('click', function(){ lockCurrent(); });
+  el.angleMinus.addEventListener('click', function(){ adjustAngle(-3); });
+  el.anglePlus.addEventListener('click', function(){ adjustAngle(3); });
+
+  el.nextBtn.addEventListener('click', function(){
+    if(S.mode === 'solo'){
+      if(G.phase === 'reveal') nextSolo();
+      else if(G.phase === 'final') startSolo();
+    } else if(S.net && S.net.isHost){
+      hostNext();
+    }
+  });
+
+  canvas.addEventListener('pointerdown', function(e){
+    if(!canTuneNow()) return;
+    S.dragging = true;
+    try { if(canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch(err){}
+    setAngleFromPointer(e);
+    e.preventDefault();
+  });
+  canvas.addEventListener('pointermove', function(e){
+    if(!S.dragging) return;
+    if(!canTuneNow()){ S.dragging = false; return; }
+    setAngleFromPointer(e);
+    e.preventDefault();
+  });
+  function endDrag(){
+    if(!S.dragging) return;
+    S.dragging = false;
+  }
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  window.addEventListener('blur', endDrag);
+
+  document.addEventListener('keydown', function(e){
+    var tag = (e.target && e.target.tagName) ? e.target.tagName : '';
+    if(tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if(S.screen !== 'game'){
+      if((e.key === 'Enter' || e.key === ' ') && S.net && S.net.isHost && NeonGame && NeonGame.room && NeonGame.room.isMultiplayer){
+        e.preventDefault();
+        hostStartMatch();
+      }
+      return;
+    }
+    if(e.key === 'ArrowLeft'){ adjustAngle(-3); e.preventDefault(); }
+    else if(e.key === 'ArrowRight'){ adjustAngle(3); e.preventDefault(); }
+    else if(e.key === ' ' || e.key === 'Spacebar' || e.key === 'Enter'){
+      if(canTuneNow()){ lockCurrent(); e.preventDefault(); }
+    } else if(e.key === 'x' || e.key === 'X'){
+      if(canTuneNow()){ lockCurrent(); e.preventDefault(); }
+    }
+  });
+
+  window.addEventListener('resize', function(){ resizeCanvas(); });
+}
+
+function frame(now){
+  var dt = Math.min(0.05, Math.max(0, (now - lastFrame) / 1000));
+  lastFrame = now;
+  if(!S.paused){
+    if(S.screen === 'game'){
+      if(G.phase === 'reveal' && S.revealT < 1){
+        var dur = S.reducedMotion ? 0.22 : 0.95;
+        S.revealT = Math.min(1, S.revealT + dt / dur);
+      }
+      if(S.mode === 'online' && S.net && S.net.isHost && G.phase === 'tune' && G.deadline > 0 && Date.now() >= G.deadline){
+        hostResolve();
+      }
+      var tTxt = timerText();
+      if(el.timerLabel.textContent !== tTxt) el.timerLabel.textContent = tTxt;
+    }
+    updateFx(dt);
+    drawGauge(now);
+  }
+  requestAnimationFrame(frame);
+}
+var lastFrame = performance.now();
+
+function initSdk(){
+  var st = (NeonGame && NeonGame.settings) || {};
+  S.muted = !!st.muted;
+  S.lowFx = !!st.lowFx;
+  S.reducedMotion = !!st.reducedMotion;
+  S.touch = !!st.touch;
+  if(st.theme) PAL = Object.assign({}, PAL, st.theme);
+  applyPalette();
+
+  if(NeonGame && NeonGame.on){
+    NeonGame.on("settings", function(s){
+      if(!s) return;
+      S.muted = !!s.muted;
+      S.lowFx = !!s.lowFx;
+      S.reducedMotion = !!s.reducedMotion;
+      S.touch = !!s.touch;
+      if(s.theme) PAL = Object.assign({}, PAL, s.theme);
+      applyPalette();
+      if(S.muted || S.lowFx) stopHum();
+      updateUISafe();
+    });
+    NeonGame.on("pause", function(){ S.paused = true; stopHum(); });
+    NeonGame.on("resume", function(){ S.paused = false; lastFrame = performance.now(); });
+    NeonGame.on("restart", function(){ resetToStart(); });
+  }
+
+  if(NeonGame && NeonGame.room && NeonGame.room.on){
+    NeonGame.room.on("state", function(info){
+      if(info && info.roomCode){
+        setupOnline(info);
+      } else if(!info){
+        S.net = null;
+        G.phase = 'start';
+        S.screen = 'start';
+        S.mode = 'solo';
+        updateUI();
+      }
+    });
+    NeonGame.room.on("start", function(info){
+      if(info && info.roomCode) setupOnline(info);
+    });
+    NeonGame.room.on("rematch", function(info){
+      S.particles = []; S.rings = []; S.paused = false; S.dragging = false;
+      G.phase = 'start'; G.round = 0; G.clue = ''; G.revealedAngle = null; G.secret = null;
+      G.guesses = {}; G.locked = {}; G.deadline = 0; G.lastResult = null; G.finalRank = null;
+      if(S.net) S.net.rounds = null;
+      S.screen = 'start';
+      setupOnline(info || (NeonGame.room && NeonGame.room.info));
+      if(S.net && S.net.isHost){ hostStartMatch(); }
+    });
+    NeonGame.room.on("event", onNetEvent);
+    NeonGame.room.on("closed", function(){
+      S.net = null;
+      S.mode = 'solo';
+      G.phase = 'start'; G.round = 0; S.screen = 'start';
+      S.particles = []; S.rings = [];
+      updateUI();
+      showToast('联机房间已关闭');
+    });
+  }
+
+  if(NeonGame && NeonGame.load){
+    try {
+      NeonGame.load('stats').then(function(data){
+        if(data && typeof data === 'object'){
+          S.stats.bestScore = Number(data.bestScore) || 0;
+          S.stats.bestCombo = Number(data.bestCombo) || 0;
+          S.stats.bestHits = Number(data.bestHits) || 0;
+          S.stats.plays = Number(data.plays) || 0;
+          updateUI();
+        }
+      }).catch(function(){});
+    } catch(e){}
+  }
+
+  if(NeonGame && NeonGame.room && NeonGame.room.isMultiplayer && NeonGame.room.info && NeonGame.room.info.roomCode){
+    setupOnline(NeonGame.room.info);
+  }
+  updateUISafe();
+}
+
+bindEvents();
+initSdk();
+if(NeonGame && NeonGame.ready){
+  NeonGame.ready({ title: '神经共振', version: '1.0.0' });
+}
+resizeCanvas();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

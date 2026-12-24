@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#07101f"/>
+      <stop offset="1" stop-color="#05050a"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#16324d" stroke-width="1" opacity="0.55"/>
+    </pattern>
+    <radialGradient id="halo" cx="50%" cy="76%" r="55%">
+      <stop offset="0" stop-color="#00f3ff" stop-opacity="0.34"/>
+      <stop offset="0.55" stop-color="#b26bff" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#05050a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="rim" x1="170" y1="0" x2="470" y2="0">
+      <stop offset="0" stop-color="#00f3ff"/>
+      <stop offset="0.5" stop-color="#b26bff"/>
+      <stop offset="1" stop-color="#ff00ff"/>
+    </linearGradient>
+    <linearGradient id="needle" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#ff003c"/>
+      <stop offset="1" stop-color="#ff7a96"/>
+    </linearGradient>
+    <filter id="glowS" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowM" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowL" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect width="640" height="360" fill="url(#grid)" opacity="0.7"/>
+  <circle cx="320" cy="272" r="240" fill="url(#halo)"/>
+
+  <g fill="none" stroke="#00f3ff" stroke-width="2" opacity="0.85">
+    <path d="M18 50V18H50"/>
+    <path d="M590 18H622V50"/>
+    <path d="M18 310V342H50"/>
+    <path d="M590 342H622V310"/>
+  </g>
+
+  <text x="320" y="37" text-anchor="middle" font-family="'Courier New',monospace" font-size="15" font-weight="700" letter-spacing="4.5" fill="#7ff7ff" filter="url(#glowS)">NEURAL SYNC // WAVELENGTH PARTY</text>
+  <text x="320" y="55" text-anchor="middle" font-family="'Courier New',monospace" font-size="9" letter-spacing="6" fill="#9fb8cc" opacity="0.85">180 DEGREE SPECTRUM TUNER</text>
+
+  <g fill="none" stroke="#00f3ff">
+    <path d="M230 272 A90 90 0 0 1 410 272" stroke-width="2" opacity="0.34"/>
+    <path d="M210 272 A110 110 0 0 1 430 272" stroke-width="1.6" opacity="0.24"/>
+    <path d="M188 272 A132 132 0 0 1 452 272" stroke-width="1.4" opacity="0.18"/>
+    <path d="M164 272 A156 156 0 0 1 476 272" stroke-width="1.2" opacity="0.12"/>
+  </g>
+
+  <line x1="140" y1="272" x2="500" y2="272" stroke="#00f3ff" stroke-width="2" opacity="0.35"/>
+
+  <path d="M170 272 A150 150 0 0 1 470 272" fill="none" stroke="url(#rim)" stroke-width="16" opacity="0.16"/>
+  <path d="M170 272 A150 150 0 0 1 470 272" fill="none" stroke="url(#rim)" stroke-width="3" filter="url(#glowM)"/>
+
+  <g stroke="#9fb8cc" stroke-width="1.5" opacity="0.6">
+    <line x1="320" y1="122" x2="320" y2="131" transform="rotate(-75 320 272)"/>
+    <line x1="320" y1="122" x2="320" y2="131" transform="rotate(-60 320 272)"/>
+    <line x1="320" y1="122" x2="320" y2="131" transform="rotate(-45 320 272)"/>
+    <line x1="320" y1="122" x2="320" y2="131" transform="rotate(-30 320 272)"/>
+    <line x1="320" y1="122" x2="320" y2="131" transform="rotate(-15 320 272)"/>
+    <line x1="320" y1="122" x2="320" y2="135" transform="rotate(0 320 272)"/>
+    <line x1="320" y1="122" x2="320" y2="131" transform="rotate(15 320 272)"/>
+    <line x1="320" y1="122" x2="320" y2="131" transform="rotate(30 320 272)"/>
+    <line x1="320" y1="122" x2="320" y2="131" transform="rotate(45 320 272)"/>
+    <line x1="320" y1="122" x2="320" y2="131" transform="rotate(60 320 272)"/>
+    <line x1="320" y1="122" x2="320" y2="131" transform="rotate(75 320 272)"/>
+  </g>
+
+  <path d="M320 272 L223.58 153.09 A150 150 0 0 1 346.05 120.28 Z" fill="#b26bff" fill-opacity="0.16" stroke="#b26bff" stroke-opacity="0.5" stroke-width="1.5"/>
+  <path d="M320 272 L245 138.1 A150 150 0 0 1 320 118 Z" fill="#00f3ff" fill-opacity="0.24" stroke="#00f3ff" stroke-opacity="0.7" stroke-width="1.5"/>
+  <path d="M320 272 L266.25 127.96 A150 150 0 0 1 296.53 119.85 Z" fill="#fcee0a" fill-opacity="0.46" stroke="#fcee0a" stroke-opacity="0.95" stroke-width="1.5"/>
+
+  <path d="M223.58 153.09 A150 150 0 0 1 346.05 120.28" fill="none" stroke="#b26bff" stroke-width="5" opacity="0.75" filter="url(#glowS)"/>
+  <path d="M245 138.1 A150 150 0 0 1 320 118" fill="none" stroke="#00f3ff" stroke-width="7" opacity="0.9" filter="url(#glowM)"/>
+  <path d="M266.25 127.96 A150 150 0 0 1 296.53 119.85" fill="none" stroke="#fcee0a" stroke-width="10" filter="url(#glowL)"/>
+
+  <line x1="314.8" y1="252.7" x2="277.3" y2="112.6" stroke="url(#needle)" stroke-width="4" stroke-linecap="round" filter="url(#glowM)"/>
+  <polygon points="277.3,104.5 289.4,125.4 273.2,122.9" fill="#ff003c" filter="url(#glowS)"/>
+  <circle cx="314.8" cy="252.7" r="5.5" fill="#ff003c" filter="url(#glowS)"/>
+  <circle cx="320" cy="272" r="24" fill="#0b101e" stroke="#00f3ff" stroke-width="2.5" filter="url(#glowM)"/>
+  <text x="320" y="277" text-anchor="middle" font-family="'Courier New',monospace" font-size="13" font-weight="700" fill="#e2f1f8">75°</text>
+  <circle cx="320" cy="272" r="3" fill="#ff003c"/>
+
+  <rect x="14" y="298" width="148" height="36" rx="18" fill="#05050a" fill-opacity="0.82" stroke="#00f3ff" stroke-width="1.6" filter="url(#glowS)"/>
+  <text x="88" y="322" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="17" font-weight="700" letter-spacing="1" fill="#00f3ff">毫无用处</text>
+  <rect x="478" y="298" width="148" height="36" rx="18" fill="#05050a" fill-opacity="0.82" stroke="#ff00ff" stroke-width="1.6" filter="url(#glowS)"/>
+  <text x="552" y="322" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="17" font-weight="700" letter-spacing="1" fill="#ff00ff">改变世界</text>
+
+  <text x="320" y="322" text-anchor="middle" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="11" letter-spacing="2" fill="#9fb8cc">调频中 · 寻找共振靶心</text>
+  <text x="320" y="350" text-anchor="middle" font-family="'Courier New',monospace" font-size="9" letter-spacing="3" fill="#6f8aa3">4 PT GOLD · 3 PT CYAN · 2 PT VIOLET</text>
+</svg>

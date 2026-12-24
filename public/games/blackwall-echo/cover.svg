@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="BLACKWALL ECHO 赛博封面">
+  <defs>
+    <linearGradient id="gBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#04070f"/>
+      <stop offset="0.55" stop-color="#081120"/>
+      <stop offset="1" stop-color="#14060d"/>
+    </linearGradient>
+    <linearGradient id="gGate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c1a2c"/>
+      <stop offset="0.6" stop-color="#07101c"/>
+      <stop offset="1" stop-color="#03060b"/>
+    </linearGradient>
+    <linearGradient id="gCrack" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26f0ff"/>
+      <stop offset="0.45" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#ff2e88"/>
+      <stop offset="1" stop-color="#ff7a3d"/>
+    </linearGradient>
+    <radialGradient id="gAura" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ff2e88" stop-opacity="0.35"/>
+      <stop offset="0.5" stop-color="#26f0ff" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#04070f" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0 H0 V32" fill="none" stroke="#26f0ff" stroke-opacity="0.10" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.6" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="glowBig" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="640" height="360" fill="url(#gBg)"/>
+  <rect x="0" y="0" width="640" height="360" fill="url(#grid)" opacity="0.8"/>
+  <ellipse cx="320" cy="196" rx="250" ry="170" fill="url(#gAura)"/>
+
+  <g fill="none" stroke="#26f0ff" stroke-width="2" stroke-linecap="square" opacity="0.85">
+    <path d="M14 44 V14 H44"/>
+    <path d="M596 14 H626 V44"/>
+    <path d="M14 316 V346 H44"/>
+    <path d="M596 346 H626 V316"/>
+  </g>
+  <g fill="none" stroke="#ff2e88" stroke-width="1" opacity="0.8">
+    <path d="M24 48 V24 H48"/>
+    <path d="M592 24 H616 V48"/>
+    <path d="M24 312 V336 H48"/>
+    <path d="M592 336 H616 V312"/>
+  </g>
+
+  <text x="320" y="33" text-anchor="middle" fill="#9fe9ff" font-family="Consolas, 'Courier New', monospace" font-size="13" font-weight="700" letter-spacing="3">BLACKWALL ECHO // CYBER ROGUELIKE</text>
+  <text x="24" y="64" fill="#6f9fb5" font-family="Consolas, 'Courier New', monospace" font-size="9" letter-spacing="1.5">DEPTH 3 / 15 NODES</text>
+  <text x="616" y="64" text-anchor="end" fill="#6f9fb5" font-family="Consolas, 'Courier New', monospace" font-size="9" letter-spacing="1.5">RAM 3 / 3</text>
+
+  <g opacity="0.10">
+    <path d="M312 176 L142 300 L226 300 Z" fill="#26f0ff"/>
+    <path d="M330 176 L500 300 L416 300 Z" fill="#ff2e88"/>
+    <path d="M318 190 L270 300 L300 300 Z" fill="#ffffff" opacity="0.5"/>
+  </g>
+
+  <g>
+    <path d="M214 300 V150 Q214 82 320 82 Q426 82 426 150 V300 Z" fill="url(#gGate)" stroke="#1c4a6b" stroke-width="2"/>
+    <path d="M238 300 V156 Q238 104 320 104 Q402 104 402 156 V300 Z" fill="none" stroke="#26f0ff" stroke-opacity="0.35" stroke-width="1.5"/>
+    <path d="M262 300 V164 Q262 126 320 126 Q378 126 378 164 V300 Z" fill="#02050a" stroke="#26f0ff" stroke-opacity="0.55" stroke-width="1.5"/>
+    <g fill="none" stroke="#1c4a6b" stroke-width="1" opacity="0.8">
+      <path d="M214 120 H242"/>
+      <path d="M398 120 H426"/>
+      <path d="M214 250 H242"/>
+      <path d="M398 250 H426"/>
+      <path d="M214 286 H238"/>
+      <path d="M402 286 H426"/>
+    </g>
+    <path d="M320 84 L306 138 L334 166 L298 210 L340 246 L310 286 L326 300" fill="none" stroke="url(#gCrack)" stroke-width="14" opacity="0.45" filter="url(#glowBig)"/>
+    <path d="M320 84 L306 138 L334 166 L298 210 L340 246 L310 286 L326 300" fill="none" stroke="url(#gCrack)" stroke-width="5" stroke-linejoin="round" filter="url(#glow)"/>
+    <path d="M334 166 L374 194 L392 228 L380 262" fill="none" stroke="#ff2e88" stroke-width="2.2" stroke-linejoin="round" filter="url(#glow)"/>
+    <path d="M298 210 L262 236 L250 270" fill="none" stroke="#26f0ff" stroke-width="2.2" stroke-linejoin="round" filter="url(#glow)"/>
+    <path d="M306 138 L274 122 L256 100" fill="none" stroke="#26f0ff" stroke-width="1.6" stroke-linejoin="round" opacity="0.75"/>
+    <path d="M340 246 L372 282 L376 300" fill="none" stroke="#ff2e88" stroke-width="1.6" stroke-linejoin="round" opacity="0.75"/>
+    <path d="M320 84 L306 138 L334 166 L298 210 L340 246 L310 286 L326 300" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linejoin="round" opacity="0.85"/>
+  </g>
+
+  <g fill="none" stroke="#26f0ff" stroke-width="1.4" opacity="0.65">
+    <path d="M46 152 L92 124 L124 170 L88 208 L128 244"/>
+    <path d="M594 152 L548 124 L516 170 L552 208 L512 244"/>
+    <path d="M124 170 L166 148"/>
+    <path d="M516 170 L474 148"/>
+    <path d="M552 208 L584 232"/>
+  </g>
+  <g filter="url(#glow)">
+    <circle cx="46" cy="152" r="4.5" fill="#26f0ff"/>
+    <circle cx="92" cy="124" r="4" fill="#26f0ff"/>
+    <circle cx="124" cy="170" r="5" fill="#ffb347"/>
+    <circle cx="88" cy="208" r="4" fill="#26f0ff"/>
+    <circle cx="128" cy="244" r="4.5" fill="#ff2e88"/>
+    <circle cx="166" cy="148" r="3" fill="#26f0ff"/>
+    <circle cx="594" cy="152" r="4.5" fill="#26f0ff"/>
+    <circle cx="548" cy="124" r="4" fill="#26f0ff"/>
+    <circle cx="516" cy="170" r="5" fill="#ff2e88"/>
+    <circle cx="552" cy="208" r="4" fill="#26f0ff"/>
+    <circle cx="512" cy="244" r="4.5" fill="#ffb347"/>
+    <circle cx="474" cy="148" r="3" fill="#26f0ff"/>
+    <circle cx="584" cy="232" r="3" fill="#ff2e88"/>
+  </g>
+
+  <g transform="translate(108 102) rotate(-8)">
+    <rect x="-52" y="-17" width="104" height="34" rx="4" fill="#0a1322" stroke="#26f0ff" stroke-width="1.4"/>
+    <rect x="-52" y="-17" width="4" height="34" rx="2" fill="#26f0ff"/>
+    <text x="-40" y="-2" fill="#6f9fb5" font-family="Consolas, 'Courier New', monospace" font-size="7" letter-spacing="1.2">PROGRAM 01</text>
+    <text x="-40" y="10" fill="#d8f6ff" font-family="Consolas, 'Courier New', monospace" font-size="9.5" font-weight="700">OVERCLOCK 1 RAM</text>
+  </g>
+  <g transform="translate(536 96) rotate(7)">
+    <rect x="-52" y="-17" width="104" height="34" rx="4" fill="#0a1322" stroke="#39ffb0" stroke-width="1.4"/>
+    <rect x="-52" y="-17" width="4" height="34" rx="2" fill="#39ffb0"/>
+    <text x="-40" y="-2" fill="#6f9fb5" font-family="Consolas, 'Courier New', monospace" font-size="7" letter-spacing="1.2">PROGRAM 02</text>
+    <text x="-40" y="10" fill="#d8f6ff" font-family="Consolas, 'Courier New', monospace" font-size="9.5" font-weight="700">FIREWALL 1 RAM</text>
+  </g>
+  <g transform="translate(540 270) rotate(-5)">
+    <rect x="-52" y="-17" width="104" height="34" rx="4" fill="#160912" stroke="#ff2e88" stroke-width="1.4"/>
+    <rect x="-52" y="-17" width="4" height="34" rx="2" fill="#ff2e88"/>
+    <text x="-40" y="-2" fill="#c08f96" font-family="Consolas, 'Courier New', monospace" font-size="7" letter-spacing="1.2">PROGRAM 03</text>
+    <text x="-40" y="10" fill="#ffe9dc" font-family="Consolas, 'Courier New', monospace" font-size="9.5" font-weight="700">REBOOT 2 RAM</text>
+  </g>
+
+  <g transform="translate(100 290) rotate(3)">
+    <rect x="-52" y="-15" width="104" height="30" rx="4" fill="#0a1322" stroke="#ffb347" stroke-width="1.2" opacity="0.95"/>
+    <text x="-42" y="0" fill="#ffb347" font-family="Consolas, 'Courier New', monospace" font-size="8" letter-spacing="1">HP 60 / SAN 0</text>
+    <text x="-42" y="10" fill="#6f9fb5" font-family="Consolas, 'Courier New', monospace" font-size="7" letter-spacing="1">HUMANITY 50 / 100</text>
+  </g>
+
+  <rect x="0" y="318" width="640" height="42" fill="#03060c" opacity="0.72"/>
+  <path d="M0 318 H640" stroke="#1c4a6b" stroke-width="1"/>
+  <text x="24" y="345" fill="#26f0ff" font-family="Consolas, 'Courier New', monospace" font-size="13" font-weight="700" filter="url(#glow)">&gt; ENTER_THE_BLACKWALL_</text>
+  <rect x="240" y="333" width="8" height="14" fill="#ff2e88">
+    <animate attributeName="opacity" values="1;0.15;1" dur="1.1s" repeatCount="indefinite"/>
+  </rect>
+  <text x="616" y="344" text-anchor="end" fill="#6f9fb5" font-family="Consolas, 'Courier New', monospace" font-size="9" letter-spacing="1.5">WORKBUDDY // v1.0</text>
+</svg>

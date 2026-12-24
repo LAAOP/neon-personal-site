@@ -1,0 +1,33 @@
+{
+  "slug": "neural-sync",
+  "title": "神经共振",
+  "subtitle_en": "NEURAL SYNC",
+  "genre": "party",
+  "tags": ["多人派对", "联机", "心有灵犀", "休闲"],
+  "players": "1-6",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 6,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 0,
+  "aspect": "16:9",
+  "supports_touch": true,
+  "score_label": "共振积分",
+  "score_order": "desc",
+  "score_max": 20000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 24,
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/neural-sync/cover.svg",
+  "summary": "2–6 人联机的心灵波长猜频派对：电台主给提示词，玩家拖动半圆频谱指针默契调频，命中金区触发共振特效，也可单人挑战高分榜。",
+  "description_md": "# 神经共振 // NEURAL SYNC\n\n一款致敬经典桌游的赛博频谱猜频派对：每回合由一名玩家担任「电台主」，看着半圆频谱上的隐藏靶心，给出一个不超过 16 字的中文概念提示词；其余玩家看不到靶心，只能凭直觉拖动霓虹指针调频并锁定频率。\n\n## 玩法说明\n- **联机派对（2–6 人）**：5 回合轮流担任电台主。靶心角度只保存在电台主自己的私密状态中，所有人锁定后由房主揭晓真实靶心并结算。\n- **计分规则**：靶心金区（±6°）4 分、青区（±15°）3 分、紫区（±25°）2 分，猜频者按命中档位加分，电台主按全场最高命中档位获得共振分。\n- **单人演练**：内置 60+ 组预设靶心与提示词关卡，连续挑战 8 回合，凭直觉调频冲击 20000 分满分榜。\n- **音效与特效**：Web Audio 合成调频嗡鸣、锁定滴声与揭晓和弦，命中金区触发满屏共振粒子。\n\n## 操作方式\n拖动或点击半圆频谱调频，点击「锁定频率」提交；方向键可微调指针，空格 / 回车锁定。",
+  "controls": [
+    "鼠标或触屏拖动 / 点击半圆频谱仪表，调整霓虹调频指针",
+    "点击「锁定频率」提交当前频率，等待激光扫开靶心并结算得分",
+    "键盘 ← / → 微调指针，空格或回车快速锁定频率"
+  ]
+}

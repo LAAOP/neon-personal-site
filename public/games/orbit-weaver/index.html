@@ -1,0 +1,2813 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="NETRUNNER">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>引力织网 // ORBIT WEAVER</title>
+<style>
+:root {
+  --ng-bg: #02060f;
+  --ng-bg-2: #061630;
+  --ng-panel: rgba(5, 14, 30, 0.82);
+  --ng-fg: #e6f7ff;
+  --ng-dim: #8fb4cf;
+  --ng-primary: #2ee6ff;
+  --ng-accent: #2ee6ff;
+  --ng-accent-2: #ff4fd8;
+  --ng-gold: #ffd166;
+  --ng-green: #5cffb0;
+  --ng-danger: #ff5d7a;
+  --ng-line: rgba(46, 230, 255, 0.24);
+  --ng-soft: rgba(255, 255, 255, 0.04);
+}
+[data-theme="OVERDRIVE"] {
+  --ng-bg: #0b0408;
+  --ng-bg-2: #1e0a14;
+  --ng-panel: rgba(26, 9, 16, 0.84);
+  --ng-fg: #fff1e6;
+  --ng-dim: #c9a59a;
+  --ng-primary: #ffb347;
+  --ng-accent: #ffb347;
+  --ng-accent-2: #ff4d6d;
+  --ng-gold: #ffe08a;
+  --ng-green: #7dffb0;
+  --ng-danger: #ff3b5c;
+  --ng-line: rgba(255, 179, 71, 0.26);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+  background: var(--ng-bg); color: var(--ng-fg);
+  font-family: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, "Microsoft YaHei", "PingFang SC", monospace;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+button, input { font-family: inherit; }
+.hidden { display: none !important; }
+
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; background: var(--ng-bg); }
+#vignette {
+  position: fixed; inset: 0; pointer-events: none; z-index: 2;
+  background: radial-gradient(ellipse at 52% 48%, rgba(0, 0, 0, 0) 46%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+#topbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+  display: flex; align-items: center; gap: 14px; padding: 10px 18px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(2, 7, 16, 0.86), rgba(2, 7, 16, 0));
+}
+#topbar button, #topbar .stat { pointer-events: auto; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand-mark {
+  width: 34px; height: 34px; border-radius: 50%; flex: 0 0 auto;
+  display: grid; place-items: center; font-size: 19px; color: var(--ng-accent);
+  border: 1px solid var(--ng-accent); box-shadow: 0 0 18px -4px var(--ng-accent), inset 0 0 12px rgba(46, 230, 255, 0.16);
+}
+.brand-title { font-size: 17px; font-weight: 800; letter-spacing: 3px; line-height: 1.1; color: var(--ng-fg); text-shadow: 0 0 16px rgba(46, 230, 255, 0.35); white-space: nowrap; }
+.brand-sub { font-size: 8.5px; letter-spacing: 1.8px; color: var(--ng-dim); margin-top: 3px; white-space: nowrap; }
+#modeSwitch {
+  display: flex; align-items: center; gap: 4px; padding: 4px; margin-left: 8px;
+  background: var(--ng-panel); border: 1px solid var(--ng-line); border-radius: 12px;
+  backdrop-filter: blur(8px); pointer-events: auto;
+}
+.tab {
+  appearance: none; border: 1px solid transparent; background: transparent; color: var(--ng-dim);
+  padding: 8px 14px; min-height: 36px; border-radius: 9px; font-size: 12px; letter-spacing: 1px; cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s; white-space: nowrap;
+}
+.tab:hover { color: var(--ng-fg); }
+.tab.active { color: var(--ng-accent); border-color: var(--ng-line); background: rgba(255, 255, 255, 0.05); box-shadow: 0 0 18px -8px var(--ng-accent), inset 0 0 12px rgba(46, 230, 255, 0.08); }
+.top-stats { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.stat {
+  min-width: 78px; padding: 6px 11px; border-radius: 10px; border: 1px solid var(--ng-line);
+  background: var(--ng-panel); backdrop-filter: blur(8px);
+}
+.stat span { display: block; font-size: 8.5px; letter-spacing: 1.4px; color: var(--ng-dim); margin-bottom: 2px; }
+.stat b { display: block; font-size: 14px; letter-spacing: 0.6px; color: var(--ng-accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.stat:nth-child(2) b { color: var(--ng-gold); }
+
+#panel {
+  position: fixed; left: 16px; top: 72px; z-index: 9; width: 264px;
+  max-height: calc(100vh - 72px - 86px); overflow-y: auto; overflow-x: hidden;
+  padding: 14px 14px 12px; border-radius: 15px; border: 1px solid var(--ng-line);
+  background: var(--ng-panel); backdrop-filter: blur(10px);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  scrollbar-width: thin; scrollbar-color: var(--ng-line) transparent;
+}
+#panel::-webkit-scrollbar { width: 6px; }
+#panel::-webkit-scrollbar-thumb { background: var(--ng-line); border-radius: 3px; }
+.panel-kicker { font-size: 9px; letter-spacing: 1.6px; color: var(--ng-dim); margin-bottom: 7px; }
+.panel-kicker.sub { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--ng-line); }
+.level-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#levelIndex { font-size: 11px; letter-spacing: 1.4px; color: var(--ng-accent); }
+.stars { color: var(--ng-gold); letter-spacing: 2px; font-size: 13px; text-shadow: 0 0 10px rgba(255, 209, 102, 0.4); white-space: nowrap; }
+#levelName { margin: 6px 0 6px; font-size: 19px; letter-spacing: 1.5px; line-height: 1.25; color: var(--ng-fg); }
+.level-desc { margin: 0 0 10px; font-size: 11.5px; line-height: 1.72; color: var(--ng-dim); }
+.meters { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+.meter {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 9px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.07); background: var(--ng-soft);
+  font-size: 11px; color: var(--ng-dim);
+}
+.meter b { color: var(--ng-gold); font-weight: 700; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.meter:nth-child(1) b { color: var(--ng-accent); }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.row .btn { flex: 1 1 0; }
+.btn {
+  appearance: none; cursor: pointer; color: var(--ng-fg); background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--ng-line); border-radius: 9px; padding: 8px 10px; min-height: 36px;
+  font-size: 11.5px; letter-spacing: 0.6px; line-height: 1.2;
+  transition: transform 0.1s, background 0.15s, border-color 0.15s, box-shadow 0.15s, color 0.15s;
+  touch-action: manipulation;
+}
+.btn:hover { border-color: var(--ng-accent); color: var(--ng-accent); box-shadow: 0 0 16px -6px var(--ng-accent); }
+.btn:active { transform: scale(0.97); }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; box-shadow: none; }
+.btn.lit { color: var(--ng-gold); border-color: var(--ng-gold); box-shadow: 0 0 16px -6px var(--ng-gold); }
+.btn.danger-line:hover { border-color: var(--ng-danger); color: var(--ng-danger); box-shadow: 0 0 16px -6px var(--ng-danger); }
+.btn.active { color: var(--ng-accent); border-color: var(--ng-accent); background: rgba(46, 230, 255, 0.08); box-shadow: 0 0 16px -6px var(--ng-accent); }
+.level-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px; }
+.lv-btn {
+  appearance: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 42px; padding: 4px 0; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.025); color: var(--ng-dim); transition: border-color 0.15s, box-shadow 0.15s, color 0.15s;
+}
+.lv-btn:hover { border-color: var(--ng-accent); color: var(--ng-fg); }
+.lv-btn.current { border-color: var(--ng-accent); color: var(--ng-accent); box-shadow: 0 0 14px -6px var(--ng-accent), inset 0 0 12px rgba(46, 230, 255, 0.08); }
+.lv-num { font-size: 11px; font-weight: 700; letter-spacing: 0.6px; }
+.lv-stars { font-size: 8.5px; line-height: 1; color: var(--ng-gold); letter-spacing: 1px; min-height: 10px; }
+.lv-btn:not(.cleared) .lv-stars { color: var(--ng-dim); opacity: 0.55; }
+.legend { display: flex; flex-wrap: wrap; gap: 5px 9px; font-size: 9.5px; color: var(--ng-dim); line-height: 1.4; }
+.legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: 0 0 auto; }
+.dot-star { background: var(--ng-gold); box-shadow: 0 0 6px var(--ng-gold); }
+.dot-bh { background: var(--ng-accent-2); box-shadow: 0 0 6px var(--ng-accent-2); }
+.dot-wh { background: #e8fbff; box-shadow: 0 0 6px #bfefff; }
+.dot-portal { background: var(--ng-accent); box-shadow: 0 0 6px var(--ng-accent); }
+.dot-beacon { background: transparent; border: 2px solid var(--ng-gold); transform: rotate(45deg); width: 6px; height: 6px; border-radius: 1px; }
+.dot-station { background: var(--ng-green); box-shadow: 0 0 6px var(--ng-green); }
+
+.sandbox-title { margin: 4px 0 6px; font-size: 16px; letter-spacing: 1.2px; }
+.tool-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 12px; }
+.tool-btn { padding: 8px 6px; }
+.slider-row { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--ng-dim); margin-top: 8px; }
+.slider-row b { color: var(--ng-accent); font-size: 11px; font-variant-numeric: tabular-nums; }
+input[type="range"] { width: 100%; height: 22px; margin: 2px 0 4px; accent-color: var(--ng-accent); background: transparent; cursor: pointer; }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { flex: 1 1 auto; padding: 7px 8px; min-height: 34px; }
+.preset-btn { flex: 1 1 auto; padding: 7px 8px; min-height: 34px; font-size: 10.5px; letter-spacing: 0.3px; }
+.bp-row { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; }
+.bp-state { flex: 1 1 auto; min-width: 0; font-size: 10px; color: var(--ng-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.btn.mini { flex: 0 0 auto; padding: 6px 8px; min-height: 30px; font-size: 10px; }
+.sb-count { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--ng-line); font-size: 10px; color: var(--ng-dim); letter-spacing: 0.8px; text-align: right; }
+
+#bottombar {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9;
+  display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px);
+  padding: 8px 10px 8px 17px; border-radius: 999px; border: 1px solid var(--ng-line);
+  background: var(--ng-panel); backdrop-filter: blur(10px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+#hintText { font-size: 11px; line-height: 1.5; color: var(--ng-dim); letter-spacing: 0.3px; }
+.btn-primary {
+  appearance: none; cursor: pointer; white-space: nowrap; flex: 0 0 auto;
+  min-height: 40px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--ng-accent);
+  background: var(--ng-accent); color: #021018; font-weight: 800; font-size: 12.5px; letter-spacing: 2px;
+  box-shadow: 0 0 24px -5px var(--ng-accent); transition: transform 0.1s, box-shadow 0.15s, opacity 0.15s;
+  touch-action: manipulation;
+}
+.btn-primary:hover { box-shadow: 0 0 30px -2px var(--ng-accent); }
+.btn-primary:active { transform: scale(0.96); }
+.btn-primary:disabled { opacity: 0.38; cursor: not-allowed; box-shadow: none; }
+
+#toast {
+  position: fixed; top: 68px; left: 50%; z-index: 40; transform: translateX(-50%) translateY(-10px);
+  max-width: min(88vw, 560px); padding: 9px 16px; border-radius: 999px; border: 1px solid var(--ng-line);
+  background: rgba(4, 12, 24, 0.94); color: var(--ng-fg); font-size: 11.5px; letter-spacing: 0.4px; text-align: center;
+  opacity: 0; pointer-events: none; transition: opacity 0.22s, transform 0.22s;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+#resultCard {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30;
+  width: min(420px, calc(100vw - 28px)); padding: 22px 22px 18px; border-radius: 18px; text-align: center;
+  border: 1px solid var(--ng-line); background: linear-gradient(160deg, rgba(8, 20, 42, 0.97), rgba(3, 9, 20, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 60px -24px var(--ng-accent);
+  animation: pop 0.24s ease-out;
+}
+@keyframes pop { from { opacity: 0; transform: translate(-50%, -47%) scale(0.96); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+.result-kicker { font-size: 9.5px; letter-spacing: 2.2px; color: var(--ng-accent); }
+#resultTitle { margin: 7px 0 6px; font-size: 23px; letter-spacing: 2px; color: var(--ng-fg); }
+.result-stars { font-size: 32px; letter-spacing: 9px; color: var(--ng-gold); text-shadow: 0 0 22px rgba(255, 209, 102, 0.55); line-height: 1.2; margin-bottom: 6px; }
+.result-text { margin: 0 0 13px; font-size: 11.5px; line-height: 1.75; color: var(--ng-dim); }
+.result-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-bottom: 14px; }
+.result-stats > div { padding: 8px 4px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.07); background: var(--ng-soft); }
+.result-stats span { display: block; font-size: 9px; color: var(--ng-dim); letter-spacing: 0.8px; margin-bottom: 4px; }
+.result-stats b { font-size: 15px; color: var(--ng-accent); font-variant-numeric: tabular-nums; }
+.result-stats > div:nth-child(2) b { color: var(--ng-gold); }
+.result-stats > div:nth-child(3) b { color: var(--ng-green); }
+.result-actions { gap: 8px; }
+.result-actions .btn { min-height: 40px; padding: 9px 12px; font-size: 12px; }
+.btn.cta { color: var(--ng-accent); border-color: var(--ng-accent); box-shadow: 0 0 20px -8px var(--ng-accent); font-weight: 700; }
+.btn.cta:hover { background: rgba(46, 230, 255, 0.08); }
+
+@media (max-width: 860px) {
+  .brand-sub { display: none; }
+  #topbar { gap: 8px; padding: 9px 12px; }
+  .brand-title { font-size: 15px; letter-spacing: 1.6px; }
+  .brand-mark { width: 30px; height: 30px; font-size: 16px; }
+  .tab { padding: 7px 10px; font-size: 11px; }
+  .top-stats { gap: 5px; }
+  .stat { min-width: 58px; padding: 5px 8px; }
+  .stat span { font-size: 8px; letter-spacing: 0.6px; }
+  .stat b { font-size: 12px; }
+  #panel { left: 10px; top: 62px; width: 236px; max-height: calc(100vh - 62px - 82px); padding: 12px; }
+  .level-desc { font-size: 11px; }
+  #bottombar { bottom: 10px; padding: 7px 8px 7px 14px; gap: 9px; }
+  #hintText { font-size: 10px; }
+  .btn-primary { min-height: 41px; padding: 0 16px; font-size: 12px; letter-spacing: 1px; }
+}
+@media (max-width: 700px) {
+  #topbar { flex-wrap: wrap; }
+  #modeSwitch { order: 3; margin-left: 0; }
+  .top-stats { margin-left: auto; }
+  .stat:nth-child(3) { display: none; }
+  #panel { left: 8px; right: 8px; top: auto; bottom: 74px; width: auto; max-height: 36vh; padding: 11px 12px; }
+  #bottombar { left: 8px; right: 8px; bottom: 8px; transform: none; max-width: none; border-radius: 16px; }
+  #hintText { flex: 1 1 auto; font-size: 10px; }
+  .btn, .lv-btn, .tab { min-height: 42px; }
+  .btn.mini { min-height: 36px; }
+  .btn-primary { min-height: 44px; }
+  .level-desc { display: none; }
+  .legend { display: none; }
+}
+@media (max-height: 560px) {
+  #panel { top: 54px; max-height: calc(100vh - 54px - 64px); padding: 10px 12px; }
+  #topbar { padding: 6px 14px; }
+  .brand-mark { width: 28px; height: 28px; font-size: 15px; }
+  .brand-title { font-size: 15px; }
+  .level-desc { line-height: 1.5; margin-bottom: 6px; }
+  .panel-kicker.sub { margin-top: 8px; padding-top: 7px; }
+  #bottombar { bottom: 6px; padding: 5px 8px 5px 14px; }
+  .btn-primary { min-height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
+}
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="引力织网游戏画布"></canvas>
+<div id="vignette"></div>
+
+<header id="topbar">
+  <div class="brand">
+    <div class="brand-mark">◎</div>
+    <div>
+      <div class="brand-title">引力织网</div>
+      <div class="brand-sub">ORBIT WEAVER // GRAVITY SANDBOX</div>
+    </div>
+  </div>
+  <div id="modeSwitch" role="tablist" aria-label="模式切换">
+    <button id="modeChallenge" type="button" class="tab active" role="tab" aria-selected="true">弹弓挑战</button>
+    <button id="modeSandbox" type="button" class="tab" role="tab" aria-selected="false">自由工坊</button>
+  </div>
+  <div class="top-stats">
+    <div class="stat"><span>航迹积分</span><b id="statScore">0</b></div>
+    <div class="stat"><span>累计星级</span><b id="statStars">0/36</b></div>
+    <div class="stat"><span>当前扇区</span><b id="statLevel">1/12</b></div>
+  </div>
+</header>
+
+<aside id="panel" aria-label="控制面板">
+  <section id="challengePanel">
+    <div class="panel-kicker">MISSION DECK // 弹弓挑战</div>
+    <div class="level-head">
+      <span id="levelIndex">关卡 01 / 12</span>
+      <span id="levelStars" class="stars">☆☆☆</span>
+    </div>
+    <h2 id="levelName">首航</h2>
+    <p id="levelDesc" class="level-desc"></p>
+    <div class="meters">
+      <div class="meter"><span>数据信标</span><b id="beaconCount">0 / 3</b></div>
+      <div class="meter"><span>剩余发射</span><b id="launchCount">3 / 3</b></div>
+      <div class="meter"><span>参考发射矢量</span><b id="refInfo">未载入</b></div>
+    </div>
+    <div class="row">
+      <button id="btnHint" type="button" class="btn">显示参考矢量</button>
+      <button id="btnRetry" type="button" class="btn">重置本关</button>
+    </div>
+    <div class="panel-kicker sub">SECTOR SELECT // 关卡选择</div>
+    <div id="levelGrid" class="level-grid"></div>
+    <div class="legend">
+      <span><i class="dot dot-star"></i>恒星</span>
+      <span><i class="dot dot-bh"></i>黑洞</span>
+      <span><i class="dot dot-wh"></i>白洞</span>
+      <span><i class="dot dot-portal"></i>虫洞</span>
+      <span><i class="dot dot-beacon"></i>信标</span>
+      <span><i class="dot dot-station"></i>空间站</span>
+    </div>
+  </section>
+
+  <section id="sandboxPanel" class="hidden">
+    <div class="panel-kicker">FREE WORKSHOP // 自由宇宙工坊</div>
+    <h2 class="sandbox-title">织一张自己的星轨</h2>
+    <p class="level-desc">点击画布放置天体；选择「卫星」后拖拽反拉发射。所有轨道都由实时引力积分解算。</p>
+    <div class="panel-kicker sub">TOOLS // 放置工具</div>
+    <div class="tool-grid">
+      <button id="toolStar" type="button" class="btn tool-btn active">★ 恒星</button>
+      <button id="toolBlackhole" type="button" class="btn tool-btn">◉ 黑洞</button>
+      <button id="toolWhitehole" type="button" class="btn tool-btn">◎ 白洞</button>
+      <button id="toolProbe" type="button" class="btn tool-btn">➤ 卫星</button>
+    </div>
+    <div class="slider-row"><label for="gravRange">引力常数 G</label><b id="gravVal">420</b></div>
+    <input id="gravRange" type="range" min="120" max="900" step="20" value="420" aria-label="引力常数">
+    <div class="slider-row"><label for="trailRange">轨迹余辉长度</label><b id="trailVal">140</b></div>
+    <input id="trailRange" type="range" min="20" max="260" step="10" value="140" aria-label="轨迹余辉长度">
+    <div class="panel-kicker sub">TIME FLOW // 时间流速</div>
+    <div class="chip-row">
+      <button id="speedHalf" type="button" class="btn chip">0.5×</button>
+      <button id="speedOne" type="button" class="btn chip active">1×</button>
+      <button id="speedTwo" type="button" class="btn chip">2×</button>
+      <button id="btnPause" type="button" class="btn chip">暂停</button>
+      <button id="btnClear" type="button" class="btn chip danger-line">清屏</button>
+    </div>
+    <div class="panel-kicker sub">PRESETS // 星轨预设</div>
+    <div class="chip-row">
+      <button id="presetA" type="button" class="btn preset-btn">双星八字舞</button>
+      <button id="presetB" type="button" class="btn preset-btn">太阳系微缩</button>
+      <button id="presetC" type="button" class="btn preset-btn">黑洞弹弓阵列</button>
+    </div>
+    <div class="panel-kicker sub">BLUEPRINTS // 云端蓝图（2 槽）</div>
+    <div class="bp-row">
+      <span id="bp0State" class="bp-state">槽 A · 空</span>
+      <button id="bp0Save" type="button" class="btn mini">存 A</button>
+      <button id="bp0Load" type="button" class="btn mini" disabled>读 A</button>
+    </div>
+    <div class="bp-row">
+      <span id="bp1State" class="bp-state">槽 B · 空</span>
+      <button id="bp1Save" type="button" class="btn mini">存 B</button>
+      <button id="bp1Load" type="button" class="btn mini" disabled>读 B</button>
+    </div>
+    <div id="sbCount" class="sb-count">天体 0 · 卫星 0</div>
+  </section>
+</aside>
+
+<footer id="bottombar">
+  <div id="hintText">反拉拖拽发射 · 方向键微调角度与初速</div>
+  <button id="btnLaunch" type="button" class="btn-primary">点火发射</button>
+</footer>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<section id="resultCard" class="hidden" aria-live="polite">
+  <div id="resultKicker" class="result-kicker">MISSION CLEAR</div>
+  <h2 id="resultTitle">接驳成功</h2>
+  <div id="resultStars" class="result-stars">★★★</div>
+  <p id="resultText" class="result-text"></p>
+  <div class="result-stats">
+    <div><span>本次航迹积分</span><b id="resultScore">0</b></div>
+    <div><span>消耗发射</span><b id="resultLaunches">1 次</b></div>
+    <div><span>航迹步数</span><b id="resultSteps">0</b></div>
+  </div>
+  <div class="row result-actions">
+    <button id="btnNext" type="button" class="btn cta">下一关</button>
+    <button id="btnAgain" type="button" class="btn">再飞一次</button>
+  </div>
+</section>
+
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  const W = 1280, H = 720, TAU = Math.PI * 2, FRAME_MS = 1000 / 60;
+  const LEVEL_COUNT = 12;
+
+  const $id = function (name) { return document.getElementById(name); };
+  const clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  const pad2 = function (n) { return n < 10 ? '0' + n : '' + n; };
+  const dist2 = function (ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); };
+
+  const THEMES = {
+    NETRUNNER: {
+      bg0: '#02060f', bg1: '#061630', bg2: '#0a2444',
+      accent: '#2ee6ff', accent2: '#ff4fd8', gold: '#ffd166', green: '#5cffb0', danger: '#ff5d7a',
+      fg: '#e6f7ff', dim: '#8fb4cf', starA: '#fff6d8', starB: '#ffd166'
+    },
+    OVERDRIVE: {
+      bg0: '#0b0408', bg1: '#1e0a14', bg2: '#33101c',
+      accent: '#ffb347', accent2: '#ff4d6d', gold: '#ffe08a', green: '#7dffb0', danger: '#ff3b5c',
+      fg: '#fff1e6', dim: '#c9a59a', starA: '#fff3da', starB: '#ffb347'
+    }
+  };
+
+  const star = function (x, y, mass, extra) {
+    return Object.assign({ type: 'star', x: x, y: y, mass: mass, soft: 26, core: 10, r: 24 }, extra || {});
+  };
+  const bh = function (x, y, mass, horizon, extra) {
+    horizon = horizon || 20;
+    return Object.assign({ type: 'blackhole', x: x, y: y, mass: mass, soft: 26, horizon: horizon, r: horizon }, extra || {});
+  };
+  const wh = function (x, y, mass, extra) {
+    return Object.assign({ type: 'whitehole', x: x, y: y, mass: mass, soft: 30, core: 10, r: 22 }, extra || {});
+  };
+  const portals = function (ax, ay, bx, by) {
+    return [{ x: ax, y: ay, key: 'alpha', r: 30 }, { x: bx, y: by, key: 'beta', r: 30 }];
+  };
+
+  const LEVELS = [
+    {
+      id: 1, name: '首航', tag: 'FIRST FLIGHT', G: 420, launches: 3, par: 190,
+      desc: '单星引力井。反拉拉满弓弦，让探测器贴着恒星划出一道椭圆弧，依次收集三枚信标并接驳空间站。',
+      launcher: { x: 320, y: 380 }, ref: { angle: -90, speed: 3.55 },
+      bodies: [star(720, 380, 26, { soft: 28, r: 28 })],
+      beacons: [[446, 192], [760, 219], [706, 595]], station: [502, 621]
+    },
+    {
+      id: 2, name: '双星信标', tag: 'BINARY SIGNAL', G: 420, launches: 3, par: 200,
+      desc: '两颗恒星互相牵扯出双井引力场。顺着被拉弯的轨道绕行，把三枚信标与接驳点串成一条航迹。',
+      launcher: { x: 320, y: 360 }, ref: { angle: -68, speed: 5 },
+      bodies: [star(700, 290, 20), star(890, 420, 20)],
+      beacons: [[649, 128], [878, 542], [511, 624]], station: [336, 533]
+    },
+    {
+      id: 3, name: '白洞回弹', tag: 'WHITE REPULSE', G: 420, launches: 3, par: 192,
+      desc: '白洞的负引力会把你推离舒适区。借恒星的牵引抵消排斥，绕过白洞把三枚信标一一点亮。',
+      launcher: { x: 320, y: 380 }, ref: { angle: -25.5, speed: 6.5 },
+      bodies: [star(780, 360, 26, { r: 26 }), wh(900, 480, -40)],
+      beacons: [[735, 216], [892, 269], [530, 316]], station: [338, 441]
+    },
+    {
+      id: 4, name: '引力深井', tag: 'GRAVITY WELL', G: 420, launches: 3, par: 200,
+      desc: '黑洞的深井把航迹拧成漫长的椭圆。看准近星点，在坠落之前借力拐回接驳点。',
+      launcher: { x: 320, y: 360 }, ref: { angle: -83, speed: 4.25 },
+      bodies: [bh(800, 360, 72, 20)],
+      beacons: [[652, 176], [565, 632], [346, 520]], station: [380, 358]
+    },
+    {
+      id: 5, name: '虫洞跃迁', tag: 'WORMHOLE JUMP', G: 420, launches: 3, par: 216,
+      desc: '空间门会瞬间把你抛到地图另一端。穿过虫洞后重新读一遍引力场，收集三枚信标并停靠。',
+      launcher: { x: 320, y: 400 }, ref: { angle: -55.5, speed: 4 },
+      bodies: [star(830, 380, 24)], wormholes: portals(620, 260, 1020, 460),
+      beacons: [[555, 209], [1023, 399], [911, 566]], station: [1180, 533]
+    },
+    {
+      id: 6, name: '双星八字', tag: 'FIGURE EIGHT', G: 420, launches: 3, par: 230,
+      desc: '上下两颗恒星织出 8 字回环。耐心绕完一整圈，四枚信标会在航迹上依次亮起。',
+      launcher: { x: 320, y: 360 }, ref: { angle: -80.5, speed: 4.25 },
+      bodies: [star(800, 285, 20), star(800, 455, 20)],
+      beacons: [[481, 144], [815, 132], [865, 568], [516, 599]], station: [354, 452]
+    },
+    {
+      id: 7, name: '引力弹弓', tag: 'SLINGSHOT', G: 420, launches: 3, par: 108,
+      desc: '高速掠过恒星边缘，让引力替你急转弯。三条短弧、三枚信标，一次漂亮的弹弓。',
+      launcher: { x: 320, y: 360 }, ref: { angle: -63, speed: 5 },
+      bodies: [star(690, 360, 34, { soft: 30, r: 27 })],
+      beacons: [[519, 202], [756, 244], [826, 472]], station: [743, 616]
+    },
+    {
+      id: 8, name: '白洞弹射', tag: 'REPULSE ARC', G: 420, launches: 3, par: 188,
+      desc: '白洞与恒星一推一拉，轨道会在中途折返。找准那条被弹开的弧线，收齐四枚信标再入站。',
+      launcher: { x: 320, y: 380 }, ref: { angle: -40.5, speed: 5.5 },
+      bodies: [star(780, 360, 26, { r: 26 }), wh(900, 240, -40)],
+      beacons: [[552, 219], [685, 222], [883, 394], [681, 355]], station: [619, 174]
+    },
+    {
+      id: 9, name: '黑洞走廊', tag: 'HORIZON RUN', G: 420, launches: 3, par: 210,
+      desc: '贴着事件视界外侧穿行最刺激。把近星点压进安全线附近，一口气点亮四枚信标。',
+      launcher: { x: 320, y: 360 }, ref: { angle: -88, speed: 4.5 },
+      bodies: [bh(800, 360, 96, 22)],
+      beacons: [[653, 188], [590, 626], [363, 556], [374, 403]], station: [729, 245]
+    },
+    {
+      id: 10, name: '虫洞回环', tag: 'LOOP GATE', G: 420, launches: 3, par: 215,
+      desc: '两道空间门会把你来回传送两次。记清每次跃迁的出口，在恒星与白洞之间穿针引线。',
+      launcher: { x: 320, y: 380 }, ref: { angle: 7, speed: 5 },
+      bodies: [star(850, 420, 24), wh(820, 240, -32)], wormholes: portals(600, 300, 1050, 500),
+      beacons: [[572, 455], [899, 567], [646, 279], [799, 544]], station: [628, 410]
+    },
+    {
+      id: 11, name: '星辰回旋', tag: 'STAR TWIRL', G: 420, launches: 3, par: 230,
+      desc: '双星在右侧织出斜向引力垄沟。南北两侧各两枚信标，等你绕出一圈大回旋。',
+      launcher: { x: 320, y: 360 }, ref: { angle: -73, speed: 4.5 },
+      bodies: [star(760, 300, 22), star(960, 430, 20)],
+      beacons: [[523, 133], [896, 171], [829, 603], [528, 597]], station: [353, 469]
+    },
+    {
+      id: 12, name: '织网终章', tag: 'GRAND WEAVE', G: 420, launches: 3, par: 246,
+      desc: '双星、黑洞、白洞与虫洞全数登场。借五次转向与两次跃迁收齐五枚信标，为整张引力网收尾。',
+      launcher: { x: 320, y: 380 }, ref: { angle: 167, speed: 2.5 },
+      bodies: [star(640, 270, 20), star(900, 480, 22), bh(800, 340, 52, 18), wh(1050, 220, -28)],
+      wormholes: portals(560, 545, 1090, 565),
+      beacons: [[435, 375], [947, 378], [538, 468], [633, 135], [719, 483]], station: [797, 493]
+    }
+  ];
+
+  const ui = {};
+  const ctx = { canvas: null, c: null };
+
+  const app = {
+    mode: 'challenge',
+    view: { cw: 1, ch: 1, dpr: 1, scale: 1, ox: 0, oy: 0 },
+    settings: { theme: 'NETRUNNER', lowFx: false, reducedMotion: false, muted: false, volume: 0.7 },
+    pal: THEMES.NETRUNNER,
+    progress: {},
+    blueprints: [null, null],
+    totalScore: 0,
+    totalStars: 0,
+    clearedCount: 0,
+    achieved: {},
+    loaded: false,
+    sdkPaused: false,
+    time: 0,
+    lastTs: 0,
+    particles: [],
+    rings: [],
+    floats: [],
+    dust: [],
+    ch: null,
+    sb: null,
+    lvButtons: null,
+    resultOpen: false,
+    audio: null,
+    toastTimer: 0
+  };
+
+  const PRESETS = [
+    {
+      name: '双星八字舞',
+      build: function () {
+        return {
+          bodies: [sbStar(650, 360), sbStar(790, 360)],
+          probes: [[700, 150, 9.0, 0], [700, 570, -9.0, 0], [420, 360, 0, 7.5], [980, 360, 0, -7.5]]
+        };
+      }
+    },
+    {
+      name: '太阳系微缩',
+      build: function () {
+        return {
+          bodies: [sbStar(690, 360)],
+          probes: [[580, 360, 0, 9.1], [520, 360, 0, 7.42], [450, 360, 0, 6.3], [380, 360, 0, 5.5]]
+        };
+      }
+    },
+    {
+      name: '黑洞弹弓阵列',
+      build: function () {
+        return {
+          bodies: [sbBh(760, 360), sbStar(1140, 140), sbStar(1140, 580)],
+          probes: [[760, 140, 11.4, 0], [760, 580, -11.4, 0], [540, 360, 0, -11.4], [980, 360, 0, 11.4]]
+        };
+      }
+    }
+  ];
+
+  function sbStar(x, y) { return { type: 'star', x: x, y: y, mass: 22, soft: 26, core: 10, r: 24 }; }
+  function sbBh(x, y) { return { type: 'blackhole', x: x, y: y, mass: 68, soft: 26, horizon: 18, r: 18 }; }
+  function sbWh(x, y) { return { type: 'whitehole', x: x, y: y, mass: -34, soft: 30, core: 10, r: 22 }; }
+  function makeSbBody(type, x, y) {
+    if (type === 'blackhole') return sbBh(x, y);
+    if (type === 'whitehole') return sbWh(x, y);
+    return sbStar(x, y);
+  }
+
+  function cacheUi() {
+    ui.stage = $id('stage');
+    ui.modeChallenge = $id('modeChallenge');
+    ui.modeSandbox = $id('modeSandbox');
+    ui.statScore = $id('statScore');
+    ui.statStars = $id('statStars');
+    ui.statLevel = $id('statLevel');
+    ui.challengePanel = $id('challengePanel');
+    ui.sandboxPanel = $id('sandboxPanel');
+    ui.levelIndex = $id('levelIndex');
+    ui.levelStars = $id('levelStars');
+    ui.levelName = $id('levelName');
+    ui.levelDesc = $id('levelDesc');
+    ui.beaconCount = $id('beaconCount');
+    ui.launchCount = $id('launchCount');
+    ui.refInfo = $id('refInfo');
+    ui.btnHint = $id('btnHint');
+    ui.btnRetry = $id('btnRetry');
+    ui.levelGrid = $id('levelGrid');
+    ui.toolStar = $id('toolStar');
+    ui.toolBlackhole = $id('toolBlackhole');
+    ui.toolWhitehole = $id('toolWhitehole');
+    ui.toolProbe = $id('toolProbe');
+    ui.gravRange = $id('gravRange');
+    ui.gravVal = $id('gravVal');
+    ui.trailRange = $id('trailRange');
+    ui.trailVal = $id('trailVal');
+    ui.speedHalf = $id('speedHalf');
+    ui.speedOne = $id('speedOne');
+    ui.speedTwo = $id('speedTwo');
+    ui.btnPause = $id('btnPause');
+    ui.btnClear = $id('btnClear');
+    ui.presetA = $id('presetA');
+    ui.presetB = $id('presetB');
+    ui.presetC = $id('presetC');
+    ui.bp0State = $id('bp0State');
+    ui.bp0Save = $id('bp0Save');
+    ui.bp0Load = $id('bp0Load');
+    ui.bp1State = $id('bp1State');
+    ui.bp1Save = $id('bp1Save');
+    ui.bp1Load = $id('bp1Load');
+    ui.sbCount = $id('sbCount');
+    ui.bottombar = $id('bottombar');
+    ui.hintText = $id('hintText');
+    ui.btnLaunch = $id('btnLaunch');
+    ui.toast = $id('toast');
+    ui.resultCard = $id('resultCard');
+    ui.resultKicker = $id('resultKicker');
+    ui.resultTitle = $id('resultTitle');
+    ui.resultStars = $id('resultStars');
+    ui.resultText = $id('resultText');
+    ui.resultScore = $id('resultScore');
+    ui.resultLaunches = $id('resultLaunches');
+    ui.resultSteps = $id('resultSteps');
+    ui.btnNext = $id('btnNext');
+    ui.btnAgain = $id('btnAgain');
+    ctx.canvas = ui.stage;
+    ctx.c = ui.stage.getContext('2d');
+  }
+
+  // ---------- settings / theme ----------
+  function extractSettings(raw) {
+    const NG = window.NeonGame;
+    const cur = (NG && NG.settings && typeof NG.settings === 'object') ? NG.settings : {};
+    const src = (raw && typeof raw === 'object') ? raw : cur;
+    const ngTheme = (window.NeonGame && NeonGame.settings) ? NeonGame.settings.theme : null;
+    const th = (src.theme !== undefined) ? src.theme : (cur.theme !== undefined ? cur.theme : ngTheme);
+    const tObj = (th && typeof th === 'object') ? th : ((ngTheme && typeof ngTheme === 'object') ? ngTheme : {});
+    let mode = (typeof th === 'string') ? th : (tObj.mode || tObj.name || tObj.id || '');
+    if (!mode) {
+      if (NG && typeof NG.settings === 'object' && typeof NG.settings.theme === 'string') mode = NG.settings.theme;
+      else if (typeof src.mode === 'string') mode = src.mode;
+    }
+    const read = function (key, alias) {
+      if (tObj[key] !== undefined) return tObj[key];
+      if (alias && tObj[alias] !== undefined) return tObj[alias];
+      if (src[key] !== undefined && key !== 'theme') return src[key];
+      if (alias && src[alias] !== undefined) return src[alias];
+      if (cur[key] !== undefined && key !== 'theme') return cur[key];
+      if (alias && cur[alias] !== undefined) return cur[alias];
+      return undefined;
+    };
+    const next = Object.assign({}, app.settings);
+    if (mode) {
+      const u = String(mode).toUpperCase();
+      next.theme = u.indexOf('OVER') === 0 ? 'OVERDRIVE' : (u.indexOf('NET') === 0 ? 'NETRUNNER' : next.theme);
+    }
+    const lf = read('lowFx', 'low_fx'); if (lf !== undefined) next.lowFx = !!lf;
+    const rm = read('reducedMotion', 'reduced_motion'); if (rm !== undefined) next.reducedMotion = !!rm;
+    const mu = read('muted'); if (mu !== undefined) next.muted = !!mu;
+    const vo = read('volume'); if (typeof vo === 'number' && isFinite(vo)) next.volume = clamp(vo, 0, 1);
+    return next;
+  }
+
+  function applyPaletteVars() {
+    const p = app.pal;
+    const s = document.documentElement.style;
+    s.setProperty('--ng-bg', p.bg0);
+    s.setProperty('--ng-bg-2', p.bg1);
+    s.setProperty('--ng-fg', p.fg);
+    s.setProperty('--ng-dim', p.dim);
+    s.setProperty('--ng-accent', p.accent);
+    s.setProperty('--ng-primary', p.accent);
+    s.setProperty('--ng-accent-2', p.accent2);
+    s.setProperty('--ng-gold', p.gold);
+    s.setProperty('--ng-green', p.green);
+    s.setProperty('--ng-danger', p.danger);
+  }
+
+  function refreshSettings(raw) {
+    const next = extractSettings(raw);
+    app.settings = next;
+    app.pal = THEMES[next.theme] || THEMES.NETRUNNER;
+    document.documentElement.setAttribute('data-theme', next.theme);
+    applyPaletteVars();
+    if (app.audio) app.audio.setMix(next.muted, next.volume);
+  }
+
+  // ---------- SDK bridge ----------
+  function swallowPromise(res) {
+    try { if (res && typeof res.catch === 'function') res.catch(function () {}); } catch (e) {}
+    return res;
+  }
+  function buzz(kind) {
+    if (window.NeonGame && typeof NeonGame.haptic === 'function') {
+      try { swallowPromise(NeonGame.haptic(kind || 'light')); } catch (e) {}
+    }
+  }
+  function grantAchievement(key, title, desc) {
+    if (app.achieved[key]) return;
+    app.achieved[key] = true;
+    if (window.NeonGame && typeof NeonGame.achievement === 'function') {
+      try { swallowPromise(NeonGame.achievement(key, { title: title, description: desc })); } catch (e) {}
+    }
+    showToast('成就解锁 · ' + title);
+  }
+  function submitRunScore(score, meta) {
+    if (!window.NeonGame || typeof NeonGame.submitScore !== 'function') return;
+    const payload = Object.assign({ score: Math.round(score), label: '航迹积分', scoreLabel: '航迹积分' }, meta || {});
+    try { swallowPromise(NeonGame.submitScore(payload)); } catch (e) {}
+  }
+  function finishRunScore(score, meta) {
+    if (!window.NeonGame || typeof NeonGame.gameOver !== 'function') return;
+    const payload = Object.assign({ score: Math.round(score), label: '航迹积分', scoreLabel: '航迹积分' }, meta || {});
+    try { swallowPromise(NeonGame.gameOver(payload)); } catch (e) {}
+  }
+  function sdkSaveCosmos(data) {
+    if (window.NeonGame && typeof NeonGame.save === 'function') {
+      try { swallowPromise(NeonGame.save('cosmos', data)); } catch (e) {}
+    }
+  }
+  function sdkLoadCosmos() {
+    if (window.NeonGame && typeof NeonGame.load === 'function') {
+      try { return swallowPromise(NeonGame.load('cosmos')); } catch (e) { return undefined; }
+    }
+    return undefined;
+  }
+  function bindSdkEvents() {
+    if (!window.NeonGame || typeof NeonGame.on !== 'function') return;
+    try { NeonGame.on('settings', function (payload) { refreshSettings(payload); }); } catch (e) {}
+    try { NeonGame.on('pause', function () { app.sdkPaused = true; }); } catch (e) {}
+    try { NeonGame.on('resume', function () { app.sdkPaused = false; app.lastTs = 0; }); } catch (e) {}
+    try { NeonGame.on('restart', function () { restartCurrentMode(); }); } catch (e) {}
+  }
+
+  // ---------- audio ----------
+  function createAudio() {
+    const A = {
+      ctx: null, master: null, wet: null, muted: false, volume: 0.7,
+      scale: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51],
+      ensure: function () {
+        if (this.ctx) {
+          if (this.ctx.state === 'suspended') { try { this.ctx.resume(); } catch (e) {} }
+          return this.ctx;
+        }
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try {
+          const c = new AC();
+          const master = c.createGain();
+          master.gain.value = this.muted ? 0 : this.volume * 0.5;
+          master.connect(c.destination);
+          const delay = c.createDelay(0.6);
+          delay.delayTime.value = 0.26;
+          const fb = c.createGain();
+          fb.gain.value = 0.26;
+          delay.connect(fb); fb.connect(delay);
+          const wet = c.createGain();
+          wet.gain.value = 0.34;
+          wet.connect(delay);
+          delay.connect(master);
+          this.ctx = c; this.master = master; this.wet = wet;
+        } catch (e) { this.ctx = null; }
+        return this.ctx;
+      },
+      setMix: function (muted, volume) {
+        this.muted = !!muted;
+        this.volume = clamp(Number(volume) || 0, 0, 1);
+        if (this.ctx && this.master) {
+          const g = this.muted ? 0 : this.volume * 0.5;
+          try { this.master.gain.setTargetAtTime(g, this.ctx.currentTime, 0.04); } catch (e) { this.master.gain.value = g; }
+        }
+      },
+      note: function (freq, at, dur, type, amp, glideTo) {
+        if (!this.ctx || this.muted || this.volume <= 0) return;
+        const c = this.ctx;
+        const t0 = c.currentTime + (at || 0);
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type || 'triangle';
+        osc.frequency.setValueAtTime(Math.max(24, freq), t0);
+        if (glideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(24, glideTo), t0 + dur);
+        const peak = Math.max(0.0003, amp || 0.18);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(peak, t0 + 0.016);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(g);
+        g.connect(this.master);
+        if (this.wet) g.connect(this.wet);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.06);
+      },
+      pluck: function (idx, amp, at) {
+        const n = this.scale.length;
+        const f = this.scale[((idx % n) + n) % n];
+        const a = amp || 0.2;
+        this.note(f, at || 0, 0.9, 'triangle', a);
+        this.note(f * 2, (at || 0) + 0.012, 0.38, 'sine', a * 0.3);
+      },
+      click: function () { this.ensure(); this.pluck(7, 0.075); },
+      launch: function () { this.ensure(); this.pluck(2, 0.22); this.pluck(4, 0.18, 0.06); this.note(150, 0, 0.18, 'sawtooth', 0.04, 74); },
+      collect: function (n) {
+        this.ensure();
+        const base = 4 + Math.min(6, Math.max(0, n));
+        this.pluck(base, 0.24);
+        this.pluck(base + 2, 0.16, 0.07);
+        this.note(this.scale[(base + 4) % this.scale.length], 0.13, 0.7, 'sine', 0.11);
+      },
+      win: function () {
+        this.ensure();
+        const seq = [2, 4, 5, 7, 9, 11];
+        for (let i = 0; i < seq.length; i++) this.pluck(seq[i], 0.22, i * 0.085);
+        this.note(1046.5, 0.55, 1.25, 'sine', 0.09);
+      },
+      lost: function () { this.ensure(); this.note(196, 0, 0.32, 'triangle', 0.14, 146); },
+      fail: function () { this.ensure(); this.note(220, 0, 0.4, 'triangle', 0.16, 104); this.note(146.8, 0.2, 0.6, 'sine', 0.13, 73.4); },
+      portal: function () { this.ensure(); this.note(880, 0, 0.32, 'sine', 0.11, 220); this.note(440, 0.05, 0.45, 'triangle', 0.075, 1320); },
+      swallow: function () { this.ensure(); this.note(110, 0, 0.5, 'sawtooth', 0.085, 40); this.note(330, 0, 0.24, 'sine', 0.09, 55); },
+      crash: function () { this.ensure(); this.note(160, 0, 0.25, 'square', 0.06, 60); },
+      place: function () { this.ensure(); this.note(196, 0, 0.22, 'triangle', 0.09, 147); this.pluck(3, 0.07); }
+    };
+    return A;
+  }
+
+  // ---------- toast / persistence ----------
+  function showToast(msg) {
+    ui.toast.textContent = msg;
+    ui.toast.classList.add('show');
+    if (app.toastTimer) clearTimeout(app.toastTimer);
+    app.toastTimer = setTimeout(function () { ui.toast.classList.remove('show'); }, 2500);
+  }
+
+  function recomputeTotals() {
+    let score = 0, stars = 0, cleared = 0;
+    for (let i = 0; i < LEVELS.length; i++) {
+      const p = app.progress[LEVELS[i].id];
+      if (!p) continue;
+      score += clamp(Math.round(p.best || 0), 0, 4000);
+      stars += clamp(p.stars | 0, 0, 3);
+      if (p.cleared) cleared++;
+    }
+    app.totalScore = Math.min(50000, score);
+    app.totalStars = stars;
+    app.clearedCount = cleared;
+  }
+
+  function packCosmos() {
+    const progress = {};
+    const keys = Object.keys(app.progress);
+    for (let i = 0; i < keys.length; i++) {
+      const p = app.progress[keys[i]];
+      if (!p) continue;
+      progress[keys[i]] = [clamp(p.stars | 0, 0, 3), clamp(Math.round(p.best || 0), 0, 4000)];
+    }
+    return { v: 1, progress: progress, last: app.levelIdx, blueprints: [app.blueprints[0] || null, app.blueprints[1] || null] };
+  }
+
+  function persist() {
+    if (!app.loaded) return;
+    const data = packCosmos();
+    let str = '';
+    try { str = JSON.stringify(data); } catch (e) { return; }
+    if (str.length > 15800) return;
+    sdkSaveCosmos(data);
+  }
+
+  function applyCosmos(data) {
+    if (!data || typeof data !== 'object') return;
+    if (data.progress && typeof data.progress === 'object') {
+      app.progress = {};
+      const keys = Object.keys(data.progress);
+      for (let i = 0; i < keys.length; i++) {
+        const lid = Number(keys[i]);
+        if (!lid || lid < 1 || lid > LEVEL_COUNT) continue;
+        const v = data.progress[keys[i]];
+        let st = 0, best = 0;
+        if (Array.isArray(v)) { st = clamp(Number(v[0]) || 0, 0, 3); best = clamp(Number(v[1]) || 0, 0, 4000); }
+        else if (v && typeof v === 'object') { st = clamp(Number(v.stars) || 0, 0, 3); best = clamp(Number(v.best) || 0, 0, 4000); }
+        if (st > 0 || best > 0) app.progress[lid] = { stars: st, best: best, cleared: st > 0 };
+      }
+    }
+    if (Array.isArray(data.blueprints)) {
+      for (let i = 0; i < 2; i++) {
+        const bp = data.blueprints[i];
+        if (bp && typeof bp === 'object' && Array.isArray(bp.b)) app.blueprints[i] = bp;
+        else app.blueprints[i] = null;
+      }
+    }
+    if (typeof data.last === 'number' && isFinite(data.last)) app.levelIdx = clamp(Math.floor(data.last), 0, LEVEL_COUNT - 1);
+    recomputeTotals();
+  }
+
+  async function loadCosmos() {
+    let data = null;
+    try {
+      data = sdkLoadCosmos();
+      if (data && typeof data.then === 'function') data = await data;
+    } catch (e) { data = null; }
+    if (data && typeof data === 'object') applyCosmos(data);
+    app.loaded = true;
+    app.lvButtons = null;
+    initLevelGrid();
+    if (app.mode === 'challenge' && app.ch && app.ch.usedLaunches === 0 && !app.ch.result) startLevel(app.levelIdx, true);
+    syncHud();
+  }
+
+  // ---------- level management ----------
+  function starText(n) {
+    n = clamp(n | 0, 0, 3);
+    let s = '';
+    for (let i = 0; i < 3; i++) s += i < n ? '★' : '☆';
+    return s;
+  }
+
+  function initLevelGrid() {
+    if (!app.lvButtons) {
+      ui.levelGrid.innerHTML = '';
+      app.lvButtons = [];
+      for (let i = 0; i < LEVELS.length; i++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'lv-btn';
+        b.setAttribute('aria-label', '关卡 ' + (i + 1));
+        const num = document.createElement('span');
+        num.className = 'lv-num';
+        num.textContent = pad2(i + 1);
+        const st = document.createElement('span');
+        st.className = 'lv-stars';
+        st.textContent = '···';
+        b.appendChild(num);
+        b.appendChild(st);
+        (function (idx) {
+          b.addEventListener('click', function () {
+            app.audio.click();
+            startLevel(idx, true);
+          });
+        })(i);
+        ui.levelGrid.appendChild(b);
+        app.lvButtons.push({ btn: b, st: st });
+      }
+    }
+    updateLevelGrid();
+  }
+
+  function updateLevelGrid() {
+    if (!app.lvButtons) return;
+    for (let i = 0; i < LEVELS.length; i++) {
+      const ref = app.lvButtons[i];
+      if (!ref) continue;
+      const p = app.progress[LEVELS[i].id];
+      const st = p ? clamp(p.stars | 0, 0, 3) : 0;
+      ref.st.textContent = st > 0 ? ('★'.repeat(st) + '·'.repeat(3 - st)) : '···';
+      ref.btn.classList.toggle('current', i === app.levelIdx);
+      ref.btn.classList.toggle('cleared', st > 0);
+      ref.btn.setAttribute('aria-pressed', i === app.levelIdx ? 'true' : 'false');
+    }
+  }
+
+  function startLevel(idx, resetAim) {
+    app.levelIdx = clamp(Number(idx) || 0, 0, LEVELS.length - 1);
+    const lv = LEVELS[app.levelIdx];
+    const bodies = lv.bodies.map(function (b) { return Object.assign({}, b); });
+    let wormholes = [];
+    if (lv.wormholes && lv.wormholes.length) {
+      wormholes = lv.wormholes.map(function (w, i) {
+        return { x: w.x, y: w.y, key: w.key || ('w' + i), r: w.r || 30, index: i };
+      });
+      if (wormholes.length >= 2) { wormholes[0].pair = wormholes[1]; wormholes[1].pair = wormholes[0]; }
+    }
+    const beacons = lv.beacons.map(function (b, i) { return { x: b[0], y: b[1], collected: false, idx: i }; });
+    const startAng = -10 * Math.PI / 180;
+    app.ch = {
+      level: lv,
+      bodies: bodies,
+      wormholes: wormholes,
+      beacons: beacons,
+      station: { x: lv.station[0], y: lv.station[1] },
+      launcher: { x: lv.launcher.x, y: lv.launcher.y },
+      launchesLeft: lv.launches || 3,
+      usedLaunches: 0,
+      probe: null,
+      ready: true,
+      running: false,
+      result: null,
+      aiming: false,
+      pointerId: null,
+      dragStart: null,
+      dragMoved: 0,
+      pullPoint: null,
+      prevAim: null,
+      aimVx: Math.cos(startAng) * 5.2,
+      aimVy: Math.sin(startAng) * 5.2,
+      showRef: false,
+      steps: 0,
+      pathLen: 0,
+      acc: 0,
+      pred: null,
+      stars: 0,
+      score: 0,
+      winSteps: 0,
+      winLaunches: 0
+    };
+    app.particles.length = 0;
+    app.rings.length = 0;
+    app.floats.length = 0;
+    hideResultCard();
+    syncHud();
+    updateLevelGrid();
+  }
+
+  function launchProbe() {
+    const c = app.ch;
+    if (!c || c.result || c.running || !c.ready || c.launchesLeft <= 0) return;
+    const sp = Math.hypot(c.aimVx, c.aimVy);
+    if (sp < 0.05) return;
+    app.audio.launch();
+    c.launchesLeft--;
+    c.usedLaunches++;
+    c.probe = {
+      x: c.launcher.x, y: c.launcher.y, vx: c.aimVx, vy: c.aimVy, wcd: 0, alive: true,
+      trail: [{ x: c.launcher.x, y: c.launcher.y, j: 0 }], seed: (c.usedLaunches - 1) % 3
+    };
+    c.running = true;
+    c.ready = false;
+    c.aiming = false;
+    c.pointerId = null;
+    c.pullPoint = null;
+    c.showRef = false;
+    c.steps = 0;
+    c.pathLen = 0;
+    c.acc = 0;
+    addRing(c.launcher.x, c.launcher.y, 8, 90, 0.5, app.pal.accent);
+    burst(c.launcher.x, c.launcher.y, app.pal.accent, 12, 2.0);
+    buzz('light');
+    syncHud();
+  }
+
+  function showReference() {
+    const c = app.ch;
+    if (!c || c.running || c.result) return;
+    const ref = c.level.ref;
+    const a = ref.angle * Math.PI / 180;
+    c.aimVx = Math.cos(a) * ref.speed;
+    c.aimVy = Math.sin(a) * ref.speed;
+    c.showRef = true;
+    app.audio.click();
+    showToast('参考矢量已载入 · 方位 ' + ref.angle.toFixed(1) + '° · 初速 ' + ref.speed.toFixed(2) + '，可直接点火或微调');
+    buzz('light');
+    syncHud();
+  }
+
+  function setAimFromPoint(pt) {
+    const c = app.ch;
+    if (!c) return;
+    const dx = c.launcher.x - pt.x, dy = c.launcher.y - pt.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 3) return;
+    const sp = clamp(d * 0.046, 2.4, 15.5);
+    c.aimVx = dx / d * sp;
+    c.aimVy = dy / d * sp;
+    c.showRef = false;
+    syncHud();
+  }
+
+  function stepChallenge() {
+    const c = app.ch;
+    if (!c || !c.running || !c.probe || c.result) return;
+    const p = c.probe;
+    const jumped = integrateProbe(p, c.bodies, c.level.G, c.wormholes);
+    if (jumped) {
+      app.audio.portal();
+      addRing(p.x, p.y, 34, 120, 0.5, app.pal.gold);
+      addRing(p.x, p.y, 12, 70, 0.4, app.pal.accent2);
+      buzz('medium');
+    }
+    c.steps++;
+    c.pathLen += Math.hypot(p.vx, p.vy);
+    const cap = app.settings.lowFx ? 90 : 200;
+    p.trail.push({ x: p.x, y: p.y, j: jumped ? 1 : 0 });
+    if (p.trail.length > cap) p.trail.splice(0, p.trail.length - cap);
+
+    if (p.x < -180 || p.x > W + 180 || p.y < -180 || p.y > H + 180) { failProbe('lost'); return; }
+
+    for (let i = 0; i < c.bodies.length; i++) {
+      const b = c.bodies[i];
+      const d = dist2(p.x, p.y, b.x, b.y);
+      if (b.type === 'blackhole' && d < b.horizon) {
+        addRing(b.x, b.y, b.horizon, 120, 0.55, app.pal.accent2);
+        addRing(p.x, p.y, 6, 70, 0.45, '#ffffff');
+        burst(p.x, p.y, app.pal.accent2, 18, 2.4);
+        app.audio.swallow();
+        buzz('heavy');
+        failProbe('swallowed');
+        return;
+      }
+      if (b.type === 'star' && d < (b.core || 10)) {
+        burst(p.x, p.y, app.pal.gold, 16, 2.2);
+        app.audio.crash();
+        buzz('heavy');
+        failProbe('crash');
+        return;
+      }
+      if (b.type === 'whitehole' && d < 10) {
+        burst(p.x, p.y, '#ffffff', 14, 2.4);
+        app.audio.crash();
+        buzz('heavy');
+        failProbe('crash');
+        return;
+      }
+    }
+
+    let collectedNow = 0;
+    for (let i = 0; i < c.beacons.length; i++) {
+      const bc = c.beacons[i];
+      if (bc.collected) continue;
+      if (dist2(p.x, p.y, bc.x, bc.y) < 26) {
+        bc.collected = true;
+        collectedNow++;
+        addRing(bc.x, bc.y, 10, 95, 0.55, app.pal.accent);
+        burst(bc.x, bc.y, app.pal.accent, 16, 2.3);
+        const got = c.beacons.filter(function (x) { return x.collected; }).length;
+        app.audio.collect(got);
+        addFloat(bc.x, bc.y - 18, '信标接入 +1', app.pal.accent);
+        buzz('light');
+      }
+    }
+    if (collectedNow) syncHud();
+
+    let all = true;
+    for (let i = 0; i < c.beacons.length; i++) if (!c.beacons[i].collected) { all = false; break; }
+    if (all && dist2(p.x, p.y, c.station.x, c.station.y) < 30) { winLevel(); return; }
+
+    if (c.steps > 1500) {
+      addFloat(p.x, p.y, '信号漂移过远', app.pal.danger);
+      failProbe('timeout');
+    }
+  }
+
+  function winLevel() {
+    const c = app.ch;
+    const lv = c.level;
+    c.running = false;
+    c.ready = false;
+    c.result = 'win';
+    c.winSteps = c.steps;
+    c.winLaunches = c.usedLaunches;
+    const stars = c.usedLaunches <= 1 ? 3 : (c.usedLaunches === 2 ? 2 : 1);
+    const par = lv.par || 220;
+    const aesthetic = clamp(600 - Math.max(0, c.winSteps - par) * 1.5, 0, 600);
+    const score = Math.round(1000 + stars * 800 + aesthetic);
+    c.stars = stars;
+    c.score = score;
+    const prev = app.progress[lv.id];
+    const improved = !prev || score > prev.best;
+    app.progress[lv.id] = {
+      stars: Math.max(stars, prev ? clamp(prev.stars | 0, 0, 3) : 0),
+      best: Math.max(score, prev ? Math.round(prev.best || 0) : 0),
+      cleared: true
+    };
+    recomputeTotals();
+    persist();
+    syncHud();
+    updateLevelGrid();
+
+    addRing(c.station.x, c.station.y, 18, 170, 0.9, app.pal.green);
+    addRing(c.station.x, c.station.y, 10, 110, 0.7, app.pal.accent);
+    burst(c.station.x, c.station.y, app.pal.green, 32, 3.0);
+    burst(c.probe.x, c.probe.y, app.pal.accent, 22, 2.6);
+    app.audio.win();
+    buzz('medium');
+
+    const allCleared = LEVELS.every(function (l) { return app.progress[l.id] && app.progress[l.id].cleared; });
+    const clearedNow = LEVELS.filter(function (l) { return app.progress[l.id] && app.progress[l.id].cleared; }).length;
+    submitRunScore(app.totalScore, {
+      label: '航迹积分', mode: 'challenge', level: lv.id, levelScore: score, stars: stars,
+      launches: c.winLaunches, steps: c.winSteps, clearedLevels: clearedNow, totalLevels: LEVEL_COUNT
+    });
+    finishRunScore(app.totalScore, {
+      label: '航迹积分', mode: 'challenge', level: lv.id, levelScore: score, stars: stars,
+      cleared: allCleared, clearedLevels: clearedNow, totalLevels: LEVEL_COUNT
+    });
+
+    if (clearedNow >= 1) grantAchievement('first_dock', '初次接驳', '首次让探测器停靠空间站');
+    if (stars === 3) grantAchievement('one_shot', '一箭穿星', '单次发射完成一个关卡');
+    if (allCleared) grantAchievement('weave_master', '织网大师', '完成全部 12 关弹弓挑战');
+
+    showResult({
+      win: true, level: lv, stars: stars, score: score, launches: c.winLaunches,
+      steps: c.winSteps, improved: improved, allCleared: allCleared
+    });
+  }
+
+  function failProbe(reason) {
+    const c = app.ch;
+    if (!c || !c.running) return;
+    c.running = false;
+    if (c.probe) c.probe.alive = false;
+    c.aiming = false;
+    c.pointerId = null;
+    c.pullPoint = null;
+    if (c.launchesLeft > 0) {
+      app.audio.lost();
+      const msg = reason === 'swallowed' ? '探测器被事件视界吞噬' : (reason === 'crash' ? '探测器撞上了天体核心' : (reason === 'timeout' ? '探测器漂移超时' : '探测器飞出引力场'));
+      showToast(msg + ' · 剩余发射 ' + c.launchesLeft + ' 次');
+      c.probe = null;
+      c.ready = true;
+      c.steps = 0;
+      c.pathLen = 0;
+      c.acc = 0;
+      syncHud();
+    } else {
+      c.result = 'fail';
+      c.ready = false;
+      app.audio.fail();
+      buzz('heavy');
+      syncHud();
+      showResult({ win: false, level: c.level, launches: c.usedLaunches, steps: c.steps, reason: reason });
+    }
+  }
+
+  function showResult(info) {
+    if (info.win) {
+      ui.resultKicker.textContent = 'MISSION CLEAR // SECTOR ' + pad2(info.level.id);
+      ui.resultTitle.textContent = info.improved ? '接驳成功 · 新纪录' : '接驳成功';
+      ui.resultStars.textContent = starText(info.stars);
+      ui.resultScore.textContent = String(info.score);
+      ui.resultLaunches.textContent = info.launches + ' 次';
+      ui.resultSteps.textContent = String(info.steps);
+      const lastId = LEVELS[LEVELS.length - 1].id;
+      if (info.allCleared && info.level.id === lastId) {
+        ui.resultText.textContent = '十二个扇区全部接驳完成，引力织网已闭合。累计航迹积分 ' + app.totalScore + '，可从头再战刷新纪录。';
+        ui.btnNext.textContent = '从头再战';
+      } else {
+        ui.resultText.textContent = '全部信标接入，空间站捕获成功。' + (info.stars === 3 ? '单次发射完成，三星航迹！' : '还能用更少的发射次数拿满三星。');
+        ui.btnNext.textContent = '下一关';
+      }
+      ui.btnAgain.textContent = '再飞一次';
+      ui.btnAgain.classList.remove('hidden');
+    } else {
+      ui.resultKicker.textContent = 'SIGNAL LOST // TRY AGAIN';
+      ui.resultTitle.textContent = '航迹中断';
+      ui.resultStars.textContent = '☆☆☆';
+      ui.resultScore.textContent = '0';
+      ui.resultLaunches.textContent = (info.launches || 3) + ' 次';
+      ui.resultSteps.textContent = String(info.steps || 0);
+      ui.resultText.textContent = '发射次数耗尽，探测器没能接驳空间站。看清预测虚线，再调一次角度与初速。';
+      ui.btnNext.textContent = '重新挑战';
+      ui.btnAgain.classList.add('hidden');
+    }
+    ui.resultCard.classList.remove('hidden');
+    app.resultOpen = true;
+  }
+
+  function hideResultCard() {
+    if (ui.resultCard) ui.resultCard.classList.add('hidden');
+    app.resultOpen = false;
+  }
+
+  function handleResultNext() {
+    const c = app.ch;
+    if (!c || !c.result) return;
+    app.audio.click();
+    hideResultCard();
+    if (c.result === 'win') {
+      const lastId = LEVELS[LEVELS.length - 1].id;
+      if (c.level.id === lastId) startLevel(0, true);
+      else startLevel((app.levelIdx + 1) % LEVELS.length, true);
+    } else {
+      startLevel(app.levelIdx, true);
+    }
+  }
+
+  function restartCurrentMode() {
+    app.sdkPaused = false;
+    app.lastTs = 0;
+    if (app.mode === 'challenge') {
+      if (app.ch) startLevel(app.levelIdx, true);
+      showToast('平台指令：已重置当前关卡');
+    } else {
+      const sb = app.sb;
+      if (!sb) return;
+      if (sb.preset >= 0) loadPreset(sb.preset, true);
+      else { sb.bodies = []; sb.probes = []; sb.drag = null; sb.paused = false; sb.acc = 0; syncHud(); }
+      showToast('平台指令：已重置自由工坊');
+    }
+  }
+
+  // ---------- sandbox ----------
+  function createSandbox() {
+    return {
+      tool: 'star', G: 420, trailLen: 140, speed: 1, paused: false, acc: 0,
+      bodies: [], probes: [], drag: null, hover: null, pointerId: null, preset: -1, seq: 1
+    };
+  }
+
+  function initSandboxState() {
+    app.sb = createSandbox();
+    loadPreset(0, true);
+  }
+
+  function loadPreset(idx, silent) {
+    const sb = app.sb;
+    const p = PRESETS[idx];
+    if (!sb || !p) return;
+    const built = p.build();
+    sb.bodies = built.bodies.map(function (b) { return Object.assign({}, b); });
+    sb.probes = built.probes.map(function (pr, i) {
+      return { x: pr[0], y: pr[1], vx: pr[2], vy: pr[3], wcd: 0, trail: [{ x: pr[0], y: pr[1], j: 0 }], seed: i % 3 };
+    });
+    sb.G = 420;
+    sb.trailLen = 140;
+    sb.speed = 1;
+    sb.paused = false;
+    sb.preset = idx;
+    sb.drag = null;
+    sb.hover = null;
+    sb.acc = 0;
+    sb.seq = 8;
+    app.particles.length = 0;
+    app.rings.length = 0;
+    app.floats.length = 0;
+    if (!silent) {
+      showToast('已载入预设 · ' + p.name);
+      buzz('light');
+    }
+    updateSandboxHud();
+  }
+
+  function seriesTypes() { return ['star', 'blackhole', 'whitehole']; }
+
+  function serializeBlueprint(name) {
+    const sb = app.sb;
+    const types = seriesTypes();
+    const bodies = sb.bodies.slice(0, 20).map(function (b) {
+      return [Math.max(0, types.indexOf(b.type)), Math.round(b.x), Math.round(b.y)];
+    });
+    const probes = sb.probes.slice(0, 28).map(function (p) {
+      return [Math.round(p.x), Math.round(p.y), Math.round(p.vx * 100) / 100, Math.round(p.vy * 100) / 100];
+    });
+    return { n: name, g: Math.round(sb.G), t: Math.round(sb.trailLen), s: sb.speed, b: bodies, p: probes };
+  }
+
+  function applyBlueprint(bp) {
+    const sb = app.sb;
+    if (!sb || !bp) return;
+    const types = seriesTypes();
+    const bodies = [];
+    if (Array.isArray(bp.b)) {
+      for (let i = 0; i < bp.b.length && bodies.length < 20; i++) {
+        const e = bp.b[i];
+        let type = 'star', x = 0, y = 0;
+        if (Array.isArray(e)) {
+          type = types[clamp(Number(e[0]) | 0, 0, 2)] || 'star';
+          x = Number(e[1]); y = Number(e[2]);
+        } else if (e && typeof e === 'object') {
+          type = types.indexOf(e.type) >= 0 ? e.type : 'star';
+          x = Number(e.x); y = Number(e.y);
+        } else continue;
+        if (!isFinite(x) || !isFinite(y)) continue;
+        bodies.push(makeSbBody(type, clamp(x, 30, W - 30), clamp(y, 70, H - 70)));
+      }
+    }
+    const probes = [];
+    if (Array.isArray(bp.p)) {
+      for (let i = 0; i < bp.p.length && probes.length < 28; i++) {
+        const e = bp.p[i];
+        let x = 0, y = 0, vx = 0, vy = 0;
+        if (Array.isArray(e)) { x = Number(e[0]); y = Number(e[1]); vx = Number(e[2]); vy = Number(e[3]); }
+        else if (e && typeof e === 'object') { x = Number(e.x); y = Number(e.y); vx = Number(e.vx); vy = Number(e.vy); }
+        else continue;
+        if (!isFinite(x) || !isFinite(y) || !isFinite(vx) || !isFinite(vy)) continue;
+        x = clamp(x, 10, W - 10); y = clamp(y, 10, H - 10);
+        probes.push({ x: x, y: y, vx: clamp(vx, -15.5, 15.5), vy: clamp(vy, -15.5, 15.5), wcd: 0, trail: [{ x: x, y: y, j: 0 }], seed: probes.length % 3 });
+      }
+    }
+    sb.bodies = bodies;
+    sb.probes = probes;
+    sb.G = clamp(Number(bp.g) || 420, 120, 900);
+    sb.trailLen = clamp(Number(bp.t) || 140, 20, 260);
+    sb.speed = (Number(bp.s) === 0.5 || Number(bp.s) === 2) ? Number(bp.s) : 1;
+    sb.paused = false;
+    sb.preset = -1;
+    sb.drag = null;
+    sb.hover = null;
+    sb.acc = 0;
+    sb.seq = probes.length + 1;
+    app.particles.length = 0;
+    app.rings.length = 0;
+    app.floats.length = 0;
+    syncHud();
+  }
+
+  function saveBlueprint(slot) {
+    const sb = app.sb;
+    if (!sb) return;
+    const data = serializeBlueprint(slot === 0 ? '蓝图 A' : '蓝图 B');
+    let str = '';
+    try { str = JSON.stringify(data); } catch (e) { return; }
+    if (str.length > 14000) { showToast('蓝图数据过大，请减少天体或卫星数量'); return; }
+    app.blueprints[slot] = data;
+    app.audio.click();
+    persist();
+    updateSandboxHud();
+    grantAchievement('blueprint_keeper', '蓝图收藏家', '把自由宇宙保存为云端蓝图');
+    showToast('蓝图 ' + (slot === 0 ? 'A' : 'B') + ' 已保存到云端');
+  }
+
+  function loadBlueprint(slot) {
+    const bp = app.blueprints[slot];
+    if (!bp) {
+      showToast('蓝图槽 ' + (slot === 0 ? 'A' : 'B') + ' 还是空的');
+      return;
+    }
+    applyBlueprint(bp);
+    app.audio.click();
+    showToast('已载入云端蓝图 ' + (slot === 0 ? 'A' : 'B'));
+    buzz('light');
+  }
+
+  function placeBodyAt(type, x, y) {
+    const sb = app.sb;
+    if (!sb) return;
+    if (x < 0 || x > W || y < 0 || y > H) return;
+    if (sb.bodies.length >= 20) { showToast('天体数量已达上限（20 个）'); return; }
+    const bx = clamp(x, 30, W - 30), by = clamp(y, 70, H - 70);
+    for (let i = 0; i < sb.bodies.length; i++) {
+      if (dist2(bx, by, sb.bodies[i].x, sb.bodies[i].y) < 30) { showToast('这里已有天体，换个位置放置'); return; }
+    }
+    const body = makeSbBody(type, bx, by);
+    sb.bodies.push(body);
+    sb.preset = -1;
+    app.audio.place();
+    const col = type === 'star' ? app.pal.gold : (type === 'blackhole' ? app.pal.accent2 : app.pal.accent);
+    addRing(bx, by, 16, 95, 0.45, col);
+    burst(bx, by, col, 10, 1.9);
+    buzz('light');
+    updateSandboxHud();
+  }
+
+  function spawnSandboxProbe(x, y, vx, vy) {
+    const sb = app.sb;
+    if (!sb) return;
+    if (sb.probes.length >= 28) { showToast('卫星数量已达上限（28 颗）'); return; }
+    const xx = clamp(x, 10, W - 10), yy = clamp(y, 10, H - 10);
+    sb.probes.push({ x: xx, y: yy, vx: vx, vy: vy, wcd: 0, trail: [{ x: xx, y: yy, j: 0 }], seed: sb.seq % 3 });
+    sb.seq++;
+    sb.preset = -1;
+    app.audio.launch();
+    addRing(xx, yy, 6, 80, 0.45, app.pal.accent);
+    burst(xx, yy, app.pal.accent, 10, 1.8);
+    buzz('light');
+    updateSandboxHud();
+  }
+
+  function clearSandbox() {
+    const sb = app.sb;
+    if (!sb) return;
+    sb.bodies = [];
+    sb.probes = [];
+    sb.preset = -1;
+    sb.drag = null;
+    sb.hover = null;
+    sb.paused = false;
+    sb.acc = 0;
+    app.particles.length = 0;
+    app.rings.length = 0;
+    app.floats.length = 0;
+    app.audio.click();
+    buzz('light');
+    showToast('星轨画布已清空');
+    syncHud();
+  }
+
+  function stepSandbox() {
+    const sb = app.sb;
+    if (!sb) return;
+    const G = sb.G;
+    const cap = clamp(Math.round(sb.trailLen), 10, 300);
+    for (let i = sb.probes.length - 1; i >= 0; i--) {
+      const p = sb.probes[i];
+      p.wcd = p.wcd || 0;
+      integrateProbe(p, sb.bodies, G, null);
+      p.trail.push({ x: p.x, y: p.y, j: 0 });
+      if (p.trail.length > cap) p.trail.splice(0, p.trail.length - cap);
+      let remove = false;
+      if (p.x < -180 || p.x > W + 180 || p.y < -180 || p.y > H + 180) remove = true;
+      if (!remove) {
+        for (let k = 0; k < sb.bodies.length; k++) {
+          const b = sb.bodies[k];
+          const d = dist2(p.x, p.y, b.x, b.y);
+          if (b.type === 'blackhole' && d < b.horizon) {
+            remove = true;
+            addRing(b.x, b.y, b.horizon, 95, 0.5, app.pal.accent2);
+            burst(p.x, p.y, app.pal.accent2, 14, 2.2);
+            if (sb.probes.length < 6) app.audio.swallow();
+            break;
+          }
+          if (b.type === 'star' && d < 8) { remove = true; burst(p.x, p.y, app.pal.gold, 10, 2.0); break; }
+          if (b.type === 'whitehole' && d < 8) { remove = true; burst(p.x, p.y, '#ffffff', 10, 2.0); break; }
+        }
+      }
+      if (remove) sb.probes.splice(i, 1);
+    }
+  }
+
+  // ---------- physics ----------
+  function integrateProbe(p, bodies, G, wormholes) {
+    let ax = 0, ay = 0;
+    for (let i = 0; i < bodies.length; i++) {
+      const b = bodies[i];
+      if (!b.mass) continue;
+      const dx = b.x - p.x, dy = b.y - p.y, soft = b.soft || 26;
+      const r2 = dx * dx + dy * dy + soft * soft;
+      const inv = 1 / Math.sqrt(r2);
+      const f = G * b.mass * inv * inv * inv;
+      ax += f * dx; ay += f * dy;
+    }
+    p.vx += ax * 0.5;
+    p.vy += ay * 0.5;
+    p.x += p.vx;
+    p.y += p.vy;
+    ax = 0; ay = 0;
+    for (let i = 0; i < bodies.length; i++) {
+      const b = bodies[i];
+      if (!b.mass) continue;
+      const dx = b.x - p.x, dy = b.y - p.y, soft = b.soft || 26;
+      const r2 = dx * dx + dy * dy + soft * soft;
+      const inv = 1 / Math.sqrt(r2);
+      const f = G * b.mass * inv * inv * inv;
+      ax += f * dx; ay += f * dy;
+    }
+    p.vx += ax * 0.5;
+    p.vy += ay * 0.5;
+    let jumped = false;
+    if (wormholes && wormholes.length) {
+      p.wcd = (p.wcd || 0) - 1;
+      if (p.wcd <= 0) {
+        for (let i = 0; i < wormholes.length; i++) {
+          const w = wormholes[i];
+          if (dist2(p.x, p.y, w.x, w.y) < 28) {
+            const o = w.pair;
+            p.x = o.x; p.y = o.y; p.wcd = 12;
+            jumped = true;
+            break;
+          }
+        }
+      }
+    }
+    return jumped;
+  }
+
+  function buildPrediction(c, vx, vy, maxSteps) {
+    const steps = maxSteps || 120;
+    const p = { x: c.launcher.x, y: c.launcher.y, vx: vx, vy: vy, wcd: 0 };
+    const pts = [{ x: p.x, y: p.y, j: 0 }];
+    const got = {};
+    for (let i = 0; i < c.beacons.length; i++) if (c.beacons[i].collected) got[i] = true;
+    let gotCount = Object.keys(got).length;
+    const hits = [];
+    let end = 'open';
+    for (let s = 0; s < steps; s++) {
+      const jumped = integrateProbe(p, c.bodies, c.level.G, c.wormholes);
+      let crashed = false;
+      for (let k = 0; k < c.bodies.length; k++) {
+        const b = c.bodies[k];
+        const d = dist2(p.x, p.y, b.x, b.y);
+        if ((b.type === 'blackhole' && d < b.horizon) || (b.type === 'star' && d < (b.core || 10)) || (b.type === 'whitehole' && d < 10)) { crashed = true; break; }
+      }
+      pts.push({ x: p.x, y: p.y, j: jumped ? 1 : 0 });
+      if (p.x < -180 || p.x > W + 180 || p.y < -180 || p.y > H + 180) { end = 'out'; break; }
+      if (crashed) { end = 'crash'; break; }
+      for (let k = 0; k < c.beacons.length; k++) {
+        if (got[k]) continue;
+        const bc = c.beacons[k];
+        if (dist2(p.x, p.y, bc.x, bc.y) < 26) {
+          got[k] = true; gotCount++;
+          hits.push({ beacon: k, x: bc.x, y: bc.y, step: s });
+        }
+      }
+      if (gotCount === c.beacons.length && dist2(p.x, p.y, c.station.x, c.station.y) < 30) { end = 'dock'; break; }
+    }
+    return { pts: pts, hits: hits, end: end };
+  }
+
+  function predictFree(bodies, G, x, y, vx, vy, steps) {
+    const p = { x: x, y: y, vx: vx, vy: vy, wcd: 0 };
+    const pts = [{ x: p.x, y: p.y, j: 0 }];
+    let end = 'open';
+    for (let s = 0; s < steps; s++) {
+      integrateProbe(p, bodies, G, null);
+      pts.push({ x: p.x, y: p.y, j: 0 });
+      let crashed = false;
+      for (let k = 0; k < bodies.length; k++) {
+        const b = bodies[k];
+        const d = dist2(p.x, p.y, b.x, b.y);
+        if ((b.type === 'blackhole' && d < b.horizon) || ((b.type === 'star' || b.type === 'whitehole') && d < 8)) { crashed = true; break; }
+      }
+      if (crashed) { end = 'crash'; break; }
+      if (p.x < -180 || p.x > W + 180 || p.y < -180 || p.y > H + 180) { end = 'out'; break; }
+    }
+    return { pts: pts, end: end };
+  }
+
+  // ---------- color helpers ----------
+  const rgbCache = {};
+  function hexRgb(hex) {
+    if (rgbCache[hex]) return rgbCache[hex];
+    let h = String(hex || '').replace('#', '');
+    if (h.length === 3) h = h.charAt(0) + h.charAt(0) + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2);
+    const n = parseInt(h, 16);
+    const out = { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    rgbCache[hex] = out;
+    return out;
+  }
+  function rgba(hex, a) {
+    const c = hexRgb(hex);
+    return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + clamp(a, 0, 1).toFixed(3) + ')';
+  }
+  function mixColor(c1, c2, t) {
+    const a = hexRgb(c1), b = hexRgb(c2);
+    return 'rgb(' + Math.round(a.r + (b.r - a.r) * t) + ',' + Math.round(a.g + (b.g - a.g) * t) + ',' + Math.round(a.b + (b.b - a.b) * t) + ')';
+  }
+  function trailPick(colors, t) {
+    const seg = colors.length - 1;
+    const x = clamp(t, 0, 0.9999) * seg;
+    const i = Math.floor(x);
+    return mixColor(colors[i], colors[i + 1], x - i);
+  }
+  function trailSet(seed) {
+    const p = app.pal;
+    const sets = [
+      [p.accent, '#7f9cff', p.accent2, p.gold],
+      [p.gold, p.green, p.accent, '#ffffff'],
+      [p.green, p.accent, p.accent2, p.gold]
+    ];
+    return sets[Math.abs(seed | 0) % sets.length];
+  }
+
+  // ---------- entrance effects ----------
+  function burst(x, y, color, n, speed) {
+    const count = app.settings.lowFx ? Math.ceil(n * 0.5) : n;
+    const cap = app.settings.lowFx ? 140 : 520;
+    for (let i = 0; i < count; i++) {
+      if (app.particles.length >= cap) break;
+      const a = Math.random() * TAU;
+      const sp = speed * (0.25 + Math.random() * 0.9);
+      const life = 0.45 + Math.random() * 0.7;
+      app.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: life, max: life, size: 1.2 + Math.random() * 2.2, color: color });
+    }
+  }
+  function addRing(x, y, r, grow, life, color) {
+    if (app.rings.length > 60) app.rings.shift();
+    app.rings.push({ x: x, y: y, r: r, grow: grow, life: life, max: life, color: color });
+  }
+  function addFloat(x, y, text, color) {
+    if (app.floats.length > 20) app.floats.shift();
+    app.floats.push({ x: x, y: y, text: text, life: 1.1, max: 1.1, color: color });
+  }
+  function updateFx(ms) {
+    const k = Math.min(2.5, ms / 16.667);
+    const sec = ms / 1000;
+    for (let i = app.particles.length - 1; i >= 0; i--) {
+      const p = app.particles[i];
+      p.x += p.vx * k; p.y += p.vy * k;
+      const damp = Math.pow(0.975, k);
+      p.vx *= damp; p.vy *= damp;
+      p.life -= sec;
+      if (p.life <= 0) app.particles.splice(i, 1);
+    }
+    for (let i = app.rings.length - 1; i >= 0; i--) {
+      const r = app.rings[i];
+      r.r += r.grow * sec;
+      r.life -= sec;
+      if (r.life <= 0) app.rings.splice(i, 1);
+    }
+    for (let i = app.floats.length - 1; i >= 0; i--) {
+      const f = app.floats[i];
+      f.y -= 22 * sec;
+      f.life -= sec;
+      if (f.life <= 0) app.floats.splice(i, 1);
+    }
+  }
+
+  // ---------- drawing ----------
+  function drawBackdrop() {
+    const cw = app.view.cw, ch = app.view.ch;
+    const p = app.pal, c2d = ctx.c;
+    const g = c2d.createLinearGradient(0, 0, cw, ch);
+    g.addColorStop(0, p.bg0);
+    g.addColorStop(0.55, p.bg1);
+    g.addColorStop(1, p.bg0);
+    c2d.fillStyle = g;
+    c2d.fillRect(0, 0, cw, ch);
+    const rg = c2d.createRadialGradient(cw * 0.56, ch * 0.5, 0, cw * 0.56, ch * 0.5, Math.max(cw, ch) * 0.62);
+    rg.addColorStop(0, rgba(p.accent, 0.10));
+    rg.addColorStop(0.45, rgba(p.accent2, 0.045));
+    rg.addColorStop(1, 'rgba(0,0,0,0)');
+    c2d.fillStyle = rg;
+    c2d.fillRect(0, 0, cw, ch);
+    const reduced = app.settings.reducedMotion || app.settings.lowFx;
+    const n = app.settings.lowFx ? 70 : app.dust.length;
+    for (let i = 0; i < n; i++) {
+      const s = app.dust[i];
+      const tw = reduced ? 1 : (0.55 + 0.4 * Math.sin(app.time * s.sp + s.p));
+      c2d.globalAlpha = clamp(tw, 0, 1) * 0.82;
+      c2d.fillStyle = (i % 7 === 0) ? p.accent : ((i % 11 === 0) ? p.gold : '#dff6ff');
+      c2d.beginPath();
+      c2d.arc(s.x * cw, s.y * ch, s.r, 0, TAU);
+      c2d.fill();
+    }
+    c2d.globalAlpha = 1;
+  }
+
+  function drawGrid() {
+    const p = app.pal, c2d = ctx.c;
+    c2d.save();
+    c2d.strokeStyle = rgba(p.accent, 0.05);
+    c2d.lineWidth = 1;
+    c2d.beginPath();
+    for (let x = 0; x <= W; x += 80) { c2d.moveTo(x, 0); c2d.lineTo(x, H); }
+    for (let y = 0; y <= H; y += 80) { c2d.moveTo(0, y); c2d.lineTo(W, y); }
+    c2d.stroke();
+    c2d.strokeStyle = rgba(p.accent, 0.065);
+    c2d.setLineDash([4, 12]);
+    for (let r = 180; r <= 540; r += 180) {
+      c2d.beginPath();
+      c2d.arc(W / 2, H / 2, r, 0, TAU);
+      c2d.stroke();
+    }
+    c2d.setLineDash([]);
+    c2d.fillStyle = rgba(p.accent, 0.26);
+    c2d.font = '11px ui-monospace, Consolas, monospace';
+    c2d.textAlign = 'left';
+    c2d.textBaseline = 'alphabetic';
+    c2d.fillText('SECTOR 16:9 // GRAVITY FIELD', 304, 88);
+    c2d.textAlign = 'right';
+    c2d.fillText('X:' + W + ' Y:' + H + ' // SYMPLECTIC', 1244, 694);
+    c2d.restore();
+  }
+
+  function drawStar(b) {
+    const p = app.pal, c2d = ctx.c, r = b.r || 24;
+    const pulse = app.settings.reducedMotion ? 1 : (1 + 0.05 * Math.sin(app.time * 2.2 + b.x * 0.01));
+    c2d.save();
+    c2d.globalCompositeOperation = 'lighter';
+    const glow = c2d.createRadialGradient(b.x, b.y, r * 0.2, b.x, b.y, r * 3.6);
+    glow.addColorStop(0, rgba(p.gold, 0.56));
+    glow.addColorStop(0.35, rgba(p.gold, 0.2));
+    glow.addColorStop(1, rgba(p.gold, 0));
+    c2d.fillStyle = glow;
+    c2d.beginPath(); c2d.arc(b.x, b.y, r * 3.6, 0, TAU); c2d.fill();
+    const rot = app.settings.reducedMotion ? 0.4 : app.time * 0.25;
+    c2d.strokeStyle = rgba(p.starA, 0.35);
+    c2d.lineWidth = 2;
+    c2d.lineCap = 'round';
+    for (let i = 0; i < 8; i++) {
+      const a = rot + i * TAU / 8;
+      const r1 = r * 1.15, r2 = r * (i % 2 ? 1.45 : 1.8);
+      c2d.beginPath();
+      c2d.moveTo(b.x + Math.cos(a) * r1, b.y + Math.sin(a) * r1);
+      c2d.lineTo(b.x + Math.cos(a) * r2, b.y + Math.sin(a) * r2);
+      c2d.stroke();
+    }
+    const cg = c2d.createRadialGradient(b.x - r * 0.25, b.y - r * 0.25, r * 0.1, b.x, b.y, r);
+    cg.addColorStop(0, '#ffffff');
+    cg.addColorStop(0.45, p.starA);
+    cg.addColorStop(1, p.gold);
+    c2d.fillStyle = cg;
+    c2d.beginPath(); c2d.arc(b.x, b.y, r * pulse, 0, TAU); c2d.fill();
+    c2d.strokeStyle = 'rgba(255,255,255,0.55)';
+    c2d.lineWidth = 1.5;
+    c2d.beginPath(); c2d.arc(b.x, b.y, r * pulse, 0, TAU); c2d.stroke();
+    c2d.restore();
+  }
+
+  function drawBlackHole(b) {
+    const p = app.pal, c2d = ctx.c, hr = b.horizon || b.r || 20;
+    c2d.save();
+    c2d.globalCompositeOperation = 'lighter';
+    const gg = c2d.createRadialGradient(b.x, b.y, hr * 0.8, b.x, b.y, hr * 4.4);
+    gg.addColorStop(0, rgba(p.accent2, 0.26));
+    gg.addColorStop(0.45, rgba(p.accent2, 0.1));
+    gg.addColorStop(1, rgba(p.accent2, 0));
+    c2d.fillStyle = gg;
+    c2d.beginPath(); c2d.arc(b.x, b.y, hr * 4.4, 0, TAU); c2d.fill();
+    c2d.translate(b.x, b.y);
+    c2d.rotate(-0.32);
+    const base = app.settings.reducedMotion ? 0.6 : app.time * 0.9;
+    for (let layer = 0; layer < 3; layer++) {
+      const rx = hr * (2.3 + layer * 0.55), ry = rx * (0.3 + layer * 0.03);
+      for (let i = 0; i < 5; i++) {
+        const a0 = base * (layer % 2 ? -1 : 1) + i * TAU / 5;
+        const a1 = a0 + (TAU / 5) * 0.62;
+        c2d.strokeStyle = layer === 0 ? rgba(p.gold, 0.75) : (layer === 1 ? rgba(p.accent2, 0.65) : rgba('#ff9a5a', 0.45));
+        c2d.lineWidth = (layer === 0 ? 3 : 2) * (1 - layer * 0.15);
+        c2d.lineCap = 'round';
+        if (!app.settings.lowFx) { c2d.shadowColor = p.accent2; c2d.shadowBlur = 12; } else c2d.shadowBlur = 0;
+        c2d.beginPath(); c2d.ellipse(0, 0, rx, ry, 0, a0, a1); c2d.stroke();
+      }
+    }
+    c2d.shadowBlur = 0;
+    c2d.restore();
+    c2d.save();
+    c2d.fillStyle = '#010207';
+    c2d.beginPath(); c2d.arc(b.x, b.y, hr, 0, TAU); c2d.fill();
+    c2d.globalCompositeOperation = 'lighter';
+    c2d.strokeStyle = rgba(p.accent2, 0.95);
+    c2d.lineWidth = 2.5;
+    if (!app.settings.lowFx) { c2d.shadowColor = p.accent2; c2d.shadowBlur = 18; }
+    c2d.beginPath(); c2d.arc(b.x, b.y, hr + 1.5, 0, TAU); c2d.stroke();
+    c2d.shadowBlur = 0;
+    const rim = c2d.createRadialGradient(b.x, b.y, hr * 0.55, b.x, b.y, hr);
+    rim.addColorStop(0, 'rgba(0,0,0,0)');
+    rim.addColorStop(0.8, rgba(p.accent, 0.05));
+    rim.addColorStop(1, rgba(p.accent, 0.32));
+    c2d.fillStyle = rim;
+    c2d.beginPath(); c2d.arc(b.x, b.y, hr, 0, TAU); c2d.fill();
+    c2d.restore();
+  }
+
+  function drawWhiteHole(b) {
+    const p = app.pal, c2d = ctx.c, r = b.r || 22;
+    c2d.save();
+    c2d.globalCompositeOperation = 'lighter';
+    const g = c2d.createRadialGradient(b.x, b.y, r * 0.2, b.x, b.y, r * 3.4);
+    g.addColorStop(0, 'rgba(235,252,255,0.72)');
+    g.addColorStop(0.35, rgba(p.accent, 0.26));
+    g.addColorStop(1, rgba(p.accent, 0));
+    c2d.fillStyle = g;
+    c2d.beginPath(); c2d.arc(b.x, b.y, r * 3.4, 0, TAU); c2d.fill();
+    const base = app.settings.reducedMotion ? 0 : app.time * 0.7;
+    for (let i = 0; i < 3; i++) {
+      const rr = r * (1.35 + i * 0.42) + (app.settings.reducedMotion ? 0 : ((app.time * 10 + i * 8) % 24));
+      c2d.strokeStyle = rgba('#e8fbff', 0.5 - i * 0.12);
+      c2d.lineWidth = 1.5;
+      c2d.setLineDash([5, 7]);
+      c2d.lineDashOffset = -base * 14;
+      c2d.beginPath(); c2d.arc(b.x, b.y, rr, 0, TAU); c2d.stroke();
+    }
+    c2d.setLineDash([]);
+    c2d.strokeStyle = rgba('#e8fbff', 0.7);
+    c2d.lineWidth = 2;
+    c2d.lineCap = 'round';
+    for (let i = 0; i < 8; i++) {
+      const a = base * 0.6 + i * TAU / 8;
+      c2d.beginPath();
+      c2d.moveTo(b.x + Math.cos(a) * r * 1.25, b.y + Math.sin(a) * r * 1.25);
+      c2d.lineTo(b.x + Math.cos(a) * r * 1.65, b.y + Math.sin(a) * r * 1.65);
+      c2d.stroke();
+    }
+    c2d.fillStyle = '#f4feff';
+    c2d.beginPath(); c2d.arc(b.x, b.y, r * 0.8, 0, TAU); c2d.fill();
+    c2d.strokeStyle = rgba(p.accent, 0.9);
+    c2d.lineWidth = 2;
+    c2d.beginPath(); c2d.arc(b.x, b.y, r * 0.8, 0, TAU); c2d.stroke();
+    c2d.restore();
+  }
+
+  function drawWormhole(w, idx) {
+    const p = app.pal, c2d = ctx.c;
+    const color = idx === 0 ? p.accent : p.gold;
+    const r = w.r || 30;
+    c2d.save();
+    c2d.globalCompositeOperation = 'lighter';
+    const g = c2d.createRadialGradient(w.x, w.y, 0, w.x, w.y, r * 2);
+    g.addColorStop(0, rgba(color, 0.4));
+    g.addColorStop(0.5, rgba(color, 0.15));
+    g.addColorStop(1, rgba(color, 0));
+    c2d.fillStyle = g;
+    c2d.beginPath(); c2d.arc(w.x, w.y, r * 2, 0, TAU); c2d.fill();
+    const rot = app.settings.reducedMotion ? 0.5 : app.time * 1.1;
+    for (let i = 0; i < 3; i++) {
+      c2d.strokeStyle = rgba(color, 0.75 - i * 0.18);
+      c2d.lineWidth = i === 0 ? 3 : 1.6;
+      c2d.setLineDash(i === 0 ? [14, 8] : [4, 6]);
+      c2d.lineDashOffset = (i % 2 ? 1 : -1) * rot * 20;
+      const rr = r * (1 - i * 0.26) * (1 + 0.04 * Math.sin(app.time * 3 + i));
+      c2d.beginPath();
+      c2d.arc(w.x, w.y, rr, rot * (i % 2 ? -1 : 1), rot * (i % 2 ? -1 : 1) + TAU * 0.99);
+      c2d.stroke();
+    }
+    c2d.setLineDash([]);
+    c2d.fillStyle = 'rgba(2,6,14,0.85)';
+    c2d.beginPath(); c2d.arc(w.x, w.y, r * 0.42, 0, TAU); c2d.fill();
+    c2d.strokeStyle = rgba(color, 0.95);
+    c2d.lineWidth = 1.5;
+    c2d.beginPath(); c2d.arc(w.x, w.y, r * 0.42, 0, TAU); c2d.stroke();
+    c2d.fillStyle = color;
+    c2d.font = 'bold 11px ui-monospace, Consolas, monospace';
+    c2d.textAlign = 'center';
+    c2d.textBaseline = 'middle';
+    c2d.fillText(idx === 0 ? 'α' : 'β', w.x, w.y + 0.5);
+    c2d.restore();
+  }
+
+  function drawBeacon(bc, index) {
+    if (bc.collected) return;
+    const p = app.pal, c2d = ctx.c;
+    const bob = app.settings.reducedMotion ? 0 : Math.sin(app.time * 2.4 + index * 1.7) * 1.6;
+    const y = bc.y + bob;
+    const rot = (app.settings.reducedMotion ? 0 : app.time * 0.8) + index * 0.6;
+    const pulse = 0.75 + 0.25 * Math.sin(app.time * 3.1 + index);
+    c2d.save();
+    c2d.translate(bc.x, y);
+    c2d.rotate(rot);
+    c2d.globalCompositeOperation = 'lighter';
+    c2d.shadowColor = p.accent;
+    if (!app.settings.lowFx) c2d.shadowBlur = 16; else c2d.shadowBlur = 0;
+    c2d.strokeStyle = rgba(p.accent, 0.95);
+    c2d.fillStyle = rgba(p.accent, 0.22);
+    c2d.lineWidth = 2;
+    c2d.beginPath();
+    c2d.moveTo(0, -12); c2d.lineTo(12, 0); c2d.lineTo(0, 12); c2d.lineTo(-12, 0); c2d.closePath();
+    c2d.fill(); c2d.stroke();
+    c2d.shadowBlur = 0;
+    c2d.fillStyle = '#f2ffff';
+    c2d.beginPath(); c2d.arc(0, 0, 3.2 * pulse, 0, TAU); c2d.fill();
+    c2d.rotate(-rot);
+    c2d.strokeStyle = rgba(p.gold, 0.5);
+    c2d.lineWidth = 1;
+    c2d.setLineDash([2, 4]);
+    c2d.beginPath(); c2d.arc(0, 0, 18 + 2 * pulse, 0, TAU); c2d.stroke();
+    c2d.restore();
+  }
+
+  function drawStation(c) {
+    const p = app.pal, c2d = ctx.c, st = c.station, r = 24;
+    let ready = true;
+    for (let i = 0; i < c.beacons.length; i++) if (!c.beacons[i].collected) { ready = false; break; }
+    c2d.save();
+    c2d.globalCompositeOperation = 'lighter';
+    const g = c2d.createRadialGradient(st.x, st.y, 0, st.x, st.y, r * 2.8);
+    g.addColorStop(0, rgba(p.green, ready ? 0.4 : 0.15));
+    g.addColorStop(1, rgba(p.green, 0));
+    c2d.fillStyle = g;
+    c2d.beginPath(); c2d.arc(st.x, st.y, r * 2.8, 0, TAU); c2d.fill();
+    const rot = app.settings.reducedMotion ? 0.4 : app.time * (ready ? 0.9 : 0.3);
+    c2d.translate(st.x, st.y);
+    c2d.strokeStyle = rgba(p.green, ready ? 0.95 : 0.5);
+    c2d.lineWidth = 2.5;
+    if (!app.settings.lowFx) { c2d.shadowColor = p.green; c2d.shadowBlur = ready ? 16 : 6; } else c2d.shadowBlur = 0;
+    for (let i = 0; i < 3; i++) {
+      c2d.beginPath();
+      c2d.arc(0, 0, r - i * 4, rot + i * 2.1, rot + i * 2.1 + 1.8);
+      c2d.stroke();
+    }
+    c2d.shadowBlur = 0;
+    c2d.setLineDash([4, 5]);
+    c2d.lineDashOffset = -rot * 10;
+    c2d.strokeStyle = rgba(p.green, ready ? 0.9 : 0.35);
+    c2d.lineWidth = 1.5;
+    const extra = (ready && !app.settings.reducedMotion) ? Math.sin(app.time * 4) * 2 : 0;
+    c2d.beginPath(); c2d.arc(0, 0, r + 9 + extra, 0, TAU); c2d.stroke();
+    c2d.setLineDash([]);
+    c2d.fillStyle = 'rgba(2,12,10,0.82)';
+    c2d.strokeStyle = rgba(p.green, ready ? 0.9 : 0.55);
+    c2d.lineWidth = 1.6;
+    c2d.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + i * TAU / 6 + rot * 0.25;
+      const x = Math.cos(a) * 11, y = Math.sin(a) * 11;
+      if (i === 0) c2d.moveTo(x, y); else c2d.lineTo(x, y);
+    }
+    c2d.closePath();
+    c2d.fill(); c2d.stroke();
+    c2d.fillStyle = '#f2fff8';
+    c2d.beginPath(); c2d.arc(0, 0, 3, 0, TAU); c2d.fill();
+    c2d.font = '11px ui-monospace, Consolas, monospace';
+    c2d.textAlign = 'center';
+    c2d.textBaseline = 'middle';
+    c2d.fillStyle = rgba(p.green, ready ? 0.95 : 0.6);
+    c2d.fillText(ready ? '接驳就绪' : '空间站', 0, r + 24);
+    c2d.restore();
+  }
+
+  function drawLauncher(c) {
+    const p = app.pal, c2d = ctx.c;
+    const lx = c.launcher.x, ly = c.launcher.y;
+    c2d.save();
+    c2d.translate(lx, ly);
+    c2d.strokeStyle = rgba(p.accent, 0.9);
+    c2d.lineWidth = 2;
+    c2d.beginPath(); c2d.arc(0, 0, 18, 0, TAU); c2d.stroke();
+    c2d.strokeStyle = rgba(p.accent, 0.45);
+    c2d.lineWidth = 1;
+    c2d.setLineDash([3, 4]);
+    c2d.beginPath(); c2d.arc(0, 0, 26, 0, TAU); c2d.stroke();
+    c2d.setLineDash([]);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + (app.settings.reducedMotion ? 0 : app.time * 0.6);
+      c2d.beginPath();
+      c2d.moveTo(Math.cos(a) * 18, Math.sin(a) * 18);
+      c2d.lineTo(Math.cos(a) * 23, Math.sin(a) * 23);
+      c2d.stroke();
+    }
+    c2d.fillStyle = rgba(p.accent, 0.22);
+    c2d.beginPath(); c2d.arc(0, 0, 10, 0, TAU); c2d.fill();
+    c2d.fillStyle = '#f2ffff';
+    c2d.beginPath(); c2d.arc(0, 0, 3, 0, TAU); c2d.fill();
+    c2d.restore();
+
+    if (c.ready && !c.running && !c.result) {
+      const sp = Math.hypot(c.aimVx, c.aimVy) || 1;
+      const ux = c.aimVx / sp, uy = c.aimVy / sp;
+      const len = 54 + sp * 10;
+      const ex = lx + ux * len, ey = ly + uy * len;
+      c2d.save();
+      c2d.strokeStyle = rgba(p.accent, 0.85);
+      c2d.lineWidth = 2;
+      c2d.setLineDash([8, 6]);
+      c2d.lineDashOffset = app.settings.reducedMotion ? 0 : (-app.time * 30);
+      c2d.beginPath();
+      c2d.moveTo(lx + ux * 22, ly + uy * 22);
+      c2d.lineTo(ex, ey);
+      c2d.stroke();
+      c2d.setLineDash([]);
+      c2d.fillStyle = rgba(p.accent, 0.9);
+      c2d.beginPath();
+      c2d.moveTo(ex + ux * 11, ey + uy * 11);
+      c2d.lineTo(ex - uy * 5, ey + ux * 5);
+      c2d.lineTo(ex + uy * 5, ey - ux * 5);
+      c2d.closePath();
+      c2d.fill();
+      c2d.globalCompositeOperation = 'lighter';
+      c2d.fillStyle = 'rgba(240,253,255,0.95)';
+      c2d.beginPath(); c2d.arc(lx, ly, 4, 0, TAU); c2d.fill();
+      c2d.restore();
+      if (c.aiming && c.pullPoint) {
+        c2d.save();
+        c2d.strokeStyle = rgba(p.accent2, 0.55);
+        c2d.lineWidth = 1.5;
+        c2d.setLineDash([3, 5]);
+        c2d.beginPath();
+        c2d.moveTo(lx, ly);
+        c2d.lineTo(c.pullPoint.x, c.pullPoint.y);
+        c2d.stroke();
+        c2d.setLineDash([]);
+        c2d.strokeStyle = rgba(p.accent2, 0.85);
+        c2d.lineWidth = 2;
+        c2d.beginPath(); c2d.arc(c.pullPoint.x, c.pullPoint.y, 7, 0, TAU); c2d.stroke();
+        c2d.restore();
+      }
+    }
+
+    if (c.showRef && !c.running && !c.result) {
+      const ref = c.level.ref;
+      const a = ref.angle * Math.PI / 180;
+      const ux = Math.cos(a), uy = Math.sin(a);
+      const len = 42 + ref.speed * 15;
+      const ex = lx + ux * len, ey = ly + uy * len;
+      c2d.save();
+      c2d.strokeStyle = rgba(p.gold, 0.95);
+      c2d.fillStyle = p.gold;
+      c2d.lineWidth = 2.2;
+      c2d.shadowColor = p.gold;
+      c2d.shadowBlur = app.settings.lowFx ? 0 : 12;
+      c2d.beginPath();
+      c2d.moveTo(lx + ux * 20, ly + uy * 20);
+      c2d.lineTo(ex, ey);
+      c2d.stroke();
+      c2d.beginPath();
+      c2d.moveTo(ex + ux * 11, ey + uy * 11);
+      c2d.lineTo(ex - uy * 6, ey + ux * 6);
+      c2d.lineTo(ex + uy * 6, ey - ux * 6);
+      c2d.closePath();
+      c2d.fill();
+      c2d.shadowBlur = 0;
+      c2d.font = 'bold 11px ui-monospace, Consolas, monospace';
+      c2d.textAlign = 'left';
+      c2d.textBaseline = 'middle';
+      c2d.fillText('参考矢量 ' + ref.angle.toFixed(1) + '° × ' + ref.speed.toFixed(2), ex + 12, ey - 10);
+      c2d.restore();
+    }
+  }
+
+  function strokePolyline(pts) {
+    const c2d = ctx.c;
+    c2d.beginPath();
+    let started = false;
+    for (let i = 0; i < pts.length; i++) {
+      const q = pts[i];
+      if (!started || q.j) { c2d.moveTo(q.x, q.y); started = true; }
+      else c2d.lineTo(q.x, q.y);
+    }
+    c2d.stroke();
+  }
+
+  function drawPrediction(pts, end, hits) {
+    if (!pts || pts.length < 2) return;
+    const p = app.pal, c2d = ctx.c;
+    c2d.save();
+    c2d.globalCompositeOperation = 'lighter';
+    c2d.lineCap = 'round';
+    c2d.lineJoin = 'round';
+    c2d.setLineDash([]);
+    c2d.strokeStyle = rgba(p.accent, 0.13);
+    c2d.lineWidth = 6;
+    strokePolyline(pts);
+    c2d.strokeStyle = rgba('#d9fbff', 0.85);
+    c2d.lineWidth = 1.8;
+    c2d.setLineDash([8, 8]);
+    c2d.lineDashOffset = app.settings.reducedMotion ? 0 : (-(app.time * 26) % 16);
+    strokePolyline(pts);
+    c2d.setLineDash([]);
+    const last = pts[pts.length - 1];
+    if (end === 'crash' || end === 'swallow') {
+      c2d.strokeStyle = p.danger;
+      c2d.lineWidth = 2.2;
+      c2d.beginPath();
+      c2d.moveTo(last.x - 7, last.y - 7); c2d.lineTo(last.x + 7, last.y + 7);
+      c2d.moveTo(last.x + 7, last.y - 7); c2d.lineTo(last.x - 7, last.y + 7);
+      c2d.stroke();
+    } else if (end === 'dock') {
+      c2d.strokeStyle = p.green;
+      c2d.lineWidth = 2.4;
+      c2d.beginPath(); c2d.arc(last.x, last.y, 12, 0, TAU); c2d.stroke();
+      c2d.beginPath(); c2d.arc(last.x, last.y, 5, 0, TAU); c2d.stroke();
+    } else {
+      c2d.fillStyle = rgba(p.accent, 0.9);
+      c2d.beginPath(); c2d.arc(last.x, last.y, 3, 0, TAU); c2d.fill();
+    }
+    if (hits && hits.length) {
+      for (let i = 0; i < hits.length; i++) {
+        const h = hits[i];
+        if (h.beacon === undefined) continue;
+        c2d.strokeStyle = rgba(p.gold, 0.9);
+        c2d.lineWidth = 1.6;
+        c2d.setLineDash([3, 4]);
+        c2d.beginPath(); c2d.arc(h.x, h.y, 17, 0, TAU); c2d.stroke();
+        c2d.setLineDash([]);
+      }
+    }
+    c2d.restore();
+  }
+
+  function drawTrail(pts, colors) {
+    if (!pts || pts.length < 2) return;
+    const c2d = ctx.c;
+    const n = pts.length;
+    c2d.save();
+    c2d.globalCompositeOperation = 'lighter';
+    c2d.lineCap = 'round';
+    c2d.lineJoin = 'round';
+    const chunks = Math.min(12, Math.max(1, Math.floor(n / 10)));
+    const per = Math.max(1, Math.ceil((n - 1) / chunks));
+    for (let c = 0; c < n - 1; c += per) {
+      const t = Math.min(1, (c + per) / n);
+      c2d.strokeStyle = trailPick(colors, t);
+      c2d.globalAlpha = 0.12 + t * 0.78;
+      c2d.lineWidth = 1 + t * 2.4;
+      const end = Math.min(n - 1, c + per);
+      c2d.beginPath();
+      let started = false;
+      for (let i = c; i <= end; i++) {
+        const q = pts[i];
+        if (i > c && q.j) started = false;
+        if (!started) { c2d.moveTo(q.x, q.y); started = true; }
+        else c2d.lineTo(q.x, q.y);
+      }
+      c2d.stroke();
+    }
+    c2d.restore();
+  }
+
+  function drawProbe(p, colors) {
+    const c2d = ctx.c;
+    const pr = 5.2;
+    c2d.save();
+    c2d.globalCompositeOperation = 'lighter';
+    const g = c2d.createRadialGradient(p.x, p.y, 0, p.x, p.y, 26);
+    g.addColorStop(0, 'rgba(255,255,255,0.9)');
+    g.addColorStop(0.3, rgba(colors[0], 0.5));
+    g.addColorStop(1, rgba(colors[0], 0));
+    c2d.fillStyle = g;
+    c2d.beginPath(); c2d.arc(p.x, p.y, 26, 0, TAU); c2d.fill();
+    c2d.fillStyle = '#ffffff';
+    c2d.beginPath(); c2d.arc(p.x, p.y, pr, 0, TAU); c2d.fill();
+    c2d.strokeStyle = rgba(colors[0], 0.95);
+    c2d.lineWidth = 2;
+    c2d.beginPath(); c2d.arc(p.x, p.y, pr + 3.5, 0, TAU); c2d.stroke();
+    const sp = Math.hypot(p.vx, p.vy) || 1;
+    const ux = p.vx / sp, uy = p.vy / sp;
+    c2d.strokeStyle = rgba('#ffffff', 0.85);
+    c2d.lineWidth = 1.6;
+    c2d.beginPath();
+    c2d.moveTo(p.x + ux * 9 - uy * 4, p.y + uy * 9 + ux * 4);
+    c2d.lineTo(p.x + ux * 13, p.y + uy * 13);
+    c2d.lineTo(p.x + ux * 9 + uy * 4, p.y + uy * 9 - ux * 4);
+    c2d.stroke();
+    c2d.restore();
+  }
+
+  function drawChallenge() {
+    const c = app.ch;
+    if (!c) return;
+    const p = app.pal, c2d = ctx.c;
+    if (c.wormholes && c.wormholes.length === 2) {
+      const a = c.wormholes[0], b = c.wormholes[1];
+      c2d.save();
+      c2d.strokeStyle = rgba(p.accent, 0.13);
+      c2d.lineWidth = 1.5;
+      c2d.setLineDash([3, 10]);
+      c2d.lineDashOffset = app.settings.reducedMotion ? 0 : (-app.time * 18);
+      c2d.beginPath();
+      c2d.moveTo(a.x, a.y); c2d.lineTo(b.x, b.y);
+      c2d.stroke();
+      c2d.restore();
+    }
+    for (let i = 0; i < c.wormholes.length; i++) drawWormhole(c.wormholes[i], i);
+    for (let i = 0; i < c.bodies.length; i++) {
+      const b = c.bodies[i];
+      if (b.type === 'star') drawStar(b);
+      else if (b.type === 'blackhole') drawBlackHole(b);
+      else if (b.type === 'whitehole') drawWhiteHole(b);
+    }
+    for (let i = 0; i < c.beacons.length; i++) drawBeacon(c.beacons[i], i);
+    drawStation(c);
+    if (c.ready && !c.running && !c.result) {
+      const pred = buildPrediction(c, c.aimVx, c.aimVy, 120);
+      c.pred = pred;
+      drawPrediction(pred.pts, pred.end, pred.hits);
+      if (c.showRef) {
+        c2d.save();
+        c2d.fillStyle = rgba(p.gold, 0.8);
+        c2d.font = '10px ui-monospace, Consolas, monospace';
+        c2d.textAlign = 'center';
+        c2d.textBaseline = 'middle';
+        c2d.fillText('预测轨道 120 步', W / 2, 84);
+        c2d.restore();
+      }
+    } else {
+      c.pred = null;
+    }
+    drawLauncher(c);
+    if (c.probe && c.probe.alive) {
+      const colors = trailSet(c.probe.seed || 0);
+      drawTrail(c.probe.trail, colors);
+      drawProbe(c.probe, colors);
+    }
+  }
+
+  function drawSandbox() {
+    const sb = app.sb;
+    if (!sb) return;
+    const p = app.pal, c2d = ctx.c;
+    for (let i = 0; i < sb.bodies.length; i++) {
+      const b = sb.bodies[i];
+      if (b.type === 'star') drawStar(b);
+      else if (b.type === 'blackhole') drawBlackHole(b);
+      else drawWhiteHole(b);
+    }
+    if (sb.drag && sb.drag.cur) {
+      const dr = sb.drag;
+      const dx = dr.x - dr.cur.x, dy = dr.y - dr.cur.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 8) {
+        const sp = clamp(d * 0.046, 2.4, 15.5);
+        const vx = dx / d * sp, vy = dy / d * sp;
+        const pred = predictFree(sb.bodies, sb.G, dr.x, dr.y, vx, vy, 120);
+        drawPrediction(pred.pts, pred.end, null);
+        c2d.save();
+        c2d.strokeStyle = rgba(p.accent, 0.78);
+        c2d.lineWidth = 1.8;
+        c2d.setLineDash([5, 5]);
+        c2d.beginPath();
+        c2d.moveTo(dr.x, dr.y);
+        c2d.lineTo(dr.cur.x, dr.cur.y);
+        c2d.stroke();
+        c2d.setLineDash([]);
+        c2d.fillStyle = '#f2ffff';
+        c2d.beginPath(); c2d.arc(dr.x, dr.y, 5, 0, TAU); c2d.fill();
+        c2d.strokeStyle = rgba(p.accent2, 0.85);
+        c2d.lineWidth = 2;
+        c2d.beginPath(); c2d.arc(dr.cur.x, dr.cur.y, 7, 0, TAU); c2d.stroke();
+        c2d.restore();
+      }
+    } else if (sb.hover && sb.hover.x >= 0 && sb.hover.x <= W && sb.hover.y >= 0 && sb.hover.y <= H) {
+      const hx = clamp(sb.hover.x, 30, W - 30), hy = clamp(sb.hover.y, 70, H - 70);
+      c2d.save();
+      c2d.globalAlpha = 0.5;
+      c2d.lineWidth = 2;
+      c2d.setLineDash([4, 4]);
+      if (sb.tool === 'star') {
+        c2d.strokeStyle = p.gold;
+        c2d.beginPath(); c2d.arc(hx, hy, 24, 0, TAU); c2d.stroke();
+        c2d.fillStyle = rgba(p.gold, 0.45);
+        c2d.beginPath(); c2d.arc(hx, hy, 6, 0, TAU); c2d.fill();
+      } else if (sb.tool === 'blackhole') {
+        c2d.strokeStyle = p.accent2;
+        c2d.beginPath(); c2d.arc(hx, hy, 18, 0, TAU); c2d.stroke();
+        c2d.beginPath(); c2d.ellipse(hx, hy, 40, 12, -0.32, 0, TAU); c2d.stroke();
+      } else if (sb.tool === 'whitehole') {
+        c2d.strokeStyle = p.accent;
+        c2d.beginPath(); c2d.arc(hx, hy, 22, 0, TAU); c2d.stroke();
+        c2d.beginPath(); c2d.arc(hx, hy, 38, 0, TAU); c2d.stroke();
+      } else {
+        c2d.strokeStyle = p.accent;
+        c2d.lineWidth = 1.5;
+        c2d.beginPath();
+        c2d.arc(hx, hy, 8, 0, TAU);
+        c2d.moveTo(hx - 14, hy); c2d.lineTo(hx + 14, hy);
+        c2d.moveTo(hx, hy - 14); c2d.lineTo(hx, hy + 14);
+        c2d.stroke();
+      }
+      c2d.restore();
+    }
+    for (let i = 0; i < sb.probes.length; i++) {
+      const pr = sb.probes[i];
+      const colors = trailSet(pr.seed || 0);
+      drawTrail(pr.trail, colors);
+      drawProbe(pr, colors);
+    }
+    if (sb.paused) {
+      c2d.save();
+      c2d.fillStyle = rgba(p.accent, 0.92);
+      c2d.font = 'bold 16px ui-monospace, Consolas, monospace';
+      c2d.textAlign = 'center';
+      c2d.textBaseline = 'middle';
+      c2d.fillText('TIME PAUSED // 时间暂停', W / 2, 76);
+      c2d.restore();
+    }
+  }
+
+  function drawFx() {
+    const c2d = ctx.c;
+    c2d.save();
+    c2d.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < app.rings.length; i++) {
+      const r = app.rings[i];
+      const a = clamp(r.life / r.max, 0, 1);
+      c2d.globalAlpha = a * 0.8;
+      c2d.strokeStyle = r.color;
+      c2d.lineWidth = 1 + a * 2;
+      c2d.beginPath(); c2d.arc(r.x, r.y, r.r, 0, TAU); c2d.stroke();
+    }
+    for (let i = 0; i < app.particles.length; i++) {
+      const pt = app.particles[i];
+      const a = clamp(pt.life / pt.max, 0, 1);
+      c2d.globalAlpha = a;
+      c2d.fillStyle = pt.color;
+      c2d.beginPath(); c2d.arc(pt.x, pt.y, pt.size * (0.4 + a * 0.6), 0, TAU); c2d.fill();
+    }
+    c2d.globalAlpha = 1;
+    c2d.font = 'bold 12px ui-monospace, Consolas, monospace';
+    c2d.textAlign = 'center';
+    c2d.textBaseline = 'middle';
+    for (let i = 0; i < app.floats.length; i++) {
+      const f = app.floats[i];
+      const a = clamp(f.life / f.max, 0, 1);
+      c2d.globalAlpha = a;
+      c2d.fillStyle = f.color;
+      c2d.fillText(f.text, f.x, f.y);
+    }
+    c2d.restore();
+  }
+
+  function render() {
+    const v = app.view, c2d = ctx.c;
+    const dpr = v.dpr, scale = v.scale, ox = v.ox, oy = v.oy;
+    c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c2d.globalCompositeOperation = 'source-over';
+    c2d.globalAlpha = 1;
+    drawBackdrop();
+    c2d.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * ox, dpr * oy);
+    drawGrid();
+    if (app.mode === 'challenge') drawChallenge();
+    else drawSandbox();
+    drawFx();
+    c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c2d.strokeStyle = rgba(app.pal.accent, 0.14);
+    c2d.lineWidth = 1;
+    const cw = v.cw, ch = v.ch;
+    c2d.beginPath();
+    c2d.moveTo(0, 0); c2d.lineTo(cw, 0);
+    c2d.stroke();
+  }
+
+  // ---------- hud ----------
+  function updateSandboxHud() {
+    const sb = app.sb;
+    if (!sb) return;
+    ui.toolStar.classList.toggle('active', sb.tool === 'star');
+    ui.toolBlackhole.classList.toggle('active', sb.tool === 'blackhole');
+    ui.toolWhitehole.classList.toggle('active', sb.tool === 'whitehole');
+    ui.toolProbe.classList.toggle('active', sb.tool === 'probe');
+    ui.speedHalf.classList.toggle('active', sb.speed === 0.5);
+    ui.speedOne.classList.toggle('active', sb.speed === 1);
+    ui.speedTwo.classList.toggle('active', sb.speed === 2);
+    ui.btnPause.textContent = sb.paused ? '继续' : '暂停';
+    ui.btnPause.classList.toggle('active', sb.paused);
+    ui.gravRange.value = String(sb.G);
+    ui.gravVal.textContent = String(Math.round(sb.G));
+    ui.trailRange.value = String(sb.trailLen);
+    ui.trailVal.textContent = String(Math.round(sb.trailLen));
+    for (let i = 0; i < 2; i++) {
+      const bp = app.blueprints[i];
+      const st = i === 0 ? ui.bp0State : ui.bp1State;
+      const ld = i === 0 ? ui.bp0Load : ui.bp1Load;
+      if (bp && Array.isArray(bp.b)) {
+        const nb = bp.b.length;
+        const np = Array.isArray(bp.p) ? bp.p.length : 0;
+        st.textContent = '槽 ' + (i === 0 ? 'A' : 'B') + ' · ' + nb + ' 天体 / ' + np + ' 卫星';
+        ld.disabled = false;
+      } else {
+        st.textContent = '槽 ' + (i === 0 ? 'A' : 'B') + ' · 空';
+        ld.disabled = true;
+      }
+    }
+    ui.sbCount.textContent = '天体 ' + sb.bodies.length + ' · 卫星 ' + sb.probes.length;
+  }
+
+  function toolLabel(t) {
+    if (t === 'star') return '恒星';
+    if (t === 'blackhole') return '黑洞';
+    if (t === 'whitehole') return '白洞';
+    return '卫星';
+  }
+
+  function syncHud() {
+    const c = app.ch, sb = app.sb;
+    if (!c || !sb) return;
+    const lv = c.level;
+    const isCh = app.mode === 'challenge';
+    ui.modeChallenge.classList.toggle('active', isCh);
+    ui.modeSandbox.classList.toggle('active', !isCh);
+    ui.modeChallenge.setAttribute('aria-selected', isCh ? 'true' : 'false');
+    ui.modeSandbox.setAttribute('aria-selected', !isCh ? 'true' : 'false');
+    ui.challengePanel.classList.toggle('hidden', !isCh);
+    ui.sandboxPanel.classList.toggle('hidden', isCh);
+    ui.statScore.textContent = String(Math.round(app.totalScore));
+    ui.statStars.textContent = app.totalStars + '/' + (LEVELS.length * 3);
+    ui.statLevel.textContent = isCh ? ((app.levelIdx + 1) + '/' + LEVELS.length) : 'FREE';
+    if (isCh) {
+      const prog = app.progress[lv.id];
+      const st = prog ? clamp(prog.stars | 0, 0, 3) : 0;
+      ui.levelIndex.textContent = '关卡 ' + pad2(lv.id) + ' / ' + LEVELS.length;
+      ui.levelStars.textContent = starText(st);
+      ui.levelName.textContent = lv.name + ' // ' + lv.tag;
+      ui.levelDesc.textContent = lv.desc;
+      let got = 0;
+      for (let i = 0; i < c.beacons.length; i++) if (c.beacons[i].collected) got++;
+      ui.beaconCount.textContent = got + ' / ' + c.beacons.length;
+      ui.launchCount.textContent = c.launchesLeft + ' / ' + (lv.launches || 3);
+      ui.refInfo.textContent = c.showRef ? (lv.ref.angle.toFixed(1) + '° × ' + lv.ref.speed.toFixed(2)) : '未载入';
+      ui.btnHint.classList.toggle('lit', c.showRef);
+      ui.btnHint.disabled = !!c.running || !!c.result;
+      ui.btnRetry.disabled = false;
+      ui.btnLaunch.classList.remove('hidden');
+      ui.btnLaunch.disabled = !c.ready || c.running || !!c.result || c.launchesLeft <= 0;
+      ui.btnLaunch.textContent = c.result === 'win' ? '已接驳' : (c.running ? '航行中…' : '点火发射');
+      let hint = '';
+      if (c.result === 'win') hint = '航线闭合 · 可前往下一关，或在自由工坊复现这张引力网';
+      else if (c.result === 'fail') hint = '发射次数耗尽 · 点击「重新挑战」再试一次';
+      else if (c.running) hint = '探测器航行中 · 收集全部信标后驶入绿色空间站';
+      else {
+        const ang = Math.atan2(c.aimVy, c.aimVx) * 180 / Math.PI;
+        const sp = Math.hypot(c.aimVx, c.aimVy);
+        hint = '反拉拖拽 / 方向键微调 · 方位 ' + ang.toFixed(1) + '° · 初速 ' + sp.toFixed(2);
+      }
+      ui.hintText.textContent = hint;
+    } else {
+      ui.btnLaunch.classList.add('hidden');
+      ui.hintText.textContent = sb.paused ? '时间已暂停 · 点击「继续」恢复演算' : ('当前工具：' + toolLabel(sb.tool) + (sb.tool === 'probe' ? ' · 在画布上拖拽反拉发射' : ' · 点击画布放置天体'));
+      updateSandboxHud();
+    }
+    updateLevelGrid();
+  }
+
+  // ---------- input ----------
+  function toWorld(clientX, clientY) {
+    const r = ui.stage.getBoundingClientRect();
+    const cx = clientX - r.left, cy = clientY - r.top;
+    return { x: (cx - app.view.ox) / app.view.scale, y: (cy - app.view.oy) / app.view.scale };
+  }
+
+  function setMode(mode) {
+    if (mode !== 'challenge' && mode !== 'sandbox') return;
+    if (app.mode === mode) return;
+    if (app.mode === 'challenge' && app.ch && app.ch.result) {
+      hideResultCard();
+      startLevel(app.levelIdx, true);
+    }
+    app.mode = mode;
+    if (app.ch) { app.ch.aiming = false; app.ch.pointerId = null; app.ch.pullPoint = null; }
+    if (app.sb) { app.sb.drag = null; app.sb.hover = null; }
+    syncHud();
+  }
+
+  function setTool(type) {
+    const sb = app.sb;
+    if (!sb) return;
+    sb.tool = type;
+    sb.drag = null;
+    app.audio.click();
+    syncHud();
+  }
+
+  function setSpeed(v) {
+    const sb = app.sb;
+    if (!sb) return;
+    sb.speed = v;
+    sb.acc = 0;
+    app.audio.click();
+    updateSandboxHud();
+  }
+
+  function togglePause() {
+    const sb = app.sb;
+    if (!sb) return;
+    sb.paused = !sb.paused;
+    app.audio.click();
+    syncHud();
+  }
+
+  function onPointerDown(ev) {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    if (ev.isPrimary === false) return;
+    if (app.audio) app.audio.ensure();
+    const pt = toWorld(ev.clientX, ev.clientY);
+    if (app.mode === 'challenge') {
+      const c = app.ch;
+      if (!c || c.result || c.running || !c.ready || c.launchesLeft <= 0) return;
+      c.aiming = true;
+      c.pointerId = ev.pointerId;
+      c.prevAim = { vx: c.aimVx, vy: c.aimVy };
+      c.dragStart = { x: pt.x, y: pt.y };
+      c.dragMoved = 0;
+      c.pullPoint = { x: pt.x, y: pt.y };
+      setAimFromPoint(pt);
+      try { ui.stage.setPointerCapture(ev.pointerId); } catch (e) {}
+      ev.preventDefault();
+    } else {
+      const sb = app.sb;
+      if (!sb) return;
+      if (sb.tool === 'probe') {
+        if (pt.x < 0 || pt.x > W || pt.y < 0 || pt.y > H) return;
+        sb.drag = { x: pt.x, y: pt.y, cur: { x: pt.x, y: pt.y }, pointerId: ev.pointerId };
+        sb.hover = null;
+        try { ui.stage.setPointerCapture(ev.pointerId); } catch (e) {}
+      } else {
+        placeBodyAt(sb.tool, pt.x, pt.y);
+      }
+      ev.preventDefault();
+    }
+  }
+
+  function onPointerMove(ev) {
+    const pt = toWorld(ev.clientX, ev.clientY);
+    if (app.mode === 'challenge') {
+      const c = app.ch;
+      if (!c) return;
+      if (c.aiming && c.pointerId === ev.pointerId) {
+        c.pullPoint = { x: pt.x, y: pt.y };
+        if (c.dragStart) c.dragMoved = Math.max(c.dragMoved, dist2(pt.x, pt.y, c.dragStart.x, c.dragStart.y));
+        setAimFromPoint(pt);
+      }
+    } else {
+      const sb = app.sb;
+      if (!sb) return;
+      if (sb.drag && sb.drag.pointerId === ev.pointerId) sb.drag.cur = { x: pt.x, y: pt.y };
+      else sb.hover = { x: pt.x, y: pt.y };
+    }
+  }
+
+  function onPointerUp(ev) {
+    if (app.mode === 'challenge') {
+      const c = app.ch;
+      if (!c || !c.aiming || c.pointerId !== ev.pointerId) return;
+      const pt = toWorld(ev.clientX, ev.clientY);
+      if (c.dragStart) c.dragMoved = Math.max(c.dragMoved, dist2(pt.x, pt.y, c.dragStart.x, c.dragStart.y));
+      c.aiming = false;
+      c.pointerId = null;
+      c.pullPoint = null;
+      try { ui.stage.releasePointerCapture(ev.pointerId); } catch (e) {}
+      if (c.dragMoved >= 14) {
+        setAimFromPoint(pt);
+        launchProbe();
+      } else if (c.prevAim) {
+        c.aimVx = c.prevAim.vx;
+        c.aimVy = c.prevAim.vy;
+        syncHud();
+      }
+    } else {
+      const sb = app.sb;
+      if (!sb || !sb.drag || sb.drag.pointerId !== ev.pointerId) return;
+      const pt = toWorld(ev.clientX, ev.clientY);
+      const dr = sb.drag;
+      sb.drag = null;
+      sb.hover = { x: pt.x, y: pt.y };
+      try { ui.stage.releasePointerCapture(ev.pointerId); } catch (e) {}
+      const dx = dr.x - pt.x, dy = dr.y - pt.y;
+      const d = Math.hypot(dx, dy);
+      if (d >= 8) {
+        const sp = clamp(d * 0.046, 2.4, 15.5);
+        spawnSandboxProbe(dr.x, dr.y, dx / d * sp, dy / d * sp);
+      }
+    }
+  }
+
+  function onPointerCancel(ev) {
+    if (app.mode === 'challenge') {
+      const c = app.ch;
+      if (c && c.aiming && c.pointerId === ev.pointerId) {
+        c.aiming = false; c.pointerId = null; c.pullPoint = null;
+        if (c.prevAim) { c.aimVx = c.prevAim.vx; c.aimVy = c.prevAim.vy; }
+        syncHud();
+      }
+    } else if (app.sb && app.sb.drag && app.sb.drag.pointerId === ev.pointerId) {
+      app.sb.drag = null;
+    }
+  }
+
+  function onPointerLeave() {
+    if (app.mode === 'sandbox' && app.sb && !app.sb.drag) app.sb.hover = null;
+  }
+
+  function onKeyDown(ev) {
+    if (ev.defaultPrevented) return;
+    const tag = (ev.target && ev.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (app.mode !== 'challenge') {
+      if (ev.key === ' ' && tag !== 'BUTTON' && app.sb) { ev.preventDefault(); togglePause(); }
+      return;
+    }
+    const c = app.ch;
+    if (!c || c.result) return;
+    if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+      if (c.running || !c.ready) return;
+      const delta = (ev.key === 'ArrowLeft' ? -1 : 1) * (ev.shiftKey ? 0.5 : 2) * Math.PI / 180;
+      const cos = Math.cos(delta), sin = Math.sin(delta);
+      const nx = c.aimVx * cos - c.aimVy * sin;
+      const ny = c.aimVx * sin + c.aimVy * cos;
+      c.aimVx = nx; c.aimVy = ny; c.showRef = false;
+      ev.preventDefault();
+      syncHud();
+    } else if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') {
+      if (c.running || !c.ready) return;
+      const cur = Math.hypot(c.aimVx, c.aimVy) || 5;
+      const sp = clamp(cur + (ev.key === 'ArrowUp' ? 1 : -1) * 0.25, 2.4, 15.5);
+      c.aimVx = c.aimVx / cur * sp;
+      c.aimVy = c.aimVy / cur * sp;
+      c.showRef = false;
+      ev.preventDefault();
+      syncHud();
+    } else if (ev.key === 'Enter' || ev.key === ' ') {
+      if (c.ready && !c.running && c.launchesLeft > 0) {
+        ev.preventDefault();
+        launchProbe();
+      }
+    }
+  }
+
+  function bindUiEvents() {
+    ui.modeChallenge.addEventListener('click', function () { app.audio.click(); setMode('challenge'); });
+    ui.modeSandbox.addEventListener('click', function () { app.audio.click(); setMode('sandbox'); });
+    ui.btnLaunch.addEventListener('click', function () { launchProbe(); });
+    ui.btnHint.addEventListener('click', function () { showReference(); });
+    ui.btnRetry.addEventListener('click', function () {
+      app.audio.click();
+      startLevel(app.levelIdx, true);
+      showToast('已重置 · 关卡 ' + pad2(app.ch.level.id) + ' ' + app.ch.level.name);
+    });
+    ui.btnNext.addEventListener('click', handleResultNext);
+    ui.btnAgain.addEventListener('click', function () {
+      app.audio.click();
+      hideResultCard();
+      startLevel(app.levelIdx, true);
+    });
+    ui.toolStar.addEventListener('click', function () { setTool('star'); });
+    ui.toolBlackhole.addEventListener('click', function () { setTool('blackhole'); });
+    ui.toolWhitehole.addEventListener('click', function () { setTool('whitehole'); });
+    ui.toolProbe.addEventListener('click', function () { setTool('probe'); });
+    ui.speedHalf.addEventListener('click', function () { setSpeed(0.5); });
+    ui.speedOne.addEventListener('click', function () { setSpeed(1); });
+    ui.speedTwo.addEventListener('click', function () { setSpeed(2); });
+    ui.btnPause.addEventListener('click', togglePause);
+    ui.btnClear.addEventListener('click', clearSandbox);
+    ui.presetA.addEventListener('click', function () { app.audio.click(); loadPreset(0, false); syncHud(); });
+    ui.presetB.addEventListener('click', function () { app.audio.click(); loadPreset(1, false); syncHud(); });
+    ui.presetC.addEventListener('click', function () { app.audio.click(); loadPreset(2, false); syncHud(); });
+    ui.bp0Save.addEventListener('click', function () { saveBlueprint(0); });
+    ui.bp0Load.addEventListener('click', function () { loadBlueprint(0); });
+    ui.bp1Save.addEventListener('click', function () { saveBlueprint(1); });
+    ui.bp1Load.addEventListener('click', function () { loadBlueprint(1); });
+    ui.gravRange.addEventListener('input', function () {
+      if (!app.sb) return;
+      app.sb.G = clamp(Number(ui.gravRange.value) || 420, 120, 900);
+      ui.gravVal.textContent = String(Math.round(app.sb.G));
+    });
+    ui.trailRange.addEventListener('input', function () {
+      if (!app.sb) return;
+      app.sb.trailLen = clamp(Number(ui.trailRange.value) || 140, 20, 260);
+      ui.trailVal.textContent = String(Math.round(app.sb.trailLen));
+    });
+    ui.stage.addEventListener('pointerdown', onPointerDown);
+    ui.stage.addEventListener('pointermove', onPointerMove);
+    ui.stage.addEventListener('pointerup', onPointerUp);
+    ui.stage.addEventListener('pointercancel', onPointerCancel);
+    ui.stage.addEventListener('pointerleave', onPointerLeave);
+    ui.stage.addEventListener('contextmenu', function (ev) { ev.preventDefault(); });
+    window.addEventListener('resize', resize);
+    window.addEventListener('keydown', onKeyDown);
+  }
+
+  function resize() {
+    const cw = Math.max(320, window.innerWidth);
+    const ch = Math.max(240, window.innerHeight);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    app.view.cw = cw;
+    app.view.ch = ch;
+    app.view.dpr = dpr;
+    ui.stage.width = Math.round(cw * dpr);
+    ui.stage.height = Math.round(ch * dpr);
+    ui.stage.style.width = cw + 'px';
+    ui.stage.style.height = ch + 'px';
+    const scale = Math.min(cw / W, ch / H);
+    app.view.scale = scale;
+    app.view.ox = (cw - W * scale) / 2;
+    app.view.oy = (ch - H * scale) / 2;
+  }
+
+  function initDust() {
+    let seed = 20260307;
+    const rnd = function () {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    app.dust = [];
+    for (let i = 0; i < 150; i++) {
+      app.dust.push({
+        x: rnd(), y: rnd(),
+        r: 0.4 + rnd() * 1.5,
+        p: rnd() * TAU,
+        sp: 0.4 + rnd() * 1.6
+      });
+    }
+  }
+
+  // ---------- main loop ----------
+  function frame(now) {
+    if (!app.lastTs) app.lastTs = now;
+    let ms = now - app.lastTs;
+    app.lastTs = now;
+    if (ms > 60) ms = 60;
+    if (ms < 0) ms = 0;
+    app.time += ms / 1000;
+    if (!app.sdkPaused) {
+      if (app.mode === 'challenge' && app.ch && app.ch.running && !app.ch.result) {
+        const c = app.ch;
+        c.acc += ms;
+        let guard = 0;
+        while (c.acc >= FRAME_MS && guard < 4) {
+          c.acc -= FRAME_MS;
+          guard++;
+          stepChallenge();
+          if (!app.ch || !app.ch.running || app.ch.result) break;
+        }
+        if (c.acc > FRAME_MS * 2) c.acc = 0;
+      } else if (app.mode === 'sandbox' && app.sb && !app.sb.paused) {
+        const sb = app.sb;
+        sb.acc = (sb.acc || 0) + ms * sb.speed;
+        const maxSteps = sb.speed >= 2 ? 4 : 2;
+        let guard = 0;
+        while (sb.acc >= FRAME_MS && guard < maxSteps) {
+          sb.acc -= FRAME_MS;
+          guard++;
+          stepSandbox();
+        }
+        if (sb.acc > FRAME_MS * 2) sb.acc = 0;
+      }
+    }
+    updateFx(ms);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  function boot() {
+    cacheUi();
+    initDust();
+    app.audio = createAudio();
+    let readyResult = null;
+    if (window.NeonGame && typeof NeonGame.ready === 'function') {
+      try { readyResult = NeonGame.ready({ title: '引力织网', version: '1.0.0' }); } catch (e) { readyResult = null; }
+    }
+    bindSdkEvents();
+    refreshSettings();
+    bindUiEvents();
+    resize();
+    initLevelGrid();
+    initSandboxState();
+    startLevel(0, true);
+    recomputeTotals();
+    syncHud();
+    if (readyResult && typeof readyResult.then === 'function') {
+      readyResult.then(function () { loadCosmos(); }).catch(function () { loadCosmos(); });
+    } else {
+      loadCosmos();
+    }
+    app.lastTs = 0;
+    requestAnimationFrame(frame);
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>

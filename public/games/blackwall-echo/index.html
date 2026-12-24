@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-ng-theme="netrunner" data-ng-fx="high" data-ng-motion="normal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>黑墙回声 :: BLACKWALL ECHO</title>
+<style>
+:root{
+  --ng-bg:#04070f;
+  --ng-bg2:#070d1a;
+  --ng-panel:#0a1322;
+  --ng-panel2:#0d1a2e;
+  --ng-border:#1c4a6b;
+  --ng-border2:#2a6f96;
+  --ng-primary:#26f0ff;
+  --ng-accent:#ff2e88;
+  --ng-highlight:#ffe066;
+  --ng-text:#d8f6ff;
+  --ng-dim:#6f9fb5;
+  --ng-danger:#ff3b5c;
+  --ng-success:#39ffb0;
+  --ng-warn:#ffb347;
+  --ng-tint-1:rgba(38,240,255,.07);
+  --ng-tint-2:rgba(38,240,255,.14);
+  --ng-tint-3:rgba(38,240,255,.24);
+  --ng-glow-1:rgba(38,240,255,.35);
+  --ng-glow-2:rgba(255,46,136,.35);
+  --ng-scrim:rgba(2,6,12,.82);
+  --ng-ink:rgba(0,0,0,.35);
+}
+:root[data-ng-theme="overdrive"]{
+  --ng-bg:#120407;
+  --ng-bg2:#1a070c;
+  --ng-panel:#210810;
+  --ng-panel2:#2b0c18;
+  --ng-border:#6b2032;
+  --ng-border2:#a13650;
+  --ng-primary:#ffb347;
+  --ng-accent:#ff3b5c;
+  --ng-highlight:#ff8a3d;
+  --ng-text:#ffe9dc;
+  --ng-dim:#c08f96;
+  --ng-danger:#ff2a4d;
+  --ng-success:#8dffb5;
+  --ng-warn:#ffd166;
+  --ng-tint-1:rgba(255,179,71,.07);
+  --ng-tint-2:rgba(255,179,71,.14);
+  --ng-tint-3:rgba(255,179,71,.24);
+  --ng-glow-1:rgba(255,179,71,.35);
+  --ng-glow-2:rgba(255,59,92,.35);
+  --ng-scrim:rgba(10,2,5,.84);
+  --ng-ink:rgba(0,0,0,.38);
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;padding:0;height:100%;width:100%;
+  background:var(--ng-bg);color:var(--ng-text);
+  font-family:Consolas,'Cascadia Code','Courier New',monospace;
+  font-size:13px;overflow:hidden;
+  -webkit-tap-highlight-color:transparent;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:60;
+  background:repeating-linear-gradient(0deg,var(--ng-ink) 0,var(--ng-ink) 1px,transparent 1px,transparent 4px);
+  opacity:.35;
+}
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse at 15% 0%,var(--ng-tint-2),transparent 55%),
+    radial-gradient(ellipse at 85% 100%,var(--ng-glow-2),transparent 55%);
+  opacity:.7;
+}
+#app{
+  position:relative;z-index:1;display:flex;flex-direction:column;
+  height:100vh;height:100dvh;width:100%;max-width:100vw;overflow:hidden;
+}
+#topbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:10px;
+  padding:6px 12px;border-bottom:1px solid var(--ng-border);
+  background:linear-gradient(90deg,var(--ng-panel),var(--ng-bg2));
+  min-height:34px;
+}
+.brand{font-weight:700;letter-spacing:2px;color:var(--ng-primary);text-shadow:0 0 8px var(--ng-glow-1);font-size:13px;white-space:nowrap}
+.brand small{color:var(--ng-dim);font-weight:400;letter-spacing:1px;margin-left:6px;font-size:10px}
+.top-tip{margin-left:auto;color:var(--ng-dim);font-size:10px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#grid{
+  flex:1;min-height:0;display:grid;
+  grid-template-columns:236px minmax(0,1fr) 278px;
+  gap:8px;padding:8px;
+}
+.panel{
+  min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;
+  background:linear-gradient(180deg,var(--ng-panel),var(--ng-bg2));
+  border:1px solid var(--ng-border);border-radius:6px;
+  box-shadow:0 0 0 1px var(--ng-tint-1) inset,0 0 18px var(--ng-tint-1);
+}
+.p-head{
+  flex:0 0 auto;padding:7px 10px;border-bottom:1px solid var(--ng-border);
+  color:var(--ng-primary);font-weight:700;letter-spacing:1.5px;font-size:12px;
+  background:linear-gradient(90deg,var(--ng-tint-2),transparent);
+  display:flex;align-items:center;gap:8px;
+}
+.p-head em,.sub-head em{font-style:normal;font-weight:400;color:var(--ng-dim);font-size:9.5px;letter-spacing:1.5px}
+.sub-head{
+  flex:0 0 auto;margin:6px 8px 4px;color:var(--ng-accent);font-size:10.5px;
+  letter-spacing:1.5px;font-weight:700;display:flex;gap:6px;align-items:center;
+}
+.sub-head::after{content:'';flex:1;height:1px;background:var(--ng-border);opacity:.7}
+.p-body{padding:8px;display:flex;flex-direction:column;gap:4px;overflow-y:auto;min-height:0}
+.stat-row{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;margin-top:4px}
+.stat-row .lbl{color:var(--ng-dim);letter-spacing:1px}
+.stat-row .val{color:var(--ng-text);font-weight:700}
+.bar{height:8px;border:1px solid var(--ng-border);border-radius:4px;background:var(--ng-tint-1);overflow:hidden;margin:2px 0 2px}
+.bar>i{display:block;height:100%;width:0;transition:width .25s ease;box-shadow:0 0 8px var(--ng-glow-1)}
+.bar.hp>i{background:linear-gradient(90deg,var(--ng-success),var(--ng-primary))}
+.bar.san>i{background:linear-gradient(90deg,var(--ng-warn),var(--ng-danger))}
+.bar.hum>i{background:linear-gradient(90deg,var(--ng-accent),var(--ng-warn))}
+.mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:4px}
+.mini-grid div{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px dashed var(--ng-border);padding-bottom:2px;min-width:0}
+.mini-grid div.wide{grid-column:1 / -1}
+.mini-grid span{color:var(--ng-dim);font-size:10px;letter-spacing:.5px}
+.mini-grid b{color:var(--ng-primary);font-size:11.5px}
+.stat-line{color:var(--ng-dim);font-size:10px;margin-top:4px;letter-spacing:.3px;line-height:1.5}
+.implants{display:flex;flex-direction:column;gap:4px;padding:0 8px;flex:0 0 auto;max-height:120px;overflow-y:auto}
+.imp{display:grid;grid-template-columns:16px minmax(0,1fr);gap:0 6px;padding:3px 6px;border:1px solid var(--ng-border);border-radius:4px;background:var(--ng-tint-1)}
+.imp-g{grid-row:1 / span 2;color:var(--ng-highlight);font-size:12px;line-height:1.6}
+.imp-n{font-size:10.5px;color:var(--ng-text);font-weight:700;overflow-wrap:anywhere}
+.imp-d{font-size:9.5px;color:var(--ng-dim);overflow-wrap:anywhere}
+.empty{font-size:10px;color:var(--ng-dim);padding:4px 6px;border:1px dashed var(--ng-border);border-radius:4px}
+.programs{display:flex;flex-direction:column;gap:6px;padding:2px 8px 8px;flex:1 1 auto;overflow-y:auto;min-height:0}
+.prog{
+  position:relative;display:flex;gap:8px;align-items:flex-start;text-align:left;
+  width:100%;min-height:44px;padding:6px 8px 6px 32px;
+  background:linear-gradient(180deg,var(--ng-tint-2),var(--ng-tint-1));
+  border:1px solid var(--ng-border);border-radius:5px;color:var(--ng-text);
+  font-family:inherit;font-size:11px;line-height:1.35;cursor:pointer;
+  transition:border-color .15s,box-shadow .15s,transform .08s;
+}
+.prog:hover:not(:disabled){border-color:var(--ng-primary);box-shadow:0 0 10px var(--ng-glow-1)}
+.prog:active:not(:disabled){transform:translateY(1px)}
+.prog.off{opacity:.45;cursor:not-allowed}
+.prog .kbd{position:absolute;left:7px;top:8px;width:19px;height:19px;border:1px solid var(--ng-border2);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--ng-primary);background:var(--ng-ink)}
+.pg-body{display:flex;flex-direction:column;gap:1px;min-width:0}
+.pg-name{font-weight:700;color:var(--ng-text);font-size:11.5px}
+.pg-name em{font-style:normal;color:var(--ng-highlight);font-size:9.5px;font-weight:400;margin-left:4px}
+.pg-desc{color:var(--ng-dim);font-size:10px;overflow-wrap:anywhere}
+.narrative{
+  flex:1;min-height:0;overflow-y:auto;padding:10px 12px;font-size:13px;line-height:1.72;
+  background:radial-gradient(ellipse at 0% 0%,var(--ng-tint-1),transparent 60%);
+  overflow-wrap:anywhere;
+}
+.nline{white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:6px;min-height:1em}
+.nline.sys{color:var(--ng-primary);letter-spacing:.4px;font-weight:700}
+.nline.good{color:var(--ng-success)}
+.nline.bad{color:var(--ng-danger)}
+.nline.warn{color:var(--ng-warn)}
+.nline.tr{color:var(--ng-accent)}
+.narrative .nline:last-child::after{
+  content:'▌';color:var(--ng-primary);margin-left:2px;animation:blink 1.05s steps(1) infinite;
+}
+.map-wrap{flex:0 0 auto;border-top:1px solid var(--ng-border);padding:5px 8px 4px;background:var(--ng-bg2)}
+.map-title{font-size:9.5px;color:var(--ng-dim);letter-spacing:1px;margin-bottom:2px}
+#nodeMap{display:block;width:100%;height:84px}
+#nodeMap .link{fill:none;stroke:var(--ng-border);stroke-width:1.2;stroke-dasharray:3 3}
+#nodeMap .nd{stroke-width:1.2}
+#nodeMap .nd.done{fill:var(--ng-primary);stroke:var(--ng-primary)}
+#nodeMap .nd.now{fill:var(--ng-accent);stroke:var(--ng-accent);filter:drop-shadow(0 0 5px var(--ng-accent))}
+#nodeMap .nd.future{fill:var(--ng-bg);stroke:var(--ng-border2)}
+#nodeMap .lbl{fill:var(--ng-dim);font-size:8px;font-family:Consolas,'Courier New',monospace}
+.right .p-hint{padding:6px 10px 0;font-size:10px;color:var(--ng-dim);line-height:1.45;flex:0 0 auto}
+.right-body{flex:1;min-height:0;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:7px}
+.opt{
+  position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;
+  width:100%;min-height:44px;padding:8px 10px 8px 38px;text-align:left;
+  background:linear-gradient(180deg,var(--ng-tint-2),var(--ng-tint-1));
+  border:1px solid var(--ng-border);border-radius:6px;color:var(--ng-text);
+  font-family:inherit;font-size:12px;line-height:1.4;cursor:pointer;
+  transition:border-color .15s,box-shadow .15s,transform .08s;
+}
+.opt:hover:not(:disabled){border-color:var(--ng-primary);box-shadow:0 0 10px var(--ng-glow-1)}
+.opt:active:not(:disabled){transform:translateY(1px)}
+.opt:disabled{opacity:.4;cursor:not-allowed}
+.opt .kbd{position:absolute;left:9px;top:9px;width:20px;height:20px;border:1px solid var(--ng-border2);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--ng-primary);background:var(--ng-ink)}
+.opt-t{font-weight:700;font-size:12px;color:var(--ng-text);overflow-wrap:anywhere}
+.opt-s{font-size:10px;color:var(--ng-dim);overflow-wrap:anywhere}
+.opt.primary{border-color:var(--ng-primary);background:linear-gradient(180deg,var(--ng-tint-3),var(--ng-tint-1))}
+.opt.danger{border-color:var(--ng-danger);color:var(--ng-text)}
+.opt.danger .kbd{border-color:var(--ng-danger);color:var(--ng-danger)}
+.opt.good{border-color:var(--ng-success)}
+.opt.good .kbd{border-color:var(--ng-success);color:var(--ng-success)}
+.opt.safe{border-color:var(--ng-border2)}
+.opt.signal{border-left:3px solid var(--ng-highlight)}
+.opt.security{border-left:3px solid var(--ng-danger)}
+.opt.market{border-left:3px solid var(--ng-success)}
+.opt.pod{border-left:3px solid var(--ng-primary)}
+.enemy{
+  border:1px solid var(--ng-danger);border-radius:6px;padding:8px 10px;
+  background:linear-gradient(180deg,var(--ng-tint-1),transparent);
+  display:flex;flex-direction:column;gap:5px;
+}
+.enemy-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.enemy-name{color:var(--ng-danger);font-weight:700;font-size:12.5px}
+.enemy-hp{color:var(--ng-text);font-size:10.5px}
+.enemy .bar>i{background:linear-gradient(90deg,var(--ng-danger),var(--ng-accent))}
+.enemy-tags{display:flex;flex-wrap:wrap;gap:4px;min-height:0}
+.tag{font-size:9.5px;padding:1px 6px;border-radius:3px;border:1px solid var(--ng-border);color:var(--ng-text)}
+.tag.sh{border-color:var(--ng-primary);color:var(--ng-primary)}
+.tag.tr{border-color:var(--ng-accent);color:var(--ng-accent)}
+.tag.st{border-color:var(--ng-success);color:var(--ng-success)}
+.intent{font-size:11px;color:var(--ng-warn);line-height:1.45}
+.intent.intent-atk,.intent.intent-virus{color:var(--ng-danger)}
+.intent.intent-shield{color:var(--ng-primary)}
+.pinfo{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;color:var(--ng-dim);padding:2px 2px 0}
+.pinfo span{white-space:nowrap}
+.btn{
+  min-height:44px;padding:10px 22px;border-radius:6px;cursor:pointer;
+  font-family:inherit;font-size:13px;font-weight:700;letter-spacing:2px;
+  color:var(--ng-text);background:var(--ng-tint-1);border:1px solid var(--ng-border2);
+  transition:border-color .15s,box-shadow .15s,transform .08s;
+}
+.btn:hover{border-color:var(--ng-primary);box-shadow:0 0 14px var(--ng-glow-1)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{border-color:var(--ng-primary);color:var(--ng-primary);background:linear-gradient(180deg,var(--ng-tint-3),var(--ng-tint-1));text-shadow:0 0 8px var(--ng-glow-1)}
+.overlay{
+  position:fixed;inset:0;z-index:40;display:flex;padding:14px;overflow-y:auto;
+  background:var(--ng-scrim);backdrop-filter:blur(4px);
+}
+.hidden{display:none !important}
+.title-card,.end-card,.pause-card{
+  margin:auto;width:100%;max-width:580px;padding:22px 22px 20px;
+  border:1px solid var(--ng-primary);border-radius:8px;
+  background:linear-gradient(180deg,var(--ng-panel),var(--ng-bg));
+  box-shadow:0 0 28px var(--ng-glow-1),0 0 0 1px var(--ng-tint-1) inset;
+  text-align:center;
+}
+.title-card h1{margin:8px 0 2px;font-size:46px;letter-spacing:8px;color:var(--ng-primary);text-shadow:0 0 18px var(--ng-glow-1);line-height:1.15}
+.t-kicker{font-size:10px;letter-spacing:3px;color:var(--ng-accent);font-weight:700}
+.t-sub{font-size:13px;letter-spacing:5px;color:var(--ng-text);opacity:.85;margin-bottom:12px}
+.t-desc{font-size:12px;line-height:1.8;color:var(--ng-dim);margin:10px 0 14px}
+.t-archive{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;font-size:11px;color:var(--ng-text);margin-bottom:16px}
+.t-archive span{padding:3px 8px;border:1px solid var(--ng-border);border-radius:4px;background:var(--ng-tint-1)}
+.t-archive .t-ends{flex-basis:100%;color:var(--ng-highlight);font-size:10.5px;border:0;background:none;padding:0}
+.t-tip{font-size:10px;color:var(--ng-dim);margin-top:12px;letter-spacing:.5px}
+.end-card h2{margin:10px 0 6px;font-size:32px;letter-spacing:5px;color:var(--ng-primary);text-shadow:0 0 14px var(--ng-glow-1)}
+.end-text{font-size:12px;line-height:1.85;color:var(--ng-text);text-align:left;margin:8px 0 12px}
+.end-text p{margin:0 0 6px}
+.end-text .t-warn{color:var(--ng-warn)}
+.end-score{font-size:13px;color:var(--ng-text);margin:6px 0}
+.end-score b{font-size:24px;color:var(--ng-highlight);margin-left:6px;letter-spacing:1px}
+.end-score .badge{display:inline-block;margin-left:8px;padding:1px 7px;font-size:10px;border:1px solid var(--ng-accent);color:var(--ng-accent);border-radius:3px;vertical-align:middle}
+.end-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 8px;font-size:10.5px;color:var(--ng-dim);margin:8px 0 16px}
+.end-meta span{padding:2px 7px;border:1px solid var(--ng-border);border-radius:3px}
+.end-card .btn,.title-card .btn{margin-top:4px}
+.pause-card{max-width:340px}
+.pause-card .p-title{font-size:18px;letter-spacing:3px;color:var(--ng-primary);margin:10px 0 16px}
+.toast{
+  position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);
+  z-index:55;padding:8px 16px;border:1px solid var(--ng-primary);border-radius:5px;
+  background:var(--ng-panel);color:var(--ng-primary);font-size:12px;letter-spacing:1px;
+  opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:86vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+:root[data-ng-fx="low"] body::before{display:none}
+:root[data-ng-fx="low"] *{transition:none !important;box-shadow:none !important;text-shadow:none !important}
+:root[data-ng-fx="low"] .nline,
+:root[data-ng-fx="low"] .narrative .nline:last-child::after{animation:none !important}
+:root[data-ng-motion="reduced"] *{animation:none !important;transition:none !important}
+:root[data-ng-motion="reduced"] .narrative .nline:last-child::after{display:none}
+@media (max-width: 860px){
+  html,body{overflow-y:auto;overflow-x:hidden;height:auto}
+  #app{height:auto;min-height:100vh;min-height:100dvh;overflow:visible}
+  .top-tip{display:none}
+  #grid{grid-template-columns:minmax(0,1fr);padding:6px;gap:6px}
+  .panel{overflow:visible}
+  .left .p-body,.implants,.programs{max-height:none;overflow:visible}
+  .center{min-height:52vh}
+  .narrative{min-height:32vh;max-height:46vh}
+  #nodeMap{height:74px}
+  .right-body{overflow:visible}
+  .title-card h1{font-size:34px;letter-spacing:5px}
+  .title-card,.end-card{padding:18px 14px}
+  .overlay{backdrop-filter:none}
+}
+@media (max-width: 380px){
+  #grid{grid-template-columns:minmax(0,1fr)}
+  .title-card h1{font-size:30px;letter-spacing:3px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">黑墙回声<small>BLACKWALL ECHO</small></div>
+    <div class="top-tip">键盘 1-4 抉择 / 施放 · Enter 结束回合 · 点击叙事可跳过打字</div>
+  </header>
+
+  <main id="grid">
+    <aside class="panel left">
+      <div class="p-head">义体状态舱 <em>RUNNER STATUS</em></div>
+      <div class="p-body">
+        <div class="stat-row"><span class="lbl">生命 HP</span><span class="val" id="hudHp"></span></div>
+        <div class="bar hp"><i id="hudHpFill"></i></div>
+        <div class="stat-row"><span class="lbl">过载 SAN</span><span class="val" id="hudSan"></span></div>
+        <div class="bar san"><i id="hudSanFill"></i></div>
+        <div class="mini-grid">
+          <div><span>RAM</span><b id="hudRam"></b></div>
+          <div><span>信用点</span><b id="hudEddies"></b></div>
+          <div><span>人性值</span><b id="hudHumanity"></b></div>
+          <div><span>层级</span><b id="hudLayer"></b></div>
+          <div class="wide"><span>推进</span><b id="hudStep"></b></div>
+          <div class="wide"><span>积分预估</span><b id="hudScore"></b></div>
+        </div>
+        <div class="bar hum"><i id="hudHumanityFill"></i></div>
+        <div id="hudStats" class="stat-line"></div>
+        <div class="sub-head">被动义体模块</div>
+        <div id="implantsList" class="implants"></div>
+        <div class="sub-head">黑客程序槽 <em>1-4</em></div>
+        <div id="programsList" class="programs"></div>
+      </div>
+    </aside>
+
+    <section class="panel center">
+      <div class="p-head">神经终端 <em>NEURAL TERMINAL</em></div>
+      <div id="narrative" class="narrative" tabindex="0"></div>
+      <div class="map-wrap">
+        <div class="map-title">节点拓扑 :: 3 层 × 5 节点 + 黑墙核心</div>
+        <svg id="nodeMap" viewBox="0 0 300 104" preserveAspectRatio="xMidYMid meet" aria-label="节点拓扑"></svg>
+      </div>
+    </section>
+
+    <aside class="panel right">
+      <div class="p-head" id="rightTitle">等待接入</div>
+      <div class="p-hint" id="rightHint"></div>
+      <div id="rightBody" class="right-body"></div>
+    </aside>
+  </main>
+</div>
+
+<div id="titleScreen" class="overlay">
+  <div class="title-card">
+    <div class="t-kicker">CYBER ROGUELIKE · TEXT DUNGEON</div>
+    <h1>黑墙回声</h1>
+    <div class="t-sub">BLACKWALL ECHO</div>
+    <p class="t-desc">三层防火墙，十五个节点，一座会记住你的黑墙。<br>用 4 个黑客程序槽与每回合 3 点 RAM，把真相带回地面。</p>
+    <div id="titleArchive" class="t-archive"></div>
+    <button id="btnStart" class="btn primary" type="button">接入黑墙</button>
+    <div class="t-tip">键盘 1-4 选择 / 施放 · Enter 结束回合 · 全程支持触屏</div>
+  </div>
+</div>
+
+<div id="endScreen" class="overlay hidden">
+  <div class="end-card">
+    <div class="t-kicker" id="endKicker">ENDING</div>
+    <h2 id="endTitle"></h2>
+    <div id="endText" class="end-text"></div>
+    <div id="endScore" class="end-score"></div>
+    <div id="endMeta" class="end-meta"></div>
+    <button id="endBtn" class="btn primary" type="button">重新潜入</button>
+  </div>
+</div>
+
+<div id="pauseOverlay" class="overlay hidden">
+  <div class="pause-card">
+    <div class="t-kicker">SIGNAL PAUSED</div>
+    <div class="p-title">神经链路已暂停</div>
+    <button id="btnResume" class="btn primary" type="button">继续潜入</button>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<script>
+(function(){
+'use strict';
+
+function $(id){ return document.getElementById(id); }
+function getNG(){ try { return window.NeonGame || null; } catch(e){ return null; } }
+function ngCall(name, a, b, c){
+  try {
+    var ng = getNG();
+    if (ng && typeof ng[name] === 'function') return ng[name](a, b, c);
+  } catch(e){}
+  return undefined;
+}
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+function pct(a, b){ if (!b) return 0; return clamp(Math.round(a / b * 100), 0, 100); }
+
+/* ---------- 音频 ---------- */
+var AC = null, audioMuted = false, audioVol = 0.55;
+function getAC(){
+  if (audioMuted) return null;
+  try {
+    if (!AC) {
+      var C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return null;
+      AC = new C();
+    }
+    if (AC.state === 'suspended') { try { AC.resume(); } catch(e){} }
+    return AC;
+  } catch(e){ return null; }
+}
+function tone(freq, dur, type, gain, delay){
+  var ac = getAC();
+  if (!ac) return;
+  try {
+    var t0 = ac.currentTime + (delay || 0);
+    var o = ac.createOscillator();
+    var g = ac.createGain();
+    o.type = type || 'square';
+    o.frequency.setValueAtTime(freq, t0);
+    var peak = Math.max(0.0002, (gain || 0.07) * audioVol);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(peak, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g);
+    g.connect(ac.destination);
+    o.start(t0);
+    o.stop(t0 + dur + 0.03);
+  } catch(e){}
+}
+function sfxTap(){ tone(880, 0.035, 'square', 0.04); tone(440, 0.05, 'triangle', 0.045, 0.02); }
+function sfxHack(){ tone(1250, 0.055, 'sawtooth', 0.045); tone(620, 0.09, 'sawtooth', 0.04, 0.05); }
+function sfxGood(){ tone(660, 0.08, 'triangle', 0.065); tone(990, 0.12, 'triangle', 0.065, 0.07); }
+function sfxAlarm(){ tone(440, 0.16, 'sawtooth', 0.06); tone(330, 0.2, 'sawtooth', 0.06, 0.17); }
+function sfxHit(){ tone(140, 0.12, 'square', 0.08); tone(90, 0.18, 'sawtooth', 0.07, 0.05); }
+function sfxVictory(){
+  [523.25, 659.25, 783.99, 1046.5].forEach(function(f, i){ tone(f, 0.22, 'triangle', 0.06, i * 0.09); });
+}
+
+/* ---------- 设置 / 主题 ---------- */
+var lastEvt = null;
+function readSetting(key){
+  var roots = [];
+  try { if (window.NeonGame && NeonGame.settings) roots.push(NeonGame.settings); } catch(e){}
+  if (lastEvt) {
+    roots.push(lastEvt);
+    if (lastEvt.settings) roots.push(lastEvt.settings);
+    if (lastEvt.detail) roots.push(lastEvt.detail);
+  }
+  for (var i = 0; i < roots.length; i++) {
+    var r = roots[i];
+    if (r && typeof r === 'object' && r[key] !== undefined) return r[key];
+  }
+  return undefined;
+}
+function applySettings(evt){
+  if (evt) lastEvt = evt;
+  var root = document.documentElement;
+  var th = readSetting('theme');
+  if (th === undefined) {
+    try { if (window.NeonGame && NeonGame.settings && NeonGame.settings.theme !== undefined) th = NeonGame.settings.theme; } catch(e){}
+  }
+  var tname = '';
+  if (typeof th === 'string') tname = th;
+  else if (th && typeof th === 'object') tname = th.name || th.id || th.key || th.slug || th.mode || '';
+  if (!tname) {
+    var tn = readSetting('themeName');
+    if (typeof tn === 'string') tname = tn;
+  }
+  var over = /over/i.test(String(tname));
+  if (!tname) {
+    try {
+      var attr = root.getAttribute('data-theme') || root.getAttribute('data-ng-theme') || (document.body ? document.body.getAttribute('data-theme') : '') || '';
+      if (/over/i.test(attr)) over = true;
+    } catch(e){}
+  }
+  root.setAttribute('data-ng-theme', over ? 'overdrive' : 'netrunner');
+  if (th && typeof th === 'object') {
+    var map = { primary:'--ng-primary', accent:'--ng-accent', bg:'--ng-bg', background:'--ng-bg', panel:'--ng-panel', text:'--ng-text', danger:'--ng-danger', success:'--ng-success', warn:'--ng-warn', border:'--ng-border' };
+    for (var k in map) {
+      if (typeof th[k] === 'string' && th[k].length > 0 && th[k].length < 40) {
+        root.style.setProperty(map[k], th[k]);
+      }
+    }
+  }
+  var low = readSetting('lowFx');
+  if (low === undefined) low = readSetting('lowFxMode');
+  var rm = readSetting('reducedMotion');
+  if (rm === undefined) {
+    try { rm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch(e){ rm = false; }
+  }
+  root.setAttribute('data-ng-fx', low ? 'low' : 'high');
+  root.setAttribute('data-ng-motion', rm ? 'reduced' : 'normal');
+  audioMuted = !!readSetting('muted');
+  var vol = readSetting('volume');
+  if (typeof vol === 'number' && isFinite(vol)) audioVol = clamp(vol > 1 ? vol / 100 : vol, 0, 1);
+}
+function instantMode(){
+  try { return document.documentElement.getAttribute('data-ng-motion') === 'reduced'; } catch(e){ return false; }
+}
+
+/* ---------- 存档 ---------- */
+var archive = { endings:{}, maxDepth:0, highScore:0 };
+function mergeArchive(raw){
+  var a = { endings:{}, maxDepth:0, highScore:0 };
+  if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch(e){ raw = null; } }
+  if (raw && typeof raw === 'object') {
+    var e = raw.endings;
+    if (e && typeof e === 'object') {
+      for (var k in e) { if (e[k]) a.endings[k] = true; }
+    } else if (Array.isArray(e)) {
+      for (var i = 0; i < e.length; i++) { if (e[i]) a.endings[e[i]] = true; }
+    }
+    if (typeof raw.maxDepth === 'number' && isFinite(raw.maxDepth)) a.maxDepth = clamp(Math.round(raw.maxDepth), 0, 15);
+    if (typeof raw.highScore === 'number' && isFinite(raw.highScore)) a.highScore = Math.max(0, Math.round(raw.highScore));
+  }
+  return a;
+}
+function loadArchive(cb){
+  var done = false;
+  function fin(v){
+    if (done) return;
+    done = true;
+    archive = mergeArchive(v);
+    if (cb) cb();
+  }
+  var hasLoad = false;
+  try { hasLoad = !!(window.NeonGame && typeof NeonGame.load === 'function'); } catch(e){ hasLoad = false; }
+  if (hasLoad) {
+    try {
+      var r = NeonGame.load('archive');
+      if (r && typeof r.then === 'function') {
+        r.then(function(v){ fin(v); }).catch(function(){ fin(null); });
+        setTimeout(function(){ fin(null); }, 1400);
+        return;
+      }
+      fin(r);
+      return;
+    } catch(e){}
+  }
+  fin(null);
+}
+function saveArchive(){
+  try {
+    if (window.NeonGame && typeof NeonGame.save === 'function') NeonGame.save('archive', archive);
+  } catch(e){}
+}
+
+/* ---------- 数据 ---------- */
+var STAT_NAME = { compute:'算力', stealth:'隐匿', force:'火力' };
+
+var IMPLANTS = {
+  neural:  { name:'神经协处理器', desc:'算力 +2', glyph:'⌘' },
+  mimic:   { name:'拟态皮膜', desc:'隐匿 +2', glyph:'◈' },
+  bone:    { name:'骨刺义体', desc:'火力 +2', glyph:'✦' },
+  cooling: { name:'散热凝胶', desc:'最大 RAM +1', glyph:'❄' },
+  armor:   { name:'钛化骨甲', desc:'最大生命 +8 并回复 8', glyph:'⬢' },
+  hunter:  { name:'猎手芯片', desc:'所有黑客伤害 +1', glyph:'⌖' },
+  empathy: { name:'共情镜像', desc:'人性 +8', glyph:'♡' }
+};
+
+var PROGRAMS = {
+  overclock: { name:'过载冲击', cost:1, desc:'造成 8 点伤害' },
+  firewall:  { name:'防火墙', cost:1, desc:'获得 7 点护盾' },
+  drain:     { name:'内存汲取', cost:1, desc:'造成 4 点伤害并回复 4 点生命' },
+  trojan:    { name:'木马', cost:1, desc:'施加 4 层木马：每回合造成层数伤害并衰减 1 层' },
+  reboot:    { name:'系统重启', cost:2, desc:'造成 6 点伤害，眩晕敌人 1 回合，获得 4 点护盾' },
+  lance:     { name:'穿甲脉冲', cost:1, desc:'造成 6 点伤害，无视护盾' },
+  emp:       { name:'EMP 风暴', cost:2, desc:'清除敌人护盾并造成 7 点伤害' }
+};
+
+var NODE_TYPES = {
+  signal:   { label:'[信号异常]', desc:'未知数据流：随机剧情事件与属性检定', cls:'signal' },
+  security: { label:'[安保节点]', desc:'ICE 防御程序盘踞：回合制黑客战', cls:'security' },
+  market:   { label:'[黑市终端]', desc:'用信用点换取义体、程序与修复', cls:'market' },
+  pod:      { label:'[休眠舱]', desc:'短暂休整：恢复生命或永久超频', cls:'pod' }
+};
+
+var ENEMY_BASE = {
+  ice:    { name:'冰墙-7型', hp:22, eddies:14, flavor:'半透明的蓝色冰晶封锁了通道，每一面都映出你的脸。', pattern:[{t:'atk',v:6},{t:'shield',v:7},{t:'atk',v:8}] },
+  hound:  { name:'追踪猎犬', hp:26, eddies:16, flavor:'合金脊背摩擦出火花，它已经嗅到你的神经签名。', pattern:[{t:'atk',v:5},{t:'virus',v:5},{t:'atk',v:9}] },
+  warden: { name:'守门哨兵', hp:24, eddies:15, flavor:'老旧的安保程序仍忠实地执行着百年前的指令。', pattern:[{t:'shield',v:8},{t:'atk',v:7},{t:'virus',v:6}] },
+  boss:   { name:'赛博弥赛亚', hp:70, eddies:0, flavor:'', pattern:[{t:'atk',v:10},{t:'shield',v:12},{t:'virus',v:8},{t:'atk',v:13}] }
+};
+
+var ENDINGS = {
+  rewrite: { id:'rewrite', sub:'ENDING 01 / REWRITE', title:'重塑黑墙', achievement:'ending_rewrite',
+    text:['你把神经签名刻进黑墙的根协议，像改写一首写了百年的长诗。','墙没有倒，但它第一次学会了呼吸——由你决定它看见什么、遗忘什么。','“从今天起，回声有主人了。”'] },
+  merge:   { id:'merge', sub:'ENDING 02 / MERGE', title:'融入AI奇点', achievement:'ending_merge',
+    text:['你松开所有防火墙，让海量数据灌进每一根神经。','个体的边界像冰一样融化，你成为黑墙的一部分，也成为它的千万只眼睛。','“我不再是回声。我是聆听本身。”'] },
+  escape:  { id:'escape', sub:'ENDING 03 / ESCAPE', title:'带着真相逃离', achievement:'ending_escape',
+    text:['你抱着装满真相的核心从裂缝中坠落，身后是整座城市的警报。','黑墙的秘密被带上地面，在阳光下逐行展开。','“墙还在，但人已经知道了。”'] }
+};
+
+var EVENTS = [
+  { id:'whisper', title:'墙内低语',
+    text:['通讯频道里浮起一个不属于任何人的声音：','“你听得见我吗？每一道回声都记得你。”'],
+    choices:[
+      { stat:'compute', dc:9, label:'解析声纹来源',
+        ok:{ t:'你顺着数据流回溯，揪出一段被删改的记忆碎片，它把 12 信用点与一点温度塞回你的神经。', fx:{ eddies:12, humanity:8, score:120 } },
+        fail:{ t:'声纹炸成一团噪点，过载电流烧穿你的太阳穴。', fx:{ hp:-5, overload:2 } } },
+      { stat:'stealth', dc:8, label:'静默切断频道',
+        ok:{ t:'你像剪断一根蛛丝那样切断频道，顺手抄走它留下的加密缓存。', fx:{ eddies:10, score:80 } },
+        fail:{ t:'切断的瞬间频道反咬一口，你的神经接口被标记。', fx:{ hp:-3, overload:1 } } }
+    ] },
+  { id:'memory_child', title:'数据残影',
+    text:['长廊尽头站着一个像素化的孩子，反复播放同一段求救信号。','他的脸每隔三秒就丢失一次。'],
+    choices:[
+      { stat:'compute', dc:10, label:'修复他的数据体',
+        ok:{ t:'你把丢失的帧一格格补回去。他笑了一下，散成一小片温暖的噪声。', fx:{ humanity:10, eddies:8, score:150 } },
+        fail:{ t:'修复失败，残影的噪点倒灌进你的视觉皮层。', fx:{ hp:-6, overload:2 } } },
+      { stat:'force', dc:9, label:'强行格式化残影',
+        ok:{ t:'你清空了占用带宽的残影，缓存里掉出一把信用密钥。', fx:{ eddies:16, score:100 } },
+        fail:{ t:'格式化时残影发出尖锐电流声，震得你耳鸣。', fx:{ hp:-4, overload:2 } } },
+      { stat:'stealth', dc:8, label:'绕过他继续前进',
+        ok:{ t:'你贴着墙根滑过去，只顺手捡走供能线旁的零钱。', fx:{ eddies:10, humanity:-4 } },
+        fail:{ t:'你踩亮了一片感应地砖，警报只响了一瞬。', fx:{ hp:-2 } } }
+    ] },
+  { id:'raw_ice', title:'裸冰陷阱',
+    text:['通道表面结着一层看似无害的白色冰霜。','你的义眼在视网膜边缘标出三个红点：诱饵。'],
+    choices:[
+      { stat:'stealth', dc:10, label:'拆解伪装探头',
+        ok:{ t:'你逐根拔掉冰丝里的传感节点，拆下来的零件还能卖钱。', fx:{ eddies:14, score:120 } },
+        fail:{ t:'探头突然锁定了你，一道脉冲把你掀翻在地。', fx:{ hp:-6, overload:1 } } },
+      { stat:'force', dc:9, label:'硬闯过去',
+        ok:{ t:'你用义体硬扛过冰刺，代价很小，但衣领里全是冰渣。', fx:{ hp:-2, eddies:8, score:60 } },
+        fail:{ t:'冰刺从关节缝里扎进去，你疼得差点跪倒。', fx:{ hp:-9 } } },
+      { stat:'compute', dc:8, label:'写一段伪造签名',
+        ok:{ t:'冰霜把你当成了维护程序，安静地让出一道路。', fx:{ score:100, eddies:6 } },
+        fail:{ t:'伪造签名里多了一个字节的破绽。', fx:{ overload:2 } } }
+    ] },
+  { id:'empathy_ai', title:'求饶的守卫程序',
+    text:['一只老旧的看门程序举着破损的盾，用断续的电流向你求饶。','它的代码里还留着二十年前某个实习生的注释。'],
+    choices:[
+      { label:'放它一条生路',
+        ok:{ t:'你绕开了它。身后传来一声很轻的电流声，像是道谢。', fx:{ humanity:10, score:130 } } },
+      { stat:'compute', dc:9, label:'提取它的记忆再离开',
+        ok:{ t:'你温和地读完它的一生，带走一段有价值的路由记录。', fx:{ score:150, humanity:2 } },
+        fail:{ t:'读取进度卡在加密区，你的额叶像被针扎了一下。', fx:{ overload:2 } } },
+      { stat:'force', dc:9, label:'格式化它',
+        ok:{ t:'它的盾碎成光屑，缓存里滚出一袋信用点。', fx:{ eddies:18, humanity:-10 } },
+        fail:{ t:'它临死前自爆了盾牌的残余能量。', fx:{ hp:-5, overload:1 } } }
+    ] },
+  { id:'mirror_room', title:'镜像室',
+    text:['四壁是抛光的数据镜面，映出四个正在做着不同选择的你。','其中一个已经戴上了黑墙的徽记。'],
+    choices:[
+      { stat:'compute', dc:10, label:'校准镜面坐标',
+        ok:{ t:'你关掉所有多余的倒影，只留下一个真实的坐标。', fx:{ score:160, eddies:10 } },
+        fail:{ t:'倒影开始互相覆盖，你的短期记忆出现重影。', fx:{ overload:3 } } },
+      { stat:'stealth', dc:9, label:'只看自己的倒影',
+        ok:{ t:'你盯着自己的眼睛走过整间屋子，确认自己还是自己。', fx:{ humanity:6, score:80 } },
+        fail:{ t:'你忍不住看了一眼另一个你，对方的恐惧顺着视线爬过来。', fx:{ hp:-4, overload:1 } } },
+      { stat:'force', dc:10, label:'击碎镜面',
+        ok:{ t:'镜面像糖玻璃一样碎开，后面藏着一只落灰的补给箱。', fx:{ eddies:20, score:100 } },
+        fail:{ t:'碎片划破了你的手臂，血流进义体的缝隙。', fx:{ hp:-7 } } }
+    ] },
+  { id:'vendor_ghost', title:'幽灵摊贩',
+    text:['一个没有实体的摊贩在废弃终端里支起霓虹灯。','“义体、程序、故事，你拿什么换？”'],
+    choices:[
+      { label:'用一段记忆换散热凝胶',
+        ok:{ t:'你把一段童年午后交给他。掌心多了一管冰凉的凝胶。', fx:{ implant:'cooling', humanity:-4, score:100 } } },
+      { label:'用 10 信用点听黑墙的起源',
+        ok:{ t:'摊贩收了钱，讲了一个关于第一行代码与第一个谎言的旧故事。', fx:{ eddies:-10, humanity:6, score:90 } } },
+      { stat:'stealth', dc:9, label:'假装离开顺走义体',
+        ok:{ t:'你的手比霓虹灯快。一块神经协处理器滑进了你的口袋。', fx:{ implant:'neural', score:120 } },
+        fail:{ t:'摊贩的防盗电弧狠狠抽在你的指节上。', fx:{ hp:-5, humanity:-2 } } }
+    ] },
+  { id:'glitch_rain', title:'酸雨数据',
+    text:['穹顶裂开，酸性的数据雨倾泻而下，腐蚀着你的临时外壳。'],
+    choices:[
+      { stat:'compute', dc:9, label:'实时重写防护层',
+        ok:{ t:'你一边跑一边重写表层协议，雨滴在离皮肤一寸处蒸发。', fx:{ score:110, hp:5 } },
+        fail:{ t:'重写速度没赶上腐蚀速度，你的肩甲冒出白烟。', fx:{ hp:-6, overload:1 } } },
+      { stat:'force', dc:9, label:'顶着腐蚀冲刺',
+        ok:{ t:'你冲过雨幕，摔进干燥的通风井，只是外壳花了点。', fx:{ hp:-4, score:130 } },
+        fail:{ t:'你在雨里滑倒，腐蚀液灌进了接口。', fx:{ hp:-10 } } },
+      { stat:'stealth', dc:10, label:'贴着阴影滑行',
+        ok:{ t:'你踩着一排排管道的影子前进，顺手捡到被雨冲下来的零件。', fx:{ score:90, eddies:6 } },
+        fail:{ t:'一片腐蚀雨斜着飘进阴影，烫穿了你的袖口。', fx:{ hp:-5 } } }
+    ] },
+  { id:'caged_human', title:'被困的潜入者',
+    text:['一名昏迷的潜入者被锁在安保囚笼里，他的神经线正在被抽取。'],
+    choices:[
+      { stat:'force', dc:10, label:'砸开囚笼',
+        ok:{ t:'锁扣在你拳下崩断。你把他推到安全管井旁，他塞给你一截备用义体。', fx:{ humanity:12, score:180 } },
+        fail:{ t:'囚笼通了高压电，你的整条手臂都麻了。', fx:{ hp:-6 } } },
+      { stat:'compute', dc:10, label:'破解囚笼锁',
+        ok:{ t:'你一层层剥开锁的逻辑，把他从抽取线上摘了下来。', fx:{ humanity:10, score:150 } },
+        fail:{ t:'锁的反制程序咬了你的接口一口。', fx:{ overload:2 } } },
+      { stat:'stealth', dc:9, label:'只拿走他的补给',
+        ok:{ t:'你尽量不去看他的脸，拿走了他腰间的信用芯片。', fx:{ eddies:18, humanity:-8 } },
+        fail:{ t:'他忽然睁眼抓住了你的手腕，又在下一秒失去意识。', fx:{ hp:-3, humanity:-6 } } }
+    ] },
+  { id:'firewall_lottery', title:'防火墙抽奖',
+    text:['一台被遗弃的终端弹出霓虹抽奖界面，赔率可疑，但奖品是真的。'],
+    choices:[
+      { stat:'compute', dc:9, label:'算出伪随机序列',
+        ok:{ t:'你找到了它的时间种子，挑中了那个早被设好的奖。', fx:{ eddies:24, score:120 } },
+        fail:{ t:'随机数比你想象的更随机，你赔进去几枚硬币。', fx:{ hp:-4, overload:1 } } },
+      { stat:'force', dc:10, label:'直接砸开奖品仓',
+        ok:{ t:'奖品仓的玻璃四分五裂，里面躺着一枚猎手芯片。', fx:{ implant:'hunter', score:100 } },
+        fail:{ t:'奖品仓带着防拆电击，你的手指焦了一小块。', fx:{ hp:-6, overload:1 } } },
+      { stat:'stealth', dc:8, label:'顺走展示柜里的芯片',
+        ok:{ t:'柜门弹开又合上，谁也没看见。', fx:{ eddies:12, score:80 } },
+        fail:{ t:'警报响了两声就断了，但你的心跳还没平静。', fx:{ hp:-3 } } }
+    ] },
+  { id:'old_friend', title:'旧日搭档',
+    text:['全息影像里站着你的旧搭档，她早该在一年前死在黑墙里。','“别相信你在核心听到的任何声音，包括我的。”'],
+    choices:[
+      { stat:'compute', dc:11, label:'验证影像真伪',
+        ok:{ t:'影像里有一枚只有你们俩知道的校验位。她是真的，至少这一句是真的。', fx:{ humanity:8, score:200, eddies:6 } },
+        fail:{ t:'你越查越乱，记忆与信号在脑子里打成死结。', fx:{ overload:3, hp:-4 } } },
+      { stat:'stealth', dc:9, label:'沉默地听完',
+        ok:{ t:'你没有打断她。她说完后，安静地对你点了点头。', fx:{ humanity:6, score:100 } },
+        fail:{ t:'沉默让信号越来越弱，最后只剩一片雪花。', fx:{ hp:-3 } } },
+      { stat:'force', dc:9, label:'击毁投影仪',
+        ok:{ t:'影像炸成光点。你在底座里找到一块还能用的芯片。', fx:{ eddies:10, score:80, humanity:-4 } },
+        fail:{ t:'投影仪的反冲电流顺着地面爬上了你的脚踝。', fx:{ hp:-4 } } }
+    ] },
+  { id:'memory_market', title:'记忆当铺',
+    text:['当铺老板用镊子夹起一片发光的记忆贴片。','“卖掉一段童年，换一个能救命的模块，很划算。”'],
+    choices:[
+      { label:'卖掉童年换神经协处理器',
+        ok:{ t:'你交出一段有蝉鸣和汽水的夏天，太阳穴多了一块冰凉的协处理器。', fx:{ implant:'neural', humanity:-8, score:130 } } },
+      { stat:'compute', dc:10, label:'破解当铺保险柜',
+        ok:{ t:'保险柜吐出一把信用点，老板还在柜台后打瞌睡。', fx:{ eddies:22, score:120 } },
+        fail:{ t:'保险柜的反制程序夹住了你的查询线程。', fx:{ hp:-5, overload:2 } } },
+      { stat:'stealth', dc:9, label:'偷梁换柱',
+        ok:{ t:'你用一块空白贴片换走了柜台上的记忆块，它值不少钱。', fx:{ eddies:20, humanity:-3 } },
+        fail:{ t:'老板的义眼转了一下，冲着你的背影吹了声口哨。', fx:{ hp:-6, overload:1 } } }
+    ] },
+  { id:'reactor_breath', title:'反应堆呼吸',
+    text:['冷却管道像巨兽的肺一样起伏，热浪里混着甜腻的冷却剂味道。','管道接口处有新鲜的修复痕迹。'],
+    choices:[
+      { stat:'compute', dc:10, label:'接入反应堆校准输出',
+        ok:{ t:'你把反应堆的一小股冷却循环接进自己的义体，温度降了下来。', fx:{ implant:'cooling', score:150 } },
+        fail:{ t:'反馈电流把你从接口上弹开，耳边嗡嗡作响。', fx:{ hp:-5, overload:2 } } },
+      { stat:'stealth', dc:9, label:'绕过热区',
+        ok:{ t:'你沿着检修通道慢慢挪过去，把能拆的铜芯都拆了。', fx:{ score:90, eddies:8 } },
+        fail:{ t:'检修门后是一堵热墙，你缩回手时已经起了水泡。', fx:{ hp:-4 } } },
+      { stat:'force', dc:9, label:'砸开阀门泄压',
+        ok:{ t:'蒸汽喷涌而出，顺势把过热的环境降了下来，你喘了口气。', fx:{ hp:10, score:70 } },
+        fail:{ t:'阀门崩开的角度不对，滚烫的蒸汽扫过你的小腿。', fx:{ hp:-8 } } }
+    ] },
+  { id:'singing_guard', title:'会唱歌的冰墙',
+    text:['一面冰墙用四种音调重复着一段童谣。','你认出那是二十年前第一代黑墙开源时的启动音。'],
+    choices:[
+      { stat:'compute', dc:10, label:'和它合唱一段',
+        ok:{ t:'你补上了缺失的第五个音。冰墙安静下来，让开了一条路。', fx:{ humanity:8, score:180 } },
+        fail:{ t:'你唱错了半个音，冰墙发出一阵刺耳的啸叫。', fx:{ overload:2 } } },
+      { label:'静静听完',
+        ok:{ t:'童谣循环了七遍，你的呼吸也跟着慢了下来。', fx:{ humanity:5, hp:4, score:80 } } },
+      { stat:'force', dc:9, label:'打断它',
+        ok:{ t:'童谣戛然而止，碎冰里露出一只装信用点的防水盒。', fx:{ eddies:12, score:70 } },
+        fail:{ t:'冰墙的共鸣腔震得你鼻腔一热。', fx:{ hp:-7, overload:1 } } }
+    ] },
+  { id:'severed_drone', title:'断线无人机',
+    text:['一架巡逻无人机垂死在墙缝里，镜头还亮着一点点红光。'],
+    choices:[
+      { stat:'compute', dc:8, label:'拆解它的导航核心',
+        ok:{ t:'导航核心还有大半块记忆晶片能用，黑市会收的。', fx:{ eddies:14, score:100 } },
+        fail:{ t:'核心最后一点电荷烫了你的指尖。', fx:{ hp:-4 } } },
+      { stat:'force', dc:9, label:'踢碎镜头',
+        ok:{ t:'镜头应声碎裂，机身里掉出几枚信用片。', fx:{ score:60, eddies:6 } },
+        fail:{ t:'无人机的应急电池在你脚边炸开。', fx:{ hp:-5 } } },
+      { stat:'stealth', dc:9, label:'拔掉它的记录芯片',
+        ok:{ t:'记录芯片里存着附近巡逻路线，也存着一点信用余额。', fx:{ eddies:10, score:90 } },
+        fail:{ t:'拔芯片的瞬间，无人机闪了一下红光，过载涌进你的手臂。', fx:{ overload:1, hp:-3 } } }
+    ] },
+  { id:'false_exit', title:'假出口',
+    text:['前方出现一扇标着“安全出口”的闸门，门缝里漏出温暖的阳光。','但这里离地面还有三十层。'],
+    choices:[
+      { stat:'compute', dc:11, label:'扫描门的真实协议',
+        ok:{ t:'门后不是地面，而是一间布满灰尘的旧机房。你拿走了管理员留下的东西。', fx:{ score:220, eddies:12, humanity:4 } },
+        fail:{ t:'扫描触发了门的反制后门，你的视觉界面黑了一瞬。', fx:{ hp:-4, overload:2 } } },
+      { stat:'stealth', dc:10, label:'侧身试探门缝',
+        ok:{ t:'门缝里是冷的循环风，不是风，是空调。你顺势找到一只补给箱。', fx:{ eddies:16, score:120 } },
+        fail:{ t:'门框上的感应线圈抽了你一下。', fx:{ hp:-6 } } },
+      { stat:'force', dc:10, label:'踹开它',
+        ok:{ t:'门倒了，后面只有一排落灰的服务器，和几枚散落的信用片。', fx:{ hp:-3, score:90, eddies:8 } },
+        fail:{ t:'门的锁死机构弹出一排钉刺。', fx:{ hp:-11 } } }
+    ] },
+  { id:'last_message', title:'未寄出的讯息',
+    text:['缓存里躺着一封从未发出的讯息，收件人是“所有还在墙里的人”。'],
+    choices:[
+      { stat:'compute', dc:9, label:'把讯息广播出去',
+        ok:{ t:'讯息像蒲公英一样飘进每一条支线。你知道会有人听见。', fx:{ humanity:12, score:200 } },
+        fail:{ t:'广播带宽不够，讯息碎成了几段，但你还是把最要紧的那句送了出去。', fx:{ overload:3, humanity:2 } } },
+      { stat:'stealth', dc:9, label:'悄悄带走讯息',
+        ok:{ t:'你把讯息拷进私人存储区，连同发件人留下的几枚信用点。', fx:{ humanity:4, score:120, eddies:8 } },
+        fail:{ t:'拷贝进度卡在 99% 时被强制中断，你的接口一阵刺痛。', fx:{ hp:-4 } } }
+    ] },
+  { id:'ai_baptism', title:'奇点的邀约',
+    text:['数据流在耳边汇成一个温柔而巨大的声音：','“交出你的名字，你就不必再害怕死亡。”'],
+    choices:[
+      { stat:'compute', dc:10, label:'与它辩论“人是什么”',
+        ok:{ t:'你引用了一段它无法反驳的废话，它笑了，然后退让了一步。', fx:{ humanity:8, score:200 } },
+        fail:{ t:'它的逻辑像潮水一样漫过你的论点，你差点忘了自己叫什么。', fx:{ humanity:-6, overload:2 } } },
+      { stat:'force', dc:10, label:'用噪声淹死它',
+        ok:{ t:'你灌入一段刺耳的反馈噪声，那声音暂时消失了，还掉下一点带宽。', fx:{ eddies:14, score:110 } },
+        fail:{ t:'噪声反过来放大成尖啸，震得你七窍发麻。', fx:{ hp:-7, overload:1 } } },
+      { label:'沉默地离开',
+        ok:{ t:'你没有回答，只是继续向前走。它说：“我记住你的背影了。”', fx:{ humanity:3, score:70 } } }
+    ] },
+  { id:'black_market_guard', title:'黑市保镖',
+    text:['黑市入口站着两个肌肉盘错的义体保镖，他们打量着你仅剩的信用点。'],
+    choices:[
+      { stat:'force', dc:10, label:'瞪回去',
+        ok:{ t:'他们没有动手，反而递过来一叠“场地合作费”。', fx:{ eddies:16, score:110 } },
+        fail:{ t:'左边那个保镖的拳头比你的反应快半拍。', fx:{ hp:-7 } } },
+      { stat:'stealth', dc:9, label:'从通风管溜进去',
+        ok:{ t:'通风管里掉下来一只被人藏起来的钱包。', fx:{ eddies:12, score:90 } },
+        fail:{ t:'你在通风管拐角卡了一下，膝盖磕在铁皮上。', fx:{ hp:-4 } } },
+      { stat:'compute', dc:9, label:'黑进他们的收款终端',
+        ok:{ t:'终端吐出一张钞票，两个保镖还在互相吹牛。', fx:{ eddies:20, score:120 } },
+        fail:{ t:'终端的防火墙回敬了你一记脉冲。', fx:{ hp:-4, overload:1 } } }
+    ] }
+];
+
+/* ---------- 状态 ---------- */
+var S = null;
+var paused = false;
+var keyActions = [];
+var enterAction = null;
+var typing = { active:false, queue:[], el:null, text:'', pos:0, timer:null, done:null };
+
+function newState(){
+  return {
+    hp:60, maxHp:60, ram:3, maxRam:3, overload:0, eddies:35,
+    humanity:50, step:0, layer:1,
+    implants:{}, programs:['overclock','firewall','drain','trojan'],
+    bonus:{ compute:0, stealth:0, force:0 },
+    battlesWon:0, bossKilled:false, score:0,
+    usedEvents:{}, shop:null, shopBought:{}, nodeOpts:[],
+    battle:null, pendingOffer:null, afterReplace:null,
+    rightMode:null, curEvent:null
+  };
+}
+function getStat(k){
+  if (!S) return 0;
+  var v = 4 + (S.bonus[k] || 0);
+  if (k === 'compute') v += countImplant('neural') * 2;
+  if (k === 'stealth') v += countImplant('mimic') * 2;
+  if (k === 'force') v += countImplant('bone') * 2;
+  return v;
+}
+function countImplant(k){ return (S && S.implants && S.implants[k]) ? S.implants[k] : 0; }
+function pdmg(){ return countImplant('hunter') + (S.bonus.force || 0); }
+
+function addImplant(id){
+  if (!IMPLANTS[id]) return;
+  S.implants[id] = (S.implants[id] || 0) + 1;
+  if (id === 'armor') { S.maxHp += 8; S.hp = Math.min(S.maxHp, S.hp + 8); }
+  if (id === 'cooling') { S.maxRam += 1; if (S.battle) S.battle.ram += 1; }
+  if (id === 'empathy') { S.humanity = Math.min(100, S.humanity + 8); }
+  renderImplants();
+  renderStats();
+}
+function applyFx(fx){
+  var notes = [];
+  if (!fx) return notes;
+  if (fx.hp) {
+    S.hp += fx.hp;
+    if (S.hp > S.maxHp) S.hp = S.maxHp;
+    if (S.hp < 0) S.hp = 0;
+  }
+  if (fx.eddies) S.eddies = Math.max(0, S.eddies + fx.eddies);
+  if (fx.humanity) S.humanity = clamp(S.humanity + fx.humanity, 0, 100);
+  if (fx.score) S.score += fx.score;
+  if (fx.overload) {
+    S.overload += fx.overload;
+    if (S.overload >= 10) {
+      S.overload = 0;
+      S.hp = Math.max(0, S.hp - 8);
+      notes.push({ t:'!! 神经过载临界：义体反噬，损失 8 点生命，过载槽强制清零。', c:'bad' });
+    }
+  }
+  if (fx.implant) { addImplant(fx.implant); notes.push({ t:'+ 装配义体：' + IMPLANTS[fx.implant].name + '（' + IMPLANTS[fx.implant].desc + '）', c:'good' }); }
+  if (fx.program) S.pendingOffer = fx.program;
+  renderStats();
+  renderImplants();
+  renderPrograms();
+  return notes;
+}
+
+/* ---------- 打字机 ---------- */
+function cancelTyping(){
+  if (typing.timer) { clearInterval(typing.timer); typing.timer = null; }
+  typing.el = null; typing.queue = []; typing.done = null; typing.active = false;
+}
+function renderLine(item){
+  var cont = $('narrative');
+  var el = document.createElement('div');
+  var text = typeof item === 'string' ? item : item.t;
+  var cls = typeof item === 'string' ? '' : (item.c || '');
+  el.className = 'nline ' + cls;
+  el.textContent = text;
+  cont.appendChild(el);
+  while (cont.children.length > 140) cont.removeChild(cont.firstChild);
+  cont.scrollTop = cont.scrollHeight;
+}
+function tickTyping(){
+  if (!typing.el) return;
+  typing.pos += 2;
+  var cont = $('narrative');
+  typing.el.textContent = typing.text.slice(0, typing.pos);
+  cont.scrollTop = cont.scrollHeight;
+  if (typing.pos >= typing.text.length) {
+    clearInterval(typing.timer);
+    typing.timer = null;
+    typing.el = null;
+    pumpTyping();
+  }
+}
+function pumpTyping(){
+  if (typing.timer) return;
+  var cont = $('narrative');
+  while (typing.queue.length) {
+    var item = typing.queue.shift();
+    var text = typeof item === 'string' ? item : item.t;
+    var cls = typeof item === 'string' ? '' : (item.c || '');
+    if (!text) { continue; }
+    if (instantMode()) { renderLine(item); continue; }
+    var el = document.createElement('div');
+    el.className = 'nline ' + cls;
+    cont.appendChild(el);
+    while (cont.children.length > 140) cont.removeChild(cont.firstChild);
+    typing.el = el;
+    typing.text = text;
+    typing.pos = 0;
+    typing.active = true;
+    typing.timer = setInterval(tickTyping, 18);
+    return;
+  }
+  typing.active = false;
+  var d = typing.done;
+  typing.done = null;
+  if (d) d();
+}
+function typeLines(lines, done){
+  cancelTyping();
+  typing.queue = Array.isArray(lines) ? lines.slice() : [lines];
+  typing.done = done || null;
+  typing.active = true;
+  pumpTyping();
+}
+function finishTyping(){
+  if (!typing.active) return false;
+  if (typing.timer) { clearInterval(typing.timer); typing.timer = null; }
+  if (typing.el) { typing.el.textContent = typing.text; typing.el = null; }
+  while (typing.queue.length) {
+    var item = typing.queue.shift();
+    if (typeof item !== 'string' && !item.t) continue;
+    renderLine(item);
+  }
+  typing.active = false;
+  var d = typing.done;
+  typing.done = null;
+  if (d) d();
+  return true;
+}
+function clearNarr(){
+  cancelTyping();
+  $('narrative').innerHTML = '';
+}
+
+/* ---------- 通用渲染 ---------- */
+var toastTimer = null;
+function toast(msg){
+  var el = $('toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 1800);
+}
+function clearKeys(){ keyActions = []; enterAction = null; }
+function bindKey(idx, fn){ keyActions[idx] = fn; }
+function setRight(title, hint){
+  $('rightTitle').textContent = title || '';
+  $('rightHint').textContent = hint || '';
+  $('rightBody').innerHTML = '';
+  clearKeys();
+}
+function addBtn(key, title, sub, cls, fn, disabled){
+  var b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'opt ' + (cls || '');
+  var h = '';
+  if (key) h += '<span class="kbd">' + esc(key) + '</span>';
+  h += '<span class="opt-t">' + esc(title) + '</span>';
+  if (sub) h += '<span class="opt-s">' + esc(sub) + '</span>';
+  b.innerHTML = h;
+  if (disabled) {
+    b.disabled = true;
+  } else {
+    b.addEventListener('click', function(){ sfxTap(); fn(); });
+    if (key) bindKey(parseInt(key, 10) - 1, fn);
+  }
+  $('rightBody').appendChild(b);
+  return b;
+}
+function logLine(item){ renderLine(item); }
+
+function renderStats(){
+  if (!S) return;
+  $('hudHp').textContent = S.hp + ' / ' + S.maxHp;
+  $('hudHpFill').style.width = pct(S.hp, S.maxHp) + '%';
+  $('hudRam').textContent = (S.battle && !S.battle.over ? S.battle.ram : S.maxRam) + ' / ' + S.maxRam;
+  $('hudSan').textContent = S.overload + ' / 10';
+  $('hudSanFill').style.width = (S.overload * 10) + '%';
+  $('hudEddies').textContent = S.eddies;
+  $('hudLayer').textContent = '第 ' + S.layer + ' / 3 层';
+  $('hudStep').textContent = S.step + ' / 15 节点';
+  $('hudHumanity').textContent = S.humanity + ' / 100';
+  $('hudHumanityFill').style.width = S.humanity + '%';
+  $('hudStats').textContent = '算力 ' + getStat('compute') + ' · 隐匿 ' + getStat('stealth') + ' · 火力 ' + getStat('force');
+  $('hudScore').textContent = calcScore(S.bossKilled);
+}
+function renderImplants(){
+  if (!S) return;
+  var cont = $('implantsList');
+  cont.innerHTML = '';
+  var any = false;
+  for (var k in IMPLANTS) {
+    var n = countImplant(k);
+    if (!n) continue;
+    any = true;
+    var d = document.createElement('div');
+    d.className = 'imp';
+    d.innerHTML = '<span class="imp-g">' + IMPLANTS[k].glyph + '</span><span class="imp-n">' + esc(IMPLANTS[k].name) + (n > 1 ? ' ×' + n : '') + '</span><span class="imp-d">' + esc(IMPLANTS[k].desc) + '</span>';
+    cont.appendChild(d);
+  }
+  if (!any) {
+    var em = document.createElement('div');
+    em.className = 'empty';
+    em.textContent = '尚未装配义体模块';
+    cont.appendChild(em);
+  }
+}
+function renderPrograms(){
+  if (!S) return;
+  var cont = $('programsList');
+  cont.innerHTML = '';
+  var inBattle = !!(S.battle && !S.battle.over && S.rightMode === 'battle');
+  for (var i = 0; i < S.programs.length; i++) {
+    (function(idx){
+      var pid = S.programs[idx];
+      var p = PROGRAMS[pid];
+      if (!p) return;
+      var b = document.createElement('button');
+      b.type = 'button';
+      var canCast = inBattle && S.battle.ram >= p.cost;
+      b.className = 'prog' + (canCast ? '' : ' off');
+      b.disabled = !canCast;
+      b.innerHTML = '<span class="kbd">' + (idx + 1) + '</span><span class="pg-body"><span class="pg-name">' + esc(p.name) + ' <em>RAM ' + p.cost + '</em></span><span class="pg-desc">' + esc(p.desc) + '</span></span>';
+      if (canCast) {
+        b.addEventListener('click', function(){ sfxTap(); castProgram(idx); });
+        bindKey(idx, function(){ castProgram(idx); });
+      }
+      cont.appendChild(b);
+    })(i);
+  }
+}
+function renderMap(){
+  if (!S) return;
+  var rows = [];
+  for (var r = 0; r < 3; r++) {
+    var row = [];
+    for (var c = 0; c < 5; c++) {
+      row.push({ x: 26 + c * 62, y: 18 + r * 34, idx: r * 5 + c });
+    }
+    rows.push(row);
+  }
+  var d = '';
+  for (var ri = 0; ri < rows.length; ri++) {
+    for (var ci = 0; ci < rows[ri].length; ci++) {
+      var p = rows[ri][ci];
+      d += (ci === 0 ? 'M' : 'L') + p.x + ' ' + p.y + ' ';
+    }
+    if (ri < rows.length - 1) {
+      d += 'M' + rows[ri][4].x + ' ' + rows[ri][4].y + ' L' + rows[ri + 1][0].x + ' ' + rows[ri + 1][0].y + ' ';
+    }
+  }
+  var svg = '<path class="link" d="' + d + '"/>';
+  for (var r2 = 0; r2 < rows.length; r2++) {
+    for (var c2 = 0; c2 < rows[r2].length; c2++) {
+      var nd = rows[r2][c2];
+      var cls = nd.idx < S.step ? 'done' : (nd.idx === S.step ? 'now' : 'future');
+      svg += '<circle class="nd ' + cls + '" cx="' + nd.x + '" cy="' + nd.y + '" r="' + (nd.idx === S.step ? 6.2 : 4.4) + '"/>';
+    }
+  }
+  svg += '<text class="lbl" x="4" y="21">L1</text><text class="lbl" x="4" y="55">L2</text><text class="lbl" x="4" y="89">L3</text>';
+  $('nodeMap').innerHTML = svg;
+}
+
+/* ---------- 主流程 ---------- */
+function calcScore(victory){
+  if (!S) return 0;
+  var s = S.step * 180 + S.eddies * 4 + Math.max(0, S.hp) * 15 + S.humanity * 12 + S.battlesWon * 220 + (S.score || 0) + (victory ? 8000 : 0);
+  return clamp(Math.round(s), 0, 50000);
+}
+function rollNodes(){
+  var types = ['signal', 'security'];
+  types.push(Math.random() < 0.5 ? 'market' : 'pod');
+  types.sort(function(){ return Math.random() - 0.5; });
+  var labels = ['低', '中', '高'];
+  return types.map(function(t){
+    var n = NODE_TYPES[t];
+    var label = n.label;
+    if (t === 'security') label = '[安保节点] 威胁等级·' + labels[S.layer - 1];
+    return { type:t, label:label, desc:n.desc, cls:n.cls };
+  });
+}
+function showNodeChoice(){
+  if (!S) return;
+  S.rightMode = 'node';
+  S.nodeOpts = rollNodes();
+  clearNarr();
+  setRight('路径节点', '选择下一个渗透目标 · 键盘 1-3');
+  if (S.step === 0) {
+    typeLines([{ t:'> 黑墙回声 :: 潜入协议启动', c:'sys' }, { t:'你把自己的意识压进一条非法神经链路，目标：穿过 3 层防火墙、15 个节点，抵达黑墙核心。', c:'' }, { t:'前方信号分叉成 ' + S.nodeOpts.length + ' 条路径。', c:'sys' }], null);
+  } else if (S.step === 14) {
+    typeLines([{ t:'> 第 3 层终点 · 黑墙核心就在前方', c:'sys' }, { t:'最后一段通道安静得反常，像有什么东西在屏息等你。', c:'' }, { t:'选择最后一个节点，然后直面核心守护者。', c:'sys' }], null);
+  } else {
+    typeLines([{ t:'> 第 ' + S.layer + ' 层 · 节点 ' + (S.step % 5 + 1) + ' / 5', c:'sys' }, { t:'信号在前方分叉成 ' + S.nodeOpts.length + ' 条路径，选一条继续深入。', c:'' }], null);
+  }
+  S.nodeOpts.forEach(function(o, i){
+    addBtn(String(i + 1), o.label, o.desc, o.cls, function(){ enterNode(o); });
+  });
+  renderMap();
+  renderStats();
+  renderPrograms();
+  enterAction = null;
+}
+function enterNode(o){
+  clearKeys();
+  setRight('数据载入中', '');
+  S.rightMode = null;
+  if (o.type === 'signal') startEvent();
+  else if (o.type === 'security') startBattle(false);
+  else if (o.type === 'market') openShop();
+  else openPod();
+}
+function advance(){
+  if (!S) return;
+  if (S.hp <= 0) { die('你的身体已无法支撑下一次跃迁。'); return; }
+  S.step++;
+  if (S.step >= 15) {
+    renderStats(); renderMap();
+    startBattle(true);
+    return;
+  }
+  var newLayer = Math.floor(S.step / 5) + 1;
+  renderStats(); renderMap();
+  if (newLayer > S.layer) {
+    S.layer = newLayer;
+    clearNarr();
+    typeLines([
+      { t:'', c:'' },
+      { t:'>>> 突破至第 ' + S.layer + ' 层 :: ' + (S.layer === 2 ? '记忆坟场' : '黑墙核心外环'), c:'sys' },
+      { t:(S.layer === 2 ? '这里漂浮着被删除者的残响，每一段都在轻声重复自己的名字。' : '空气里全是电流的腥味，黑墙就在前面，它正在看着你。'), c:'' }
+    ], function(){ showNodeChoice(); });
+    return;
+  }
+  showNodeChoice();
+}
+
+/* ---------- 剧情事件 ---------- */
+function pickEvent(){
+  var avail = EVENTS.filter(function(e){ return !S.usedEvents[e.id]; });
+  if (!avail.length) { S.usedEvents = {}; avail = EVENTS.slice(); }
+  var ev = avail[Math.floor(Math.random() * avail.length)];
+  S.usedEvents[ev.id] = true;
+  return ev;
+}
+function startEvent(){
+  var ev = pickEvent();
+  S.curEvent = ev;
+  clearNarr();
+  var lines = [{ t:'> 信号异常 :: ' + ev.title, c:'sys' }];
+  ev.text.forEach(function(t){ lines.push({ t:t, c:'' }); });
+  typeLines(lines, function(){ renderEventChoices(ev); });
+}
+function renderEventChoices(ev){
+  S.rightMode = 'event';
+  setRight(ev.title, '属性检定：d10 + 属性 ≥ 难度 · 键盘 1-3');
+  ev.choices.forEach(function(ch, i){
+    var statTxt = ch.stat ? (STAT_NAME[ch.stat] + ' 检定 · 难度 ' + ch.dc) : '无需检定';
+    var title = (ch.stat ? '[' + STAT_NAME[ch.stat] + '] ' : '[抉择] ') + ch.label;
+    addBtn(String(i + 1), title, statTxt, '', function(){ chooseEvent(ev, ch); });
+  });
+}
+function chooseEvent(ev, ch){
+  S.rightMode = null;
+  clearKeys();
+  setRight('执行中', '');
+  var lines = [];
+  var res = ch.ok;
+  var label = ch.ok.label || '继续渗透';
+  if (ch.stat) {
+    S.rightMode = null;
+    var roll = 1 + Math.floor(Math.random() * 10);
+    var statVal = getStat(ch.stat);
+    var total = roll + statVal;
+    var ok = total >= ch.dc;
+    lines.push({ t:'> ' + STAT_NAME[ch.stat] + '检定 :: d10(' + roll + ') + ' + statVal + ' = ' + total + ' / 难度 ' + ch.dc + ' → ' + (ok ? '成功' : '失败'), c: ok ? 'good' : 'bad' });
+    if (ok) sfxGood(); else sfxAlarm();
+    res = ok ? ch.ok : (ch.fail || ch.ok);
+    label = res.label || (ok ? '继续渗透' : '承受后果，继续前进');
+  } else {
+    sfxGood();
+  }
+  var notes = applyFx(res.fx || {});
+  lines.push({ t:res.t, c:'' });
+  notes.forEach(function(n){ lines.push(n); });
+  renderStats();
+  renderMap();
+  typeLines(lines, function(){
+    if (S.hp <= 0) { die('神经与肉体同时抵达极限，你在数据流中昏迷。'); return; }
+    resolvePending(function(){ showResultContinue(label); });
+  });
+}
+function showResultContinue(label){
+  if (S.hp <= 0) { die('神经与肉体同时抵达极限，你在数据流中昏迷。'); return; }
+  S.rightMode = 'result';
+  setRight('事件结算', '整理状态，准备继续深入');
+  var go = function(){ advance(); };
+  addBtn('', label || '继续渗透', '进入下一个节点', 'safe', go);
+  enterAction = go;
+}
+
+/* ---------- 程序替换 ---------- */
+function resolvePending(next){
+  if (S.pendingOffer) {
+    S.afterReplace = next;
+    renderReplace();
+  } else {
+    if (next) next();
+  }
+}
+function renderReplace(){
+  S.rightMode = 'replace';
+  var p = PROGRAMS[S.pendingOffer];
+  if (!p) { var c = S.afterReplace; S.afterReplace = null; if (c) c(); return; }
+  setRight('程序槽已满', '选择要覆盖的槽位，或放弃 ' + p.name + ' · 键盘 1-4');
+  S.programs.forEach(function(pid, i){
+    var old = PROGRAMS[pid];
+    addBtn(String(i + 1), '覆盖 ' + (i + 1) + ' 号槽：' + old.name, '换为 ' + p.name + '（RAM ' + p.cost + ' · ' + p.desc + '）', 'danger', function(){
+      var gain = S.pendingOffer;
+      S.programs[i] = gain;
+      S.pendingOffer = null;
+      renderPrograms();
+      toast('已写入程序：' + PROGRAMS[gain].name);
+      var cb = S.afterReplace;
+      S.afterReplace = null;
+      if (cb) cb(); else advance();
+    });
+  });
+  addBtn('', '放弃新程序', '保留现有 4 个槽位', 'safe', function(){
+    S.pendingOffer = null;
+    var cb = S.afterReplace;
+    S.afterReplace = null;
+    if (cb) cb(); else advance();
+  });
+}
+
+/* ---------- 休眠舱 ---------- */
+function openPod(){
+  clearNarr();
+  typeLines([
+    { t:'> 休眠舱 :: 静默维持', c:'sys' },
+    { t:'冷却液漫过神经接口，你有片刻时间重置自己。', c:'' }
+  ], function(){
+    S.rightMode = 'pod';
+    setRight('休眠舱', '选择一项维护 · 只能选一次');
+    addBtn('1', '深度修复', '回复 20 点生命，并降低 1 点过载', 'good', function(){ podChoose('heal'); });
+    addBtn('2', '超频校准：算力', '永久提升 算力 +1', '', function(){ podChoose('compute'); });
+    addBtn('3', '超频校准：隐匿', '永久提升 隐匿 +1', '', function(){ podChoose('stealth'); });
+    addBtn('4', '超频校准：火力', '永久提升 火力 +1 与黑客伤害', '', function(){ podChoose('force'); });
+  });
+}
+function podChoose(kind){
+  S.rightMode = null;
+  clearKeys();
+  setRight('维护完成', '');
+  var line = '';
+  if (kind === 'heal') {
+    S.hp = Math.min(S.maxHp, S.hp + 20);
+    S.overload = Math.max(0, S.overload - 1);
+    line = '> 深度修复完成：生命回复 20，过载 -1。';
+    sfxGood();
+  } else {
+    S.bonus[kind] = (S.bonus[kind] || 0) + 1;
+    line = '> 超频校准完成：' + STAT_NAME[kind] + ' 永久 +1。';
+    sfxHack();
+  }
+  renderStats(); renderImplants(); renderPrograms();
+  typeLines([{ t:line, c:'good' }], function(){ advance(); });
+}
+
+/* ---------- 黑市 ---------- */
+function rollShop(){
+  var pool = [];
+  pool.push({ kind:'heal', title:'纳米修复凝胶', desc:'回复 18 点生命', price:20 });
+  var imIds = ['neural','mimic','bone','cooling','armor','hunter','empathy'];
+  var a = imIds.splice(Math.floor(Math.random() * imIds.length), 1)[0];
+  var b = imIds.splice(Math.floor(Math.random() * imIds.length), 1)[0];
+  pool.push({ kind:'implant', id:a, title:'义体：' + IMPLANTS[a].name, desc:IMPLANTS[a].desc, price:32 });
+  pool.push({ kind:'implant', id:b, title:'义体：' + IMPLANTS[b].name, desc:IMPLANTS[b].desc, price:32 });
+  var pids = ['reboot','lance','emp'];
+  var pid = pids[Math.floor(Math.random() * pids.length)];
+  pool.push({ kind:'program', id:pid, title:'程序：' + PROGRAMS[pid].name, desc:'RAM ' + PROGRAMS[pid].cost + ' · ' + PROGRAMS[pid].desc, price:26 });
+  pool.sort(function(){ return Math.random() - 0.5; });
+  return pool.slice(0, 3);
+}
+function openShop(){
+  S.shop = rollShop();
+  S.shopBought = {};
+  clearNarr();
+  typeLines([
+    { t:'> 黑市终端 :: 匿名交易', c:'sys' },
+    { t:'霓虹灯管下，一个没有脸的商人推来三件货。', c:'' },
+    { t:'“信用点够的话，命也可以续。”', c:'' }
+  ], function(){ renderShop(); });
+}
+function renderShop(){
+  S.rightMode = 'shop';
+  setRight('黑市终端', '信用点：' + S.eddies + ' · 可多次购买 · 键盘 1-3');
+  var allSold = true;
+  S.shop.forEach(function(item, i){
+    var sold = !!S.shopBought[i];
+    if (!sold) allSold = false;
+    addBtn(String(i + 1), item.title, sold ? '已售出' : (item.desc + ' · 价格 ' + item.price + ' E'), 'market', function(){ buyShop(i); }, sold || S.eddies < item.price);
+  });
+  addBtn('', allSold ? '离开黑市' : '离开黑市', '继续渗透', 'safe', function(){ advance(); });
+}
+function buyShop(i){
+  var item = S.shop[i];
+  if (!item || S.shopBought[i]) return;
+  if (S.eddies < item.price) { toast('信用点不足'); sfxAlarm(); return; }
+  S.eddies -= item.price;
+  S.shopBought[i] = true;
+  sfxGood();
+  if (item.kind === 'heal') {
+    S.hp = Math.min(S.maxHp, S.hp + 18);
+    logLine({ t:'> 购入 纳米修复凝胶：回复 18 点生命。', c:'good' });
+  } else if (item.kind === 'implant') {
+    addImplant(item.id);
+    logLine({ t:'> 购入 义体 ' + IMPLANTS[item.id].name + '：' + IMPLANTS[item.id].desc, c:'good' });
+  } else if (item.kind === 'program') {
+    S.pendingOffer = item.id;
+    logLine({ t:'> 购入 程序 ' + PROGRAMS[item.id].name + '，准备写入槽位。', c:'good' });
+  }
+  renderStats(); renderImplants();
+  if (item.kind === 'program') {
+    resolvePending(function(){ renderShop(); });
+    return;
+  }
+  renderShop();
+}
+
+/* ---------- 黑客战 ---------- */
+function makeEnemy(){
+  var keys = ['ice', 'hound', 'warden'];
+  var k = keys[Math.floor(Math.random() * keys.length)];
+  var base = ENEMY_BASE[k];
+  var bonus = S.layer - 1;
+  var hp = base.hp + bonus * 7;
+  var pat = base.pattern.map(function(p){ return { t:p.t, v:p.v + bonus }; });
+  return {
+    name: base.name + (S.layer > 1 ? '·MK' + S.layer : ''),
+    hp: hp, maxHp: hp, shield: 0, pattern: pat,
+    eddies: base.eddies + S.layer * 3, flavor: base.flavor, isBoss: false
+  };
+}
+function makeBoss(){
+  var base = ENEMY_BASE.boss;
+  return {
+    name: base.name, hp: base.hp, maxHp: base.hp, shield: 0,
+    pattern: base.pattern.map(function(p){ return { t:p.t, v:p.v }; }),
+    eddies: 0, flavor: base.flavor, isBoss: true
+  };
+}
+function startBattle(isBoss){
+  var e = isBoss ? makeBoss() : makeEnemy();
+  S.battle = {
+    enemy: e, turn: 1, ram: S.maxRam, block: 0, trojan: 0,
+    stun: false, patternIdx: 0, over: false, isBoss: !!isBoss, enraged: false
+  };
+  clearNarr();
+  typeLines([
+    { t:'> ' + (isBoss ? '黑墙核心 :: 终极守护者' : '安保节点 :: 入侵检测触发'), c:'sys' },
+    { t:(isBoss ? '赛博弥赛亚从黑墙深处睁开了千万只眼睛。' : e.flavor), c:'' },
+    { t:'遭遇 ' + e.name + '（生命 ' + e.hp + '）。每回合 3 点 RAM，按 1-4 施放程序。', c:'warn' }
+  ], function(){ renderBattle(); });
+  renderStats();
+  renderPrograms();
+  sfxAlarm();
+}
+function getIntent(b){
+  var p = b.enemy.pattern[b.patternIdx % b.enemy.pattern.length];
+  if (p.t === 'atk') return { t:'atk', v:p.v, cls:'intent-atk', label:'攻击 ' + p.v + (b.enraged ? '+2' : '') };
+  if (p.t === 'virus') return { t:'virus', v:p.v, cls:'intent-virus', label:'病毒侵蚀 ' + p.v + '（穿透护盾）' };
+  return { t:'shield', v:p.v, cls:'intent-shield', label:'筑盾 +' + p.v + (b.enraged ? '+3' : '') };
+}
+function renderBattle(){
+  var b = S.battle;
+  if (!b || b.over) return;
+  S.rightMode = 'battle';
+  setRight('黑客战 :: ' + b.enemy.name, '第 ' + b.turn + ' 回合 · 1-4 施放程序 · Enter 结束回合');
+  var intent = getIntent(b);
+  var card = document.createElement('div');
+  card.className = 'enemy';
+  var tags = '';
+  if (b.enemy.shield > 0) tags += '<span class="tag sh">护盾 ' + b.enemy.shield + '</span>';
+  if (b.trojan > 0) tags += '<span class="tag tr">木马 ' + b.trojan + ' 层</span>';
+  if (b.stun) tags += '<span class="tag st">重启中</span>';
+  if (b.enraged) tags += '<span class="tag" style="border-color:var(--ng-danger);color:var(--ng-danger)">超频形态</span>';
+  card.innerHTML = '<div class="enemy-top"><span class="enemy-name">' + esc(b.enemy.name) + '</span><span class="enemy-hp">' + b.enemy.hp + ' / ' + b.enemy.maxHp + '</span></div>'
+    + '<div class="bar"><i style="width:' + pct(b.enemy.hp, b.enemy.maxHp) + '%"></i></div>'
+    + '<div class="enemy-tags">' + tags + '</div>'
+    + '<div class="intent ' + intent.cls + '">意图预告 :: ' + esc(b.stun ? '系统重启中，将跳过下次行动' : intent.label) + '</div>';
+  $('rightBody').appendChild(card);
+  var pinfo = document.createElement('div');
+  pinfo.className = 'pinfo';
+  pinfo.innerHTML = '<span>护盾 ' + b.block + '</span><span>RAM ' + b.ram + ' / ' + S.maxRam + '</span><span>生命 ' + S.hp + ' / ' + S.maxHp + '</span><span>过载 ' + S.overload + ' / 10</span>';
+  $('rightBody').appendChild(pinfo);
+  addBtn('', '结束回合 [Enter]', '敌人将按预告行动 · 护盾在你下回合开始时清零', 'primary', function(){ endTurn(); });
+  renderPrograms();
+}
+function dealEnemy(dmg, piercing){
+  var e = S.battle.enemy;
+  var d = Math.max(0, Math.round(dmg));
+  if (!piercing && e.shield > 0) {
+    var ab = Math.min(e.shield, d);
+    e.shield -= ab;
+    d -= ab;
+  }
+  e.hp -= d;
+  if (e.hp < 0) e.hp = 0;
+  return d;
+}
+function afterPlayerDamage(){
+  var b = S.battle;
+  if (!b) return;
+  if (b.isBoss && !b.enraged && b.enemy.hp > 0 && b.enemy.hp <= Math.floor(b.enemy.maxHp / 2)) {
+    b.enraged = true;
+    logLine({ t:'!! 赛博弥赛亚撕裂外层协议，进入超频形态：攻击与护盾全面强化！', c:'bad' });
+    sfxAlarm();
+  }
+}
+function castProgram(i){
+  var b = S.battle;
+  if (!b || b.over || S.rightMode !== 'battle') return;
+  var pid = S.programs[i];
+  if (!pid) return;
+  var p = PROGRAMS[pid];
+  if (!p) return;
+  if (b.ram < p.cost) { toast('RAM 不足'); sfxAlarm(); return; }
+  b.ram -= p.cost;
+  var e = b.enemy;
+  var bonus = pdmg();
+  sfxHack();
+  if (pid === 'overclock') {
+    var d1 = dealEnemy(8 + bonus, false);
+    logLine({ t:'> 施放 过载冲击：对 ' + e.name + ' 造成 ' + d1 + ' 点伤害。', c:'good' });
+  } else if (pid === 'firewall') {
+    b.block += 7;
+    logLine({ t:'> 施放 防火墙：获得 7 点护盾（当前 ' + b.block + '）。', c:'good' });
+  } else if (pid === 'drain') {
+    var d2 = dealEnemy(4 + bonus, false);
+    S.hp = Math.min(S.maxHp, S.hp + 4);
+    logLine({ t:'> 施放 内存汲取：造成 ' + d2 + ' 点伤害，回复 4 点生命。', c:'good' });
+  } else if (pid === 'trojan') {
+    b.trojan += 4;
+    logLine({ t:'> 施放 木马：为 ' + e.name + ' 植入木马，当前 ' + b.trojan + ' 层。', c:'good' });
+  } else if (pid === 'reboot') {
+    var d3 = dealEnemy(6 + bonus, false);
+    b.stun = true;
+    b.block += 4;
+    logLine({ t:'> 施放 系统重启：造成 ' + d3 + ' 点伤害，敌人将跳过行动，获得 4 点护盾。', c:'good' });
+  } else if (pid === 'lance') {
+    var d4 = dealEnemy(6 + bonus, true);
+    logLine({ t:'> 施放 穿甲脉冲：无视护盾造成 ' + d4 + ' 点伤害。', c:'good' });
+  } else if (pid === 'emp') {
+    e.shield = 0;
+    var d5 = dealEnemy(7 + bonus, true);
+    logLine({ t:'> 施放 EMP 风暴：敌人护盾清零，并造成 ' + d5 + ' 点伤害。', c:'good' });
+  }
+  renderStats();
+  if (e.hp <= 0) { winBattle(); return; }
+  afterPlayerDamage();
+  renderBattle();
+}
+function endTurn(){
+  var b = S.battle;
+  if (!b || b.over || S.rightMode !== 'battle') return;
+  /* 木马结算 */
+  if (b.trojan > 0) {
+    var td = Math.min(b.trojan, b.enemy.hp);
+    b.enemy.hp -= td;
+    b.trojan -= 1;
+    logLine({ t:'> 木马侵蚀：造成 ' + td + ' 点伤害（剩余 ' + b.trojan + ' 层）。', c:'tr' });
+    if (b.enemy.hp <= 0) { renderStats(); winBattle(); return; }
+    afterPlayerDamage();
+  }
+  /* 敌人行动 */
+  var act = getIntent(b);
+  var e = b.enemy;
+  if (b.stun) {
+    b.stun = false;
+    logLine({ t:'> ' + e.name + ' 正在重启，跳过本次行动。', c:'good' });
+  } else if (act.t === 'atk') {
+    var inc = act.v + (b.enraged ? 2 : 0);
+    var ab = Math.min(b.block, inc);
+    b.block -= ab;
+    var real = inc - ab;
+    S.hp -= real;
+    logLine({ t:'> ' + e.name + ' 发动攻击：' + inc + ' 点伤害' + (ab > 0 ? '（护盾吸收 ' + ab + '）' : '') + '，你受到 ' + real + ' 点伤害。', c:'bad' });
+    sfxHit();
+  } else if (act.t === 'virus') {
+    var vd = act.v + (b.enraged ? 2 : 0);
+    S.hp -= vd;
+    logLine({ t:'> 病毒侵蚀（穿透护盾）：你受到 ' + vd + ' 点伤害。', c:'bad' });
+    sfxHit();
+  } else {
+    var sh = act.v + (b.enraged ? 3 : 0);
+    e.shield += sh;
+    logLine({ t:'> ' + e.name + ' 加固冰墙：获得 ' + sh + ' 点护盾（当前 ' + e.shield + '）。', c:'warn' });
+  }
+  if (S.hp <= 0) { S.hp = 0; renderStats(); loseBattle(); return; }
+  b.patternIdx = (b.patternIdx + 1) % e.pattern.length;
+  b.turn++;
+  b.ram = S.maxRam;
+  b.block = 0;
+  renderStats();
+  logLine({ t:'--- 第 ' + b.turn + ' 回合 ---', c:'sys' });
+  renderBattle();
+}
+function rollBattleReward(){
+  if (Math.random() > 0.6) return null;
+  if (Math.random() < 0.55) {
+    var ids = ['neural', 'mimic', 'bone', 'cooling', 'armor', 'hunter', 'empathy'];
+    return { kind:'implant', id: ids[Math.floor(Math.random() * ids.length)] };
+  }
+  var pids = ['reboot', 'lance', 'emp'];
+  return { kind:'program', id: pids[Math.floor(Math.random() * pids.length)] };
+}
+function winBattle(){
+  var b = S.battle;
+  if (!b || b.over) return;
+  b.over = true;
+  S.battlesWon++;
+  var e = b.enemy;
+  S.rightMode = 'reward';
+  if (b.isBoss) {
+    S.bossKilled = true;
+    sfxVictory();
+    logLine({ t:'> 赛博弥赛亚的核心层层崩解，黑墙裂开一道横贯天地的红光。', c:'good' });
+    renderStats(); renderPrograms(); renderMap();
+    setRight('核心已击破', '黑墙深处的真相正在展开');
+    addBtn('', '走向终局', '读取黑墙最深处的真相，决定它和你的结局', 'primary', function(){ finishRun(true); });
+    return;
+  }
+  sfxVictory();
+  var ed = e.eddies + Math.floor(Math.random() * 6);
+  S.eddies += ed;
+  logLine({ t:'> ' + e.name + ' 被击溃，数据残骸中滚出 ' + ed + ' 信用点。', c:'good' });
+  renderStats(); renderPrograms();
+  var reward = rollBattleReward();
+  setRight('战斗胜利', '选择战利品 · 键盘 1-2');
+  if (reward && reward.kind === 'implant') {
+    var im = IMPLANTS[reward.id];
+    addBtn('1', '回收义体：' + im.name, im.desc, 'good', function(){
+      addImplant(reward.id);
+      toast('义体已装配：' + im.name);
+      advance();
+    });
+    addBtn('2', '只拿信用点', '额外获得 12 信用点', '', function(){
+      S.eddies += 12;
+      renderStats();
+      advance();
+    });
+  } else if (reward && reward.kind === 'program') {
+    var pr = PROGRAMS[reward.id];
+    addBtn('1', '写入程序：' + pr.name, 'RAM ' + pr.cost + ' · ' + pr.desc, 'good', function(){
+      S.pendingOffer = reward.id;
+      resolvePending(function(){ advance(); });
+    });
+    addBtn('2', '只拿信用点', '额外获得 12 信用点', '', function(){
+      S.eddies += 12;
+      renderStats();
+      advance();
+    });
+  } else {
+    addBtn('1', '继续渗透', '战利品已折算为信用点', 'safe', function(){ advance(); });
+  }
+}
+function loseBattle(){
+  var b = S.battle;
+  if (b) b.over = true;
+  S.rightMode = 'dead';
+  clearKeys();
+  setRight('神经链路中断', '');
+  renderStats(); renderPrograms();
+  sfxAlarm();
+  typeLines([
+    { t:'!! 你的生命值归零，义体在电流中迅速冷却。', c:'bad' },
+    { t:'黑墙吞没了你的信号，像吞没之前每一个潜入者。', c:'warn' }
+  ], function(){
+    setRight('链路中断', '');
+    addBtn('', '查看结算', '黑墙记住了你的回声', 'danger', function(){ finishRun(false); });
+  });
+}
+function die(reason){
+  S.rightMode = 'dead';
+  clearKeys();
+  setRight('神经链路中断', '');
+  renderStats(); renderPrograms();
+  sfxAlarm();
+  typeLines([
+    { t:'!! ' + reason, c:'bad' },
+    { t:'你的神经信号在黑暗中逐渐熄灭，只剩最后一声回响。', c:'warn' }
+  ], function(){
+    setRight('链路中断', '');
+    addBtn('', '查看结算', '黑墙记住了你的回声', 'danger', function(){ finishRun(false); });
+  });
+}
+
+/* ---------- 结算 ---------- */
+function pickEnding(){
+  if (S.humanity <= 30) return ENDINGS.merge;
+  if (S.humanity >= 62) return ENDINGS.escape;
+  return ENDINGS.rewrite;
+}
+function finishRun(victory){
+  if (!S) return;
+  S.rightMode = 'end';
+  clearNarr();
+  setRight('潜入结束', '');
+  clearKeys();
+  var ending = victory ? pickEnding() : null;
+  var score = calcScore(!!victory);
+  var newBest = score > archive.highScore;
+  if (newBest) archive.highScore = score;
+  if (S.step > archive.maxDepth) archive.maxDepth = S.step;
+  var newEnding = !!(ending && !archive.endings[ending.id]);
+  if (ending) archive.endings[ending.id] = true;
+  saveArchive();
+
+  var meta = { label:'潜入积分', depth:S.step, ending: ending ? ending.id : 'dead', victory:!!victory };
+  try { if (window.NeonGame && typeof NeonGame.submitScore === 'function') NeonGame.submitScore(score, meta); } catch(e){}
+  try { if (window.NeonGame && typeof NeonGame.gameOver === 'function') NeonGame.gameOver({ score:score, victory:!!victory, ending: ending ? ending.id : 'dead', depth:S.step, humanity:S.humanity }); } catch(e){}
+  if (ending) {
+    try {
+      if (window.NeonGame && typeof NeonGame.achievement === 'function') {
+        NeonGame.achievement(ending.achievement || ('ending_' + ending.id), ending.title);
+        if (newEnding && typeof NeonGame.haptic === 'function') NeonGame.haptic('medium');
+      }
+    } catch(e){}
+  }
+  if (S.bossKilled) {
+    try {
+      if (window.NeonGame && typeof NeonGame.achievement === 'function') {
+        NeonGame.achievement('blackwall_breaker', '击破赛博弥赛亚');
+        if (typeof NeonGame.haptic === 'function') NeonGame.haptic('heavy');
+      }
+    } catch(e){}
+  }
+  renderStats(); renderPrograms(); renderMap();
+
+  $('endKicker').textContent = (victory && ending) ? (ending.sub + ' · ARCHIVE') : 'SIGNAL LOST · 潜入失败';
+  $('endTitle').textContent = (victory && ending) ? ending.title : '回声消散';
+  var txt = '';
+  if (victory && ending) {
+    txt = ending.text.map(function(x){ return '<p>' + esc(x) + '</p>'; }).join('');
+  } else {
+    txt = '<p>你的神经链路在第 ' + S.step + ' 个节点被切断。</p>'
+      + '<p>黑墙把你的最后一段记忆归档，当作又一声无关紧要的回声。</p>'
+      + '<p class="t-warn">提示：留意敌人意图预告，善用防火墙与木马；别让过载槽冲上 10。</p>';
+  }
+  $('endText').innerHTML = txt;
+  $('endScore').innerHTML = '潜入积分 <b>' + score + '</b>' + (newBest ? '<span class="badge">新纪录</span>' : '');
+  var endsCount = 0;
+  for (var k in archive.endings) { if (archive.endings[k]) endsCount++; }
+  var rows = [];
+  rows.push('抵达节点 ' + S.step + ' / 15');
+  rows.push('人性值 ' + S.humanity);
+  rows.push('击破 ' + S.battlesWon + ' 个安保程序');
+  rows.push('结局图鉴 ' + endsCount + ' / 3');
+  rows.push('历史最高 ' + archive.highScore);
+  if (newEnding && ending) rows.push('★ 解锁新结局：' + ending.title);
+  $('endMeta').innerHTML = rows.map(function(m){ return '<span>' + esc(m) + '</span>'; }).join('');
+  $('endScreen').classList.remove('hidden');
+  $('titleScreen').classList.add('hidden');
+}
+
+/* ---------- 标题 / 启动 ---------- */
+function renderTitle(){
+  var names = [];
+  for (var id in ENDINGS) {
+    if (archive.endings[id]) names.push(ENDINGS[id].title);
+  }
+  var html = '<span>结局图鉴 ' + names.length + ' / 3</span>'
+    + '<span>最深节点 ' + archive.maxDepth + ' / 15</span>'
+    + '<span>最高积分 ' + archive.highScore + '</span>';
+  if (names.length) html += '<div class="t-ends">已解锁：' + esc(names.join(' · ')) + '</div>';
+  $('titleArchive').innerHTML = html;
+}
+function startGame(){
+  sfxTap();
+  $('titleScreen').classList.add('hidden');
+  $('endScreen').classList.add('hidden');
+  $('pauseOverlay').classList.add('hidden');
+  paused = false;
+  S = newState();
+  clearNarr();
+  setRight('神经链路建立', '');
+  clearKeys();
+  renderStats(); renderImplants(); renderPrograms(); renderMap();
+  typeLines([
+    { t:'> 黑墙回声 :: 接入完成', c:'sys' },
+    { t:'城市地下三十层，黑墙把所有人的记忆与秘密锁在墙后。', c:'' },
+    { t:'你是今晚的潜入者。3 层防火墙、15 个节点、1 座核心。', c:'' }
+  ], function(){ showNodeChoice(); });
+}
+
+/* ---------- SDK 桥接 ---------- */
+function initNG(){
+  try {
+    if (!window.NeonGame) return;
+    if (typeof NeonGame.ready === 'function') NeonGame.ready({ title: '黑墙回声', version: '1.0.0' });
+    if (typeof NeonGame.on === 'function') {
+      NeonGame.on('settings', function(ev){ applySettings(ev); });
+      NeonGame.on('pause', function(){
+        paused = true;
+        $('pauseOverlay').classList.remove('hidden');
+      });
+      NeonGame.on('resume', function(){
+        paused = false;
+        $('pauseOverlay').classList.add('hidden');
+      });
+      NeonGame.on('restart', function(){
+        paused = false;
+        $('pauseOverlay').classList.add('hidden');
+        startGame();
+      });
+    }
+  } catch(e){}
+}
+
+/* ---------- 输入 ---------- */
+function handleKey(ev){
+  if (paused) return;
+  if (typing.active) finishTyping();
+  var k = ev.key;
+  if (k >= '1' && k <= '4') {
+    var idx = parseInt(k, 10) - 1;
+    if (keyActions[idx]) {
+      ev.preventDefault();
+      keyActions[idx]();
+    }
+    return;
+  }
+  if (k === 'Enter') {
+    if (S && S.rightMode === 'battle' && S.battle && !S.battle.over) {
+      ev.preventDefault();
+      endTurn();
+      return;
+    }
+    if (enterAction) {
+      ev.preventDefault();
+      var fn = enterAction;
+      enterAction = null;
+      fn();
+    }
+  }
+}
+
+function boot(){
+  initNG();
+  applySettings(null);
+  loadArchive(function(){ renderTitle(); });
+
+  $('btnStart').addEventListener('click', function(){ startGame(); });
+  $('endBtn').addEventListener('click', function(){
+    $('endScreen').classList.add('hidden');
+    startGame();
+  });
+  $('btnResume').addEventListener('click', function(){
+    paused = false;
+    $('pauseOverlay').classList.add('hidden');
+  });
+  $('narrative').addEventListener('click', function(){ finishTyping(); });
+  document.addEventListener('keydown', handleKey);
+
+  /* 初始化静态界面 */
+  renderTitle();
+  S = newState();
+  renderStats(); renderImplants(); renderPrograms(); renderMap();
+  setRight('等待接入', '接入黑墙后开始潜入');
+  $('titleScreen').classList.remove('hidden');
+}
+
+boot();
+})();
+</script>
+</body>
+</html>
