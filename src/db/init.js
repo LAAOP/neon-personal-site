@@ -537,7 +537,7 @@ export function initDatabase() {
       subtitle_en TEXT NOT NULL DEFAULT '',
       summary TEXT NOT NULL DEFAULT '',
       description_md TEXT NOT NULL DEFAULT '',
-      genre TEXT NOT NULL DEFAULT 'arcade' CHECK(genre IN ('action','puzzle','casual','arcade','strategy','text','party','experimental')),
+      genre TEXT NOT NULL DEFAULT 'arcade',
       tags TEXT NOT NULL DEFAULT '[]',
       controls_json TEXT NOT NULL DEFAULT '[]',
       aspect TEXT NOT NULL DEFAULT '16:9' CHECK(aspect IN ('16:9','4:3','1:1','9:16')),
@@ -654,6 +654,108 @@ export function initDatabase() {
   for (const [col, def] of gameMpCols) {
     if (!gameCols.includes(col)) {
       db.exec(`ALTER TABLE games ADD COLUMN ${col} ${def};`);
+    }
+  }
+
+  // Sprint 16: 移除旧版 games.genre 8 项固定 CHECK 约束（兼容已上线老库热迁移，应用层由 VALID_GENRES 校验并支持持续扩展）
+  const gamesDdl =
+    db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'games'").get()?.sql || '';
+  if (/CHECK\s*\(\s*genre\s+IN\s*\(/i.test(gamesDdl)) {
+    const targetCols = [
+      'id',
+      'slug',
+      'title',
+      'subtitle_en',
+      'summary',
+      'description_md',
+      'genre',
+      'tags',
+      'controls_json',
+      'aspect',
+      'supports_touch',
+      'players',
+      'multiplayer_mode',
+      'min_players',
+      'max_players',
+      'recommended_players',
+      'fixed_players',
+      'allow_bot_fill',
+      'score_label',
+      'score_order',
+      'score_max',
+      'cover_url',
+      'entry_file',
+      'source',
+      'current_version',
+      'status',
+      'featured',
+      'sort_order',
+      'play_count',
+      'ai_credit',
+      'admin_edited',
+      'created_at',
+      'updated_at',
+      'deleted_at',
+    ];
+    const existingColSet = new Set(db.prepare('PRAGMA table_info(games)').all().map((c) => c.name));
+    const copyCols = targetCols.filter((c) => existingColSet.has(c)).join(', ');
+
+    db.exec('PRAGMA foreign_keys = OFF;');
+    try {
+      db.exec(`
+        BEGIN IMMEDIATE;
+        CREATE TABLE games_migrated (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          slug TEXT NOT NULL UNIQUE,
+          title TEXT NOT NULL,
+          subtitle_en TEXT NOT NULL DEFAULT '',
+          summary TEXT NOT NULL DEFAULT '',
+          description_md TEXT NOT NULL DEFAULT '',
+          genre TEXT NOT NULL DEFAULT 'arcade',
+          tags TEXT NOT NULL DEFAULT '[]',
+          controls_json TEXT NOT NULL DEFAULT '[]',
+          aspect TEXT NOT NULL DEFAULT '16:9' CHECK(aspect IN ('16:9','4:3','1:1','9:16')),
+          supports_touch INTEGER NOT NULL DEFAULT 1,
+          players TEXT NOT NULL DEFAULT '1',
+          multiplayer_mode TEXT NOT NULL DEFAULT 'solo' CHECK(multiplayer_mode IN ('solo','local','online','both')),
+          min_players INTEGER NOT NULL DEFAULT 1,
+          max_players INTEGER NOT NULL DEFAULT 1,
+          recommended_players INTEGER NOT NULL DEFAULT 2,
+          fixed_players INTEGER NOT NULL DEFAULT 0,
+          allow_bot_fill INTEGER NOT NULL DEFAULT 0,
+          score_label TEXT NOT NULL DEFAULT '分数',
+          score_order TEXT NOT NULL DEFAULT 'desc' CHECK(score_order IN ('desc','asc')),
+          score_max INTEGER NOT NULL DEFAULT 0,
+          cover_url TEXT NOT NULL DEFAULT '',
+          entry_file TEXT NOT NULL DEFAULT 'index.html',
+          source TEXT NOT NULL DEFAULT 'uploaded' CHECK(source IN ('builtin','uploaded')),
+          current_version INTEGER NOT NULL DEFAULT 0,
+          status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','hidden')),
+          featured INTEGER NOT NULL DEFAULT 0,
+          sort_order INTEGER NOT NULL DEFAULT 100,
+          play_count INTEGER NOT NULL DEFAULT 0,
+          ai_credit TEXT NOT NULL DEFAULT 'Gemini',
+          admin_edited INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+          deleted_at TEXT DEFAULT NULL
+        );
+        INSERT INTO games_migrated (${copyCols}) SELECT ${copyCols} FROM games;
+        DROP TABLE games;
+        ALTER TABLE games_migrated RENAME TO games;
+        CREATE INDEX IF NOT EXISTS idx_games_status_deleted ON games(status, deleted_at, sort_order);
+        CREATE INDEX IF NOT EXISTS idx_games_genre ON games(genre, deleted_at);
+        COMMIT;
+      `);
+    } catch (err) {
+      try {
+        db.exec('ROLLBACK;');
+      } catch {
+        // ignore
+      }
+      throw err;
+    } finally {
+      db.exec('PRAGMA foreign_keys = ON;');
     }
   }
 
