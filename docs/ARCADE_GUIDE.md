@@ -239,7 +239,7 @@ NeonGame.room.info;
 //   maxPlayers: 2,
 //   allowBotFill: true,
 //   seats: [{ seat: 0, nickname: '房主', avatarColor: '#00F3FF', ready: true, online: true, isBot: false }],
-//   snapshot: { version: 3, publicState: {...}, privateState: {...} } | null
+//   snapshot: { version: 3, publicState: {...}, privateState: {...}, hostState: {...}|null } | null
 // }
 
 NeonGame.room.isMultiplayer; // boolean
@@ -255,7 +255,7 @@ const offClosed  = NeonGame.room.on('closed',  (p)    => {}); // 房间已关闭
 await NeonGame.room.broadcast('state', { board, turnSeat });                 // 全员广播（≤ 32KB）
 await NeonGame.room.sendTo(1, 'deal_hand', { cards: ['大王', '2♠'] });        // 私密单播，仅 Seat 1 可见
 await NeonGame.room.sendToHost('move', { x: 7, y: 7 });                      // 客机发请求给房主
-await NeonGame.room.saveSnapshot({ publicState, privateStates });            // 仅房主保存断线恢复快照
+await NeonGame.room.saveSnapshot({ publicState, privateStates, hostState }); // 仅房主保存断线恢复快照（hostState 仅房主刷新可见）
 await NeonGame.room.finishMatch({ winnerSeats: [0], scores: { '0': 100 }, summary: 'Seat 1 获胜' });
 ```
 
@@ -302,7 +302,8 @@ function hostApplyMove(seat, x, y) {
 ```js
 // 房主发牌（仅房主端持有完整牌堆 hands = { '0': [...], '1': [...], '2': [...] }）
 async function hostDealCards(hands, publicTable) {
-  // 1. 先存分离快照：服务端只会把 privateStates[String(mySeat)] 下发给对应座位
+  // 1. 先存分离快照：服务端只会把 privateStates[String(mySeat)] 下发给对应座位，
+  //    并仅对 isHost === true 的房主下发 hostState（便于房主刷新页面后恢复全体手牌与牌堆）
   await NeonGame.room.saveSnapshot({
     publicState: publicTable,
     privateStates: {
@@ -310,6 +311,7 @@ async function hostDealCards(hands, publicTable) {
       '1': { hand: hands[1] },
       '2': { hand: hands[2] },
     },
+    hostState: { hands, drawPile },
   });
 
   // 2. 广播公共桌面信息（严禁包含任何人的手牌！）
@@ -324,6 +326,7 @@ async function hostDealCards(hands, publicTable) {
 // 客户端断线刷新恢复（ready 后宿主会立即下发含 snapshot 的 room:state）
 NeonGame.room.on('state', (info) => {
   if (!info?.snapshot) return;
+  if (info.isHost && info.snapshot.hostState) restoreHostAuthority(info.snapshot.hostState);
   if (info.snapshot.publicState) restorePublicTable(info.snapshot.publicState);
   if (info.snapshot.privateState?.hand) restoreMyHand(info.snapshot.privateState.hand);
 });

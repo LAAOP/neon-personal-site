@@ -2072,10 +2072,11 @@ function buildRoomController(code) {
         body: JSON.stringify({ type, data, targetSeat }),
       });
     },
-    async saveSnapshot({ publicState, privateStates }) {
+    async saveSnapshot({ publicState, privateStates, hostState }) {
+      const body = hostState !== undefined ? { publicState, privateStates, hostState } : { publicState, privateStates };
       return api(`/api/arcade/rooms/${encodeURIComponent(code)}/snapshot`, {
         method: 'PUT',
-        body: JSON.stringify({ publicState, privateStates }),
+        body: JSON.stringify(body),
       });
     },
     async finishMatch({ winnerSeats, scores, summary }) {
@@ -2140,10 +2141,13 @@ function connectRoomStream(code) {
     }
   });
 
-  sse.addEventListener('game_start', async () => {
+  sse.addEventListener('game_start', async (e) => {
     if (!isRoomMode || activeRoomCode !== code) return;
     try {
-      const fresh = await api(`/api/arcade/rooms/${encodeURIComponent(code)}`);
+      const parsed = JSON.parse(e.data || '{}');
+      const fresh = parsed?.room
+        ? { room: parsed.room, snapshot: parsed.snapshot }
+        : await api(`/api/arcade/rooms/${encodeURIComponent(code)}`);
       activeRoomState = fresh;
       renderMpLobbyOverlay();
       const finOv = $('#arcadeMpFinishOverlay');
@@ -2165,10 +2169,13 @@ function connectRoomStream(code) {
     }
   });
 
-  sse.addEventListener('game_rematch', async () => {
+  sse.addEventListener('game_rematch', async (e) => {
     if (!isRoomMode || activeRoomCode !== code) return;
     try {
-      const fresh = await api(`/api/arcade/rooms/${encodeURIComponent(code)}`);
+      const parsed = JSON.parse(e.data || '{}');
+      const fresh = parsed?.room
+        ? { room: parsed.room, snapshot: parsed.snapshot }
+        : await api(`/api/arcade/rooms/${encodeURIComponent(code)}`);
       activeRoomState = fresh;
       renderMpLobbyOverlay();
       const finOv = $('#arcadeMpFinishOverlay');

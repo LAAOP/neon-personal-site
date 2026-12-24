@@ -25,7 +25,9 @@
       post(t, p, id);
     });
   }
-  function err(e) { var p = { message: e && e.message ? '' + e.message : '' + (e || 'Error'), stack: e && e.stack ? ('' + e.stack).slice(0, 500) : '' }; solo ? console.error('[NeonGame]', p.message) : post('error', p); }
+  var EXT_ERR_RE = /chrome-extension:\/\/|moz-extension:\/\/|safari-(?:web-)?extension:\/\/|Failed to connect to MetaMask|MetaMask|inpage\.js|contentscript\.js|okxwallet|tronLink|phantom/i;
+  function isExtErr(msg, file, stack) { return EXT_ERR_RE.test('' + (msg || '') + ' ' + (file || '') + ' ' + (stack || '')); }
+  function err(e) { var msg = e && e.message ? '' + e.message : '' + (e || 'Error'), st = e && e.stack ? ('' + e.stack).slice(0, 500) : ''; if (isExtErr(msg, '', st)) return; var p = { message: msg, stack: st }; solo ? console.error('[NeonGame]', p.message) : post('error', p); }
   function captureCover() {
     var cs = document.querySelectorAll('canvas'), b = null, mx = 0;
     for (var i = 0; i < cs.length; i++) { var c = cs[i], rc = c.getBoundingClientRect(), a = Math.max(c.width * c.height, rc.width * rc.height); if (a > mx && c.width > 0 && c.height > 0) { mx = a; b = c; } }
@@ -76,6 +78,7 @@
     saveSnapshot: function (snap) {
       snap = snap || {};
       var p = { publicState: snap.publicState === undefined ? null : snap.publicState, privateStates: snap.privateStates === undefined ? {} : snap.privateStates };
+      if (snap.hostState !== undefined) p.hostState = snap.hostState;
       if (solo || !R.isMultiplayer) { console.info('[NeonGame.room] saveSnapshot (solo)', p); return Promise.resolve({ version: 0 }); }
       return req('room:saveSnapshot', p, 8000);
     },
@@ -100,15 +103,21 @@
     else if (m.type === 'restart') { var h = evs.restart.length > 0; if (h) emit(evs, 'restart'); if (m.id) post('restart:reply', { ok: true, data: { handled: h } }, m.id); }
     else if (m.type === 'vkey' && m.payload && K[m.payload.key]) { var ky = K[m.payload.key]; try { w.dispatchEvent(new KeyboardEvent(m.payload.down ? 'keydown' : 'keyup', { key: ky, code: KC[ky] || ky, bubbles: true, cancelable: true })); } catch (_) {} }
     else if (m.type === 'captureCover' && m.id) { var u = captureCover(); post('captureCover:reply', u ? { ok: true, data: { dataUrl: u } } : { ok: false, error: 'no canvas' }, m.id); }
-    else if (m.type === 'room:state') { applyRoomInfo(m.payload); emit(revs, 'state', R.info); }
-    else if (m.type === 'room:start') { if (m.payload && m.payload.roomCode) applyRoomInfo(m.payload); emit(revs, 'start', R.info || m.payload); }
+    else if (m.type === 'room:state') { var wasSolo = !R.isMultiplayer; applyRoomInfo(m.payload); if (wasSolo && R.isMultiplayer) emit(evs, 'resume'); emit(revs, 'state', R.info); }
+    else if (m.type === 'room:start') { if (m.payload && m.payload.roomCode) applyRoomInfo(m.payload); emit(evs, 'resume'); emit(revs, 'start', R.info || m.payload); }
     else if (m.type === 'room:event') { emit(revs, 'event', m.payload); }
-    else if (m.type === 'room:rematch') { if (m.payload && m.payload.roomCode) applyRoomInfo(m.payload); emit(revs, 'rematch', R.info || m.payload); }
+    else if (m.type === 'room:rematch') { if (m.payload && m.payload.roomCode) applyRoomInfo(m.payload); emit(evs, 'resume'); emit(revs, 'rematch', R.info || m.payload); }
     else if (m.type === 'room:closed') { R.info = null; R.isMultiplayer = false; emit(revs, 'closed', m.payload || { reason: 'closed' }); }
   });
 
-  document.addEventListener('visibilitychange', function () { if (document.hidden) emit(evs, 'pause'); });
-  w.addEventListener('error', function (e) { post('error', { message: '' + (e.message || 'Error'), filename: '' + (e.filename || ''), lineno: +e.lineno || 0, colno: +e.colno || 0 }); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { if (!R.isMultiplayer) emit(evs, 'pause'); }
+    else if (R.isMultiplayer) { emit(evs, 'resume'); }
+  });
+  w.addEventListener('error', function (e) {
+    if (isExtErr(e && e.message, e && e.filename, e && e.error && e.error.stack)) return;
+    post('error', { message: '' + (e.message || 'Error'), filename: '' + (e.filename || ''), lineno: +e.lineno || 0, colno: +e.colno || 0 });
+  });
   w.addEventListener('unhandledrejection', function (e) { err(e && e.reason); });
   css(S.theme);
 

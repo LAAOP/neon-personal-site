@@ -2080,8 +2080,16 @@ html, body {
     }
 
     if (isMultiplayer && hasSDK() && NeonGame.room) {
+      var hostSnapshot = {
+        hands: { 0: hostHands[0].slice(), 1: hostHands[1].slice() },
+        bottomCards: hostBottomCards.slice(),
+        deadCards: hostDeadCards.slice(),
+        landlordPlays: hostLandlordPlays,
+        peasantPlays: hostPeasantPlays,
+        fxSeq: hostFxSeq
+      };
       await safeCall(function () {
-        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap });
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap, hostState: hostSnapshot });
       });
       if (sendAllHands) {
         for (var s = 0; s < 2; s++) {
@@ -3309,15 +3317,31 @@ html, body {
     var snap = info.snapshot || null;
     var snapPub = snap && snap.publicState ? snap.publicState : null;
     var snapPriv = snap && snap.privateState ? snap.privateState : null;
+    var snapHost = roomInfo.isHost && snap && snap.hostState ? snap.hostState : null;
+
+    isPaused = false;
+
+    if (snapHost && snapHost.hands) {
+      hostHands = {
+        0: Array.isArray(snapHost.hands[0]) ? snapHost.hands[0].slice() : [],
+        1: Array.isArray(snapHost.hands[1]) ? snapHost.hands[1].slice() : []
+      };
+      if (Array.isArray(snapHost.bottomCards)) hostBottomCards = snapHost.bottomCards.slice();
+      if (Array.isArray(snapHost.deadCards)) hostDeadCards = snapHost.deadCards.slice();
+      if (typeof snapHost.landlordPlays === 'number') hostLandlordPlays = snapHost.landlordPlays;
+      if (typeof snapHost.peasantPlays === 'number') hostPeasantPlays = snapHost.peasantPlays;
+      if (typeof snapHost.fxSeq === 'number') hostFxSeq = snapHost.fxSeq;
+    }
 
     if (snapPriv && Array.isArray(snapPriv.hand)) {
       myHand = snapPriv.hand.slice();
-      if (roomInfo.isHost && (roomInfo.mySeat === 0 || roomInfo.mySeat === 1)) {
+      if (roomInfo.isHost && (roomInfo.mySeat === 0 || roomInfo.mySeat === 1) && (!snapHost || !snapHost.hands)) {
         hostHands[roomInfo.mySeat] = myHand.slice();
       }
     }
 
     if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      mpInitializedRound = Number(snapPub.roundNo || info.roundNo || 1);
       if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
         hostStateSeq = Number(snapPub.stateSeq || 0);
       }

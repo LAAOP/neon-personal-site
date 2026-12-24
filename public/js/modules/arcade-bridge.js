@@ -10,6 +10,13 @@ const MAX_COVER_REPLY_BYTES = 2 * 1024 * 1024; // 封面截图回复放宽至 2M
 const MAX_MSGS_PER_SEC = 60;
 const SLOT_REGEX = /^[a-zA-Z0-9_-]{1,32}$/;
 const ROOM_EVENT_TYPE_REGEX = /^[a-zA-Z0-9_.:-]{1,40}$/;
+const THIRD_PARTY_EXTENSION_ERROR_RE =
+  /chrome-extension:\/\/|moz-extension:\/\/|safari-(?:web-)?extension:\/\/|Failed to connect to MetaMask|MetaMask|inpage\.js|contentscript\.js|okxwallet|tronLink|phantom/i;
+
+function isThirdPartyExtensionError(payload) {
+  const combined = `${payload?.message || ''} ${payload?.filename || ''} ${payload?.stack || ''}`;
+  return THIRD_PARTY_EXTENSION_ERROR_RE.test(combined);
+}
 
 function readHostTheme() {
   const cs = getComputedStyle(document.documentElement);
@@ -63,12 +70,14 @@ function sanitizeRoomInfo(raw) {
   }));
 
   const rawSnap = raw.snapshot !== undefined ? raw.snapshot : r.snapshot;
+  const isHost = Boolean(r.isHost);
   const snapshot =
     rawSnap && typeof rawSnap === 'object'
       ? {
           version: Number(rawSnap.version ?? 0),
           publicState: rawSnap.publicState !== undefined ? rawSnap.publicState : null,
           privateState: rawSnap.privateState !== undefined ? rawSnap.privateState : null,
+          hostState: isHost && rawSnap.hostState !== undefined ? rawSnap.hostState : null,
         }
       : null;
 
@@ -79,7 +88,7 @@ function sanitizeRoomInfo(raw) {
     roundNo: Number(r.roundNo ?? r.round_no ?? 0),
     mySeat: Number(r.mySeat ?? -1),
     hostSeat: Number(r.hostSeat ?? -1),
-    isHost: Boolean(r.isHost),
+    isHost,
     minPlayers: Number(r.minPlayers ?? r.min_players ?? 2),
     maxPlayers: Number(r.maxPlayers ?? r.max_players ?? 2),
     allowBotFill: Boolean(r.allowBotFill ?? r.allow_bot_fill),
@@ -216,7 +225,10 @@ export function createGameBridge(iframe, options = {}) {
 
   function pushRoomStart(roomInfo) {
     const clean = sanitizeRoomInfo(roomInfo);
-    if (clean) postToGame('room:start', clean);
+    if (clean) {
+      postToGame('resume');
+      postToGame('room:start', clean);
+    }
   }
 
   function pushRoomEvent(ev) {
@@ -226,7 +238,10 @@ export function createGameBridge(iframe, options = {}) {
 
   function pushRoomRematch(roomInfo) {
     const clean = sanitizeRoomInfo(roomInfo);
-    if (clean) postToGame('room:rematch', clean);
+    if (clean) {
+      postToGame('resume');
+      postToGame('room:rematch', clean);
+    }
   }
 
   function pushRoomClosed(reason = 'closed') {
@@ -290,6 +305,8 @@ export function createGameBridge(iframe, options = {}) {
     }
     const publicState = payload?.publicState !== undefined ? payload.publicState : null;
     const privateStates = payload?.privateStates !== undefined ? payload.privateStates : {};
+    const hasHostState = Object.prototype.hasOwnProperty.call(payload || {}, 'hostState');
+    const hostState = hasHostState ? payload.hostState : undefined;
 
     if (privateStates !== null && (typeof privateStates !== 'object' || Array.isArray(privateStates))) {
       return replyToGame('room:saveSnapshot', id, false, null, 'privateStates 必须为按座位号映射的对象');
@@ -297,20 +314,21 @@ export function createGameBridge(iframe, options = {}) {
     if (publicState !== null && estimateBytes(publicState) > MAX_ROOM_PUBLIC_STATE_BYTES) {
       return replyToGame('room:saveSnapshot', id, false, null, 'publicState 超出 64KB 限制');
     }
-    if (estimateBytes({ publicState, privateStates }) > MAX_ROOM_SNAPSHOT_BYTES) {
+    const snapBody = hasHostState ? { publicState, privateStates, hostState } : { publicState, privateStates };
+    if (estimateBytes(snapBody) > MAX_ROOM_SNAPSHOT_BYTES) {
       return replyToGame('room:saveSnapshot', id, false, null, '联机快照超出 128KB 限制');
     }
 
     try {
       let res;
       if (typeof roomController.saveSnapshot === 'function') {
-        res = await roomController.saveSnapshot({ publicState, privateStates });
+        res = await roomController.saveSnapshot(snapBody);
       } else {
         const code = getRoomCodeFromController();
         if (!code) throw new Error('房间码缺失');
         res = await api(`/api/arcade/rooms/${encodeURIComponent(code)}/snapshot`, {
           method: 'PUT',
-          body: JSON.stringify({ publicState, privateStates }),
+          body: JSON.stringify(snapBody),
         });
       }
       replyToGame('room:saveSnapshot', id, true, { version: Number(res?.version ?? 0) });
@@ -542,6 +560,7 @@ export function createGameBridge(iframe, options = {}) {
         break;
       }
       case 'error':
+        if (isThirdPartyExtensionError(payload)) break;
         onError?.({
           message: String(payload.message || '游戏运行异常').slice(0, 300),
           filename: String(payload.filename || '').slice(0, 120),
@@ -557,7 +576,12 @@ export function createGameBridge(iframe, options = {}) {
 
   function onVisibilityChange() {
     if (destroyed) return;
-    if (document.hidden) postToGame('pause');
+    if (document.hidden) {
+      // 仅单机模式切后台自动暂停；联机模式禁止因切窗发送邀请而锁死牌桌
+      if (!roomController) postToGame('pause');
+    } else if (roomController) {
+      postToGame('resume');
+    }
   }
 
   function onExternalSettingsChange() {

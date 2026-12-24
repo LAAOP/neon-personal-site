@@ -1448,8 +1448,17 @@ html, body {
     }
 
     if (isMultiplayer && hasSDK() && NeonGame.room) {
+      var hostSnapshot = {
+        hands: { 0: hostHands[0].slice(), 1: hostHands[1].slice(), 2: hostHands[2].slice(), 3: hostHands[3].slice() },
+        wall: hostWall.slice(),
+        justDrawn: Object.assign({}, hostJustDrawn),
+        lastDrawWasGang: !!hostLastDrawWasGang,
+        claimEligible: JSON.parse(JSON.stringify(hostClaimEligible || {})),
+        claimResponses: JSON.parse(JSON.stringify(hostClaimResponses || {})),
+        fxSeq: hostFxSeq
+      };
       await safeCall(function () {
-        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap });
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap, hostState: hostSnapshot });
       });
       for (var s = 0; s < 4; s++) {
         var sObj = getSeatObj(s);
@@ -2421,21 +2430,40 @@ html, body {
     var snap = info.snapshot || null;
     var snapPub = snap && snap.publicState ? snap.publicState : null;
     var snapPriv = snap && snap.privateState ? snap.privateState : null;
+    var snapHost = roomInfo.isHost && snap && snap.hostState ? snap.hostState : null;
+
+    isPaused = false;
+
+    if (snapHost && snapHost.hands) {
+      hostHands = {
+        0: Array.isArray(snapHost.hands[0]) ? snapHost.hands[0].slice() : [],
+        1: Array.isArray(snapHost.hands[1]) ? snapHost.hands[1].slice() : [],
+        2: Array.isArray(snapHost.hands[2]) ? snapHost.hands[2].slice() : [],
+        3: Array.isArray(snapHost.hands[3]) ? snapHost.hands[3].slice() : []
+      };
+      if (Array.isArray(snapHost.wall)) hostWall = snapHost.wall.slice();
+      if (snapHost.justDrawn) hostJustDrawn = Object.assign({ 0: -1, 1: -1, 2: -1, 3: -1 }, snapHost.justDrawn);
+      hostLastDrawWasGang = !!snapHost.lastDrawWasGang;
+      if (snapHost.claimEligible) hostClaimEligible = JSON.parse(JSON.stringify(snapHost.claimEligible));
+      if (snapHost.claimResponses) hostClaimResponses = JSON.parse(JSON.stringify(snapHost.claimResponses));
+      if (typeof snapHost.fxSeq === 'number') hostFxSeq = snapHost.fxSeq;
+    }
 
     if (snapPriv && Array.isArray(snapPriv.hand)) {
       myPrivate = snapPriv;
-      if (roomInfo.isHost && roomInfo.mySeat >= 0) {
+      if (roomInfo.isHost && roomInfo.mySeat >= 0 && (!snapHost || !snapHost.hands)) {
         hostHands[roomInfo.mySeat] = snapPriv.hand.slice();
         if (Array.isArray(snapPriv.hostWall)) hostWall = snapPriv.hostWall.slice();
       }
     }
 
     if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      mpInitializedRound = Number(snapPub.roundNo || info.roundNo || 1);
       if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
         hostStateSeq = Number(snapPub.stateSeq || 0);
       }
       applyPublicState(snapPub);
-      if (roomInfo.isHost && hostWall.length > 0) scheduleHostTurn();
+      if (roomInfo.isHost && (hostWall.length > 0 || hostHands[0].length > 0)) scheduleHostTurn();
       return;
     }
 

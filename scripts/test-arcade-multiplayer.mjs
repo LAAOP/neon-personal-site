@@ -560,3 +560,189 @@ test('4. 权限、载荷大小与速率限流、/play CSP 红线及 SDK/Bridge �
     globalThis.localStorage = prevGlobals.localStorage;
   }
 });
+
+test('5. 线上缺陷专项回归：MetaMask 扩展错误过滤、联机不锁死暂停、开局单帧无竞态、hostState 仅房主可见', async () => {
+  // 5.1 开局单帧 game_start 携带完整 room/snapshot 且不发冗余 room_state；hostState 仅房主可见
+  const createRes = await playerA.post('/api/arcade/rooms', { slug: FIXED2_SLUG });
+  assert.equal(createRes.status, 201);
+  const code = createRes.data.room.code;
+  await playerB.post(`/api/arcade/rooms/${code}/join`, {});
+  await playerB.post(`/api/arcade/rooms/${code}/ready`, { ready: true });
+
+  const sseHost = await openSse(port, `/api/arcade/rooms/${code}/stream`, playerA.getCookie());
+  const sseGuest = await openSse(port, `/api/arcade/rooms/${code}/stream`, playerB.getCookie());
+  await wait(80);
+
+  const beforeHostLen = sseHost.events.length;
+  const beforeGuestLen = sseGuest.events.length;
+  assert.equal((await playerA.post(`/api/arcade/rooms/${code}/start`, {})).status, 200);
+  await wait(120);
+
+  try {
+    const newHostEvs = sseHost.events.slice(beforeHostLen);
+    const newGuestEvs = sseGuest.events.slice(beforeGuestLen);
+    assert.deepEqual(newHostEvs.map((e) => e.event), ['game_start'], '房主开局应只收到单帧 game_start，不产生 room_state 竞态');
+    assert.deepEqual(newGuestEvs.map((e) => e.event), ['game_start'], '客机开局应只收到单帧 game_start，不产生 room_state 竞态');
+    assert.equal(newHostEvs[0].data.room.status, 'playing');
+    assert.equal(newHostEvs[0].data.room.isHost, true);
+    assert.equal(newGuestEvs[0].data.room.status, 'playing');
+    assert.equal(newGuestEvs[0].data.room.isHost, false);
+
+    // 房主写入含 hostState（全体手牌+牌堆）的分离快照
+    const snapRes = await playerA.put(`/api/arcade/rooms/${code}/snapshot`, {
+      publicState: { turnSeat: 1, roundNo: 1 },
+      privateStates: { '0': { hand: ['H0'] }, '1': { hand: ['H1'] } },
+      hostState: { hands: { '0': ['H0'], '1': ['H1'] }, drawPile: ['DECK-SECRET-99'] },
+    });
+    assert.equal(snapRes.status, 200);
+
+    // 房主刷新后可完整拿到 hostState；非房主与旁观者 hostState 必须为 null 且响应体绝不含 DECK-SECRET-99
+    const hostGet = await playerA.get(`/api/arcade/rooms/${code}`);
+    assert.deepEqual(hostGet.data.snapshot.hostState, {
+      hands: { '0': ['H0'], '1': ['H1'] },
+      drawPile: ['DECK-SECRET-99'],
+    });
+
+    const guestGet = await playerB.get(`/api/arcade/rooms/${code}`);
+    assert.equal(guestGet.data.snapshot.hostState, null);
+    assert.deepEqual(guestGet.data.snapshot.privateState, { hand: ['H1'] });
+    assert.ok(!guestGet.text.includes('DECK-SECRET-99'), '非房主响应体绝不能泄露 hostState');
+    assert.ok(!guestGet.text.includes('H0'), '非房主响应体绝不能泄露房主手牌');
+
+    const specGet = await spectator.get(`/api/arcade/rooms/${code}`);
+    assert.equal(specGet.data.snapshot.hostState, null);
+    assert.equal(specGet.data.snapshot.privateState, null);
+    assert.ok(!specGet.text.includes('DECK-SECRET-99'));
+  } finally {
+    sseHost.close();
+    sseGuest.close();
+  }
+
+  // 5.2 MetaMask 扩展噪声错误过滤 & 联机模式切后台不触发 pause（且 pushRoomStart 自动补发 resume）
+  const sdkCode = fs.readFileSync(path.join(ROOT_DIR, 'public/games/_sdk/neon-game-sdk.js'), 'utf8');
+  const prevGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    getComputedStyle: globalThis.getComputedStyle,
+    MutationObserver: globalThis.MutationObserver,
+    localStorage: globalThis.localStorage,
+  };
+  const hostListeners = new Map();
+  const docListeners = new Map();
+  globalThis.window = {
+    addEventListener(t, fn) {
+      if (!hostListeners.has(t)) hostListeners.set(t, new Set());
+      hostListeners.get(t).add(fn);
+    },
+    removeEventListener(t, fn) {
+      hostListeners.get(t)?.delete(fn);
+    },
+    matchMedia: () => ({ matches: false }),
+    navigator: {},
+  };
+  globalThis.document = {
+    documentElement: { dataset: { theme: 'netrunner', fx: 'normal' }, getAttribute: () => null },
+    hidden: false,
+    addEventListener(t, fn) {
+      if (!docListeners.has(t)) docListeners.set(t, new Set());
+      docListeners.get(t).add(fn);
+    },
+    removeEventListener(t, fn) {
+      docListeners.get(t)?.delete(fn);
+    },
+  };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '#00f0ff' });
+  globalThis.MutationObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
+
+  try {
+    const { createGameBridge } = await import('../public/js/modules/arcade-bridge.js');
+    const iframeListeners = new Map();
+    const iframeDocListeners = new Map();
+    const hostErrors = [];
+    const parentProxy = {
+      postMessage(data) {
+        for (const fn of hostListeners.get('message') || []) fn({ source: iframeWin, data });
+      },
+    };
+    const iframeDoc = {
+      documentElement: { style: { setProperty() {} } },
+      hidden: false,
+      addEventListener(t, fn) {
+        if (!iframeDocListeners.has(t)) iframeDocListeners.set(t, new Set());
+        iframeDocListeners.get(t).add(fn);
+      },
+      querySelectorAll: () => [],
+    };
+    const iframeWin = {
+      parent: parentProxy,
+      addEventListener(t, fn) {
+        if (!iframeListeners.has(t)) iframeListeners.set(t, []);
+        iframeListeners.get(t).push(fn);
+      },
+      postMessage(data) {
+        for (const fn of iframeListeners.get('message') || []) fn({ source: parentProxy, data });
+      },
+      matchMedia: () => ({ matches: false }),
+      navigator: { maxTouchPoints: 0 },
+      console: { info() {}, log() {}, error() {} },
+      setTimeout,
+      clearTimeout,
+      document: iframeDoc,
+    };
+    iframeWin.window = iframeWin;
+    vm.runInNewContext(sdkCode, iframeWin);
+
+    const bridge = createGameBridge({ contentWindow: iframeWin, src: '/play/neon-gomoku/v1/' }, {
+      slug: 'neon-gomoku',
+      loadTimeoutMs: 60_000,
+      onError: (e) => hostErrors.push(e),
+      roomController: {
+        getRoomInfo: () => ({
+          room: { code: 'FIX123', gameSlug: 'neon-gomoku', status: 'waiting', roundNo: 0, mySeat: 0, hostSeat: 0, isHost: true, seats: [] },
+          snapshot: { version: 0, publicState: null, privateState: null, hostState: null },
+        }),
+      },
+    });
+
+    let pauseCount = 0;
+    let resumeCount = 0;
+    iframeWin.NeonGame.on('pause', () => { pauseCount += 1; });
+    iframeWin.NeonGame.on('resume', () => { resumeCount += 1; });
+    iframeWin.NeonGame.ready({ title: 'MP', version: '1.0' });
+
+    // 联机模式下切后台不触发 pause
+    globalThis.document.hidden = true;
+    iframeDoc.hidden = true;
+    for (const fn of docListeners.get('visibilitychange') || []) fn();
+    for (const fn of iframeDocListeners.get('visibilitychange') || []) fn();
+    assert.equal(pauseCount, 0, '联机模式下切后台绝不应触发 pause');
+
+    // pushRoomStart 自动派发 resume 解除任何残留暂停
+    const beforeResume = resumeCount;
+    bridge.pushRoomStart({
+      room: { code: 'FIX123', gameSlug: 'neon-gomoku', status: 'playing', roundNo: 1, mySeat: 0, hostSeat: 0, isHost: true, seats: [] },
+      snapshot: { version: 0, publicState: null, privateState: null, hostState: null },
+    });
+    assert.ok(resumeCount > beforeResume, 'pushRoomStart 应自动派发 resume');
+
+    // MetaMask 扩展 rejection 被过滤，正常脚本错误仍正常上报
+    for (const fn of iframeListeners.get('unhandledrejection') || []) {
+      fn({ reason: new Error('Failed to connect to MetaMask') });
+      fn({ reason: new Error('Real game crash') });
+    }
+    assert.equal(hostErrors.length, 1);
+    assert.equal(hostErrors[0].message, 'Real game crash');
+
+    bridge.destroy();
+  } finally {
+    globalThis.window = prevGlobals.window;
+    globalThis.document = prevGlobals.document;
+    globalThis.getComputedStyle = prevGlobals.getComputedStyle;
+    globalThis.MutationObserver = prevGlobals.MutationObserver;
+    globalThis.localStorage = prevGlobals.localStorage;
+  }
+});

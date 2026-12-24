@@ -1243,12 +1243,24 @@ html, body {
     return priv;
   }
 
+  function buildHostStateSnapshot() {
+    return {
+      secretWord: hostSecretWord ? JSON.parse(JSON.stringify(hostSecretWord)) : null,
+      choices: Array.isArray(hostChoices) ? hostChoices.slice() : [],
+      usedWords: Object.assign({}, hostUsedWords)
+    };
+  }
+
   async function hostPersistSnapshotOnly() {
     if (!roomInfo.isHost || !isMultiplayer || !publicState || !hasSDK() || !NeonGame.room) return;
     var pubCopy = JSON.parse(JSON.stringify(publicState));
     pubCopy.strokesSnap = compactStrokesForSnapshot();
     await safeCall(function () {
-      return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: buildPrivateStatesMap() });
+      return NeonGame.room.saveSnapshot({
+        publicState: pubCopy,
+        privateStates: buildPrivateStatesMap(),
+        hostState: buildHostStateSnapshot()
+      });
     });
   }
 
@@ -1267,7 +1279,11 @@ html, body {
 
     if (isMultiplayer && hasSDK() && NeonGame.room) {
       await safeCall(function () {
-        return NeonGame.room.saveSnapshot({ publicState: snapCopy, privateStates: privMap });
+        return NeonGame.room.saveSnapshot({
+          publicState: snapCopy,
+          privateStates: privMap,
+          hostState: buildHostStateSnapshot()
+        });
       });
       if (sendSecretToDrawer && publicState.drawerSeat !== roomInfo.mySeat) {
         await safeCall(function () {
@@ -2105,16 +2121,26 @@ html, body {
     var snap = info.snapshot || null;
     var snapPub = snap && snap.publicState ? snap.publicState : null;
     var snapPriv = snap && snap.privateState ? snap.privateState : null;
+    var snapHost = roomInfo.isHost && snap && snap.hostState ? snap.hostState : null;
+
+    isPaused = false;
+
+    if (snapHost) {
+      if (snapHost.secretWord) hostSecretWord = JSON.parse(JSON.stringify(snapHost.secretWord));
+      if (Array.isArray(snapHost.choices)) hostChoices = snapHost.choices.slice();
+      if (snapHost.usedWords) hostUsedWords = Object.assign({}, snapHost.usedWords);
+    }
 
     if (snapPriv && (snapPriv.word || snapPriv.choices)) {
       mySecret = snapPriv;
-      if (roomInfo.isHost) {
+      if (roomInfo.isHost && !snapHost) {
         if (snapPriv.word) hostSecretWord = snapPriv.word;
         if (snapPriv.choices) hostChoices = snapPriv.choices;
       }
     }
 
     if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      mpInitializedRound = Number(snapPub.roundNo || info.roundNo || 1);
       if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
         hostStateSeq = Number(snapPub.stateSeq || 0);
       }

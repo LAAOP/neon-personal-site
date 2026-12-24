@@ -1227,8 +1227,15 @@ html, body {
     }
 
     if (isMultiplayer && hasSDK() && NeonGame.room) {
+      var hostSnapshot = {
+        wordPair: hostWordPair ? JSON.parse(JSON.stringify(hostWordPair)) : null,
+        secretWords: Object.assign({}, hostSecretWords),
+        roles: Object.assign({}, hostRoles),
+        votes: Object.assign({}, hostVotes),
+        revealSeq: hostRevealSeq
+      };
       await safeCall(function () {
-        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap });
+        return NeonGame.room.saveSnapshot({ publicState: pubCopy, privateStates: privMap, hostState: hostSnapshot });
       });
       if (sendSecrets) {
         for (var i = 0; i < publicState.players.length; i++) {
@@ -2148,16 +2155,29 @@ html, body {
     var snap = info.snapshot || null;
     var snapPub = snap && snap.publicState ? snap.publicState : null;
     var snapPriv = snap && snap.privateState ? snap.privateState : null;
+    var snapHost = roomInfo.isHost && snap && snap.hostState ? snap.hostState : null;
+
+    isPaused = false;
+
+    if (snapHost) {
+      if (snapHost.wordPair) hostWordPair = JSON.parse(JSON.stringify(snapHost.wordPair));
+      if (snapHost.secretWords) hostSecretWords = Object.assign({}, snapHost.secretWords);
+      if (snapHost.roles) hostRoles = Object.assign({}, snapHost.roles);
+      if (snapHost.votes) hostVotes = Object.assign({}, snapHost.votes);
+      if (typeof snapHost.revealSeq === 'number') hostRevealSeq = snapHost.revealSeq;
+    }
 
     if (snapPriv && snapPriv.word) {
       mySecret = snapPriv;
     }
 
     if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      mpInitializedRound = Number(snapPub.roundNo || info.roundNo || 1);
       if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
         hostStateSeq = Number(snapPub.stateSeq || 0);
       }
       applyPublicState(snapPub);
+      if (roomInfo.isHost && hostWordPair) hostScheduleNextStep();
       return;
     }
 

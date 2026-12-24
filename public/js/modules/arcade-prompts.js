@@ -58,7 +58,7 @@ NeonGame.haptic(30);  // 可选，手机震动
 export const NEON_MULTIPLAYER_SPEC_SUMMARY = `## 联机开发规范（\`NeonGame.room\` · SDK v2）
 本游戏运行在严格沙箱内（\`connect-src 'none'\`），**严禁自行发起 WebSocket / fetch / EventSource**，所有联机通信必须通过宿主中继 SDK \`NeonGame.room\` 完成：
 \`\`\`js
-NeonGame.room.info           // 单机为 null；联机为 { roomCode, gameSlug, status, roundNo, mySeat, hostSeat, isHost, minPlayers, maxPlayers, allowBotFill, seats:[{seat,nickname,avatarColor,ready,online,isBot}], snapshot:{version,publicState,privateState}|null }
+NeonGame.room.info           // 单机为 null；联机为 { roomCode, gameSlug, status, roundNo, mySeat, hostSeat, isHost, minPlayers, maxPlayers, allowBotFill, seats:[{seat,nickname,avatarColor,ready,online,isBot}], snapshot:{version,publicState,privateState,hostState}|null }
 NeonGame.room.isMultiplayer  // boolean：false 时请降级为单人 vs 本地 AI 或演示模式，确保不报错
 NeonGame.room.on('state',   info => {}) // 房间状态/座位/在线态变化，或断线重连后收到最新 snapshot
 NeonGame.room.on('start',   info => {}) // 房主点击开局，开始新一轮对局
@@ -68,13 +68,14 @@ NeonGame.room.on('closed',  p    => {}) // 房间已关闭
 await NeonGame.room.broadcast(type, data);          // 向全员广播公开事件（载荷 ≤ 32KB）
 await NeonGame.room.sendTo(seat, type, data);       // 定向私密单播给指定座位（仅目标座位可见，旁观者与他人绝对收不到）
 await NeonGame.room.sendToHost(type, data);         // 客机向当前房主发送操作请求（如落子、出牌、叫地主）
-await NeonGame.room.saveSnapshot({ publicState, privateStates }); // 仅房主调用：publicState ≤ 64KB，privateStates 为 { "0": ..., "1": ... }（总计 ≤ 128KB），后端会按座位严格隔离下发
+await NeonGame.room.saveSnapshot({ publicState, privateStates, hostState }); // 仅房主调用：publicState ≤ 64KB，privateStates 为 { "0": ..., "1": ... }，hostState 为仅房主可见的权威状态（如全体手牌/牌堆，总计 ≤ 128KB），后端严格隔离下发
 await NeonGame.room.finishMatch({ winnerSeats, scores, summary }); // 仅房主调用：触发宿主弹出联机结算面板
 \`\`\`
 ### 联机架构铁律
 1. **房主权威模式（Host-Authoritative）**：洗牌、发牌、落子合法性、胜负判定、计分与 Bot AI 托管均在 \`NeonGame.room.info.isHost === true\` 的房主端执行；其他玩家通过 \`sendToHost(actionType, payload)\` 提交意图，并监听 \`ev.fromSeat\` 防伪造。
-2. **隐藏信息与私密手牌隔离**：涉及隐藏手牌/身份的牌类或桌游，房主必须用 \`sendTo(seat, 'hand', ...)\` 单独派发，同时把每人手牌写入 \`saveSnapshot({ publicState, privateStates: { "0": ..., "1": ... } })\`，**严禁把他人手牌放进 \`broadcast\` 或 \`publicState\`**。
-3. **断线刷新恢复**：在 \`NeonGame.room.on('state', info)\` 中检查 \`info.snapshot\`，一旦存在 \`publicState\`（与 \`privateState\`）立即恢复完整桌面与当前回合状态。
+2. **隐藏信息与私密手牌隔离**：涉及隐藏手牌/身份的牌类或桌游，房主必须用 \`sendTo(seat, 'hand', ...)\` 单独派发，同时把每人手牌写入 \`privateStates\`、并把房主裁决所需的全体手牌/牌堆写入 \`hostState\` 一起传给 \`saveSnapshot({ publicState, privateStates, hostState })\`，**严禁把他人手牌放进 \`broadcast\` 或 \`publicState\`**。
+3. **断线刷新恢复**：在 \`NeonGame.room.on('state', info)\` 中检查 \`info.snapshot\`，一旦存在 \`publicState\` / \`privateState\` 立即恢复桌面与自己手牌；若 \`info.isHost && info.snapshot.hostState\` 存在，**必须一并恢复房主全体手牌与牌堆**，确保房主刷新页面后仍可正常裁决全体玩家出牌。
+4. **联机切窗不锁死**：联机模式下不要因为切后台就永久锁死暂停遮罩；若监听 \`NeonGame.on('pause')\`，联机态应忽略暂停或允许随时解除。
 4. **AI Bot 补位兼容**：若 \`seats\` 中某座位 \`isBot === true\`，轮到该座位行动时由房主端自动延迟 400–700ms 执行内置 AI 决策并同步广播。
 5. **单机/独立兜底**：\`!NeonGame.room.isMultiplayer\` 时无缝降级为单人 vs 本地 AI 模式（不依赖房间事件），结算时调用 \`NeonGame.gameOver(...)\`。`;
 

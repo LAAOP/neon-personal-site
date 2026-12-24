@@ -192,15 +192,17 @@ function buildRoomPayloadForViewer(db, roomRow, viewerUserId = null, opts = {}) 
 
   const publicState = roomRow.public_state_json ? safeJsonParse(roomRow.public_state_json, null) : null;
   let privateState = null;
-  if (mySeat >= 0 && roomRow.private_states_json) {
+  let hostState = null;
+  if (roomRow.private_states_json) {
     const allPrivate = safeJsonParse(roomRow.private_states_json, null);
-    if (
-      allPrivate &&
-      typeof allPrivate === 'object' &&
-      !Array.isArray(allPrivate) &&
-      Object.prototype.hasOwnProperty.call(allPrivate, String(mySeat))
-    ) {
-      privateState = allPrivate[String(mySeat)];
+    if (allPrivate && typeof allPrivate === 'object' && !Array.isArray(allPrivate)) {
+      if (mySeat >= 0 && Object.prototype.hasOwnProperty.call(allPrivate, String(mySeat))) {
+        privateState = allPrivate[String(mySeat)];
+      }
+      // 仅对当前房主本人下发房主权威私有状态（如全体手牌/牌堆，用于房主刷新恢复），非房主与旁观者恒为 null
+      if (isHost && Object.prototype.hasOwnProperty.call(allPrivate, '__host__')) {
+        hostState = allPrivate.__host__;
+      }
     }
   }
 
@@ -255,6 +257,7 @@ function buildRoomPayloadForViewer(db, roomRow, viewerUserId = null, opts = {}) 
       roundNo: Number(roomRow.round_no || 0),
       publicState,
       privateState,
+      hostState,
     },
   };
 }
@@ -271,6 +274,10 @@ function syncUserSeatInStreams(roomCode, userId, nextSeatIndex) {
 }
 
 function broadcastRoomState(db, roomCode, reason = 'state') {
+  broadcastRoomEventPerViewer(db, roomCode, 'room_state', { reason });
+}
+
+function broadcastRoomEventPerViewer(db, roomCode, eventName, extra = {}) {
   const subs = roomStreams.get(roomCode);
   if (!subs || !subs.size) return;
   const roomRow = loadRoomRow(db, roomCode);
@@ -280,7 +287,7 @@ function broadcastRoomState(db, roomCode, reason = 'state') {
     const payload = buildRoomPayloadForViewer(db, roomRow, sub.userId, { isAdmin: sub.isAdmin });
     if (!payload) continue;
     sub.seatIndex = payload.room.mySeat;
-    sendSse(sub.res, 'room_state', { reason, ...payload });
+    sendSse(sub.res, eventName, { ...extra, ...payload });
   }
 }
 
@@ -1021,12 +1028,13 @@ router.post('/:code/start', requireUser, (req, res) => {
   db.prepare('DELETE FROM arcade_room_events WHERE room_id = ?').run(roomRow.id);
 
   const updatedRoom = loadRoomRow(db, roomRow.code);
-  broadcastSimpleEvent(roomRow.code, 'game_start', {
+  // 单帧按查看者视角推送完整隔离后的 game_start（含 room 与 snapshot），避免再发 room_state 引发双发牌与清屏竞态
+  broadcastRoomEventPerViewer(db, roomRow.code, 'game_start', {
+    reason: 'start',
     code: roomRow.code,
     roundNo: nextRound,
     startedAt: updatedRoom.updated_at,
   });
-  broadcastRoomState(db, roomRow.code, 'start');
 
   const payload = buildRoomPayloadForViewer(db, updatedRoom, req.user.id, { isAdmin: Boolean(req.admin) });
   return res.json({ ok: true, ...payload });
@@ -1059,12 +1067,13 @@ router.post('/:code/rematch', requireUser, (req, res) => {
   db.prepare('DELETE FROM arcade_room_events WHERE room_id = ?').run(roomRow.id);
 
   const updatedRoom = loadRoomRow(db, roomRow.code);
-  broadcastSimpleEvent(roomRow.code, 'game_rematch', {
+  // 单帧按查看者视角推送完整隔离后的 game_rematch，彻底消除异步竞态
+  broadcastRoomEventPerViewer(db, roomRow.code, 'game_rematch', {
+    reason: 'rematch',
     code: roomRow.code,
     roundNo: nextRound,
     startedAt: updatedRoom.updated_at,
   });
-  broadcastRoomState(db, roomRow.code, 'rematch');
 
   const payload = buildRoomPayloadForViewer(db, updatedRoom, req.user.id, { isAdmin: Boolean(req.admin) });
   return res.json({ ok: true, ...payload });
@@ -1233,29 +1242,50 @@ router.put('/:code/snapshot', requireUser, (req, res) => {
   }
 
   let privateStatesJson = roomRow.private_states_json || '{}';
-  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'privateStates')) {
-    const priv = req.body.privateStates;
-    if (priv === null || priv === undefined) {
-      privateStatesJson = '{}';
-    } else if (typeof priv !== 'object' || Array.isArray(priv)) {
-      return res.status(400).json({ error: 'privateStates 必须是按座位索引映射的 JSON 对象（如 { "0": ..., "1": ... }）' });
-    } else {
-      const cleaned = {};
-      const maxPlayers = Number(roomRow.max_players);
-      for (const [k, v] of Object.entries(priv)) {
-        const seatNum = Number.parseInt(k, 10);
-        if (String(seatNum) === k && seatNum >= 0 && seatNum < maxPlayers) {
-          cleaned[k] = v;
+  const hasPrivProp = Object.prototype.hasOwnProperty.call(req.body || {}, 'privateStates');
+  const hasHostProp = Object.prototype.hasOwnProperty.call(req.body || {}, 'hostState');
+
+  if (hasPrivProp || hasHostProp) {
+    const existingAll = safeJsonParse(roomRow.private_states_json, {});
+    const cleaned =
+      !hasPrivProp && existingAll && typeof existingAll === 'object' && !Array.isArray(existingAll)
+        ? { ...existingAll }
+        : {};
+
+    if (hasPrivProp) {
+      const priv = req.body.privateStates;
+      if (priv !== null && priv !== undefined) {
+        if (typeof priv !== 'object' || Array.isArray(priv)) {
+          return res.status(400).json({ error: 'privateStates 必须是按座位索引映射的 JSON 对象（如 { "0": ..., "1": ... }）' });
+        }
+        const maxPlayers = Number(roomRow.max_players);
+        for (const [k, v] of Object.entries(priv)) {
+          const seatNum = Number.parseInt(k, 10);
+          if (String(seatNum) === k && seatNum >= 0 && seatNum < maxPlayers) {
+            cleaned[k] = v;
+          }
         }
       }
-      try {
-        privateStatesJson = JSON.stringify(cleaned);
-      } catch {
-        return res.status(400).json({ error: 'privateStates 无法序列化为 JSON' });
+    }
+
+    if (hasHostProp) {
+      const hostSt = req.body.hostState;
+      if (hostSt === null || hostSt === undefined) {
+        delete cleaned.__host__;
+      } else {
+        cleaned.__host__ = hostSt;
       }
-      if (Buffer.byteLength(privateStatesJson, 'utf8') > MAX_PRIVATE_STATES_BYTES) {
-        return res.status(413).json({ error: 'privateStates 超出 128 KB 限制' });
-      }
+    } else if (existingAll && Object.prototype.hasOwnProperty.call(existingAll, '__host__') && !hasPrivProp) {
+      cleaned.__host__ = existingAll.__host__;
+    }
+
+    try {
+      privateStatesJson = JSON.stringify(cleaned);
+    } catch {
+      return res.status(400).json({ error: 'privateStates 无法序列化为 JSON' });
+    }
+    if (Buffer.byteLength(privateStatesJson, 'utf8') > MAX_PRIVATE_STATES_BYTES) {
+      return res.status(413).json({ error: 'privateStates 超出 128 KB 限制' });
     }
   }
 
