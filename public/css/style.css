@@ -85,6 +85,8 @@ html {
   font-size: 16px;
   background: var(--bg-0);
   color: var(--fg-1);
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
@@ -97,7 +99,8 @@ body {
     radial-gradient(circle at 88% 8%, rgba(255, 0, 255, 0.06), transparent 34%),
     var(--bg-0);
   color: var(--fg-1);
-  overflow-x: hidden;
+  overflow-x: clip;
+  max-width: 100%;
   transition: background-color 0.28s ease, color 0.2s ease;
 }
 
@@ -19260,15 +19263,155 @@ html[data-fx="low"] .works-vinyl-disc.spinning {
   display: block;
 }
 
-/* ==================== 响应式适配 ==================== */
+/* ==================== 精简版首页第二幕（聚合展台 × 战神榜）与第三幕紧凑工具带 ==================== */
+.home-flagship-head-acts {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.flagship-thumb-rail.is-5col {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.home-discover-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-discover-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 64%) minmax(280px, 36%);
+  gap: 18px;
+  align-items: start;
+}
+
+.home-discover-main {
+  padding: 16px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.home-discover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.home-discover-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--border);
+  max-width: 100%;
+}
+
+.home-discover-works-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-discover-trpg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.home-discover-subcol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.home-discover-oss-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.home-discover-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.home-lounge-banner {
+  width: 100%;
+  padding: 13px 15px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 35%, var(--border));
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.home-lounge-banner:hover {
+  transform: translateY(-2px);
+  border-color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-primary) 10%, var(--bg-2));
+}
+
+.home-lounge-banner-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.home-lounge-banner-copy strong {
+  font-size: 0.88rem;
+  color: var(--fg-1);
+}
+
+.home-compact-utility-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 48%) 1px minmax(0, 52%);
+  gap: 16px 20px;
+  padding: 15px 18px;
+  border-radius: 16px;
+  align-items: center;
+}
+
+.home-at-quick-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.home-at-stats-grid.is-compact {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.home-utility-terminal-slot {
+  grid-column: 1 / -1;
+}
+
+/* ==================== 响应式适配 & 移动端底部导航彻底固定 ==================== */
 @media (max-width: 1180px) {
   .home-flagship-upper,
   .home-arcade-hub-grid,
-  .home-eco-grid {
-    grid-template-columns: 1fr;
-  }
-  .home-audio-telemetry-bar {
-    grid-template-columns: 1fr;
+  .home-eco-grid,
+  .home-discover-grid,
+  .home-audio-telemetry-bar,
+  .home-compact-utility-bar {
+    grid-template-columns: minmax(0, 1fr);
   }
   .home-at-divider {
     display: none;
@@ -19276,27 +19419,241 @@ html[data-fx="low"] .works-vinyl-disc.spinning {
   .home-at-stats-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .home-at-stats-grid.is-compact {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 768px) {
+  /* 彻底禁止手机端横向拖拽与布局视口撑宽 */
+  html {
+    scrollbar-gutter: auto;
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+    padding-bottom: calc(var(--mob-tab-h) + env(safe-area-inset-bottom, 0px) + 18px);
+  }
+
+  .container,
+  .cyber-header .container {
+    width: 100%;
+    max-width: 100%;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .cyber-header {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .header-inner {
+    gap: 6px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .hud-left-cluster {
+    min-width: 0;
+    flex-shrink: 1;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .brand-title {
+    max-width: 108px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-actions {
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .neural-deck-container {
+    padding: 12px 0 28px;
+    gap: 14px;
+  }
+
+  .neural-deck-upper,
+  .home-flagship-upper,
+  .bento-command-grid,
+  .home-discover-grid,
+  .home-discover-trpg-grid,
+  .home-discover-oss-grid,
+  .home-compact-utility-bar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .neural-hud-col,
+  .home-flagship-right-col,
+  .neural-bento-col,
+  .char-hud-panel,
+  .bento-pod,
+  .home-flagship-stage-shell,
+  .home-discover-main,
+  .home-discover-side,
+  .home-compact-utility-bar,
+  .home-at-audio,
+  .home-at-telemetry {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .char-hud-panel {
+    padding: 13px 12px;
+  }
+
+  .home-flagship-stage-shell {
+    padding: 13px 12px;
+  }
+
+  .home-flagship-site-title {
+    font-size: 1.02rem;
+  }
+
   .flagship-hero-overlay {
     max-width: 100%;
-    padding: 18px 16px;
-    min-height: 270px;
+    padding: 16px 14px;
+    min-height: 245px;
   }
+
   .flagship-hero-backdrop {
-    min-height: 270px;
+    min-height: 245px;
   }
-  .flagship-thumb-rail {
+
+  .flagship-thumb-rail,
+  .flagship-thumb-rail.is-5col {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+
+  .flagship-thumb-btn {
+    padding: 4px;
+    justify-content: center;
+  }
+
+  .flagship-thumb-btn img {
+    width: 100%;
+    height: 30px;
+  }
+
+  .flagship-thumb-btn em {
+    display: none;
+  }
+
+  .home-discover-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .home-discover-tabs {
+    width: 100%;
+    display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
   }
-  .home-arcade-cards-grid {
+
+  .home-discover-tabs .flagship-tab-btn {
+    padding: 6px 4px;
+    font-size: 0.75rem;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .home-discover-works-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
-  .home-eco-works-grid {
-    grid-template-columns: 1fr;
-  }
-  .home-at-stats-grid {
+
+  .ambient-scenes-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .home-at-stats-grid,
+  .home-at-stats-grid.is-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .bento-inline-form input,
+  .summon-pulse-form input {
+    min-width: 0;
+    width: 100%;
+  }
+
+  /* 移动端底部导航：4 等分死锁贴底、完整显示、禁止左右滑动、禁止上滑隐藏 */
+  .mobile-tab-bar {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    z-index: 95 !important;
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    height: auto !important;
+    min-height: calc(var(--mob-tab-h) + env(safe-area-inset-bottom, 0px));
+    padding: 4px 0 calc(4px + env(safe-area-inset-bottom, 0px)) !important;
+    background: rgba(5, 8, 16, 0.97) !important;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border-strong);
+    box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.55);
+    overflow: hidden !important;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+    transform: translate3d(0, 0, 0);
+    -webkit-transform: translate3d(0, 0, 0);
+    will-change: transform;
+  }
+
+  .mobile-tab-btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 52px;
+    height: auto;
+    padding: 4px 2px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    font-size: 0.74rem;
+    line-height: 1.15;
+  }
+
+  .mobile-tab-btn .mob-ico {
+    font-size: 1.12rem;
+    line-height: 1;
+  }
+
+  .mobile-nav-sheet-backdrop {
+    z-index: 105;
+  }
+
+  .cyber-pet-dock-pill {
+    bottom: calc(var(--mob-tab-h) + env(safe-area-inset-bottom, 0px) + 14px);
+    right: 10px;
+  }
+}
+
+@media (max-width: 420px) {
+  .home-discover-works-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -217,6 +217,39 @@ function closeMobileNavSheet() {
   });
 }
 
+/* ==================== 移动端底栏 VisualViewport 贴底守护（防止手机浏览器上滑时隐藏/错位） ==================== */
+function initMobileTabBarPin() {
+  const bar = $('#mobileTabBar') || $('.mobile-tab-bar');
+  if (!bar) return;
+
+  const syncBarPosition = () => {
+    if (window.innerWidth > 768) {
+      bar.style.transform = '';
+      bar.style.visibility = '';
+      return;
+    }
+    const vv = window.visualViewport;
+    if (!vv) return;
+    // 若系统软键盘明显弹起，允许底栏自然让位避免挡住输入框
+    const keyboardOpen = vv.height < window.innerHeight * 0.72;
+    if (keyboardOpen) {
+      bar.style.transform = 'translate3d(0, 120%, 0)';
+      return;
+    }
+    // 手机浏览器地址栏/底栏伸缩时，将底栏精确锁死在可视视口最底端（绝不上飘或消失）
+    const bottomGap = Math.max(0, window.innerHeight - (vv.offsetTop + vv.height));
+    bar.style.transform = bottomGap > 1 ? `translate3d(0, ${-Math.round(bottomGap)}px, 0)` : 'translate3d(0, 0, 0)';
+  };
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncBarPosition, { passive: true });
+    window.visualViewport.addEventListener('scroll', syncBarPosition, { passive: true });
+  }
+  window.addEventListener('resize', syncBarPosition, { passive: true });
+  window.addEventListener('orientationchange', () => setTimeout(syncBarPosition, 120), { passive: true });
+  syncBarPosition();
+}
+
 /* ==================== 1. 精选照片轮播 + 灯箱（含计数/元数据/触屏滑动） ==================== */
 function syncLightbox() {
   const s = slides[slideIndex];
@@ -230,7 +263,7 @@ function syncLightbox() {
 }
 
 function showSlide(idx) {
-  if (!slides.length) return;
+  if (!slides.length || !$('#heroSlidesTrack')) return;
   slideIndex = (idx + slides.length) % slides.length;
   progressVal = 0;
 
@@ -239,15 +272,15 @@ function showSlide(idx) {
 
   const s = slides[slideIndex];
   const pad = (n) => String(n).padStart(2, '0');
-  $('#heroSlideCounter').textContent = `${pad(slideIndex + 1)} / ${pad(slides.length)}`;
-  $('#heroSlideTag').textContent = s.tag || 'FEATURED';
-  $('#heroSlideTitle').textContent = s.title;
-  $('#heroSlideSubtitle').textContent = s.subtitle || '';
+  if ($('#heroSlideCounter')) $('#heroSlideCounter').textContent = `${pad(slideIndex + 1)} / ${pad(slides.length)}`;
+  if ($('#heroSlideTag')) $('#heroSlideTag').textContent = s.tag || 'FEATURED';
+  if ($('#heroSlideTitle')) $('#heroSlideTitle').textContent = s.title;
+  if ($('#heroSlideSubtitle')) $('#heroSlideSubtitle').textContent = s.subtitle || '';
   const metaText = [s.location ? `📍 ${s.location}` : '', s.shot_date ? `🗓 ${s.shot_date}` : '']
     .filter(Boolean)
     .join('   ');
-  $('#heroSlideMeta').textContent = metaText;
-  $('#heroProgressFill').style.width = '0%';
+  if ($('#heroSlideMeta')) $('#heroSlideMeta').textContent = metaText;
+  if ($('#heroProgressFill')) $('#heroProgressFill').style.width = '0%';
 
   if ($('#lightboxModal')?.classList.contains('open')) {
     syncLightbox();
@@ -256,12 +289,13 @@ function showSlide(idx) {
 
 function startCarouselLoop() {
   if (carouselTick) clearInterval(carouselTick);
+  if (!$('#heroProgressFill')) return;
   carouselTick = setInterval(() => {
     if (!autoPlay || slides.length <= 1 || currentView !== 'home') return;
     if ($('#lightboxModal')?.classList.contains('open')) return;
     progressVal += 100;
     const pct = Math.min((progressVal / SLIDE_DURATION_MS) * 100, 100);
-    $('#heroProgressFill').style.width = `${pct}%`;
+    if ($('#heroProgressFill')) $('#heroProgressFill').style.width = `${pct}%`;
     if (progressVal >= SLIDE_DURATION_MS) {
       showSlide(slideIndex + 1);
     }
@@ -273,11 +307,16 @@ async function loadSlides() {
   slides = res.slides || [];
   const track = $('#heroSlidesTrack');
   const thumbs = $('#heroThumbs');
+  if (!track || !thumbs) {
+    renderAdminSlidesList();
+    return;
+  }
 
   if (!slides.length) {
     track.innerHTML = '';
     thumbs.innerHTML = '';
-    $('#heroSlideTitle').textContent = '暂未上传精选照片';
+    if ($('#heroSlideTitle')) $('#heroSlideTitle').textContent = '暂未上传精选照片';
+    renderAdminSlidesList();
     return;
   }
 
@@ -891,9 +930,9 @@ function bindGlobalEvents() {
     }
   });
 
-  // 轮播控制 + 灯箱 Pointer 滑动手势（评审 3.1 #01–02）
+  // 轮播控制 + 灯箱 Pointer 滑动手势（若首页已精简移除轮播则静默跳过）
   const savedFx = localStorage.getItem('hero_fx') || 'fade';
-  if ($('#heroTransitionSelect')) {
+  if ($('#heroTransitionSelect') && $('#heroShowcase')) {
     $('#heroTransitionSelect').value = savedFx;
     $('#heroShowcase').className = `hero-showcase fx-${savedFx}`;
     $('#heroTransitionSelect').addEventListener('change', (e) => {
@@ -903,7 +942,7 @@ function bindGlobalEvents() {
     });
   }
 
-  $('#heroLightboxBtn').addEventListener('click', () => {
+  $('#heroLightboxBtn')?.addEventListener('click', () => {
     if (!slides.length) return;
     syncLightbox();
     openModal('lightboxModal');
@@ -919,18 +958,18 @@ function bindGlobalEvents() {
     if (Math.abs(dx) > 45) showSlide(dx < 0 ? slideIndex + 1 : slideIndex - 1);
   });
 
-  $('#lbPrevBtn').addEventListener('click', () => showSlide(slideIndex - 1));
-  $('#lbNextBtn').addEventListener('click', () => showSlide(slideIndex + 1));
-  $('#heroPrevBtn').addEventListener('click', () => showSlide(slideIndex - 1));
-  $('#heroNextBtn').addEventListener('click', () => showSlide(slideIndex + 1));
-  $('#heroToggleAuto').addEventListener('click', () => {
+  $('#lbPrevBtn')?.addEventListener('click', () => showSlide(slideIndex - 1));
+  $('#lbNextBtn')?.addEventListener('click', () => showSlide(slideIndex + 1));
+  $('#heroPrevBtn')?.addEventListener('click', () => showSlide(slideIndex - 1));
+  $('#heroNextBtn')?.addEventListener('click', () => showSlide(slideIndex + 1));
+  $('#heroToggleAuto')?.addEventListener('click', () => {
     autoPlay = !autoPlay;
     const btn = $('#heroToggleAuto');
     btn.textContent = autoPlay ? '⏸' : '▶';
     btn.setAttribute('aria-label', autoPlay ? '轮播播放中，点击暂停' : '轮播已暂停，点击继续播放');
     btn.title = btn.getAttribute('aria-label');
   });
-  $('#heroThumbs').addEventListener('click', (e) => {
+  $('#heroThumbs')?.addEventListener('click', (e) => {
     const thumb = e.target.closest('[data-slide-idx]');
     if (thumb) showSlide(Number(thumb.dataset.slideIdx));
   });
@@ -1424,6 +1463,7 @@ async function bootstrap() {
     },
   });
   bindGlobalEvents();
+  initMobileTabBarPin();
 
   initTodayCockpit(getUser, switchView, jumpToTrpgRoom);
   initCommandPalette(

@@ -186,13 +186,17 @@ function bindHudControlsAndHoverSfx() {
   if (termToggle && termWrap) {
     termToggle.addEventListener('click', () => {
       const expanded = termWrap.classList.toggle('is-expanded');
-      termToggle.textContent = expanded ? '收起交互终端 ▴' : '展开完整黑客终端 ▾';
+      termToggle.textContent = expanded ? '收起终端 ▴' : '黑客终端 ▾';
       termToggle.setAttribute('aria-expanded', String(expanded));
       if (expanded) {
         setTimeout(() => $('#cyberTermInput')?.focus?.(), 120);
       }
     });
   }
+
+  $('#homeQuickRandomGameBtn')?.addEventListener('click', () => {
+    flagshipShowcase?.launchRandomGame();
+  });
 
   document.addEventListener(
     'pointerover',
@@ -225,9 +229,7 @@ export function initNeuralHomepage({
 
   flagshipShowcase = new FlagshipShowcase({
     stageMount: $('#homeFlagshipStageMount'),
-    arcadeHubMount: $('#homeArcadeHubMount'),
-    ecosystemMount: $('#homeEcosystemMount'),
-    photoCarouselEl: $('#heroShowcase'),
+    discoverMount: $('#homeDiscoverMount'),
     onNavigate,
     onOpenWork,
     onLaunchGame,
