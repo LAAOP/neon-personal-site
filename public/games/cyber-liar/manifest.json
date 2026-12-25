@@ -1,0 +1,30 @@
+{
+  "slug": "cyber-liar",
+  "title": "黑市骗子吧",
+  "subtitle_en": "CYBER LIAR BAR",
+  "summary": "2–4人赛博心理诈唬与脉冲左轮对决！私密手牌隔离防偷看，出牌可以老实也可以瞎吹，随时一键揭穿谎言——撒谎者或误判者将面对六发一弹电击左轮裁决。",
+  "genre": "card",
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "2-4",
+  "status": "published",
+  "entry": "index.html",
+  "version": 1,
+  "score_label": "筹码",
+  "score_order": "desc",
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/cyber-liar/cover.svg",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 4,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 1,
+  "tags": ["联机卡牌", "心理诈唬", "骗子酒馆", "隐私手牌"],
+  "controls": [
+    { "keys": "点击手牌", "desc": "选中 1–3 张手牌准备扣出" },
+    { "keys": "出牌按钮 / Enter", "desc": "扣牌宣称全为目标牌" },
+    { "keys": "揭穿按钮 / Space", "desc": "质疑上家撒谎触发翻牌与左轮裁决" },
+    { "keys": "P / Esc", "desc": "暂停 / 继续" }
+  ]
+}

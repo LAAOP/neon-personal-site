@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>黑市骗子吧 · NEON 游戏厅</title>
+<style>
+:root{
+  --ng-primary:#28f7d4;--ng-accent:#ff3d9a;--ng-bg:#070913;--ng-panel:rgba(10,15,30,.88);
+  --ng-text:#eafcff;--ng-dim:#86a2b5;--ng-danger:#ff496c;--ng-gold:#ffd166;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#03040a;color:var(--ng-text);font-family:Inter,"Microsoft YaHei",system-ui,sans-serif}
+body{display:grid;place-items:center}
+body.light{--ng-bg:#d9e8ed;--ng-panel:rgba(20,31,46,.9);--ng-text:#f4ffff;--ng-dim:#b8d1db}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:not-allowed;opacity:.35;filter:saturate(.3)}
+#stage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);overflow:hidden;background:var(--ng-bg);isolation:isolate;box-shadow:0 0 80px #000}
+#bg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+#topbar{position:absolute;z-index:3;left:2%;right:2%;top:2%;height:8%;display:flex;align-items:center;gap:1.2%;pointer-events:none}
+.brand{font-weight:1000;font-size:clamp(13px,2vw,28px);letter-spacing:.08em;text-shadow:0 0 14px var(--ng-primary);white-space:nowrap}
+.brand small{display:block;color:var(--ng-dim);font-size:.38em;letter-spacing:.25em;margin-top:.2em}
+.chip{padding:.42em .8em;border:1px solid color-mix(in srgb,var(--ng-primary) 55%,transparent);background:var(--ng-panel);clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);font-size:clamp(9px,1.15vw,16px);white-space:nowrap}
+#targetBadge{margin-left:auto;color:var(--ng-gold);border-color:var(--ng-gold);font-weight:900}
+#roomBadge{color:var(--ng-primary)}
+#meta{color:var(--ng-dim)}
+#seats{position:absolute;z-index:3;left:2%;right:2%;top:11%;height:17%;display:grid;grid-template-columns:repeat(4,1fr);gap:1%;pointer-events:none}
+.seat{position:relative;min-width:0;padding:.65em .8em;background:linear-gradient(120deg,var(--ng-panel),rgba(7,12,25,.55));border:1px solid rgba(110,160,180,.25);border-left:3px solid var(--seat-color,var(--ng-primary));clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,10px 100%,0 calc(100% - 10px));transition:.2s}
+.seat.active{border-color:var(--ng-primary);box-shadow:inset 0 0 20px color-mix(in srgb,var(--ng-primary) 15%,transparent),0 0 18px color-mix(in srgb,var(--ng-primary) 22%,transparent);transform:translateY(2px)}
+.seat.dead{opacity:.42;filter:grayscale(.8)}
+.seat.me:after{content:"YOU";position:absolute;right:6px;top:5px;color:var(--ng-primary);font-size:clamp(7px,.75vw,11px);letter-spacing:.12em}
+.seatName{font-size:clamp(10px,1.35vw,19px);font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:24px}
+.seatInfo{display:flex;align-items:center;gap:.65em;color:var(--ng-dim);font-size:clamp(8px,1vw,14px);margin-top:.35em}
+.botTag{color:var(--ng-accent)}
+.chambers{display:flex;gap:3px;margin-top:.5em}
+.chambers i{display:block;width:clamp(5px,.7vw,10px);aspect-ratio:1;border-radius:50%;border:1px solid var(--ng-dim);background:transparent}
+.chambers i.used{background:var(--ng-danger);border-color:var(--ng-danger);box-shadow:0 0 6px var(--ng-danger)}
+#centerPanel{position:absolute;z-index:2;left:27%;right:27%;top:30%;height:31%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+#targetCore{font-size:clamp(34px,6vw,84px);font-weight:1000;line-height:.9;color:var(--ng-gold);text-shadow:0 0 12px #ff9d00,0 0 36px rgba(255,209,102,.45)}
+#targetName{font-size:clamp(8px,1vw,14px);letter-spacing:.28em;color:var(--ng-gold);margin:.55em 0}
+#centerMsg{min-height:2.4em;max-width:100%;font-size:clamp(10px,1.3vw,18px);font-weight:700;text-shadow:0 2px 5px #000}
+#lastPlay{display:flex;justify-content:center;gap:5px;min-height:34px;margin-top:.5em}
+.cardBack{width:clamp(18px,2.2vw,31px);height:clamp(25px,3.1vw,44px);border:1px solid var(--ng-primary);border-radius:3px;background:repeating-linear-gradient(45deg,rgba(40,247,212,.2) 0 2px,rgba(5,10,22,.9) 2px 5px);box-shadow:0 0 8px rgba(40,247,212,.25)}
+.miniCard{min-width:clamp(27px,3vw,43px);padding:.4em .3em;border:1px solid var(--ng-gold);background:#101425;color:#fff;border-radius:4px;font-size:clamp(9px,1.1vw,15px);font-weight:900;box-shadow:0 0 10px rgba(255,209,102,.25)}
+#logPanel{position:absolute;z-index:3;right:2%;top:30%;width:22%;height:38%;padding:.8em;background:linear-gradient(90deg,rgba(5,9,20,.45),var(--ng-panel));border-right:2px solid var(--ng-primary);pointer-events:none}
+#logPanel h3{font-size:clamp(8px,.9vw,13px);letter-spacing:.18em;color:var(--ng-primary);margin:0 0 .6em}
+#log{list-style:none;margin:0;padding:0;font-size:clamp(7px,.86vw,12px);line-height:1.55;color:var(--ng-dim);max-height:calc(100% - 24px);overflow:hidden}
+#log li:last-child{color:var(--ng-text)}
+#controls{position:absolute;z-index:5;left:24%;right:25%;bottom:23%;height:9%;display:flex;align-items:center;justify-content:center;gap:2%}
+.action{height:70%;min-width:30%;padding:0 1.3em;background:var(--ng-panel);border:1px solid var(--ng-primary);color:var(--ng-primary);font-size:clamp(9px,1.25vw,18px);font-weight:900;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);transition:.15s}
+.action:not(:disabled):hover{background:var(--ng-primary);color:#04100e;box-shadow:0 0 22px var(--ng-primary)}
+#liarBtn{border-color:var(--ng-danger);color:#fff;background:rgba(110,10,35,.75);min-width:37%}
+#liarBtn:not(:disabled):hover{background:var(--ng-danger);box-shadow:0 0 24px var(--ng-danger)}
+#handArea{position:absolute;z-index:4;left:3%;right:3%;bottom:2%;height:20%;display:flex;flex-direction:column;align-items:center}
+#handTitle{align-self:flex-start;margin-left:18%;font-size:clamp(8px,.9vw,13px);color:var(--ng-dim);letter-spacing:.08em}
+#hint{position:absolute;left:0;bottom:1%;max-width:18%;font-size:clamp(7px,.82vw,12px);color:var(--ng-primary);line-height:1.4}
+#hand{display:flex;align-items:flex-end;justify-content:center;gap:clamp(4px,.7vw,10px);height:94%;padding-top:1.5%}
+.card{position:relative;width:clamp(42px,6.2vw,88px);height:92%;max-height:132px;padding:.35em;background:linear-gradient(145deg,#f0fbff,#a8c8d2);color:#07121c;border:2px solid #dfffff;border-radius:7px;box-shadow:0 5px 0 #152a38,0 8px 18px #000;text-align:left;transition:transform .14s,filter .14s;flex:0 1 auto}
+.card:hover:not(:disabled){transform:translateY(-5px)}
+.card.selected{transform:translateY(-15%);border-color:var(--ng-gold);box-shadow:0 0 0 2px var(--ng-gold),0 0 24px var(--ng-gold)}
+.card.targetCard{border-color:var(--ng-primary)}
+.card .rank{display:block;font-size:clamp(18px,2.8vw,40px);font-weight:1000;line-height:1}
+.card .suit{display:block;font-size:clamp(12px,1.8vw,25px);margin-top:.12em}
+.card .label{position:absolute;left:.5em;bottom:.45em;font-size:clamp(6px,.65vw,10px);font-weight:900;letter-spacing:.05em}
+.card.joker{background:linear-gradient(145deg,#2a1749,#0b1023);color:#ffdf80;border-color:var(--ng-accent)}
+#pauseTag{position:absolute;z-index:20;left:50%;top:48%;transform:translate(-50%,-50%);padding:.8em 2em;background:#050810;border:1px solid var(--ng-primary);color:var(--ng-primary);font-size:clamp(18px,3vw,40px);font-weight:1000;letter-spacing:.3em;box-shadow:0 0 50px #000}
+#overlay{position:absolute;z-index:15;inset:0;display:grid;place-items:center;background:rgba(1,3,10,.68);backdrop-filter:blur(5px)}
+#dialog{width:min(580px,76%);padding:clamp(16px,3vw,38px);text-align:center;background:linear-gradient(145deg,rgba(14,23,42,.97),rgba(5,8,18,.98));border:1px solid var(--ng-primary);clip-path:polygon(20px 0,100% 0,100% calc(100% - 20px),calc(100% - 20px) 100%,0 100%,0 20px);box-shadow:0 0 45px color-mix(in srgb,var(--ng-primary) 25%,transparent)}
+#ovTitle{margin:0;color:var(--ng-primary);font-size:clamp(24px,4vw,52px);letter-spacing:.08em;text-shadow:0 0 20px var(--ng-primary)}
+#ovSub{color:var(--ng-accent);font-size:clamp(8px,1vw,14px);letter-spacing:.32em;margin:.4em 0 1.2em}
+#ovText{color:var(--ng-dim);font-size:clamp(10px,1.15vw,16px);line-height:1.7;margin:0 auto 1.3em;max-width:36em}
+.ovButtons{display:flex;justify-content:center;flex-wrap:wrap;gap:10px}
+.ovButtons button{padding:.75em 1.25em;background:rgba(40,247,212,.08);border:1px solid var(--ng-primary);color:var(--ng-primary);font-weight:800;font-size:clamp(10px,1.1vw,15px)}
+.ovButtons button:hover{background:var(--ng-primary);color:#04110f}
+#againBtn{border-color:var(--ng-accent);color:var(--ng-accent)}
+body.lowfx *{box-shadow:none!important;backdrop-filter:none!important}
+body.reduced *{transition:none!important}
+@media(max-aspect-ratio:1/1){#logPanel{display:none}#controls{right:3%;left:24%}#centerPanel{right:8%;left:8%}.seatInfo{gap:.25em}.brand small{display:none}}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="黑市骗子吧游戏桌">
+  <canvas id="bg"></canvas>
+  <header id="topbar">
+    <div class="brand">黑市骗子吧<small>CYBER LIAR // BLACK MARKET</small></div>
+    <div class="chip" id="roomBadge">本地终端</div>
+    <div class="chip" id="roundBadge">等待接入</div>
+    <div class="chip" id="targetBadge">目标 --</div>
+    <div class="chip" id="meta">胜场 0</div>
+  </header>
+  <section id="seats"></section>
+  <section id="centerPanel">
+    <div id="targetCore">?</div>
+    <div id="targetName">NO SIGNAL</div>
+    <div id="centerMsg">接入黑市终端，准备开始交易</div>
+    <div id="lastPlay"></div>
+  </section>
+  <aside id="logPanel"><h3>ENCRYPTED LOG // 对局记录</h3><ol id="log"></ol></aside>
+  <section id="controls">
+    <button class="action" id="playBtn" disabled>扣牌宣称</button>
+    <button class="action" id="liarBtn" disabled>⚡ 揭穿他在撒谎！</button>
+  </section>
+  <section id="handArea">
+    <div id="handTitle">私密手牌 // 选择 1–3 张</div>
+    <div id="hand"></div>
+    <div id="hint">只有你能看到自己的手牌。目标牌与 JOKER 均为有效宣称。</div>
+  </section>
+  <div id="pauseTag" hidden>已暂停</div>
+  <div id="overlay">
+    <div id="dialog">
+      <h1 id="ovTitle">黑市骗子吧</h1>
+      <div id="ovSub">CYBER LIAR · 2–4 PLAYERS</div>
+      <p id="ovText">扣下 1–3 张牌并宣称它们都是目标牌。跟出，或揭穿上一家的谎言。左轮实弹位置绝对保密——最后存活者赢下黑市。</p>
+      <div class="ovButtons">
+        <button id="solo2">双人开局</button>
+        <button id="solo3">三人开局</button>
+        <button id="solo4">四人开局</button>
+        <button id="againBtn" hidden>再来一局</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<script>
+(function(){
+'use strict';
+var ids=['stage','bg','roomBadge','roundBadge','targetBadge','meta','seats','targetCore','targetName','centerMsg','lastPlay','log','playBtn','liarBtn','handTitle','hand','hint','pauseTag','overlay','ovTitle','ovSub','ovText','solo2','solo3','solo4','againBtn'];
+var ui={};
+ids.forEach(function(id){ui[id]=document.getElementById(id);});
+var RANKS={
+  A:{name:'黑桃 A',short:'A',icon:'♠'},K:{name:'芯片 K',short:'K',icon:'▣'},
+  Q:{name:'数据 Q',short:'Q',icon:'◈'},J:{name:'万能 JOKER',short:'J',icon:'✦'}
+};
+var COLORS=['#28f7d4','#ff3d9a','#ffd166','#8c7bff'];
+var cfg={muted:false,volume:.65,reducedMotion:false,lowFx:false};
+var theme={primary:'#28f7d4',accent:'#ff3d9a',bg:'#070913'};
+var stats={games:0,wins:0,best:0};
+var G={online:false,phase:'lobby',players:[],hands:{},bullets:{},target:'',round:0,turn:-1,lastPlay:null,revolver:null,log:[],winner:-1,message:'',paused:false,started:false,closed:false,size:2};
+var selected=new Set(),actionLock=false,localNotice='',taskTimer=0,taskFn=null;
+var spinFx='',shotFx='',dealFx='',overNotified=false,flashAt=0;
+var AC=null,master=null;
+
+function onlineMode(){return !!NeonGame.room.isMultiplayer;}
+function isHost(){return !onlineMode()||!!(NeonGame.room.info&&NeonGame.room.info.isHost);}
+function mySeat(){if(!onlineMode())return 0;var n=NeonGame.room.info&&Number(NeonGame.room.info.mySeat);return Number.isInteger(n)?n:0;}
+function player(seat){return G.players.find(function(p){return p.seat===seat;});}
+function alivePlayers(){return G.players.filter(function(p){return p.alive;});}
+function cleanName(v,fallback){return String(v||fallback).replace(/[<>]/g,'').slice(0,14);}
+function copyCards(c){return Array.isArray(c)?c.slice():[];}
+function rankName(c){return RANKS[c]?RANKS[c].name:'未知牌';}
+function addLog(text){G.log.push(text);if(G.log.length>16)G.log.shift();}
+function nextAlive(seat){
+  var alive=alivePlayers();if(!alive.length)return -1;
+  for(var step=1;step<=4;step++){var p=player((seat+step+4)%4);if(p&&p.alive)return p.seat;}
+  return alive[0].seat;
+}
+function nextTurn(seat){
+  var alive=alivePlayers();if(!alive.length)return -1;
+  for(var step=1;step<=4;step++){var p=player((seat+step+4)%4);if(p&&p.alive&&p.count>0)return p.seat;}
+  return nextAlive(seat);
+}
+function clearTask(){if(taskTimer)clearTimeout(taskTimer);taskTimer=0;taskFn=null;}
+function queueTask(fn,ms){
+  clearTask();taskFn=fn;
+  function run(){
+    if(G.paused){taskTimer=setTimeout(run,200);return;}
+    taskTimer=0;var f=taskFn;taskFn=null;if(f)f();
+  }
+  taskTimer=setTimeout(run,Math.max(0,ms));
+}
+function safeCall(fn){try{fn();}catch(e){}}
+function randomInt(n){return Math.floor(Math.random()*n);}
+function shuffled(a){
+  a=a.slice();for(var i=a.length-1;i>0;i--){var j=randomInt(i+1),t=a[i];a[i]=a[j];a[j]=t;}return a;
+}
+function myCards(){
+  if(isHost()&&G.hands[mySeat()])return G.hands[mySeat()];
+  return Array.isArray(G.myHand)?G.myHand:[];
+}
+function forcedChallenge(seat){
+  if(!G.lastPlay)return false;
+  var others=G.players.filter(function(p){return p.alive&&p.seat!==seat;});
+  return others.length>0&&others.every(function(p){return p.count===0;});
+}
+function validTarget(c){return c===G.target||c==='J';}
+
+function makePublic(){
+  return {
+    version:1,phase:G.phase,round:G.round,target:G.target,turn:G.turn,winner:G.winner,message:G.message,
+    players:G.players.map(function(p){return {seat:p.seat,name:p.name,color:p.color,bot:p.bot,online:p.online,alive:p.alive,count:p.count,fired:p.fired};}),
+    lastPlay:G.lastPlay?{seat:G.lastPlay.seat,count:G.lastPlay.count}:null,
+    revolver:G.revolver?{seat:G.revolver.seat,stage:G.revolver.stage,result:G.revolver.result,honest:G.revolver.honest,challenger:G.revolver.challenger,accused:G.revolver.accused,cards:copyCards(G.revolver.cards)}:null,
+    log:G.log.slice(-14)
+  };
+}
+function sync(){
+  if(G.online){
+    var pub=makePublic(),privateStates={},hands={};
+    G.players.forEach(function(p){
+      var cards=copyCards(G.hands[p.seat]);hands[p.seat]=cards;privateStates[p.seat]={cards:cards};
+    });
+    safeCall(function(){NeonGame.room.broadcast('pub_state',pub);});
+    safeCall(function(){NeonGame.room.saveSnapshot({publicState:pub,privateStates:privateStates,hostState:{handsBySeat:hands,bulletSlots:Object.assign({},G.bullets),size:G.size}});});
+    G.players.forEach(function(p){
+      if(!p.bot&&p.online!==false&&p.seat!==mySeat())safeCall(function(){NeonGame.room.sendTo(p.seat,'hand',{cards:copyCards(G.hands[p.seat])});});
+    });
+  }
+  render();
+}
+function applyPublic(p){
+  if(!p||!Array.isArray(p.players))return;
+  G.phase=p.phase||'waiting';G.round=Number(p.round)||0;G.target=RANKS[p.target]?p.target:'A';
+  G.turn=Number.isInteger(p.turn)?p.turn:-1;G.winner=Number.isInteger(p.winner)?p.winner:-1;
+  G.players=p.players.map(function(x){return {seat:Number(x.seat),name:cleanName(x.name,'PLAYER'),color:x.color||COLORS[Number(x.seat)%4],bot:!!x.bot,online:x.online!==false,alive:!!x.alive,count:Math.max(0,Number(x.count)||0),fired:Math.max(0,Number(x.fired)||0)};});
+  G.lastPlay=p.lastPlay?{seat:Number(p.lastPlay.seat),count:Number(p.lastPlay.count)||0}:null;
+  G.revolver=p.revolver?{seat:Number(p.revolver.seat),stage:p.revolver.stage||'spin',result:p.revolver.result||null,honest:!!p.revolver.honest,challenger:Number(p.revolver.challenger),accused:Number(p.revolver.accused),cards:copyCards(p.revolver.cards)}:null;
+  G.log=Array.isArray(p.log)?p.log.slice(-14).map(String):[];G.message=String(p.message||'');
+  G.started=G.phase!=='lobby';G.size=G.players.length;G.closed=false;actionLock=false;selected.clear();localNotice='';render();
+}
+
+function buildRoster(size){
+  var list=[];
+  if(!G.online){
+    for(var i=0;i<size;i++)list.push({seat:i,name:i===0?'你':'AI-'+String(i+1).padStart(2,'0'),color:COLORS[i],bot:i!==0,online:true});
+    return list;
+  }
+  var raw=NeonGame.room.info&&Array.isArray(NeonGame.room.info.seats)?NeonGame.room.info.seats:[];
+  raw.forEach(function(s){
+    if(!s||list.length>=4)return;var seat=Number(s.seat);
+    if(!Number.isInteger(seat)||seat<0||seat>3||playerIn(list,seat))return;
+    if(!s.nickname&&!s.isBot&&!s.online)return;
+    list.push({seat:seat,name:cleanName(s.nickname,s.isBot?'BOT-'+seat:'PLAYER-'+(seat+1)),color:s.avatarColor||COLORS[seat],bot:!!s.isBot,online:s.online!==false});
+  });
+  if(!list.length){var me=mySeat();list.push({seat:me,name:'房主',color:COLORS[me],bot:false,online:true});}
+  for(var s=0;s<4&&list.length<2;s++)if(!playerIn(list,s))list.push({seat:s,name:'BOT-'+String(s+1).padStart(2,'0'),color:COLORS[s],bot:true,online:true});
+  return list.sort(function(a,b){return a.seat-b.seat;}).slice(0,4);
+}
+function playerIn(list,seat){return list.some(function(p){return p.seat===seat;});}
+function startMatch(size){
+  if(!isHost())return;
+  if(G.online&&(G.phase==='play'||G.phase==='resolve'))return;
+  clearTask();G.online=onlineMode();G.closed=false;G.players=buildRoster(Math.max(2,Math.min(4,size||4)));
+  if(G.players.length<2)return;
+  G.size=G.players.length;G.hands={};G.bullets={};G.log=[];G.round=0;G.target='';G.winner=-1;G.lastPlay=null;G.revolver=null;G.started=true;G.paused=false;G.myHand=[];
+  G.players.forEach(function(p){p.alive=true;p.fired=0;p.count=0;G.hands[p.seat]=[];G.bullets[p.seat]=randomInt(6);});
+  selected.clear();actionLock=false;overNotified=false;spinFx='';shotFx='';dealFx='';localNotice='';
+  addLog('交易开始：每名玩家获得一把 6 格脉冲左轮。');
+  newRound(G.players[randomInt(G.players.length)].seat);
+}
+function newRound(starter){
+  clearTask();if(alivePlayers().length<2){finishMatch(alivePlayers()[0]?alivePlayers()[0].seat:0);return;}
+  G.round++;var choices=['A','K','Q'].filter(function(r){return G.round===1||r!==G.target;});G.target=choices[randomInt(choices.length)];
+  var deck=[];['A','K','Q'].forEach(function(r){for(var i=0;i<6;i++)deck.push(r);});deck.push('J','J');deck=shuffled(deck);
+  G.players.forEach(function(p){
+    if(p.alive){G.hands[p.seat]=[];for(var i=0;i<5;i++)G.hands[p.seat].push(deck.pop());p.count=5;}
+    else{G.hands[p.seat]=[];p.count=0;}
+  });
+  G.lastPlay=null;G.revolver=null;G.turn=player(starter)&&player(starter).alive?starter:alivePlayers()[0].seat;G.phase='play';
+  G.message='第 '+G.round+' 小局：目标切换为 '+RANKS[G.target].name;
+  addLog('第 '+G.round+' 小局 · 目标 '+RANKS[G.target].name+' · 全员重发 5 张。');
+  selected.clear();actionLock=false;sync();hostGuard();
+}
+function reject(seat,msg){
+  if(seat===mySeat()||!G.online){localNotice=msg;actionLock=false;render();}
+  else safeCall(function(){NeonGame.room.sendTo(seat,'reject',{message:msg});});
+}
+function hostPlay(seat,indices){
+  if(!isHost()||G.phase!=='play'||G.paused)return;
+  var p=player(seat),hand=G.hands[seat]||[];
+  if(!p||!p.alive||seat!==G.turn){reject(seat,'还没有轮到你。');return;}
+  if(G.lastPlay&&(forcedChallenge(seat)||hand.length===0)){reject(seat,'当前强制揭穿，不能继续扣牌。');return;}
+  if(!Array.isArray(indices)||indices.length<1||indices.length>3){reject(seat,'每次必须选择 1–3 张牌。');return;}
+  var unique=new Set(indices);
+  if(unique.size!==indices.length||indices.some(function(i){return !Number.isInteger(i)||i<0||i>=hand.length;})){reject(seat,'手牌索引无效，请重新同步。');return;}
+  clearTask();var cards=indices.map(function(i){return hand[i];});
+  indices.slice().sort(function(a,b){return b-a;}).forEach(function(i){hand.splice(i,1);});
+  p.count=hand.length;G.lastPlay={seat:seat,cards:cards,count:cards.length};G.turn=nextTurn(seat);
+  G.message=p.name+' 扣下 '+cards.length+' 张，宣称全是 '+RANKS[G.target].short;
+  addLog(p.name+' 扣下 '+cards.length+' 张牌，宣称全部为 '+G.target+'。');
+  selected.clear();actionLock=false;localNotice='';sync();hostGuard();
+}
+function hostCall(seat){
+  if(!isHost()||G.phase!=='play'||G.paused)return;
+  var challenger=player(seat),play=G.lastPlay;
+  if(!challenger||!challenger.alive||seat!==G.turn){reject(seat,'还没有轮到你。');return;}
+  if(!play||play.seat===seat){reject(seat,'当前没有可揭穿的上家扣牌。');return;}
+  clearTask();var honest=play.cards.every(validTarget),victim=honest?seat:play.seat;
+  G.phase='resolve';G.turn=-1;
+  G.revolver={seat:victim,stage:'spin',result:null,honest:honest,challenger:seat,accused:play.seat,cards:copyCards(play.cards)};
+  G.message=honest?challenger.name+' 质疑失败，接受左轮裁决':player(play.seat).name+' 的谎言被揭穿，接受左轮裁决';
+  addLog(challenger.name+' 揭穿 '+player(play.seat).name+'！亮牌：'+play.cards.map(function(c){return c==='J'?'JOKER':c;}).join(' · '));
+  addLog(honest?'扣牌全部有效，质疑者受罚。':'发现非目标牌，撒谎者受罚。');
+  sync();if(G.online)safeCall(function(){NeonGame.room.broadcast('reveal',{challenger:seat,accused:play.seat,honest:honest});});
+  queueTask(resolveShot,cfg.reducedMotion?260:1150);
+}
+function resolveShot(){
+  if(!isHost()||G.phase!=='resolve'||!G.revolver||G.revolver.stage!=='spin')return;
+  var seat=G.revolver.seat,p=player(seat);if(!p){endResolution();return;}
+  if(!Number.isInteger(G.bullets[seat]))G.bullets[seat]=randomInt(6);
+  var hit=p.fired===G.bullets[seat];p.fired=Math.min(6,p.fired+1);
+  G.revolver.stage='done';G.revolver.result=hit?'hit':'safe';
+  if(hit){p.alive=false;p.count=0;G.hands[seat]=[];G.message=p.name+' 遭遇实弹电击，已淘汰';addLog('⚡ 实弹！'+p.name+' 的神经链接已断开。');}
+  else{G.message=p.name+' 听见空弹脆响，继续存活';addLog('咔哒——空弹。'+p.name+' 存活，左轮已扣 '+p.fired+'/6。');}
+  flashAt=performance.now();sync();queueTask(endResolution,cfg.reducedMotion?520:1450);
+}
+function endResolution(){
+  if(!isHost()||G.phase!=='resolve')return;
+  var alive=alivePlayers();
+  if(alive.length<=1){finishMatch(alive.length?alive[0].seat:(G.revolver?G.revolver.seat:0));return;}
+  var victim=G.revolver?G.revolver.seat:G.turn;newRound(nextAlive(victim));
+}
+function scoreForSeat(seat){
+  var p=player(seat),won=seat===G.winner;
+  return won?1000+Math.max(0,300-G.round*10):Math.max(20,180-(p?p.fired*25:0));
+}
+function finishMatch(winner){
+  clearTask();G.phase='over';G.winner=winner;G.turn=-1;
+  var p=player(winner);G.message=(p?p.name:'未知玩家')+' 成为黑市最后幸存者';addLog('🏆 '+G.message+'。');sync();
+  if(G.online&&isHost()){
+    var scores={};G.players.forEach(function(x){scores[String(x.seat)]=scoreForSeat(x.seat);});
+    safeCall(function(){NeonGame.room.finishMatch({winnerSeats:[winner],scores:scores,summary:G.message+' · 共 '+G.round+' 小局'});});
+  }
+}
+function refreshConnections(){
+  if(!G.online)return false;var raw=NeonGame.room.info&&NeonGame.room.info.seats;if(!Array.isArray(raw))return false;var changed=false;
+  G.players.forEach(function(p){if(p.bot)return;var s=raw.find(function(x){return x&&Number(x.seat)===p.seat;});var online=!!(s&&s.online!==false);if(p.online!==online){p.online=online;changed=true;addLog(p.name+(online?' 重新接入。':' 断线，由 AI 托管。'));}});
+  return changed;
+}
+function hostGuard(){
+  if(!isHost()||G.paused||G.closed)return;
+  if(refreshConnections())sync();
+  if(G.phase==='resolve'){
+    if(!taskFn&&G.revolver)queueTask(G.revolver.stage==='spin'?resolveShot:endResolution,400);return;
+  }
+  if(G.phase!=='play')return;
+  var alive=alivePlayers();if(alive.length<2){finishMatch(alive.length?alive[0].seat:0);return;}
+  if(!player(G.turn)||!player(G.turn).alive){G.turn=G.lastPlay?nextAlive(G.lastPlay.seat):alive[0].seat;sync();}
+  var actor=player(G.turn);
+  if(!G.lastPlay){
+    var others=alive.filter(function(p){return p.seat!==G.turn;});
+    if(!actor||actor.count===0||(others.length&&others.every(function(p){return p.count===0;}))){
+      addLog('检测到无牌可行动，自动重发新小局。');newRound(actor?actor.seat:alive[0].seat);return;
+    }
+  }else if(G.lastPlay.seat===G.turn){G.turn=nextAlive(G.lastPlay.seat);sync();actor=player(G.turn);}
+  if(actor&&(actor.bot||actor.online===false)&&!taskFn)queueTask(function(){aiTurn(actor.seat);},cfg.reducedMotion?420:1100);
+}
+function aiTurn(seat){
+  if(G.phase!=='play'||G.turn!==seat)return;
+  var hand=G.hands[seat]||[];
+  if(G.lastPlay){
+    var must=forcedChallenge(seat)||hand.length===0,n=G.lastPlay.count;
+    var suspicion=.07+n*.075+(n===3?.08:0)+(hand.length<=2?.04:0);
+    if(must||Math.random()<Math.min(.48,suspicion)){hostCall(seat);return;}
+  }else if(!hand.length){newRound(seat);return;}
+  var count=Math.min(hand.length,1+randomInt(Math.min(3,hand.length))),truth=[],lies=[];
+  hand.forEach(function(c,i){(validTarget(c)?truth:lies).push(i);});var picked=[];
+  if(truth.length&&Math.random()<.68){picked=shuffled(truth).slice(0,Math.min(count,truth.length));}
+  else{
+    picked=shuffled(lies).slice(0,count);
+    if(picked.length<count)picked=picked.concat(shuffled(truth).slice(0,count-picked.length));
+  }
+  hostPlay(seat,picked);
+}
+
+function notifyOver(){
+  if(overNotified||G.phase!=='over')return;overNotified=true;
+  var me=mySeat(),score=scoreForSeat(me),won=me===G.winner;
+  stats.games++;if(won)stats.wins++;stats.best=Math.max(stats.best,score);
+  try{var saved=NeonGame.save('main',stats);if(saved&&saved.catch)saved.catch(function(){});}catch(e){}
+  try{NeonGame.submitScore(score);}catch(e){}
+  try{NeonGame.gameOver({score:score,won:won,winnerSeat:G.winner,rounds:G.round});}catch(e){}
+}
+function loadStats(){
+  try{
+    var loaded=NeonGame.load('main');
+    function apply(v){if(v&&typeof v==='object'){stats.games=Math.max(0,Number(v.games)||0);stats.wins=Math.max(0,Number(v.wins)||0);stats.best=Math.max(0,Number(v.best)||0);}renderMeta();}
+    if(loaded&&typeof loaded.then==='function')loaded.then(apply).catch(function(){});else apply(loaded);
+  }catch(e){}
+}
+
+function cardButton(c,i,cards){
+  var b=document.createElement('button'),r=RANKS[c]||RANKS.J;b.className='card '+(c===JOKER_CLASS?'joker':'')+(validTarget(c)?' targetCard':'')+(selected.has(i)?' selected':'');
+  b.setAttribute('aria-label',r.name+(selected.has(i)?'，已选择':''));
+  var rank=document.createElement('span');rank.className='rank';rank.textContent=r.short;
+  var suit=document.createElement('span');suit.className='suit';suit.textContent=r.icon;
+  var label=document.createElement('span');label.className='label';label.textContent=c==='J'?'WILD':r.name;
+  b.append(rank,suit,label);
+  b.disabled=G.phase!=='play'||G.turn!==mySeat()||actionLock||G.paused||forcedChallenge(mySeat());
+  b.addEventListener('click',function(){
+    if(selected.has(i))selected.delete(i);else if(selected.size<3)selected.add(i);else{localNotice='一次最多扣下 3 张。';}
+    sfx('click');renderHand();renderButtons();
+  });return b;
+}
+var JOKER_CLASS='J';
+function renderHand(){
+  ui.hand.textContent='';var cards=myCards();
+  if(!cards.length){var empty=document.createElement('div');empty.style.color='var(--ng-dim)';empty.style.fontSize='clamp(9px,1vw,14px)';empty.textContent=G.phase==='over'?'交易结束':'当前没有手牌';ui.hand.appendChild(empty);return;}
+  cards.forEach(function(c,i){ui.hand.appendChild(cardButton(c,i,cards));});
+}
+function renderButtons(){
+  var me=mySeat(),p=player(me),mine=G.phase==='play'&&G.turn===me&&p&&p.alive&&!G.paused&&!actionLock;
+  var forced=mine&&forcedChallenge(me),noCards=myCards().length===0;
+  ui.playBtn.disabled=!(mine&&!forced&&!noCards&&selected.size>=1&&selected.size<=3);
+  ui.liarBtn.disabled=!(mine&&G.lastPlay&&G.lastPlay.seat!==me);
+  ui.playBtn.textContent=forced?'必须揭穿':selected.size?'扣牌宣称 · '+selected.size+' 张':'扣牌宣称 · 选 1–3 张';
+  if(G.paused)ui.hint.textContent='游戏已暂停，等待恢复。';
+  else if(localNotice)ui.hint.textContent=localNotice;
+  else if(actionLock)ui.hint.textContent='指令已加密发送，等待房主裁决…';
+  else if(G.phase==='resolve')ui.hint.textContent='亮牌完成，脉冲左轮正在裁决。';
+  else if(mine&&forced)ui.hint.textContent='其他存活者均已空手牌：强制揭穿！';
+  else if(mine&&noCards&&G.lastPlay)ui.hint.textContent='你已空手，只能揭穿上一家的扣牌。';
+  else if(mine)ui.hint.textContent=G.lastPlay?'选择跟出 1–3 张，或揭穿上一家的宣称。':'你是首家，选择 1–3 张扣牌。';
+  else if(G.phase==='play'){var actor=player(G.turn);ui.hint.textContent='等待 '+(actor?actor.name:'其他玩家')+' 行动'+(actor&&(actor.bot||actor.online===false)?' · AI 托管':'' )+'…';}
+  else ui.hint.textContent='目标牌与 JOKER 有效；混有任何其他牌即为撒谎。';
+}
+function renderSeats(){
+  ui.seats.textContent='';
+  G.players.forEach(function(p){
+    var d=document.createElement('div');d.className='seat'+(p.seat===G.turn&&G.phase==='play'?' active':'')+(p.alive?'':' dead')+(p.seat===mySeat()?' me':'');d.style.setProperty('--seat-color',p.color);
+    var name=document.createElement('div');name.className='seatName';name.textContent=p.name;
+    var info=document.createElement('div');info.className='seatInfo';
+    var count=document.createElement('span');count.textContent=p.alive?'手牌 '+p.count:'已断线';
+    var bot=document.createElement('span');bot.className='botTag';bot.textContent=p.bot?'AI':(p.online===false?'托管':'在线');
+    var fire=document.createElement('span');fire.textContent='左轮 '+p.fired+'/6';info.append(count,bot,fire);
+    var chambers=document.createElement('div');chambers.className='chambers';for(var i=0;i<6;i++){var pip=document.createElement('i');if(i<p.fired)pip.className='used';chambers.appendChild(pip);}
+    d.append(name,info,chambers);ui.seats.appendChild(d);
+  });
+}
+function renderCenter(){
+  ui.targetCore.textContent=G.target||'?';ui.targetName.textContent=G.target?RANKS[G.target].name+' // TARGET':'NO SIGNAL';
+  ui.centerMsg.textContent=G.message||'等待交易开始';ui.lastPlay.textContent='';
+  if(G.revolver&&G.revolver.cards){
+    G.revolver.cards.forEach(function(c){var m=document.createElement('span');m.className='miniCard';m.textContent=c==='J'?'✦ JOKER':RANKS[c].icon+' '+c;ui.lastPlay.appendChild(m);});
+  }else if(G.lastPlay){for(var i=0;i<G.lastPlay.count;i++){var back=document.createElement('i');back.className='cardBack';ui.lastPlay.appendChild(back);}}
+}
+function renderLog(){
+  ui.log.textContent='';G.log.slice(-10).forEach(function(line){var li=document.createElement('li');li.textContent='› '+line;ui.log.appendChild(li);});
+}
+function renderMeta(){ui.meta.textContent='胜场 '+stats.wins+' / '+stats.games+' · 最佳 '+stats.best;}
+function showOverlay(title,text){
+  ui.ovTitle.textContent=title;ui.ovText.textContent=text;ui.ovSub.textContent=G.online?'ONLINE ROOM · HOST AUTHORITY':'CYBER LIAR · 2–4 PLAYERS';ui.overlay.hidden=false;
+  [ui.solo2,ui.solo3,ui.solo4].forEach(function(b){b.hidden=G.online;});
+  ui.againBtn.hidden=G.online?!(isHost()&&(G.phase==='lobby'||G.phase==='over')):!G.started;
+  if(!G.online&&G.phase==='over')ui.againBtn.hidden=false;
+  ui.againBtn.textContent=G.online?(G.phase==='over'?'房主再来一局':'以当前座位开局'):'原人数再来一局';
+}
+function renderOverlay(){
+  if(G.phase==='over'){
+    var p=player(G.winner),won=G.winner===mySeat();showOverlay(won?'你赢下了黑市':'交易终结',(p?p.name:'幸存者')+' 最后存活 · '+G.round+' 小局 · 本机得分 '+scoreForSeat(mySeat())+'。胜场与最佳成绩已保存。');
+  }else if(G.phase==='closed')showOverlay('房间已关闭','联机链接已断开。可以等待大厅重新接入，本局不会继续自动扣动左轮。');
+  else if(G.phase==='waiting')showOverlay('正在同步牌桌','房主正在洗牌并隔离分发私密手牌，请稍候。');
+  else if(G.phase==='play'||G.phase==='resolve')ui.overlay.hidden=true;
+}
+function render(){
+  ui.roomBadge.textContent=G.online?(isHost()?'联机 · 房主权威':'联机 · 座位 '+mySeat()):'本地终端';
+  ui.roundBadge.textContent=G.round?'小局 '+G.round+(G.phase==='resolve'?' · 裁决中':''):'等待接入';
+  ui.targetBadge.textContent='目标 '+(G.target||'--');renderMeta();renderSeats();renderCenter();renderLog();renderHand();renderButtons();renderOverlay();
+  ui.pauseTag.hidden=!G.paused;
+  if(G.phase==='play'&&dealFx!==String(G.round)+':'+G.players.length){dealFx=String(G.round)+':'+G.players.length;sfx('deal');}
+  if(G.revolver){
+    var spinKey=G.round+':'+G.revolver.challenger+':spin';
+    if(spinFx!==spinKey){spinFx=spinKey;sfx('spin');}
+    if(G.revolver.result){var k=G.round+':'+G.revolver.challenger+':'+G.revolver.result;if(shotFx!==k){shotFx=k;flashAt=performance.now();sfx(G.revolver.result==='hit'?'shot':'safe');}}
+  }
+  if(G.phase==='over'){notifyOver();sfx('win');}
+}
+
+function applySettings(s){
+  if(!s||typeof s!=='object')return;cfg=Object.assign(cfg,s);
+  if(s.audio){if(typeof s.audio.muted==='boolean')cfg.muted=s.audio.muted;if(typeof s.audio.volume==='number')cfg.volume=s.audio.volume;}
+  if(s.accessibility){if(typeof s.accessibility.reducedMotion==='boolean')cfg.reducedMotion=s.accessibility.reducedMotion;if(typeof s.accessibility.lowFx==='boolean')cfg.lowFx=s.accessibility.lowFx;}
+  var t=s.theme&&typeof s.theme==='object'?s.theme:{};
+  if(t.primary||t.neon)theme.primary=t.primary||t.neon;if(t.accent||t.secondary)theme.accent=t.accent||t.secondary;if(t.background)theme.bg=t.background;
+  var root=document.documentElement.style;root.setProperty('--ng-primary',theme.primary);root.setProperty('--ng-accent',theme.accent);root.setProperty('--ng-bg',theme.bg);
+  document.body.classList.toggle('light',t.mode==='light'||t.name==='light'||t.dark===false);
+  document.body.classList.toggle('lowfx',!!cfg.lowFx);document.body.classList.toggle('reduced',!!cfg.reducedMotion);setAudioLevel();resizeCanvas();render();
+}
+function setAudioLevel(){if(!master||!AC)return;var v=Number(cfg.volume);if(!Number.isFinite(v))v=.65;if(v>1)v/=100;master.gain.setTargetAtTime(cfg.muted?0:Math.max(0,Math.min(1,v)),AC.currentTime,.02);}
+function audioReady(){
+  try{
+    if(!AC){var Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;AC=new Ctx();master=AC.createGain();master.connect(AC.destination);setAudioLevel();}
+    if(AC.state==='suspended'){var r=AC.resume();if(r&&r.catch)r.catch(function(){});}
+  }catch(e){}
+}
+function tone(a,b,d,type,gain,delay){
+  if(!AC||!master||cfg.muted)return;var t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,b),t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(gain||.12,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.03);
+}
+function sfx(name){
+  if(!AC||cfg.muted)return;
+  if(name==='click')tone(480,720,.055,'square',.045,0);
+  else if(name==='deal'){tone(240,680,.12,'triangle',.08,0);tone(420,920,.1,'triangle',.06,.09);tone(520,1100,.1,'triangle',.05,.18);}
+  else if(name==='spin'){tone(110,45,.48,'sawtooth',.07,0);for(var i=0;i<6;i++)tone(180+i*22,100,.045,'square',.035,i*.085);}
+  else if(name==='safe'){tone(150,80,.12,'square',.1,0);tone(420,860,.25,'sine',.09,.12);}
+  else if(name==='shot'){
+    tone(90,28,.45,'sawtooth',.2,0);tone(900,70,.22,'square',.13,0);
+    try{var len=Math.floor(AC.sampleRate*.2),buf=AC.createBuffer(1,len,AC.sampleRate),data=buf.getChannelData(0);for(var i=0;i<len;i++)data[i]=(Math.random()*2-1)*(1-i/len);var src=AC.createBufferSource(),g=AC.createGain();src.buffer=buf;g.gain.value=.17;src.connect(g);g.connect(master);src.start();}catch(e){}
+  }else if(name==='win'){tone(330,660,.22,'triangle',.08,0);tone(440,880,.25,'triangle',.07,.18);tone(550,1100,.35,'triangle',.06,.36);}
+}
+
+ui.solo2.addEventListener('click',function(){audioReady();startMatch(2);});
+ui.solo3.addEventListener('click',function(){audioReady();startMatch(3);});
+ui.solo4.addEventListener('click',function(){audioReady();startMatch(4);});
+ui.againBtn.addEventListener('click',function(){audioReady();if(G.online){if(isHost())startMatch(G.size||2);}else startMatch(G.size||2);});
+ui.playBtn.addEventListener('click',function(){
+  audioReady();var indices=Array.from(selected).sort(function(a,b){return a-b;});if(ui.playBtn.disabled)return;sfx('click');
+  if(isHost())hostPlay(mySeat(),indices);else{actionLock=true;renderButtons();try{NeonGame.room.sendToHost('play',{indices:indices});}catch(e){actionLock=false;localNotice='发送失败，请重试。';render();}}
+});
+ui.liarBtn.addEventListener('click',function(){
+  audioReady();if(ui.liarBtn.disabled)return;sfx('click');if(isHost())hostCall(mySeat());else{actionLock=true;renderButtons();try{NeonGame.room.sendToHost('call_liar',{});}catch(e){actionLock=false;localNotice='发送失败，请重试。';render();}}
+});
+ui.stage.addEventListener('pointerdown',audioReady,{passive:true});
+
+NeonGame.room.on('state',function(info){
+  if(!info||!onlineMode())return;G.online=true;var me=mySeat();
+  var snap=(info.snapshot&&typeof info.snapshot==='object')?info.snapshot:info;
+  var own=snap.privateState||(snap.privateStates&&(snap.privateStates[me]||snap.privateStates[String(me)]));
+  if(own&&Array.isArray(own.cards))G.myHand=copyCards(own.cards);
+  if(isHost()){
+    if(snap.hostState&&(G.phase==='lobby'||G.phase==='waiting')&&snap.publicState&&snap.publicState.phase!=='lobby'){
+      applyPublic(snap.publicState);G.hands={};Object.keys(snap.hostState.handsBySeat||{}).forEach(function(k){G.hands[Number(k)]=copyCards(snap.hostState.handsBySeat[k]);});
+      G.bullets={};Object.keys(snap.hostState.bulletSlots||{}).forEach(function(k){G.bullets[Number(k)]=Number(snap.hostState.bulletSlots[k]);});
+      overNotified=G.phase==='over';render();
+      if(G.phase==='resolve')queueTask(G.revolver&&G.revolver.stage==='done'?endResolution:resolveShot,500);else hostGuard();
+    }else if(G.phase==='lobby'){
+      showOverlay('联机终端已接入','等待大厅开始，或以当前座位直接开局。空缺的最低人数将由 AI 补齐；完整手牌与实弹位置只保存在房主权威状态。');
+    }
+    return;
+  }
+  if(snap.publicState){applyPublic(snap.publicState);}
+  else if(G.phase==='lobby'){showOverlay('联机终端已接入','等待房主开始。你的私密手牌只会通过私有状态与定向消息送达。');}
+});
+NeonGame.room.on('start',function(){
+  G.online=true;G.closed=false;overNotified=false;
+  if(isHost()){if(G.phase==='lobby'||G.phase==='waiting'||G.phase==='over')startMatch();}
+  else{clearTask();G.phase='waiting';G.started=true;G.winner=-1;G.myHand=[];selected.clear();render();}
+});
+NeonGame.room.on('event',function(ev){
+  if(!ev)return;var me=mySeat();
+  if(ev.type==='pub_state'&&!isHost()){
+    if(ev.data&&Array.isArray(ev.data.players))applyPublic(ev.data);
+    return;
+  }
+  if(ev.type==='hand'){
+    if(typeof ev.targetSeat==='number'&&ev.targetSeat!==me)return;
+    if(ev.data&&Array.isArray(ev.data.cards)){G.myHand=copyCards(ev.data.cards);selected.clear();actionLock=false;render();}return;
+  }
+  if(ev.type==='reject'){
+    if(typeof ev.targetSeat==='number'&&ev.targetSeat!==me)return;
+    actionLock=false;localNotice=ev.data&&ev.data.message?String(ev.data.message):'指令被拒绝，请重试。';render();return;
+  }
+  if(ev.type==='reveal'&&!isHost()){localNotice='揭穿成立，亮牌与左轮裁决同步中…';renderButtons();return;}
+  if(!isHost()||!G.online)return;
+  if(ev.type==='play')hostPlay(Number(ev.fromSeat),ev.data&&ev.data.indices);
+  else if(ev.type==='call_liar')hostCall(Number(ev.fromSeat));
+});
+NeonGame.room.on('rematch',function(){
+  overNotified=false;if(isHost())startMatch(G.size||2);else{G.phase='waiting';G.winner=-1;G.myHand=[];selected.clear();render();}
+});
+NeonGame.room.on('closed',function(){clearTask();G.closed=true;G.phase='closed';G.paused=false;render();});
+
+NeonGame.on('settings',applySettings);
+NeonGame.on('pause',function(){G.paused=true;render();});
+NeonGame.on('resume',function(){G.paused=false;render();hostGuard();});
+NeonGame.on('restart',function(){overNotified=false;if(G.online){if(isHost())startMatch(G.size||2);else{G.phase='waiting';render();}}else startMatch(G.size||2);});
+NeonGame.ready({title:'黑市骗子吧',version:'1.0.0'});
+applySettings(NeonGame.settings||{});loadStats();
+
+var ctx=ui.bg.getContext('2d'),cw=1,ch=1,dpr=1;
+var stars=Array.from({length:60},function(){return {x:Math.random(),y:Math.random()*.55,s:Math.random()*1.7+.3,p:Math.random()*6.28};});
+function resizeCanvas(){
+  var r=ui.bg.getBoundingClientRect();if(!r.width||!r.height)return;dpr=Math.min(window.devicePixelRatio||1,cfg.lowFx?1:1.6);cw=r.width;ch=r.height;ui.bg.width=Math.round(cw*dpr);ui.bg.height=Math.round(ch*dpr);
+}
+window.addEventListener('resize',resizeCanvas);
+function line(x1,y1,x2,y2){ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+function drawRevolver(t){
+  if(!G.revolver)return;var x=cw*.5,y=ch*.43,s=Math.min(cw,ch)/520,hit=G.revolver.result==='hit';
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.rotate(-.12);ctx.globalAlpha=.34;
+  ctx.fillStyle='#050913';ctx.strokeStyle=hit?'#ff496c':theme.primary;ctx.lineWidth=3;ctx.shadowBlur=cfg.lowFx?0:20;ctx.shadowColor=ctx.strokeStyle;
+  ctx.beginPath();ctx.moveTo(-40,-30);ctx.lineTo(120,-30);ctx.lineTo(142,-17);ctx.lineTo(40,-7);ctx.lineTo(30,12);ctx.lineTo(-35,10);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.save();ctx.translate(-25,-12);var rot=cfg.reducedMotion?0:t*.004;ctx.rotate(rot);ctx.beginPath();ctx.arc(0,0,43,0,Math.PI*2);ctx.fill();ctx.stroke();
+  var p=player(G.revolver.seat),fired=p?p.fired:0;
+  for(var i=0;i<6;i++){var a=i*Math.PI/3;ctx.beginPath();ctx.arc(Math.cos(a)*25,Math.sin(a)*25,8,0,Math.PI*2);ctx.fillStyle=i<fired?'#ff496c':'#111c2c';ctx.fill();ctx.stroke();}
+  ctx.restore();ctx.fillStyle='#0a1020';ctx.beginPath();ctx.moveTo(-10,8);ctx.lineTo(25,10);ctx.lineTo(6,85);ctx.lineTo(-35,75);ctx.closePath();ctx.fill();ctx.stroke();
+  if(hit&&performance.now()-flashAt<350){ctx.globalAlpha=Math.max(0,1-(performance.now()-flashAt)/350);ctx.fillStyle='#fff7c2';ctx.beginPath();ctx.moveTo(140,-23);ctx.lineTo(210,-55);ctx.lineTo(180,-10);ctx.lineTo(225,15);ctx.lineTo(140,0);ctx.closePath();ctx.fill();}
+  ctx.restore();
+}
+function draw(t){
+  requestAnimationFrame(draw);if(!cw||!ch)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cw,ch);
+  var grad=ctx.createLinearGradient(0,0,0,ch);grad.addColorStop(0,theme.bg);grad.addColorStop(.6,'#080b17');grad.addColorStop(1,'#02040a');ctx.fillStyle=grad;ctx.fillRect(0,0,cw,ch);
+  var tt=cfg.reducedMotion?0:t;
+  ctx.fillStyle=theme.primary;stars.slice(0,cfg.lowFx?20:60).forEach(function(s){ctx.globalAlpha=.12+.15*Math.sin(tt*.001+s.p);ctx.fillRect(s.x*cw,s.y*ch,s.s,s.s);});ctx.globalAlpha=1;
+  ctx.strokeStyle='rgba(40,247,212,.09)';ctx.lineWidth=1;var horizon=ch*.32;
+  for(var i=-8;i<=8;i++)line(cw*.5,horizon,cw*.5+i*cw*.13,ch);
+  for(var j=0;j<12;j++){var f=j/12,y=horizon+(ch-horizon)*f*f;line(0,y,cw,y);}
+  ctx.fillStyle='rgba(2,5,12,.8)';ctx.fillRect(0,ch*.19,cw,ch*.13);
+  ctx.font='700 '+Math.max(10,cw*.011)+'px monospace';ctx.fillStyle=theme.accent;ctx.globalAlpha=.35;ctx.fillText('BLACK MARKET // NO QUESTIONS // NO REFUNDS',cw*.03,ch*.235);ctx.globalAlpha=1;
+  ctx.save();ctx.translate(cw*.5,ch*.53);ctx.shadowBlur=cfg.lowFx?0:28;ctx.shadowColor=theme.primary;ctx.fillStyle='rgba(5,17,27,.78)';ctx.strokeStyle=theme.primary;ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,0,cw*.31,ch*.23,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.45;ctx.stroke();ctx.globalAlpha=.13;ctx.beginPath();ctx.ellipse(0,0,cw*.27,ch*.185,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+  ctx.save();ctx.globalAlpha=.12;ctx.strokeStyle=theme.primary;ctx.lineWidth=1;ctx.beginPath();ctx.arc(cw*.5,ch*.43,Math.min(cw,ch)*(.13+.006*Math.sin(tt*.003)),0,Math.PI*2);ctx.stroke();ctx.restore();drawRevolver(tt);
+  if(G.paused){ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(0,0,cw,ch);}
+}
+setInterval(function(){if(isHost()&&G.online&&!G.paused&&!G.closed)hostGuard();},2000);
+G.online=onlineMode();
+if(G.online)showOverlay('联机终端已接入',isHost()?'等待大厅开始，或以当前座位直接开局。空缺的最低人数将由 AI 补齐；完整手牌与实弹位置只保存在房主权威状态。':'等待房主开始。你的私密手牌只会通过私有状态与定向消息送达。');
+else showOverlay('黑市骗子吧','选择 2–4 人桌。扣牌宣称、继续跟出或揭穿谎言；实弹位置隐藏，每次裁决后左轮扣数保留，最后存活者获胜。');
+resizeCanvas();render();requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>

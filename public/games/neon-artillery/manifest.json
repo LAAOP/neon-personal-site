@@ -1,0 +1,30 @@
+{
+  "slug": "neon-artillery",
+  "title": "弹道霓虹",
+  "subtitle_en": "NEON ARTILLERY",
+  "summary": "2–4人可破坏赛博地形抛物线炮战！每回合随机风向风速，调仰角蓄力发射常规炮、三联分裂弹、钻地破甲弹或瞬移锚点，轰碎对手掩体夺取胜利。",
+  "genre": "strategy",
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "2-4",
+  "status": "published",
+  "entry": "index.html",
+  "version": 1,
+  "score_label": "战绩分",
+  "score_order": "desc",
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/neon-artillery/cover.svg",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 4,
+  "recommended_players": 2,
+  "fixed_players": 0,
+  "allow_bot_fill": 1,
+  "tags": ["弹道炮战", "地形破坏", "策略联机", "回合竞技"],
+  "controls": [
+    { "keys": "A / D 或 ← / →", "desc": "有限燃料内移动悬浮炮车" },
+    { "keys": "W / S 或 ↑ / ↓", "desc": "精确微调炮管仰角" },
+    { "keys": "1 / 2 / 3 / 4", "desc": "切换常规/分裂/钻地/瞬移弹药" },
+    { "keys": "按住 Space / 蓄力开火", "desc": "蓄力发射抛物线炮弹" }
+  ]
+}

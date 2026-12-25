@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+<defs>
+<radialGradient id="bg" cx="68%" cy="58%" r="80%">
+<stop offset="0" stop-color="#112a4a"/>
+<stop offset=".45" stop-color="#07111f"/>
+<stop offset="1" stop-color="#03050b"/>
+</radialGradient>
+<linearGradient id="tg" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#5df8ff"/>
+<stop offset=".52" stop-color="#e8ffff"/>
+<stop offset="1" stop-color="#ff3ea5"/>
+</linearGradient>
+<linearGradient id="cy" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#15445e" stop-opacity=".96"/>
+<stop offset="1" stop-color="#081a2b" stop-opacity=".9"/>
+</linearGradient>
+<linearGradient id="mg" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#55143f" stop-opacity=".96"/>
+<stop offset="1" stop-color="#200818" stop-opacity=".9"/>
+</linearGradient>
+<linearGradient id="rd" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#ff4658"/>
+<stop offset=".55" stop-color="#610012"/>
+<stop offset="1" stop-color="#180006"/>
+</linearGradient>
+<linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0" stop-color="#8ffaff" stop-opacity="0"/>
+<stop offset=".5" stop-color="#bdfeff" stop-opacity=".9"/>
+<stop offset="1" stop-color="#8ffaff" stop-opacity="0"/>
+</linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+<path d="M32 0H0V32" fill="none" stroke="#1c4666" stroke-width=".6"/>
+</pattern>
+<pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+<rect width="4" height="1" fill="#b8f7ff" opacity=".12"/>
+</pattern>
+<filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+<feGaussianBlur stdDeviation="2.4" result="b"/>
+<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
+<feGaussianBlur stdDeviation="10"/>
+</filter>
+</defs>
+<rect width="640" height="360" fill="url(#bg)"/>
+<rect width="640" height="360" fill="url(#grid)" opacity=".55"/>
+<rect width="640" height="360" fill="url(#scan)" opacity=".9"/>
+<ellipse cx="440" cy="200" rx="220" ry="130" fill="#0db9ff" opacity=".08" filter="url(#soft)"/>
+<ellipse cx="160" cy="70" rx="180" ry="90" fill="#ff2a8a" opacity=".07" filter="url(#soft)"/>
+<path d="M0 0h282l-88 132H0z" fill="#0a1a2b" opacity=".48"/>
+<path d="M0 0h282l-88 132H0" fill="none" stroke="#1a4a66" stroke-width="1" opacity=".7"/>
+<text x="30" y="76" font-family="'Microsoft YaHei','Noto Sans SC',sans-serif" font-size="44" font-weight="900" fill="#ff2a8a" opacity=".32" letter-spacing="2">暗网代号</text>
+<text x="27" y="73" font-family="'Microsoft YaHei','Noto Sans SC',sans-serif" font-size="44" font-weight="900" fill="url(#tg)" filter="url(#glow)" letter-spacing="2">暗网代号</text>
+<text x="32" y="98" font-family="'Courier New',monospace" font-size="12" font-weight="700" fill="#62f4ff" letter-spacing="3.1">CYBER CODENAMES</text>
+<text x="32" y="116" font-family="'Courier New',monospace" font-size="6.5" fill="#7fa9bc" letter-spacing="1.2">SECURE CHANNEL  //  DECODE THE GRID</text>
+<path d="M32 126h162" stroke="#1f6a86" stroke-width=".8"/>
+<circle cx="32" cy="126" r="2" fill="#5df8ff"/>
+<g fill="none" stroke="#ff3ea5" stroke-width="1.2" opacity=".78">
+<path d="M568 54a26 26 0 0 1 26-26"/>
+<path d="M559 54a35 35 0 0 1 35-35"/>
+<path d="M550 54a44 44 0 0 1 44-44"/>
+<circle cx="594" cy="54" r="2.2" fill="#ff3ea5" stroke="none"/>
+</g>
+<text x="504" y="70" font-family="'Courier New',monospace" font-size="5.8" fill="#ff8cc8" letter-spacing="1.1">ENCRYPTED SIGNAL</text>
+<g transform="translate(314 108) rotate(-2)" font-family="'Courier New',monospace" font-size="5.3" font-weight="700" text-anchor="middle" fill="#f2fdff">
+<circle cx="123" cy="87" r="40" fill="#ff1438" opacity=".2" filter="url(#soft)"/>
+<rect x="0" y="0" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="23" y="19">NOVA</text>
+<rect x="50" y="0" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="73" y="19">ECHO</text>
+<rect x="100" y="0" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="123" y="19">VIPER</text>
+<rect x="150" y="0" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="173" y="19">GHOST</text>
+<rect x="200" y="0" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="223" y="19">CIPHER</text>
+<rect x="0" y="36" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="23" y="55">ZERO</text>
+<rect x="50" y="36" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="73" y="55">FLUX</text>
+<rect x="100" y="36" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="123" y="55">ORBIT</text>
+<rect x="150" y="36" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="173" y="55">NEON</text>
+<rect x="200" y="36" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="223" y="55">QUARK</text>
+<rect x="0" y="72" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="23" y="91">PULSE</text>
+<rect x="50" y="72" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="73" y="91">NEXUS</text>
+<rect x="150" y="72" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="173" y="91">PRISM</text>
+<rect x="200" y="72" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="223" y="91">HELIX</text>
+<rect x="0" y="108" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="23" y="127">RAVEN</text>
+<rect x="50" y="108" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="73" y="127">VORTEX</text>
+<rect x="100" y="108" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="123" y="127">ONYX</text>
+<rect x="150" y="108" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="173" y="127">DELTA</text>
+<rect x="200" y="108" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="223" y="127">SIGIL</text>
+<rect x="0" y="144" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="23" y="163">BYTE</text>
+<rect x="50" y="144" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="73" y="163">MIRAGE</text>
+<rect x="100" y="144" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="123" y="163">RUNE</text>
+<rect x="150" y="144" width="46" height="30" rx="3" fill="url(#mg)" stroke="#ff3fa0"/>
+<text x="173" y="163">KODE</text>
+<rect x="200" y="144" width="46" height="30" rx="3" fill="url(#cy)" stroke="#39e6ff"/>
+<text x="223" y="163">STATIC</text>
+<rect x="97" y="69" width="52" height="36" rx="4" fill="url(#rd)" stroke="#ff3b4e" filter="url(#glow)"/>
+<rect x="100" y="72" width="46" height="30" rx="2" fill="none" stroke="#ff8b96" stroke-width=".5" opacity=".8"/>
+<text x="123" y="88" font-family="'Microsoft YaHei','Noto Sans SC',sans-serif" font-size="5.6" font-weight="900" fill="#fff3f4" filter="url(#glow)">黑墙杀手</text>
+<text x="123" y="97" font-size="3.2" fill="#ffb8c0" letter-spacing=".6">BLACKWALL</text>
+</g>
+<g opacity=".85">
+<path d="M292 110V92h18 M564 92h18v18 M292 278v18h18 M564 296h18v-18" fill="none" stroke="#40e8ff" stroke-width="1.4"/>
+<line x1="278" y1="194" x2="606" y2="194" stroke="#67f4ff" stroke-width="6" opacity=".07"/>
+<line x1="278" y1="194" x2="606" y2="194" stroke="url(#beam)" stroke-width="1.7"/>
+<circle cx="606" cy="194" r="2.4" fill="#b9fdff" filter="url(#glow)"/>
+</g>
+<path d="M30 320h52l7-12 9 24 9-16 7 4h56" fill="none" stroke="#39e6ff" stroke-width="1.2" opacity=".75"/>
+<text x="34" y="336" font-family="'Courier New',monospace" font-size="6" fill="#5a91a8" letter-spacing="1.1">RF 0x7F  //  ENCRYPTED</text>
+<text x="552" y="338" font-family="'Courier New',monospace" font-size="6" fill="#ff6eb6" letter-spacing="1">NODE 05  //  LOCKED</text>
+<circle cx="250" cy="50" r="1.2" fill="#5df8ff"/>
+<circle cx="270" cy="78" r="1" fill="#ff3ea5"/>
+<circle cx="604" cy="300" r="1.2" fill="#5df8ff"/>
+</svg>

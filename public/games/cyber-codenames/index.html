@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>暗网代号 · NEON CODENAMES</title>
+<style>
+:root{--p:var(--ng-primary,#22d3ee);--a:var(--ng-accent,#ff3d8b);--h:var(--ng-highlight,#ffd166);--d:var(--ng-danger,#ff4d5e);--s:var(--ng-success,#3ddc97);--bg0:var(--ng-bg0,#05070f);--bg1:var(--ng-bg1,#0b1224);--fg1:var(--ng-fg1,#eaf7ff);--fg2:var(--ng-fg2,#8ea5bd);--line:rgba(140,180,220,.2);--glass:rgba(10,18,34,.74);--r:14px}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;color:var(--fg1);line-height:1.5;min-height:100vh;background:radial-gradient(1100px 620px at 12% -10%,color-mix(in srgb,var(--p) 22%,transparent),transparent 62%),radial-gradient(900px 560px at 100% 8%,color-mix(in srgb,var(--a) 18%,transparent),transparent 60%),linear-gradient(160deg,var(--bg1),var(--bg0) 72%);background-attachment:fixed;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;background-image:linear-gradient(color-mix(in srgb,var(--p) 10%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--p) 10%,transparent) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(ellipse at 50% 20%,#000 20%,transparent 78%)}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}.hidden{display:none!important}
+#app{position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:14px 14px 28px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:10px}.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px;color:var(--bg0);background:linear-gradient(135deg,var(--p),var(--a));box-shadow:0 0 22px color-mix(in srgb,var(--p) 45%,transparent)}
+.brand h1{margin:0;font-size:20px;letter-spacing:2px}.brand p{margin:0;font-size:10px;letter-spacing:3px;color:var(--fg2)}
+.top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;letter-spacing:.5px;padding:4px 9px;border-radius:999px;border:1px solid color-mix(in srgb,var(--p) 45%,transparent);color:var(--p);background:color-mix(in srgb,var(--p) 10%,transparent);white-space:nowrap}
+.eyebrow{font-size:11px;letter-spacing:2.5px;color:var(--p);font-weight:700}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:9px 16px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-weight:600;transition:transform .12s,box-shadow .2s,background .2s}
+.btn:hover{transform:translateY(-1px);border-color:var(--p)}.btn:active{transform:translateY(0)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.btn.primary{background:linear-gradient(135deg,var(--p),color-mix(in srgb,var(--p) 55%,var(--a)));color:var(--bg0);border:none;box-shadow:0 0 20px color-mix(in srgb,var(--p) 35%,transparent)}
+.btn.danger{border-color:color-mix(in srgb,var(--d) 65%,transparent);color:var(--d);background:color-mix(in srgb,var(--d) 10%,transparent)}
+.btn.ghost{background:transparent}.btn.sm{min-height:36px;padding:5px 11px;font-size:13px}.btn.big{min-height:50px;padding:12px 26px;font-size:16px}.btn.wide{width:100%;margin-top:8px}
+.screen{animation:fade .25s ease}@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.panel{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:16px;backdrop-filter:blur(10px);box-shadow:0 12px 34px rgba(0,0,0,.28)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}.panel-head h3{margin:0;font-size:16px;letter-spacing:1px}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;margin-bottom:16px;align-items:stretch}
+.hero h2{margin:6px 0 8px;font-size:clamp(22px,3.2vw,34px);line-height:1.25;background:linear-gradient(90deg,var(--fg1),var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:0;color:var(--fg2);font-size:14px}.rules h3{margin:0 0 8px;font-size:15px}.rules ul{margin:0;padding-left:18px;color:var(--fg2);font-size:13px;display:grid;gap:5px}
+.role-pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.role-card{text-align:left;min-height:88px;padding:14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);display:flex;flex-direction:column;gap:4px}
+.role-card b{font-size:16px}.role-card span{font-size:13px;color:var(--fg2)}.role-card.active{border-color:var(--p);background:color-mix(in srgb,var(--p) 12%,transparent);box-shadow:0 0 0 1px var(--p) inset,0 0 18px color-mix(in srgb,var(--p) 20%,transparent)}
+.room-code{font-size:28px;font-weight:800;letter-spacing:4px;color:var(--p);font-family:ui-monospace,Consolas,monospace}
+.mp-grid{display:grid;grid-template-columns:1fr 1.2fr 1.1fr;gap:16px}.label{font-size:12px;color:var(--fg2);letter-spacing:.5px;margin-bottom:5px}.hint{font-size:12px;color:var(--fg2);margin:6px 0 0}
+.seats{display:grid;gap:6px}.seat{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;background:rgba(255,255,255,.04);font-size:13px}.seat.me{border:1px solid color-mix(in srgb,var(--p) 55%,transparent)}.av{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--p) 30%,transparent);color:var(--fg1)}.seat small{margin-left:auto;color:var(--fg2);font-size:11px}
+.pref-row{display:flex;gap:8px;flex-wrap:wrap}select,input[type=text]{min-height:44px;border-radius:10px;border:1px solid var(--line);background:rgba(3,8,18,.72);padding:8px 10px;outline:none}select:focus,input[type=text]:focus{border-color:var(--p);box-shadow:0 0 0 2px color-mix(in srgb,var(--p) 22%,transparent)}
+.status-row{display:flex;align-items:stretch;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;justify-content:center;padding:8px 14px;border-radius:11px;font-weight:700;font-size:14px;border:1px solid var(--line);background:var(--glass)}
+.badge.turn.team-cyan{color:var(--p);border-color:color-mix(in srgb,var(--p) 60%,transparent)}.badge.turn.team-rose{color:var(--a);border-color:color-mix(in srgb,var(--a) 60%,transparent)}.badge.over{color:var(--h);border-color:var(--h)}
+.badge.role.team-cyan{color:var(--p)}.badge.role.team-rose{color:var(--a)}
+.clue-box{flex:1;min-width:190px;display:flex;align-items:center;gap:10px;padding:6px 14px;border-radius:11px;background:var(--glass);border:1px solid var(--line)}.clue-box.lc{border-color:color-mix(in srgb,var(--p) 50%,transparent)}.clue-box.lr{border-color:color-mix(in srgb,var(--a) 50%,transparent)}
+.clue-main{font-size:16px;font-weight:800;letter-spacing:.5px}.clue-sub{font-size:12px;color:var(--fg2)}
+.status-right{display:flex;align-items:center;gap:8px;margin-left:auto}.timer{font-family:ui-monospace,Consolas,monospace;font-size:14px;color:var(--fg2);min-width:52px;text-align:right}
+.lamps{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}.lamp{padding:8px 12px;border-radius:12px;background:var(--glass);border:1px solid var(--line)}.lamp.lc{border-left:3px solid var(--p)}.lamp.lr{border-left:3px solid var(--a)}
+.lamp-head{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:5px}.lamp.lc .lamp-count{color:var(--p)}.lamp.lr .lamp-count{color:var(--a)}
+.pips{display:flex;gap:4px;flex-wrap:wrap}.pip{height:8px;flex:1;min-width:10px;max-width:34px;border-radius:99px;background:rgba(255,255,255,.1);transition:background .25s,box-shadow .25s}.lc .pip.on{background:var(--p);box-shadow:0 0 10px color-mix(in srgb,var(--p) 65%,transparent)}.lr .pip.on{background:var(--a);box-shadow:0 0 10px color-mix(in srgb,var(--a) 65%,transparent)}
+.game-layout{display:grid;grid-template-columns:minmax(0,1.42fr) minmax(290px,.78fr);gap:14px;align-items:start}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.card{position:relative;aspect-ratio:1.28/1;min-height:58px;border-radius:11px;border:1px solid color-mix(in srgb,var(--p) 26%,var(--line));background:linear-gradient(155deg,rgba(22,36,60,.9),rgba(8,14,28,.94));display:flex;align-items:center;justify-content:center;padding:5px;text-align:center;transition:transform .14s,border-color .2s,box-shadow .2s,background .25s;overflow:hidden;word-break:break-word}
+.card .word{font-size:clamp(12px,1.55vw,18px);font-weight:800;letter-spacing:.5px;line-height:1.22;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.card::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.07) 50%,transparent 70%);transform:translateX(-110%);transition:transform .45s}
+.card.clickable:hover::before{transform:translateX(110%)}.card.clickable{cursor:pointer;border-color:color-mix(in srgb,var(--p) 60%,transparent)}.card.clickable:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,.35),0 0 16px color-mix(in srgb,var(--p) 26%,transparent)}
+.card:disabled{cursor:default}
+.card.k-cyan{border-color:color-mix(in srgb,var(--p) 72%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--p) 36%,transparent)}.card.k-rose{border-color:color-mix(in srgb,var(--a) 72%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 36%,transparent)}.card.k-neutral{border-color:color-mix(in srgb,var(--h) 58%,transparent)}.card.k-assassin{border-color:var(--d);box-shadow:inset 0 0 0 1px var(--d),0 0 14px color-mix(in srgb,var(--d) 35%,transparent)}
+.card.k-cyan::after,.card.k-rose::after,.card.k-neutral::after,.card.k-assassin::after{content:"";position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%}
+.card.k-cyan::after{background:var(--p);box-shadow:0 0 8px var(--p)}.card.k-rose::after{background:var(--a);box-shadow:0 0 8px var(--a)}.card.k-neutral::after{background:var(--h)}.card.k-assassin::after{background:var(--d);box-shadow:0 0 8px var(--d)}
+.card.rev-cyan{background:linear-gradient(155deg,color-mix(in srgb,var(--p) 82%,#001018),color-mix(in srgb,var(--p) 45%,var(--bg1)));border-color:var(--p);color:#03121a;box-shadow:0 0 18px color-mix(in srgb,var(--p) 35%,transparent)}
+.card.rev-rose{background:linear-gradient(155deg,color-mix(in srgb,var(--a) 82%,#1a0010),color-mix(in srgb,var(--a) 45%,var(--bg1)));border-color:var(--a);color:#fff;box-shadow:0 0 18px color-mix(in srgb,var(--a) 35%,transparent)}
+.card.rev-neutral{background:linear-gradient(155deg,color-mix(in srgb,var(--h) 62%,#221800),#3a3122);border-color:var(--h);color:var(--fg1)}
+.card.rev-assassin{background:linear-gradient(155deg,var(--d),#3d0710);border-color:var(--d);color:#fff;box-shadow:0 0 22px color-mix(in srgb,var(--d) 55%,transparent)}
+.card.rev-cyan .word,.card.rev-rose .word,.card.rev-neutral .word,.card.rev-assassin .word{text-shadow:none}
+.info-panel{position:sticky;top:10px}.action-hint{margin:0 0 8px;font-size:13px;color:var(--fg2);min-height:38px}
+.clue-form{margin-bottom:4px}.clue-inputs{display:grid;grid-template-columns:1fr 88px;gap:8px}.clue-inputs input{width:100%}
+.log-title{margin-top:12px}.log-list{list-style:none;margin:0;padding:0;display:grid;gap:5px;max-height:300px;overflow:auto}
+.log-item{font-size:12.5px;padding:6px 9px;border-radius:8px;background:rgba(255,255,255,.035);border-left:2px solid var(--line);color:var(--fg2);word-break:break-word}
+.log-item.log-clue{border-left-color:var(--h);color:var(--fg1)}.log-item.log-reveal{border-left-color:var(--p)}.log-item.log-win{border-left-color:var(--h);color:var(--h);font-weight:700}.log-item.team-rose.log-reveal{border-left-color:var(--a)}
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(2,5,12,.72);backdrop-filter:blur(5px);display:grid;place-items:center;padding:16px}
+.result-card{width:min(460px,100%);background:var(--glass);border:1px solid color-mix(in srgb,var(--p) 50%,transparent);border-radius:18px;padding:24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 40px color-mix(in srgb,var(--p) 16%,transparent);animation:pop .25s ease}
+@keyframes pop{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+.result-card h2{margin:6px 0;font-size:28px}.result-reason{margin:0 0 6px;color:var(--fg1)}.result-stats{margin:0 0 16px;font-size:13px;color:var(--fg2)}
+.result-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);z-index:80;max-width:min(460px,92vw);padding:10px 16px;border-radius:11px;background:rgba(6,12,24,.95);border:1px solid color-mix(in srgb,var(--p) 55%,transparent);color:var(--fg1);font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+body.fx-low *,body.fx-low *::before,body.fx-low *::after{animation:none!important;transition:none!important;box-shadow:none!important}
+@media (max-width:900px){.hero{grid-template-columns:1fr}.game-layout{grid-template-columns:1fr}.info-panel{position:static}.log-list{max-height:220px}.mp-grid{grid-template-columns:1fr}}
+@media (max-width:560px){#app{padding:10px 8px 22px}.brand h1{font-size:17px}.topbar{align-items:flex-start}.role-pick{grid-template-columns:1fr}.status-row{gap:6px}.clue-box{order:3;flex-basis:100%}.status-right{margin-left:0}.card{border-radius:8px;min-height:54px}.board{gap:5px}.card .word{font-size:clamp(11px,3.5vw,16px)}.lamps{gap:6px}.lamp{padding:6px 8px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<header class="topbar">
+  <div class="brand"><span class="logo">◈</span><div><h1>暗网代号</h1><p>NEON // CODENAMES</p></div></div>
+  <div class="top-right"><span id="modeTag" class="chip">接入中…</span><button id="btnSound" type="button" class="btn ghost sm">音效：开</button></div>
+</header>
+<main>
+<section id="screenLobby" class="screen">
+  <div class="hero">
+    <div><span class="eyebrow">SECRET NETWORK PROTOCOL</span><h2>潜入暗网，用线索唤醒你的特工。</h2><p>青队 9 名特工、玫队 8 名特工、7 名路人，以及 1 名触碰即败的「黑墙杀手」。情报官只说一个词和一个数字，外勤特工据此翻牌。</p></div>
+    <div class="panel rules"><h3>行动守则</h3><ul><li>情报官给出 1 个中文/英文线索词 + 数字 1–9，线索不能包含未翻开的词卡原字。</li><li>外勤最多翻「数字 + 1」张牌，可随时结束回合；翻中己方继续，翻中路人或对方则换边。</li><li>翻中对方特工替对手得分；翻中黑墙杀手立即判负。先翻完全部己方特工的一方获胜。</li><li>机密色卡只私发给情报官，外勤只能看到已翻开的颜色。</li></ul></div>
+  </div>
+  <div id="singlePanel" class="panel">
+    <div class="panel-head"><h3>单人潜入</h3><span class="chip">SOLO</span></div>
+    <div class="role-pick">
+      <button id="btnSingleAgent" type="button" class="role-card active"><b>外勤特工</b><span>猜 AI 情报官给出的线索，亲手翻牌。</span></button>
+      <button id="btnSingleSpy" type="button" class="role-card"><b>情报官</b><span>观察机密色卡，给出线索让 AI 队友翻牌。</span></button>
+    </div>
+    <button id="btnStartSingle" type="button" class="btn primary big">开始单人潜入</button>
+  </div>
+  <div id="mpPanel" class="panel hidden">
+    <div class="panel-head"><h3>联机房间</h3><span class="chip">MULTIPLAYER</span></div>
+    <div class="mp-grid">
+      <div><div class="label">房间代号</div><div id="mpRoomCode" class="room-code">——</div><div id="mpHint" class="hint">等待房间信息…</div></div>
+      <div><div class="label">特工席位</div><div id="mpSeats" class="seats"></div></div>
+      <div><div class="label">我的偏好</div><div class="pref-row"><select id="prefTeam" aria-label="阵营偏好"><option value="auto">阵营：自动</option><option value="cyan">青队</option><option value="rose">玫队</option></select><select id="prefRole" aria-label="角色偏好"><option value="auto">角色：自动</option><option value="spymaster">情报官</option><option value="agent">外勤特工</option></select></div><p class="hint">2–3 人时可选情报官或外勤，空缺席位由 AI 补位；4–6 人按阵营均衡分配。</p></div>
+    </div>
+  </div>
+</section>
+<section id="screenGame" class="screen hidden">
+  <div class="status-row">
+    <span id="turnBadge" class="badge turn">青队回合</span>
+    <div id="clueBox" class="clue-box"><div><div id="clueMain" class="clue-main">等待线索…</div><div id="clueSub" class="clue-sub">—</div></div></div>
+    <div class="status-right"><span id="roleBadge" class="badge role">—</span><span id="timerText" class="timer">00:00</span></div>
+  </div>
+  <div class="lamps">
+    <div class="lamp lc"><div class="lamp-head"><span>青队 · 先手</span><span id="countCyan" class="lamp-count">9 / 9</span></div><div id="lampCyan" class="pips"></div></div>
+    <div class="lamp lr"><div class="lamp-head"><span>玫队 · 后手</span><span id="countRose" class="lamp-count">8 / 8</span></div><div id="lampRose" class="pips"></div></div>
+  </div>
+  <div class="game-layout">
+    <div class="board-wrap"><div id="board" class="board" role="grid" aria-label="25 张暗网代号词卡"></div></div>
+    <aside id="infoPanel" class="panel info-panel">
+      <div class="panel-head"><h3>行动终端</h3><span id="keyHint" class="chip">—</span></div>
+      <p id="actionHint" class="action-hint">—</p>
+      <div id="clueForm" class="clue-form hidden">
+        <label class="label" for="clueWord">线索词（中文 / 英文，不含未翻开词卡）</label>
+        <div class="clue-inputs"><input id="clueWord" type="text" maxlength="12" placeholder="例如：海洋" spellcheck="false" autocomplete="off"><select id="clueNum" aria-label="线索数字"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option></select></div>
+        <button id="btnClue" type="button" class="btn primary wide">发送线索</button>
+      </div>
+      <button id="btnEndTurn" type="button" class="btn danger wide hidden">结束本回合</button>
+      <div class="label log-title">线索与行动记录</div>
+      <ol id="logList" class="log-list"></ol>
+    </aside>
+  </div>
+</section>
+</main>
+<div id="resultOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+  <div class="result-card"><span id="resultTag" class="eyebrow">MISSION CLEAR</span><h2 id="resultTitle">任务完成</h2><p id="resultReason" class="result-reason"></p><p id="resultStats" class="result-stats"></p><div class="result-actions"><button id="btnAgain" type="button" class="btn primary">再来一局</button><button id="btnBackLobby" type="button" class="btn ghost">返回大厅</button></div><p id="rematchHint" class="hint hidden">等待房主发起「再来一局」…</p></div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TEAM={cyan:'青队',rose:'玫队'};
+const CLR={cyan:'青队特工',rose:'玫队特工',neutral:'路人',assassin:'黑墙杀手'};
+const COLORS=['cyan','rose','neutral','assassin'];
+const WORDS=[
+['量子计算机','科技'],['人工智能','科技'],['区块链','科技'],['神经网络','科技'],['全息投影','科技'],['机械臂','科技'],['芯片','科技'],['无人机','科技'],
+['蓝鲸','海洋'],['珊瑚礁','海洋'],['潜水艇','海洋'],['灯塔','海洋'],['海豚','海洋'],['章鱼','海洋'],['潮汐','海洋'],['海盗船','海洋'],
+['火锅','美食'],['拉面','美食'],['寿司','美食'],['烤鸭','美食'],['珍珠奶茶','美食'],['披萨','美食'],['冰淇淋','美食'],['小笼包','美食'],
+['黑洞','星际'],['流星雨','星际'],['空间站','星际'],['外星人','星际'],['银河','星际'],['宇航员','星际'],['陨石','星际'],['望远镜','星际'],
+['激光剑','武器'],['弓箭','武器'],['盾牌','武器'],['手榴弹','武器'],['长矛','武器'],['狙击枪','武器'],['飞镖','武器'],['战斧','武器'],
+['火山','自然'],['瀑布','自然'],['沙漠','自然'],['极光','自然'],['龙卷风','自然'],['雨林','自然'],['冰川','自然'],['峡谷','自然'],
+['地铁','都市'],['摩天楼','都市'],['霓虹灯','都市'],['天桥','都市'],['便利店','都市'],['夜市','都市'],['出租车','都市'],['广告牌','都市'],
+['油画','艺术'],['雕塑','艺术'],['素描','艺术'],['水彩','艺术'],['壁画','艺术'],['陶艺','艺术'],['版画','艺术'],['涂鸦','艺术'],
+['熊猫','动物'],['狐狸','动物'],['猫头鹰','动物'],['老虎','动物'],['企鹅','动物'],['孔雀','动物'],['树懒','动物'],['狼群','动物'],
+['足球','体育'],['篮球','体育'],['马拉松','体育'],['攀岩','体育'],['冲浪','体育'],['击剑','体育'],['滑雪','体育'],['拳击','体育'],
+['吉他','音乐'],['钢琴','音乐'],['小提琴','音乐'],['架子鼓','音乐'],['交响乐','音乐'],['说唱','音乐'],['电子乐','音乐'],['长笛','音乐'],
+['巨龙','神话'],['凤凰','神话'],['独角兽','神话'],['美人鱼','神话'],['吸血鬼','神话'],['雷神','神话'],['精灵','神话'],['迷宫','神话'],
+['路由器','网络'],['防火墙','网络'],['表情包','网络'],['直播间','网络'],['弹幕','网络'],['二维码','网络'],['云盘','网络'],['黑客','网络'],
+['护照','旅行'],['行李箱','旅行'],['露营','旅行'],['缆车','旅行'],['背包','旅行'],['地图','旅行'],['民宿','旅行'],['机票','旅行'],
+['初恋','情感'],['勇气','情感'],['孤独','情感'],['梦想','情感'],['嫉妒','情感'],['温柔','情感'],['怀旧','情感'],['惊喜','情感'],
+['金字塔','建筑'],['城堡','建筑'],['桥梁','建筑'],['钟楼','建筑'],['教堂','建筑'],['博物馆','建筑'],['体育馆','建筑'],['图书馆','建筑'],
+['听诊器','医疗'],['疫苗','医疗'],['手术刀','医疗'],['救护车','医疗'],['显微镜','医疗'],['绷带','医疗'],['药丸','医疗'],['体温计','医疗'],
+['骰子','游戏'],['棋盘','游戏'],['手柄','游戏'],['像素','游戏'],['关卡','游戏'],['复活币','游戏'],['电竞','游戏'],['桌游','游戏'],
+['小说','文学'],['诗歌','文学'],['剧本','文学'],['童话','文学'],['侦探','文学'],['书签','文学'],['字典','文学'],['寓言','文学'],
+['彩虹','天气'],['暴雨','天气'],['闪电','天气'],['雾霾','天气'],['台风','天气'],['雪花','天气'],['烈日','天气'],['霜冻','天气']
+];
+const CAT_ALIAS={
+'科技':['科技','数码','未来','电脑','程序','代码','机器','智能'],
+'海洋':['海洋','深海','水域','大海','鱼','水下','蓝色'],
+'美食':['美食','料理','味道','食物','好吃','餐','水果','饮料','甜点'],
+'星际':['星际','宇宙','太空','星空','星球','天文','航天'],
+'武器':['武器','兵器','战斗','装备','冷兵器','射击'],
+'自然':['自然','风景','地貌','户外','大地','山水'],
+'都市':['都市','城市','街头','生活','交通','夜晚'],
+'艺术':['艺术','绘画','美术','创作','手工','设计'],
+'动物':['动物','生物','野兽','宠物','森林','可爱'],
+'体育':['体育','运动','竞技','比赛','健身','球场'],
+'音乐':['音乐','乐器','旋律','声音','演奏','歌唱'],
+'神话':['神话','传说','奇幻','魔法','怪物','故事'],
+'网络':['网络','互联网','线上','社交','安全','电脑'],
+'旅行':['旅行','旅游','出行','远方','度假','路上'],
+'情感':['情感','心情','感受','内心','情绪','人生'],
+'建筑':['建筑','地标','房子','工程','城市','参观'],
+'医疗':['医疗','医学','医院','治疗','健康','检查'],
+'游戏':['游戏','电玩','娱乐','玩家','闯关','掌机'],
+'文学':['文学','写作','书本','阅读','作者','纸页'],
+'天气':['天气','气象','天象','预报','天空','季节']
+};
+let IS_MP=false,mySeat=0,hostSeat=0,isHost=false,myName='特工';
+let hostGame=null,view=null,hostPrefs={},singleRoleChoice='agent';
+let keyCache={},sentKeys={},finishedGameId=null,lastLogGameId=null,lastLogId=0,logSeq=0;
+let botTimer=null,botToken=0,paused=false,toastTimer=null;
+let settings={muted:false,volume:.8,reducedMotion:false,lowFx:false,theme:{},player:{}};
+let localMuted=false,audioCtx=null;
+function sfxOn(){return !(settings.muted||localMuted)}
+function applySettings(s){
+  if(s)settings=s;
+  const t=settings.theme||{},root=document.documentElement;
+  ['primary','accent','highlight','danger','success','private','bg0','bg1','fg1','fg2'].forEach(k=>{if(t[k])root.style.setProperty('--ng-'+k,t[k])});
+  document.body.classList.toggle('fx-low',!!(settings.reducedMotion||settings.lowFx));
+  const b=$('btnSound');if(b)b.textContent=sfxOn()?'音效：开':'音效：关';
+}
+function ensureAudio(){
+  try{
+    if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;audioCtx=new AC()}
+    if(audioCtx.state==='suspended')audioCtx.resume().catch(()=>{});
+    return audioCtx;
+  }catch(e){return null}
+}
+function beep(freq,start,dur,type,vol){
+  const ctx=audioCtx;if(!ctx)return;
+  try{
+    const t0=ctx.currentTime+start,o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type||'sine';o.frequency.setValueAtTime(freq,t0);
+    const v=Math.max(.0001,Math.min(.3,vol*Math.max(.05,Math.min(1,Number(settings.volume)||0))));
+    g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(v,t0+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+    o.connect(g);g.connect(ctx.destination);o.start(t0);o.stop(t0+dur+.04);
+  }catch(e){}
+}
+function sfx(name){
+  if(!sfxOn())return;if(!ensureAudio())return;
+  const N={click:[[520,0,.06,'triangle',.09]],turn:[[440,0,.1,'triangle',.12],[660,.08,.12,'triangle',.09]],clue:[[660,0,.1,'sine',.14],[880,.08,.16,'sine',.12]],good:[[523,0,.1,'triangle',.14],[659,.08,.1,'triangle',.14],[784,.16,.2,'triangle',.15]],bad:[[220,0,.16,'sawtooth',.1],[160,.12,.24,'sawtooth',.1]],boom:[[140,0,.35,'sawtooth',.16],[80,.08,.5,'square',.12]],win:[[523,0,.12,'triangle',.14],[659,.11,.12,'triangle',.14],[784,.22,.12,'triangle',.14],[1047,.33,.3,'triangle',.15]],lose:[[392,0,.14,'sawtooth',.1],[330,.13,.14,'sawtooth',.1],[262,.26,.14,'sawtooth',.1],[196,.39,.35,'sawtooth',.11]],error:[[150,0,.1,'square',.1],[110,.1,.16,'square',.1]]};
+  (N[name]||N.click).forEach(a=>beep(a[0],a[1],a[2],a[3],a[4]));
+}
+function toast(msg){
+  const el=$('toast');if(!el)return;el.textContent=msg;el.classList.add('show');
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400);
+}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function other(t){return t==='cyan'?'rose':'cyan'}
+function isBot(o){return typeof o==='string'}
+function myOwner(){return IS_MP?mySeat:0}
+function botLabel(o){const p=String(o).split(':');return (p[2]==='spy'?'AI 情报官·':'AI 外勤·')+(p[1]==='cyan'?'青':'玫')}
+function logName(o,pub){if(typeof o==='number')return (pub.names&&pub.names[o])||('特工'+(o+1));return botLabel(o)}
+function ownerName(o,pub){if(typeof o==='number'){const n=logName(o,pub);return IS_MP&&o===mySeat?n+'（你）':n}return botLabel(o)}
+function getMyInfo(pub){
+  if(!pub||!pub.assign)return{team:null,role:'none',owner:myOwner()};
+  const me=myOwner();
+  for(const t of ['cyan','rose']){const a=pub.assign[t];if(a.spy===me)return{team:t,role:'spymaster',owner:me};if(a.agents.indexOf(me)>=0)return{team:t,role:'agent',owner:me}}
+  return{team:null,role:'none',owner:me};
+}
+function buildAssignment(humans){
+  const n=humans.length,team=new Map();
+  if(n===1)team.set(humans[0].seat,humans[0].teamPref==='rose'?'rose':'cyan');
+  else{
+    let c=0,r=0;
+    humans.forEach(h=>{if(h.teamPref==='cyan'){team.set(h.seat,'cyan');c++}else if(h.teamPref==='rose'){team.set(h.seat,'rose');r++}});
+    humans.forEach(h=>{if(!team.has(h.seat)){if(c<=r){team.set(h.seat,'cyan');c++}else{team.set(h.seat,'rose');r++}}});
+    if(c===0||r===0){const mv=humans.find(h=>h.teamPref==='auto')||humans[humans.length-1];team.set(mv.seat,other(team.get(mv.seat)))}
+  }
+  const assign={};
+  for(const t of ['cyan','rose']){
+    const hs=humans.filter(h=>team.get(h.seat)===t).sort((a,b)=>a.seat-b.seat);
+    let spy=null,agents=[];
+    if(hs.length===1){if(hs[0].rolePref==='spymaster')spy=hs[0].seat;else agents=[hs[0].seat]}
+    else if(hs.length>1){
+      const chosen=hs.find(h=>h.rolePref==='spymaster')||hs.find(h=>h.rolePref!=='agent');
+      if(chosen){spy=chosen.seat;agents=hs.filter(h=>h.seat!==chosen.seat).map(h=>h.seat)}
+      else agents=hs.map(h=>h.seat);
+    }
+    if(spy===null)spy='bot:'+t+':spy';
+    if(!agents.length)agents=['bot:'+t+':agent'];
+    assign[t]={spy,agents};
+  }
+  return assign;
+}
+function makeGame(humans){
+  const pool=shuffle(WORDS.slice()).slice(0,25),colors=[];
+  for(let i=0;i<9;i++)colors.push('cyan');for(let i=0;i<8;i++)colors.push('rose');for(let i=0;i<7;i++)colors.push('neutral');colors.push('assassin');
+  shuffle(colors);
+  const assign=buildAssignment(humans),names={};
+  humans.forEach(h=>{names[h.seat]=h.name||('特工'+(h.seat+1))});
+  const pub={gameId:Date.now().toString(36)+Math.random().toString(36).slice(2,6),phase:'playing',board:pool.map((w,i)=>({id:i,word:w[0],cat:w[1],color:null,revealed:false})),turn:'cyan',clue:null,guessesLeft:0,remaining:{cyan:9,rose:8},assign,names,log:[],clueCount:0,winner:null,winReason:'',startedAt:Date.now(),endedAt:0};
+  addLog(pub,'start','对局开始 · 青队先手（9 张特工），玫队 8 张','cyan','turn');
+  return{pub,keyMap:colors};
+}
+function addLog(pub,type,text,team,snd){
+  pub.log.push({id:++logSeq,type,text,team:team||null,snd:snd||null});
+  if(pub.log.length>24)pub.log.splice(0,pub.log.length-24);
+}
+function playNewLogs(pub){
+  if(!pub||!Array.isArray(pub.log))return;
+  if(pub.gameId!==lastLogGameId){
+    lastLogGameId=pub.gameId;lastLogId=pub.log.reduce((m,l)=>Math.max(m,l.id),0);
+    const my=getMyInfo(pub);if(pub.phase==='playing')sfx('turn');return;
+  }
+  const fresh=pub.log.filter(l=>l.id>lastLogId);
+  if(!fresh.length)return;
+  lastLogId=fresh[fresh.length-1].id;
+  const my=getMyInfo(pub);
+  fresh.slice(-3).forEach(l=>{if(l.type==='win')sfx(my.team&&my.team===pub.winner?'win':'lose');else if(l.snd)sfx(l.snd)});
+}
+function getKeyMap(){
+  if(!view)return null;
+  if(IS_MP){
+    if(isHost&&hostGame&&hostGame.pub.gameId===view.gameId)return hostGame.keyMap;
+    return keyCache[view.gameId]||null;
+  }
+  return hostGame&&hostGame.pub.gameId===view.gameId?hostGame.keyMap:null;
+}
+function validateClue(word,num,pub){
+  const w=String(word==null?'':word).trim(),n=Number(num);
+  if(!w)return'线索词不能为空';
+  if(w.length>12)return'线索词最多 12 个字符';
+  if(!/^[A-Za-z\u4e00-\u9fa5]+$/.test(w))return'线索词只能包含中文或英文字母，不能有空格或符号';
+  if(!Number.isInteger(n)||n<1||n>9)return'线索数字必须是 1–9';
+  const hit=pub.board.find(c=>!c.revealed&&w.indexOf(c.word)>=0);
+  if(hit)return`线索不能包含未翻开的词卡「${hit.word}」`;
+  return null;
+}
+function reject(seat,msg){
+  if(!IS_MP||seat===hostSeat){toast(msg);sfx('error')}
+  else try{NeonGame.room.sendTo(seat,'reject',{msg})}catch(e){}
+}
+function actorInfo(pub,seat){
+  for(const t of ['cyan','rose']){const a=pub.assign[t];if(a.spy===seat)return{team:t,role:'spymaster'};if(a.agents.indexOf(seat)>=0)return{team:t,role:'agent'}}
+  return null;
+}
+function hostAction(seat,action){
+  if(!hostGame||!action||typeof action!=='object')return;
+  const pub=hostGame.pub;
+  if(pub.phase!=='playing'){reject(seat,'对局已经结束');return}
+  const info=actorInfo(pub,seat),team=pub.turn;
+  if(!info){reject(seat,'你当前是观战者，无法行动');return}
+  if(action.type==='clue'){
+    if(info.role!=='spymaster'){reject(seat,'只有情报官可以给出线索');return}
+    if(info.team!==team){reject(seat,`现在是${TEAM[team]}回合`);return}
+    if(pub.clue){reject(seat,'本轮已经给出线索，等待外勤翻牌');return}
+    const err=validateClue(action.word,action.num,pub);
+    if(err){reject(seat,err);return}
+    const word=String(action.word).trim(),num=Number(action.num);
+    pub.clue={word,num,team};pub.guessesLeft=num+1;pub.clueCount=(pub.clueCount||0)+1;
+    addLog(pub,'clue',`${logName(seat,pub)} 给出线索「${word}」· ${num} 名特工`,'team'==='x'?null:team,'clue');
+  }else if(action.type==='guess'){
+    if(info.role!=='agent'){reject(seat,'情报官不能翻牌，请把线索交给外勤');return}
+    if(info.team!==team){reject(seat,`现在是${TEAM[team]}回合`);return}
+    if(!pub.clue||pub.guessesLeft<=0){reject(seat,'请等待情报官给出线索');return}
+    const idx=Number(action.idx);
+    if(!Number.isInteger(idx)||idx<0||idx>24){reject(seat,'无效的卡牌位置');return}
+    if(pub.board[idx].revealed){reject(seat,'这张词卡已经翻开了');return}
+    revealCard(hostGame,idx);
+  }else if(action.type==='end'){
+    if(info.role!=='agent'){reject(seat,'只有外勤特工可以结束本回合');return}
+    if(info.team!==team){reject(seat,`现在是${TEAM[team]}回合`);return}
+    if(!pub.clue){reject(seat,'还没有线索，无法结束回合');return}
+    passTurn(pub);
+  }else{reject(seat,'未知操作');return}
+  syncHost();
+}
+function passTurn(pub){
+  const next=other(pub.turn);pub.turn=next;pub.clue=null;pub.guessesLeft=0;
+  addLog(pub,'turn',`轮到${TEAM[next]}行动`,'team'==='x'?null:next,'turn');
+}
+function revealCard(hg,idx){
+  const pub=hg.pub,card=pub.board[idx],color=hg.keyMap[idx],team=pub.turn,opp=other(team);
+  card.revealed=true;card.color=color;
+  const who=`${logName(actorSeatForTeam(pub,team),pub)} 翻开「${card.word}」`;
+  if(color===team){
+    pub.remaining[team]--;pub.guessesLeft--;
+    addLog(pub,'reveal',`${who} → ${CLR[color]}，${TEAM[team]}继续`,'team'==='x'?team:team,'good');
+    if(pub.remaining[team]<=0){endGame(pub,team,`${TEAM[team]}全部特工已安全上线`);return}
+    if(pub.guessesLeft<=0){addLog(pub,'turn',`${TEAM[team]}翻牌次数用尽`,'team'==='x'?team:team,'turn');passTurn(pub)}
+  }else if(color==='neutral'){
+    addLog(pub,'reveal',`${who} → 路人，回合结束`,'team'==='x'?team:team,'bad');passTurn(pub);
+  }else if(color===opp){
+    pub.remaining[opp]--;
+    addLog(pub,'reveal',`${who} → ${CLR[opp]}，${TEAM[opp]}得分`,'team'==='x'?opp:opp,'bad');
+    if(pub.remaining[opp]<=0){endGame(pub,opp,`${TEAM[team]}误翻了${TEAM[opp]}最后一名特工`);return}
+    passTurn(pub);
+  }else{
+    addLog(pub,'reveal',`${who} → 黑墙杀手！`,'team'==='x'?team:team,'boom');
+    endGame(pub,opp,`${TEAM[team]}触发了黑墙杀手`);
+  }
+}
+function actorSeatForTeam(pub,team){
+  const a=pub.assign[team];const humans=a.agents.filter(o=>typeof o==='number');return humans.length?humans[0]:a.agents[0];
+}
+function endGame(pub,winner,reason){
+  pub.phase='over';pub.winner=winner;pub.winReason=reason;pub.clue=null;pub.guessesLeft=0;pub.endedAt=Date.now();
+  addLog(pub,'win',`${TEAM[winner]}获胜 · ${reason}`,winner,null);
+}
+function clearBot(){botToken++;if(botTimer){clearTimeout(botTimer);botTimer=null}}
+function scheduleBot(){
+  clearBot();
+  if(!hostGame||hostGame.pub.phase!=='playing')return;
+  if(!IS_MP&&paused)return;
+  const pub=hostGame.pub,a=pub.assign[pub.turn];
+  let fn=null,delay=1100;
+  if(!pub.clue){if(isBot(a.spy)){fn=botClue;delay=settings.reducedMotion||settings.lowFx?500:1200}}
+  else if(a.agents.every(isBot)){fn=botGuess;delay=settings.reducedMotion||settings.lowFx?500:1300}
+  if(!fn)return;
+  const tok=botToken;
+  botTimer=setTimeout(()=>{botTimer=null;if(tok!==botToken)return;if(!IS_MP&&paused)return;fn()},delay);
+}
+function botClue(){
+  if(!hostGame)return;const pub=hostGame.pub;if(pub.phase!=='playing'||pub.clue)return;
+  const team=pub.turn,km=hostGame.keyMap,stats={};
+  pub.board.forEach((c,i)=>{if(c.revealed)return;const s=stats[c.cat]||(stats[c.cat]={own:0,opp:0,neu:0,ass:0});const col=km[i];if(col===team)s.own++;else if(col==='neutral')s.neu++;else if(col==='assassin')s.ass++;else s.opp++});
+  let best=null,bestScore=-1e9;
+  Object.keys(stats).forEach(cat=>{const s=stats[cat];if(s.own<=0)return;const sc=s.own*3+(s.own>=2?1.5:0)-s.opp*1.6-s.neu*1.2-s.ass*8+(Math.random()*.4);if(sc>bestScore){bestScore=sc;best={cat,...s}}});
+  if(!best){const own=pub.board.map((c,i)=>({c,i})).filter(x=>!x.c.revealed&&km[x.i]===team);if(!own.length)return;best={cat:own[0].c.cat,own:1}}
+  const aliases=CAT_ALIAS[best.cat]||[best.cat];
+  let word=aliases.find(w=>!validateClue(w,1,pub));
+  if(!word)word=aliases[0];
+  const num=Math.max(1,Math.min(3,best.own||1));
+  if(validateClue(word,num,pub)){pub.clue={word:'线索',num:1,team};pub.guessesLeft=2;pub.clueCount++;addLog(pub,'clue',`${botLabel('bot:'+team+':spy')} 给出线索「线索」· 1 名特工`,team,'clue');syncHost();return}
+  pub.clue={word,num,team};pub.guessesLeft=num+1;pub.clueCount=(pub.clueCount||0)+1;
+  addLog(pub,'clue',`${botLabel('bot:'+team+':spy')} 给出线索「${word}」· ${num} 名特工`,team,'clue');
+  syncHost();
+}
+function botGuess(){
+  if(!hostGame)return;const pub=hostGame.pub;if(pub.phase!=='playing'||!pub.clue||pub.guessesLeft<=0)return;
+  const team=pub.turn,km=hostGame.keyMap,clue=pub.clue.word;
+  const cats=Object.keys(CAT_ALIAS).filter(cat=>(CAT_ALIAS[cat]||[]).some(a=>a===clue||clue.indexOf(a)>=0||(clue.length>1&&a.indexOf(clue)>=0)));
+  let pick=-1;
+  if(cats.length){
+    for(let i=0;i<25;i++){const c=pub.board[i];if(!c.revealed&&km[i]===team&&cats.indexOf(c.cat)>=0){pick=i;break}}
+    if(pick<0){passTurn(pub);syncHost();return}
+  }else{
+    const own=[];for(let i=0;i<25;i++){const c=pub.board[i];if(!c.revealed&&km[i]===team)own.push(i)}
+    if(!own.length){passTurn(pub);syncHost();return}
+    pick=own[Math.floor(Math.random()*own.length)];
+  }
+  revealCard(hostGame,pick);
+  syncHost();
+}
+function syncHost(){
+  if(!hostGame)return;
+  clearBot();
+  const pub=hostGame.pub;
+  view=pub;
+  if(IS_MP){
+    if(isHost){
+      const privateStates={};
+      for(const t of ['cyan','rose']){
+        const s=pub.assign[t].spy;
+        if(typeof s==='number'){
+          privateStates[s]={gameId:pub.gameId,keyMap:hostGame.keyMap};
+          const k=pub.gameId+':'+s;
+          if(s!==mySeat&&!sentKeys[k]){
+            try{NeonGame.room.sendTo(s,'spymaster_key',{gameId:pub.gameId,keyMap:hostGame.keyMap});sentKeys[k]=true}catch(e){}
+          }
+        }
+      }
+      try{NeonGame.room.broadcast('pub_state',pub)}catch(e){}
+      try{Promise.resolve(NeonGame.room.saveSnapshot({publicState:pub,privateStates,hostState:{gameId:pub.gameId,hostSeat}})).catch(()=>{})}catch(e){}
+      render();
+      if(pub.phase==='over'){finishMp();return}
+      scheduleBot();
+    }
+    return;
+  }
+  render();
+  if(pub.phase==='over'){finishSingle();saveSingle(null);return}
+  saveSingle();scheduleBot();
+}
+function finishMp(){
+  if(!IS_MP||!isHost||!hostGame)return;
+  const pub=hostGame.pub;if(finishedGameId===pub.gameId)return;finishedGameId=pub.gameId;
+  const winnerSeats=[],scores={},wa=pub.assign[pub.winner];
+  Object.keys(pub.names).forEach(s=>{scores[Number(s)]=0});
+  [wa.spy].concat(wa.agents).forEach(o=>{if(typeof o==='number'){winnerSeats.push(o);scores[o]=100+pub.remaining[pub.winner]*10}});
+  try{Promise.resolve(NeonGame.room.finishMatch({winnerSeats,scores,summary:`${TEAM[pub.winner]}获胜 · ${pub.winReason}`})).catch(()=>{})}catch(e){}
+}
+function finishSingle(){
+  if(IS_MP||!hostGame)return;
+  const pub=hostGame.pub;if(finishedGameId===pub.gameId)return;finishedGameId=pub.gameId;
+  const my=getMyInfo(pub),won=my.team&&pub.winner===my.team;
+  const durationMs=Math.max(0,(pub.endedAt||Date.now())-pub.startedAt);
+  const score=won?Math.max(100,1000+pub.remaining[my.team]*100+Math.max(0,300-Math.floor(durationMs/1000))):Math.max(50,100+(9-pub.remaining[pub.winner])*20);
+  const mode='single-'+singleRoleChoice,summary=`${TEAM[pub.winner]}获胜 · ${pub.winReason}`;
+  try{Promise.resolve(NeonGame.submitScore(score,{mode,durationMs})).catch(()=>{})}catch(e){}
+  try{Promise.resolve(NeonGame.gameOver({score,mode,durationMs,summary})).catch(()=>{})}catch(e){}
+}
+function saveSingle(data){
+  if(IS_MP)return;
+  const payload=data===undefined?(hostGame?{v:1,pub:hostGame.pub,keyMap:hostGame.keyMap,roleChoice:singleRoleChoice}:null):data;
+  try{Promise.resolve(NeonGame.save('main',payload)).catch(()=>{})}catch(e){}
+}
+function startSingle(role){
+  if(IS_MP)return;
+  ensureAudio();
+  singleRoleChoice=role==='spymaster'?'spymaster':'agent';
+  clearBot();paused=false;
+  hostGame=makeGame([{seat:0,teamPref:'cyan',rolePref:singleRoleChoice,name:'你'}]);
+  finishedGameId=null;lastLogGameId=null;view=hostGame.pub;
+  $('resultOverlay').classList.add('hidden');
+  showScreen('game');render();saveSingle();scheduleBot();
+}
+function startMultiplayerGame(){
+  if(!IS_MP||!isHost)return;
+  syncIdentity();clearBot();
+  const info=NeonGame.room.info||{},list=(info.seats||[]).filter(s=>s&&!s.isBot);
+  const seats=list.length?list:(info.seats||[]);
+  const humans=seats.slice().sort((a,b)=>a.seat-b.seat).map(s=>({seat:s.seat,teamPref:(hostPrefs[s.seat]&&hostPrefs[s.seat].team)||'auto',rolePref:(hostPrefs[s.seat]&&hostPrefs[s.seat].role)||'auto',name:s.nickname||('特工'+(s.seat+1))}));
+  if(!humans.length)return;
+  hostGame=makeGame(humans);finishedGameId=null;lastLogGameId=null;
+  view=hostGame.pub;$('resultOverlay').classList.add('hidden');
+  showScreen('game');syncHost();
+}
+function showScreen(name){
+  $('screenLobby').classList.toggle('hidden',name!=='lobby');
+  $('screenGame').classList.toggle('hidden',name!=='game');
+  if(name==='lobby')$('resultOverlay').classList.add('hidden');
+}
+function render(){
+  if(!view)return;
+  const my=getMyInfo(view);
+  renderTop(my);renderBoard(my);renderSide(my);renderResult(my);playNewLogs(view);tick();
+}
+function renderTop(my){
+  const pub=view,over=pub.phase==='over';
+  $('turnBadge').textContent=over?'对局结束':`${TEAM[pub.turn]}回合`;
+  $('turnBadge').className='badge turn '+(over?'over':(pub.turn==='cyan'?'team-cyan':'team-rose'));
+  $('roleBadge').textContent=my.role==='none'?'观战':`${TEAM[my.team]} · ${my.role==='spymaster'?'情报官':'外勤特工'}`;
+  $('roleBadge').className='badge role '+(my.team==='cyan'?'team-cyan':my.team==='rose'?'team-rose':'');
+  const cb=$('clueBox');cb.classList.toggle('lc',pub.turn==='cyan'&&!over);cb.classList.toggle('lr',pub.turn==='rose'&&!over);
+  if(over){$('clueMain').textContent=`${TEAM[pub.winner]||''}获胜`;$('clueSub').textContent=pub.winReason||'对局结束'}
+  else if(pub.clue){$('clueMain').textContent=`「${pub.clue.word}」 · ${pub.clue.num} 名特工`;$('clueSub').textContent=`还可翻 ${pub.guessesLeft} 张 · ${TEAM[pub.clue.team]}线索`}
+  else{$('clueMain').textContent=`等待${TEAM[pub.turn]}线索…`;$('clueSub').textContent=`${TEAM[pub.turn]}情报官正在思考`}
+  $('modeTag').textContent=IS_MP?`联机 · ${(NeonGame.room.info&&NeonGame.room.info.roomCode)||'房间'}`:`单人 · ${my.role==='spymaster'?'情报官':'外勤'}`;
+  const total={cyan:9,rose:8};
+  ['cyan','rose'].forEach(t=>{
+    const rem=Math.max(0,Math.min(total[t],Number(pub.remaining[t])||0)),box=$('lampCyan'.replace('Cyan',t==='cyan'?'Cyan':'Rose'));
+    $('countCyan'.replace('Cyan',t==='cyan'?'Cyan':'Rose')).textContent=`${rem} / ${total[t]}`;
+    let h='';for(let i=0;i<total[t];i++)h+=`<span class="pip ${i<rem?'on':'off'}"></span>`;box.innerHTML=h;
+  });
+  const km=getKeyMap();
+  if(my.role==='spymaster')$('keyHint').textContent=km?'机密色卡已同步':'密钥同步中…';
+  else $('keyHint').textContent=my.role==='agent'?'外勤视角 · 仅显示已翻开颜色':'观战视角';
+}
+function canGuessNow(pub,my){return pub.phase==='playing'&&my.role==='agent'&&my.team===pub.turn&&!!pub.clue&&pub.guessesLeft>0}
+function renderBoard(my){
+  const pub=view,km=getKeyMap(),cg=canGuessNow(pub,my);let h='';
+  pub.board.forEach((c,i)=>{
+    const cls=['card'];
+    if(c.revealed)cls.push('rev-'+c.color);
+    else{cls.push('unrev');if(my.role==='spymaster'&&km&&km[i])cls.push('k-'+km[i]);if(cg)cls.push('clickable')}
+    const label=c.revealed?`${c.word}，已翻开，${CLR[c.color]}`:cg?`${c.word}，点击翻牌`:`${c.word}，未翻开`;
+    h+=`<button type="button" class="${cls.join(' ')}" data-idx="${i}" aria-label="${esc(label)}"${c.revealed?' disabled':''}><span class="word">${esc(c.word)}</span></button>`;
+  });
+  $('board').innerHTML=h;
+}
+function renderSide(my){
+  const pub=view,over=pub.phase==='over',km=getKeyMap();
+  const canClue=!over&&my.role==='spymaster'&&my.team===pub.turn&&!pub.clue;
+  const canEnd=!over&&my.role==='agent'&&my.team===pub.turn&&!!pub.clue;
+  $('clueForm').classList.toggle('hidden',!canClue);
+  $('btnEndTurn').classList.toggle('hidden',!canEnd);
+  let hint='';
+  if(over)hint=pub.winner?`${TEAM[pub.winner]}已获胜：${pub.winReason}`:'对局已结束';
+  else if(my.role==='none')hint='你正在观战，等待本局结束。';
+  else if(my.role==='spymaster'){
+    if(!km)hint='机密色卡正在同步，请稍候…';
+    else if(my.team!==pub.turn)hint=`现在是${TEAM[pub.turn]}回合，等待对方行动。`;
+    else if(pub.clue)hint='线索已发出，等待己方外勤特工翻牌。';
+    else hint='观察机密色卡，输入 1 个不包含未翻开词卡的线索词与数字 1–9。';
+  }else{
+    if(my.team!==pub.turn)hint=`现在是${TEAM[pub.turn]}回合，等待对方行动。`;
+    else if(!pub.clue)hint='等待己方情报官给出线索…';
+    else hint=`点击词卡翻牌（最多还能翻 ${pub.guessesLeft} 张），翻中己方继续，也可随时结束回合。`;
+  }
+  $('actionHint').textContent=hint;
+  const logs=pub.log.slice().reverse();
+  $('logList').innerHTML=logs.map(l=>`<li class="log-item log-${l.type} team-${l.team||'none'}">${esc(l.text)}</li>`).join('')||'<li class="log-item">暂无行动记录</li>';
+}
+function renderResult(my){
+  const pub=view,ov=$('resultOverlay');
+  if(pub.phase!=='over'){ov.classList.add('hidden');return}
+  const won=my.team&&my.team===pub.winner;
+  $('resultTag').textContent=IS_MP?(my.team?(won?'MISSION CLEAR':'MISSION FAILED'):'MATCH OVER'):(won?'MISSION CLEAR':'MISSION FAILED');
+  $('resultTitle').textContent=IS_MP?`${TEAM[pub.winner]}胜利`:(won?'任务完成':'任务失败');
+  $('resultReason').textContent=`${TEAM[pub.winner]}获胜 · ${pub.winReason}`;
+  const sec=Math.max(0,Math.round(((pub.endedAt||Date.now())-pub.startedAt)/1000));
+  const opened=pub.board.filter(c=>c.revealed).length;
+  $('resultStats').textContent=`用时 ${sec} 秒 · 线索 ${pub.clueCount||0} 条 · 已翻开 ${opened} / 25 张`;
+  $('btnAgain').classList.toggle('hidden',IS_MP);
+  $('btnBackLobby').classList.toggle('hidden',IS_MP);
+  $('rematchHint').classList.toggle('hidden',!IS_MP);
+  ov.classList.remove('hidden');
+}
+function tick(){
+  if(!view)return;
+  const end=view.endedAt||Date.now(),sec=Math.max(0,Math.floor((end-view.startedAt)/1000));
+  const el=$('timerText');if(el)el.textContent=String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0');
+}
+function sendAction(action){
+  ensureAudio();sfx('click');
+  if(IS_MP){
+    if(isHost)hostAction(mySeat,action);
+    else try{NeonGame.room.broadcast('action',action)}catch(e){toast('操作发送失败，请重试')}
+  }else hostAction(0,action);
+}
+function onBoardClick(e){
+  if(!view)return;
+  const btn=e.target&&e.target.closest?e.target.closest('.card'):null;
+  if(!btn||btn.disabled)return;
+  const idx=Number(btn.getAttribute('data-idx')),my=getMyInfo(view),pub=view;
+  if(pub.phase!=='playing')return;
+  if(my.role==='spymaster'){toast('情报官不能翻牌，请给出线索让外勤行动');sfx('error');return}
+  if(my.role!=='agent'){toast('观战者无法翻牌');return}
+  if(my.team!==pub.turn){toast(`现在是${TEAM[pub.turn]}回合`);return}
+  if(!pub.clue||pub.guessesLeft<=0){toast('请等待情报官给出线索');sfx('error');return}
+  if(pub.board[idx]&&pub.board[idx].revealed)return;
+  sendAction({type:'guess',idx});
+}
+function syncIdentity(){
+  if(!IS_MP)return;
+  const info=NeonGame.room.info||{};
+  if(typeof info.mySeat==='number')mySeat=info.mySeat;
+  if(typeof info.hostSeat==='number')hostSeat=info.hostSeat;
+  isHost=!!info.isHost||hostSeat===mySeat;
+  const me=(info.seats||[]).find(s=>s&&s.seat===mySeat);
+  if(me&&me.nickname)myName=me.nickname;
+}
+function renderLobby(){
+  if(!IS_MP)return;
+  const info=NeonGame.room.info||{};
+  $('mpRoomCode').textContent=info.roomCode||'——';
+  $('modeTag').textContent='联机 · '+(info.roomCode||'房间');
+  const seats=(info.seats||[]).slice().sort((a,b)=>a.seat-b.seat);
+  $('mpSeats').innerHTML=seats.map(s=>`<div class="seat ${s.seat===mySeat?'me':''}"><span class="av">${esc((s.nickname||'特').slice(0,1))}</span><span>${esc(s.nickname||('特工'+(s.seat+1)))}</span><small>${[s.isHost?'房主':'',s.isBot?'AI':'',s.online===false?'离线':''].filter(Boolean).join(' · ')||'特工'}</small></div>`).join('')||'<div class="hint">等待特工接入…</div>';
+  $('mpHint').textContent=isHost?'你是房主：选择偏好后，在房间面板中开始对局。':'等待房主开始对局，可先选择你的阵营与角色偏好。';
+}
+function applySnapshot(snap){
+  if(!IS_MP||!snap||!snap.publicState)return;
+  syncIdentity();
+  const pub=snap.publicState;
+  if(!pub.gameId||!Array.isArray(pub.board)||pub.board.length!==25)return;
+  const ps=snap.privateState;
+  if(ps&&Array.isArray(ps.keyMap)&&ps.keyMap.length===25&&(!ps.gameId||ps.gameId===pub.gameId))keyCache[pub.gameId]=ps.keyMap;
+  if(isHost&&hostGame&&hostGame.pub.gameId===pub.gameId)view=hostGame.pub;
+  else view=pub;
+  if(pub.log&&pub.log.length)logSeq=Math.max(logSeq,pub.log[pub.log.length-1].id||0);
+  showScreen('game');render();
+}
+function ensureMpMode(){
+  if(!NeonGame.room||!NeonGame.room.isMultiplayer)return false;
+  if(!IS_MP){
+    IS_MP=true;
+    $('singlePanel').classList.add('hidden');$('mpPanel').classList.remove('hidden');
+  }
+  syncIdentity();
+  if(hostPrefs[mySeat]===undefined)hostPrefs[mySeat]={team:'auto',role:'auto'};
+  return true;
+}
+function onRoomState(ev){
+  if(!ensureMpMode())return;
+  let snap=null;
+  if(ev&&ev.publicState)snap=ev;
+  else if(ev&&ev.snapshot&&ev.snapshot.publicState)snap=ev.snapshot;
+  else if(NeonGame.room.info&&NeonGame.room.info.snapshot)snap=NeonGame.room.info.snapshot;
+  if(snap&&snap.publicState){applySnapshot(snap);return}
+  if(!$('screenLobby').classList.contains('hidden'))renderLobby();
+}
+function onRoomEvent(ev){
+  if(!ev||!ev.type)return;
+  const type=ev.type;
+  if(type==='pub_state'){
+    if(!isHost&&ev.data&&Array.isArray(ev.data.board)){
+      ensureMpMode();
+      view=ev.data;
+      if(view.log&&view.log.length)logSeq=Math.max(logSeq,view.log[view.log.length-1].id||0);
+      showScreen('game');render();
+    }
+    return;
+  }
+  if(type==='spymaster_key'){
+    if(ev.targetSeat!==undefined&&ev.targetSeat!==null&&ev.targetSeat!==mySeat)return;
+    if(ev.fromSeat!==undefined&&ev.fromSeat!==null&&ev.fromSeat!==hostSeat)return;
+    const d=ev.data||{};
+    if(!Array.isArray(d.keyMap)||d.keyMap.length!==25)return;
+    if(!d.keyMap.every(c=>COLORS.indexOf(c)>=0))return;
+    const gid=d.gameId||(view&&view.gameId);
+    if(!gid)return;
+    keyCache[gid]=d.keyMap;
+    if(view&&view.gameId===gid)render();
+    return;
+  }
+  if(type==='reject'){
+    const d=ev.data||{};
+    if(ev.targetSeat===undefined||ev.targetSeat===null||ev.targetSeat===mySeat){toast(d.msg||'操作无效');sfx('error')}
+    return;
+  }
+  if(type==='pref'){
+    if(isHost&&typeof ev.fromSeat==='number'){
+      const d=ev.data||{};
+      hostPrefs[ev.fromSeat]={team:['auto','cyan','rose'].indexOf(d.team)>=0?d.team:'auto',role:['auto','spymaster','agent'].indexOf(d.role)>=0?d.role:'auto'};
+    }
+    return;
+  }
+  if(type==='action'){
+    if(isHost&&ev.fromSeat!==undefined&&ev.fromSeat!==null&&ev.fromSeat!==mySeat)hostAction(ev.fromSeat,ev.data);
+  }
+}
+function setupRoom(){
+  if(!NeonGame.room)return;
+  NeonGame.room.on('state',onRoomState);
+  NeonGame.room.on('start',()=>{if(ensureMpMode()&&isHost)startMultiplayerGame()});
+  NeonGame.room.on('rematch',()=>{if(ensureMpMode()&&isHost)startMultiplayerGame()});
+  NeonGame.room.on('closed',()=>{clearBot();toast('房间已关闭')});
+  NeonGame.room.on('event',onRoomEvent);
+}
+function broadcastPref(){
+  if(!IS_MP)return;
+  const p={team:$('prefTeam').value,role:$('prefRole').value};
+  if(isHost)hostPrefs[mySeat]=p;
+  try{NeonGame.room.broadcast('pref',p)}catch(e){}
+}
+function syncRoleCards(){
+  $('btnSingleAgent').classList.toggle('active',singleRoleChoice==='agent');
+  $('btnSingleSpy').classList.toggle('active',singleRoleChoice==='spymaster');
+}
+function goLobby(){
+  if(IS_MP)return;
+  clearBot();hostGame=null;view=null;lastLogGameId=null;finishedGameId=null;paused=false;
+  saveSingle(null);$('resultOverlay').classList.add('hidden');showScreen('lobby');
+}
+function submitClue(){
+  if(!view||view.phase!=='playing'||$('clueForm').classList.contains('hidden'))return;
+  const w=$('clueWord').value.trim(),n=Number($('clueNum').value);
+  if(!w){toast('请先输入线索词');sfx('error');return}
+  $('clueWord').value='';
+  sendAction({type:'clue',word:w,num:n});
+}
+function bindUI(){
+  $('btnSound').addEventListener('click',()=>{localMuted=!localMuted;if(!localMuted)ensureAudio();applySettings();if(sfxOn())sfx('click')});
+  $('btnSingleAgent').addEventListener('click',()=>{singleRoleChoice='agent';syncRoleCards();sfx('click')});
+  $('btnSingleSpy').addEventListener('click',()=>{singleRoleChoice='spymaster';syncRoleCards();sfx('click')});
+  $('btnStartSingle').addEventListener('click',()=>{if(!IS_MP)startSingle(singleRoleChoice)});
+  $('prefTeam').addEventListener('change',()=>{broadcastPref();toast('偏好已同步，等待房主开始')});
+  $('prefRole').addEventListener('change',()=>{broadcastPref();toast('偏好已同步，等待房主开始')});
+  $('btnClue').addEventListener('click',submitClue);
+  $('clueWord').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();submitClue()}});
+  $('btnEndTurn').addEventListener('click',()=>{if(!view||!view.clue)return;sendAction({type:'end'})});
+  $('board').addEventListener('click',onBoardClick);
+  $('btnAgain').addEventListener('click',()=>{if(!IS_MP)startSingle(singleRoleChoice)});
+  $('btnBackLobby').addEventListener('click',goLobby);
+}
+async function init(){
+  bindUI();setInterval(tick,500);
+  try{NeonGame.on('settings',s=>applySettings(s))}catch(e){}
+  setupRoom();
+  try{await NeonGame.ready({title:'暗网代号',version:'1.0.0'})}catch(e){}
+  applySettings(NeonGame.settings||settings);
+  try{NeonGame.on('pause',()=>{if(!IS_MP){paused=true;clearBot()}})}catch(e){}
+  try{NeonGame.on('resume',()=>{if(!IS_MP){paused=false;scheduleBot()}})}catch(e){}
+  try{NeonGame.on('restart',()=>{if(!IS_MP)goLobby();else if(isHost)startMultiplayerGame()})}catch(e){}
+  if(ensureMpMode()){
+    renderLobby();
+    const snap=NeonGame.room.info&&NeonGame.room.info.snapshot;
+    if(snap&&snap.publicState)applySnapshot(snap);
+    if(!isHost)broadcastPref();
+    return;
+  }
+  $('mpPanel').classList.add('hidden');$('singlePanel').classList.remove('hidden');
+  syncRoleCards();showScreen('lobby');
+  let saved=null;
+  try{saved=await NeonGame.load('main')}catch(e){saved=null}
+  if(saved&&saved.data&&!saved.pub)saved=saved.data;
+  if(saved&&saved.pub&&Array.isArray(saved.pub.board)&&saved.pub.board.length===25&&Array.isArray(saved.keyMap)&&saved.keyMap.length===25&&saved.pub.phase==='playing'){
+    hostGame={pub:saved.pub,keyMap:saved.keyMap};
+    singleRoleChoice=saved.roleChoice==='spymaster'?'spymaster':'agent';
+    if(Array.isArray(saved.pub.log)&&saved.pub.log.length)logSeq=Math.max(logSeq,...saved.pub.log.map(l=>l.id||0));
+    view=hostGame.pub;finishedGameId=null;lastLogGameId=null;
+    syncRoleCards();showScreen('game');render();scheduleBot();
+    setTimeout(()=>toast('已恢复上局进度，继续潜入吧'),350);
+  }
+}
+Promise.resolve().then(init).catch(err=>{try{console.error(err)}catch(e){}toast('初始化失败，请刷新重试')});
+</script>
+</body>
+</html>

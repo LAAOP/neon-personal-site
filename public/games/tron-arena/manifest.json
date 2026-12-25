@@ -1,0 +1,30 @@
+{
+  "slug": "tron-arena",
+  "title": "光轮竞技场",
+  "subtitle_en": "TRON ARENA",
+  "summary": "2–4人高速霓虹光轮围杀大逃杀！驾驶光轮拖出致命激光墙封锁对手，巧用氮气冲刺抢占身位与相位跃迁跨越光墙，在 BO5 赛博缩圈中决出终极车神。",
+  "genre": "action",
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "2-4",
+  "status": "published",
+  "entry": "index.html",
+  "version": 1,
+  "score_label": "积分",
+  "score_order": "desc",
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/tron-arena/cover.svg",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 4,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 1,
+  "tags": ["光轮围杀", "动作联机", "大逃杀", "霓虹竞技"],
+  "controls": [
+    { "keys": "WASD / 方向键", "desc": "高速转向控制光轮航向" },
+    { "keys": "Shift / J", "desc": "氮气冲刺加速抢占封路位" },
+    { "keys": "Space / K", "desc": "相位跃迁短暂越过前方光墙" },
+    { "keys": "P / Esc", "desc": "暂停 / 继续" }
+  ]
+}

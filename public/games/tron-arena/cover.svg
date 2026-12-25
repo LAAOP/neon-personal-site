@@ -1,0 +1,101 @@
+<svg viewBox="0 0 640 360" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#01030a"/>
+      <stop offset=".45" stop-color="#041021"/>
+      <stop offset="1" stop-color="#02040e"/>
+    </linearGradient>
+    <linearGradient id="floor" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#06213a"/>
+      <stop offset=".55" stop-color="#03101f"/>
+      <stop offset="1" stop-color="#01030a"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#00c8ff" stop-opacity=".34"/>
+      <stop offset=".45" stop-color="#0b4cff" stop-opacity=".13"/>
+      <stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#01040b" stop-opacity=".97"/>
+      <stop offset=".72" stop-color="#01040b" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#01040b" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="2.2" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <g id="bike">
+      <circle cx="-24" cy="7" r="10" fill="none" stroke="currentColor" stroke-width="4"/>
+      <circle cx="-24" cy="7" r="7.5" fill="none" stroke="#fff" stroke-width="1.1" opacity=".85"/>
+      <circle cx="26" cy="7" r="10" fill="none" stroke="currentColor" stroke-width="4"/>
+      <circle cx="26" cy="7" r="7.5" fill="none" stroke="#fff" stroke-width="1.1" opacity=".85"/>
+      <path d="M-29 3L-12-5L10-3L29 4L35 10L14 9L4 5L-7 8L-20 9Z" fill="#050d19" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M-12-5L10-3L24 2" fill="none" stroke="#fff" stroke-width="1.2" opacity=".7"/>
+      <path d="M-8-6L2-17L11-10L4-2Z" fill="#081628" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+      <circle cx="4" cy="-16" r="3.3" fill="currentColor"/>
+      <path d="M-30 4L-43 7" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M-27 9L-38 12" stroke="#fff" stroke-width=".9" opacity=".5"/>
+    </g>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="320" cy="132" rx="300" ry="108" fill="url(#halo)"/>
+
+  <path d="M48 32h2M88 52h1.6M146 26h1.4M204 46h1.8M252 24h1.2M398 34h1.8M452 56h1.3M512 28h1.6M568 48h1.8M604 72h1.3M372 72h1.2M120 84h1.4M540 92h1.2" stroke="#aef7ff" stroke-width="2" stroke-linecap="round" opacity=".65"/>
+
+  <ellipse cx="320" cy="132" rx="92" ry="27" fill="none" stroke="#00eaff" stroke-width="1.6" opacity=".35"/>
+  <ellipse cx="320" cy="132" rx="66" ry="18" fill="none" stroke="#ff36cf" stroke-width="1" opacity=".35"/>
+  <path d="M520 140V102h10V90h8v20h10v30M558 140v-24h8v-8h8v32M590 140V96h12v44M616 140v-20h8v20" fill="#04101f" stroke="#0b4d6c" stroke-width="1" opacity=".85"/>
+  <path d="M0 140H640" stroke="#00a8d8" stroke-width="1" opacity=".55"/>
+
+  <rect y="140" width="640" height="220" fill="url(#floor)" opacity=".92"/>
+  <path d="M0 151H640M0 158H640M0 167H640M0 178H640M0 192H640M0 210H640M0 233H640M0 263H640M0 302H640M0 350H640" fill="none" stroke="#0b8bb5" stroke-width=".8" opacity=".38"/>
+  <path d="M320 140L-180 360M320 140L-20 360M320 140L90 360M320 140L170 360M320 140L240 360M320 140L320 360M320 140L400 360M320 140L470 360M320 140L550 360M320 140L660 360M320 140L860 360" fill="none" stroke="#09a6d0" stroke-width=".9" opacity=".3"/>
+  <path d="M320 140L60 360M320 140L580 360" stroke="#00eaff" stroke-width="1.6" opacity=".42"/>
+  <path d="M320 140L230 360M320 140L410 360" stroke="#ff2bd6" stroke-width="1.1" opacity=".3"/>
+
+  <polygon points="375,204 375,190 340,190 340,168 316,168 316,158 340,158 340,180 375,180 375,194" fill="#9b5cff" fill-opacity=".16" stroke="#b98aff" stroke-width=".8" stroke-opacity=".7"/>
+  <path d="M375 204V190H340V168H316" fill="none" stroke="#c9a4ff" stroke-width="2" stroke-linejoin="miter" filter="url(#glow)" opacity=".95"/>
+
+  <polygon points="282,212 282,196 246,196 246,174 214,174 214,162 246,162 246,184 282,184 282,200" fill="#ffd24a" fill-opacity=".15" stroke="#ffe38a" stroke-width=".8" stroke-opacity=".75"/>
+  <path d="M282 212V196H246V174H214" fill="none" stroke="#ffd85c" stroke-width="2" stroke-linejoin="miter" filter="url(#glow)" opacity=".95"/>
+
+  <polygon points="178,262 178,238 224,238 224,210 266,210 266,180 300,180 300,164 266,164 266,194 224,194 224,222 178,222 178,246" fill="#ff2bd6" fill-opacity=".14" stroke="#ff84e8" stroke-width=".8" stroke-opacity=".75"/>
+  <path d="M178 262V238H224V210H266V180H300" fill="none" stroke="#ff4edd" stroke-width="2" stroke-linejoin="miter" filter="url(#glow)" opacity=".95"/>
+
+  <polygon points="412,282 412,250 362,250 362,220 322,220 322,184 288,184 288,166 322,166 322,202 362,202 362,232 412,232 412,264" fill="#00f6ff" fill-opacity=".14" stroke="#6dfbff" stroke-width=".8" stroke-opacity=".8"/>
+  <path d="M412 282V250H362V220H322V184H288" fill="none" stroke="#7ffcff" stroke-width="2" stroke-linejoin="miter" filter="url(#glow)" opacity=".95"/>
+
+  <path d="M370 204h-12M364 209h-16M356 199h-8" stroke="#caa8ff" stroke-width="1.4" stroke-linecap="round" opacity=".85"/>
+  <path d="M275 212h-14M270 218h-20M262 207h-10" stroke="#ffe58e" stroke-width="1.4" stroke-linecap="round" opacity=".85"/>
+  <path d="M180 264h15M186 271h22M176 279h18M192 284h12" stroke="#ff8dea" stroke-width="1.5" stroke-linecap="round" opacity=".85"/>
+  <path d="M404 290h-18M410 298h-26M396 305l-16-2M392 281h-14M400 312h-10" stroke="#8ffbff" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+
+  <path d="M374 198C360 192 350 184 340 172" fill="none" stroke="#9b5cff" stroke-width="1.2" stroke-dasharray="2 6" opacity=".7"/>
+  <path d="M280 204C266 198 252 196 238 186" fill="none" stroke="#ffd24a" stroke-width="1.2" stroke-dasharray="2 6" opacity=".7"/>
+  <path d="M180 258C200 250 218 246 236 232" fill="none" stroke="#ff2bd6" stroke-width="1.3" stroke-dasharray="2 6" opacity=".7"/>
+  <path d="M402 276C386 274 378 266 372 252" fill="none" stroke="#00f6ff" stroke-width="1.4" stroke-dasharray="2 6" opacity=".75"/>
+
+  <ellipse cx="392" cy="213" rx="26" ry="4" fill="#9b5cff" opacity=".22" filter="url(#glow)"/>
+  <ellipse cx="300" cy="219" rx="28" ry="4.5" fill="#ffd24a" opacity=".2" filter="url(#glow)"/>
+  <ellipse cx="148" cy="268" rx="36" ry="5.5" fill="#ff2bd6" opacity=".2" filter="url(#glow)"/>
+  <ellipse cx="444" cy="287" rx="40" ry="6.5" fill="#00f6ff" opacity=".22" filter="url(#glow)"/>
+
+  <use href="#bike" color="#9b5cff" transform="translate(392 200) rotate(10) scale(.56)" filter="url(#glow)"/>
+  <use href="#bike" color="#ffd24a" transform="translate(300 206) rotate(-6) scale(.62)" filter="url(#glow)"/>
+  <use href="#bike" color="#ff2bd6" transform="translate(148 256) rotate(-7) scale(-.84 .84)" filter="url(#glow)"/>
+  <use href="#bike" color="#00f6ff" transform="translate(442 270) rotate(-12) scale(.92)" filter="url(#glow)"/>
+
+  <rect x="0" y="8" width="300" height="118" fill="url(#shade)"/>
+  <text x="34" y="82" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="43" font-weight="900" letter-spacing="4" fill="#eaffff" stroke="#00d9ff" stroke-width="1" filter="url(#glow)">光轮竞技场</text>
+  <text x="36" y="108" font-family="'Arial Black',Arial,sans-serif" font-size="14" font-weight="900" letter-spacing="6" fill="#ff42d4">TRON ARENA</text>
+  <path d="M35 119H210" stroke="#00eaff" stroke-width="1" opacity=".55"/>
+  <circle cx="218" cy="119" r="2" fill="#ff2bd6"/>
+
+  <text x="546" y="30" font-family="Arial,sans-serif" font-size="8" letter-spacing="2" fill="#7ff7ff" opacity=".82">ONLINE // 4P</text>
+  <path d="M532 38h72" stroke="#ff2bd6" stroke-width="1" opacity=".5"/>
+  <path d="M620 50v-20h-20M20 340v-20h20M620 310v20h-20M20 310v20h20" fill="none" stroke="#00eaff" stroke-width="1" opacity=".4"/>
+</svg>

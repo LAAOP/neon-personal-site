@@ -1,0 +1,30 @@
+{
+  "slug": "cyber-codenames",
+  "title": "暗网代号",
+  "subtitle_en": "CYBER CODENAMES",
+  "summary": "2–6人红蓝双阵营特工猜词联机！双方情报官独享加密色卡底图，给出「1个提示词+数字」引导外勤队友翻出己方特工，避开一碰即败的黑墙杀手词。",
+  "genre": "party",
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "2-6",
+  "status": "published",
+  "entry": "index.html",
+  "version": 1,
+  "score_label": "特工分",
+  "score_order": "desc",
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/cyber-codenames/cover.svg",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 6,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 1,
+  "tags": ["阵营猜词", "多人派对", "脑洞联想", "隐私底图"],
+  "controls": [
+    { "keys": "情报官输入线索", "desc": "发送 1 个提示词与关联数量" },
+    { "keys": "点击 5×5 词卡", "desc": "外勤特工翻开疑似己方代号词" },
+    { "keys": "结束本回合按钮", "desc": "见好就收主动交出回合权" },
+    { "keys": "P / Esc", "desc": "暂停 / 继续" }
+  ]
+}

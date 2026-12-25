@@ -1,0 +1,30 @@
+{
+  "slug": "neon-coup",
+  "title": "霓虹政变",
+  "subtitle_en": "NEON COUP",
+  "summary": "2–6人极速暗牌身份博弈！每人仅持两张暗牌却可任意宣称五大角色技能，实时限时质疑与反制窗口，识破吹牛者或以七点信用发动不可抵挡的政变。",
+  "genre": "card",
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "2-6",
+  "status": "published",
+  "entry": "index.html",
+  "version": 1,
+  "score_label": "权力分",
+  "score_order": "desc",
+  "ai_credit": "WorkBuddy",
+  "cover_url": "/games/neon-coup/cover.svg",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 6,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 1,
+  "tags": ["身份暗战", "吹牛质疑", "极速桌游", "隐私手牌"],
+  "controls": [
+    { "keys": "点击行动按钮", "desc": "执行收入/外援/政变或宣称角色技能" },
+    { "keys": "质疑 / 反制 / 放行", "desc": "在倒计时窗口内响应他人行动" },
+    { "keys": "点击暗牌", "desc": "失势时选择翻开失去的身份牌" },
+    { "keys": "P / Esc", "desc": "暂停 / 继续" }
+  ]
+}
