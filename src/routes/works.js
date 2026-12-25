@@ -350,32 +350,46 @@ router.get('/', (req, res) => {
   const sort = ['latest', 'featured', 'popular'].includes(req.query.sort)
     ? req.query.sort
     : 'latest';
-  const limit = Math.min(Math.max(Number.parseInt(req.query.limit || '24', 10) || 24, 1), 60);
+  const rawLimit = req.query.pageSize || req.query.limit || '24';
+  const limit = Math.min(Math.max(Number.parseInt(rawLimit, 10) || 24, 1), 60);
   const cursor = decodeCursor(req.query.cursor);
+  const rawPage = Number.parseInt(String(req.query.page || ''), 10);
+  const useOffsetPage = !cursor && Number.isInteger(rawPage) && rawPage >= 1;
 
-  const where = ['w.deleted_at IS NULL'];
-  const params = [];
+  const baseWhere = ['w.deleted_at IS NULL'];
+  const baseParams = [];
 
   if (!isAdmin) {
-    where.push("w.visibility = 'public'");
+    baseWhere.push("w.visibility = 'public'");
   }
   if (kind && WORK_KINDS.has(kind)) {
-    where.push('w.kind = ?');
-    params.push(kind);
+    baseWhere.push('w.kind = ?');
+    baseParams.push(kind);
   }
   if (tag) {
-    where.push(
+    baseWhere.push(
       "EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(w.tags) THEN w.tags ELSE '[]' END) WHERE json_each.value = ?)"
     );
-    params.push(tag);
+    baseParams.push(tag);
   }
   if (q) {
     const escapedLike = `%${q.replace(/[%_\\]/g, '\\$&')}%`;
-    where.push(
+    baseWhere.push(
       "(w.title LIKE ? ESCAPE '\\' OR w.summary LIKE ? ESCAPE '\\' OR w.ai_tool LIKE ? ESCAPE '\\' OR w.tags LIKE ? ESCAPE '\\')"
     );
-    params.push(escapedLike, escapedLike, escapedLike, escapedLike);
+    baseParams.push(escapedLike, escapedLike, escapedLike, escapedLike);
   }
+
+  const totalRow = db
+    .prepare(`SELECT COUNT(*) AS c FROM works w WHERE ${baseWhere.join(' AND ')}`)
+    .get(...baseParams);
+  const total = Number(totalRow?.c || 0);
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  const currentPage = useOffsetPage ? Math.min(rawPage, totalPages) : 1;
+  const offset = useOffsetPage ? (currentPage - 1) * limit : 0;
+
+  const where = [...baseWhere];
+  const params = [...baseParams];
 
   // 游标分页条件
   let orderSql = 'w.id DESC';
@@ -421,10 +435,10 @@ router.get('/', (req, res) => {
     FROM works w
     WHERE ${where.join(' AND ')}
     ORDER BY ${orderSql}
-    LIMIT ?
+    LIMIT ? OFFSET ?
   `;
 
-  const rows = db.prepare(sql).all(fp, ...params, limit + 1);
+  const rows = db.prepare(sql).all(fp, ...params, limit + 1, offset);
   const hasMore = rows.length > limit;
   const pageRows = hasMore ? rows.slice(0, limit) : rows;
 
@@ -572,6 +586,10 @@ router.get('/', (req, res) => {
 
   return res.json({
     works,
+    total,
+    page: currentPage,
+    pageSize: limit,
+    totalPages,
     nextCursor,
     hasMore,
     facets: {

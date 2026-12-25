@@ -461,10 +461,10 @@
 
   <!-- ==================== 1.5 成果展示 // WORKS ARCHIVE ==================== -->
   <section class="view-section" id="view-works">
-    <div class="container page-pad works-shell">
+    <div class="container page-pad works-shell works-atelier-shell">
       <div class="section-head works-head">
         <div>
-          <span class="section-kicker">WORKS ARCHIVE // 神经造物档案</span>
+          <span class="section-kicker">CYBER ATELIER // 赛博数字美术馆</span>
           <h2>成果展示</h2>
         </div>
         <div class="section-tools works-head-tools">
@@ -480,62 +480,103 @@
         </div>
       </div>
 
-      <!-- 分类频道条（下划线 + 分类强调色细边，无实心填充） -->
-      <div class="works-channels" id="worksChannelBar" role="tablist" aria-label="造物分类频道">
+      <!-- 1. 顶部策展双屏焦点展台（左 36% 策展画册信息 + 右 64% 宽幅主屏 + 底部玻璃导览轨） -->
+      <section class="works-spotlight-section" id="worksSpotlightSection" aria-label="精选造物策展展台">
+        <div class="works-spotlight-stage" id="worksSpotlightStage"></div>
+        <div class="works-spotlight-rail" id="worksSpotlightRail" role="listbox" aria-label="切换焦点造物"></div>
+      </section>
+
+      <!-- 2. 五大媒介陈列馆导航条（每种媒介对应独立展示样式） -->
+      <div class="works-pavilion-bar" id="worksChannelBar" role="tablist" aria-label="造物媒介陈列馆">
         <button class="works-channel-btn active" data-works-kind="" data-kind="all" role="tab" aria-selected="true" type="button">
-          <span>全部</span>
+          <span class="works-ch-ico" aria-hidden="true">✦</span>
+          <span class="works-ch-copy">
+            <strong>全馆陈列</strong>
+            <small>五态混排画廊</small>
+          </span>
           <span class="works-ch-count" id="worksCntAll">0</span>
         </button>
         <button class="works-channel-btn" data-works-kind="image" data-kind="image" role="tab" aria-selected="false" type="button">
-          <span>图像</span>
+          <span class="works-ch-ico" aria-hidden="true">🖼</span>
+          <span class="works-ch-copy">
+            <strong>图像画廊</strong>
+            <small>无框艺术画幅</small>
+          </span>
           <span class="works-ch-count" id="worksCntImage">0</span>
         </button>
         <button class="works-channel-btn" data-works-kind="video" data-kind="video" role="tab" aria-selected="false" type="button">
-          <span>视频</span>
+          <span class="works-ch-ico" aria-hidden="true">🎬</span>
+          <span class="works-ch-copy">
+            <strong>放映影厅</strong>
+            <small>16:9 胶片预览</small>
+          </span>
           <span class="works-ch-count" id="worksCntVideo">0</span>
         </button>
         <button class="works-channel-btn" data-works-kind="model" data-kind="model" role="tab" aria-selected="false" type="button">
-          <span>3D 模型</span>
+          <span class="works-ch-ico" aria-hidden="true">🧊</span>
+          <span class="works-ch-copy">
+            <strong>3D 蓝图舱</strong>
+            <small>全息立体工作台</small>
+          </span>
           <span class="works-ch-count" id="worksCntModel">0</span>
         </button>
         <button class="works-channel-btn" data-works-kind="audio" data-kind="audio" role="tab" aria-selected="false" type="button">
-          <span>音频</span>
+          <span class="works-ch-ico" aria-hidden="true">🎵</span>
+          <span class="works-ch-copy">
+            <strong>黑胶音轨台</strong>
+            <small>波形直听唱片</small>
+          </span>
           <span class="works-ch-count" id="worksCntAudio">0</span>
         </button>
         <button class="works-channel-btn" data-works-kind="script" data-kind="script" role="tab" aria-selected="false" type="button">
-          <span>剧本</span>
+          <span class="works-ch-ico" aria-hidden="true">📜</span>
+          <span class="works-ch-copy">
+            <strong>卷宗手稿架</strong>
+            <small>精装书脊档案</small>
+          </span>
           <span class="works-ch-count" id="worksCntScript">0</span>
         </button>
       </div>
 
-      <!-- 二级工具条：搜索框（支持 #标签） + 热门标签芯片 + 排序 -->
-      <div class="works-toolbar">
+      <!-- 3. 二级工具条：搜索框（支持 #标签） + 热门标签芯片 + 排序 + 每页条数 -->
+      <div class="works-toolbar works-atelier-toolbar">
         <div class="works-search-wrap">
           <input
             id="worksSearchInput"
             type="search"
             maxlength="80"
-            placeholder="🔍 检索造物标题、工具或输入 #标签 过滤…"
+            placeholder="🔍 检索造物标题、创作工具或输入 #标签 过滤…"
             aria-label="检索成果作品"
           />
         </div>
 
         <div class="works-tags-strip" id="worksTagBar" aria-label="热门标签筛选"></div>
 
-        <div class="segmented-ctrl works-sort-ctrl" id="worksSortCtrl" role="group" aria-label="排序方式">
-          <button class="seg-btn active" data-works-sort="latest" type="button">最新</button>
-          <button class="seg-btn" data-works-sort="featured" type="button">精选</button>
-          <button class="seg-btn" data-works-sort="popular" type="button">最多喜欢</button>
+        <div class="works-toolbar-right">
+          <div class="segmented-ctrl works-sort-ctrl" id="worksSortCtrl" role="group" aria-label="排序方式">
+            <button class="seg-btn active" data-works-sort="latest" type="button">最新</button>
+            <button class="seg-btn" data-works-sort="featured" type="button">精选</button>
+            <button class="seg-btn" data-works-sort="popular" type="button">最多喜欢</button>
+          </div>
+          <label class="works-pagesize-wrap" title="每页显示作品数">
+            <span>每页</span>
+            <select id="worksPageSizeSelect" aria-label="每页显示作品数">
+              <option value="8">8 件</option>
+              <option value="12" selected>12 件</option>
+              <option value="20">20 件</option>
+            </select>
+          </label>
         </div>
       </div>
 
-      <!-- 作品网格（精选 2×2 大卡 + 密集流卡片 + 骨架屏 + 空状态） -->
-      <div class="works-grid" id="worksGrid" aria-live="polite"></div>
+      <!-- 4. 当前陈列馆模式提示栏 -->
+      <div class="works-mode-banner" id="worksModeBanner"></div>
 
-      <!-- 无限滚动哨兵 & 归档尾标 -->
-      <div class="works-footer-sentinel" id="worksScrollSentinel">
-        <span class="works-end-marker" id="worksEndMarker" style="display:none;">// END OF ARCHIVE //</span>
-      </div>
+      <!-- 5. 五态差异化作品陈列网格（按媒介动态切换专属布局与卡片形态） -->
+      <div class="works-grid works-atelier-grid" id="worksGrid" data-layout-mode="all" aria-live="polite"></div>
+
+      <!-- 6. Steam 风格数字分页导航栏 -->
+      <div class="steam-pagination-bar works-pagination-bar" id="worksPagination" style="display:none;"></div>
 
       <!-- 轻量联动：互动游戏快捷入口（直达 #arcade/<slug>，不改 works 表，无游戏时自动隐藏） -->
       <div class="works-arcade-strip" id="worksArcadeStrip" style="display:none;">
