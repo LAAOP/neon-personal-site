@@ -11,6 +11,114 @@ router.get('/', (_req, res) => {
   return res.json({ profile });
 });
 
+function safeScalar(db, sql, params = [], fallback = 0) {
+  try {
+    const row = db.prepare(sql).get(...params);
+    if (!row) return fallback;
+    const firstVal = Object.values(row)[0];
+    return Number(firstVal ?? fallback) || 0;
+  } catch {
+    return fallback;
+  }
+}
+
+router.get('/member-card', (req, res) => {
+  const db = getDb();
+  const profile = db
+    .prepare(
+      'SELECT id, site_title, display_name, tagline, bio, location, email, github_url, status_emoji, status_text, status_color FROM site_profile WHERE id = 1'
+    )
+    .get();
+
+  const worksByKind = { image: 0, video: 0, model: 0, audio: 0, script: 0 };
+  try {
+    const rows = db
+      .prepare("SELECT kind, COUNT(*) AS c FROM works WHERE deleted_at IS NULL AND visibility = 'public' GROUP BY kind")
+      .all();
+    for (const r of rows) {
+      if (Object.prototype.hasOwnProperty.call(worksByKind, r.kind)) {
+        worksByKind[r.kind] = Number(r.c || 0);
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  const siteSummary = {
+    worksCount: Object.values(worksByKind).reduce((a, b) => a + b, 0),
+    worksByKind,
+    gamesCount: safeScalar(db, "SELECT COUNT(*) AS c FROM games WHERE deleted_at IS NULL AND status = 'published'"),
+    totalGamePlays: safeScalar(db, "SELECT COALESCE(SUM(play_count), 0) AS s FROM games WHERE deleted_at IS NULL AND status = 'published'"),
+    ossCount: safeScalar(db, 'SELECT COUNT(*) AS c FROM oss_projects WHERE deleted_at IS NULL'),
+    roomsCount: safeScalar(db, 'SELECT COUNT(*) AS c FROM trpg_rooms'),
+    membersCount: safeScalar(db, 'SELECT COUNT(*) AS c FROM users WHERE COALESCE(is_guest, 0) = 0'),
+  };
+
+  let member = null;
+  if (req.user && Number(req.user.id) > 0) {
+    const uid = Number(req.user.id);
+    const u = db
+      .prepare('SELECT id, username, nickname, role, bio, avatar_color, is_guest, created_at FROM users WHERE id = ?')
+      .get(uid);
+    if (u) {
+      const todosTotal = safeScalar(db, 'SELECT COUNT(*) AS c FROM todos WHERE user_id = ?', [uid]);
+      const todosDone = safeScalar(
+        db,
+        "SELECT COUNT(*) AS c FROM todos WHERE user_id = ? AND (status = 'done' OR completed = 1)",
+        [uid]
+      );
+      const focusMinutes =
+        safeScalar(db, 'SELECT COALESCE(SUM(pomodoros), 0) AS s FROM todos WHERE user_id = ?', [uid]) * 25;
+      const sparksCount = safeScalar(db, 'SELECT COUNT(*) AS c FROM sparks WHERE user_id = ?', [uid]);
+      const trpgRooms = safeScalar(
+        db,
+        'SELECT COUNT(DISTINCT room_id) AS c FROM trpg_characters WHERE user_id = ?',
+        [uid]
+      );
+      const trpgHosted = safeScalar(db, 'SELECT COUNT(*) AS c FROM trpg_rooms WHERE creator_id = ?', [uid]);
+      const arcadeScores = safeScalar(db, 'SELECT COUNT(*) AS c FROM game_scores WHERE user_id = ?', [uid]);
+      const arcadeBestScore = safeScalar(
+        db,
+        'SELECT COALESCE(MAX(score), 0) AS m FROM game_scores WHERE user_id = ?',
+        [uid]
+      );
+      const arcadeGamesPlayed = safeScalar(
+        db,
+        'SELECT COUNT(DISTINCT game_id) AS c FROM game_scores WHERE user_id = ?',
+        [uid]
+      );
+      const loungeMessages = safeScalar(
+        db,
+        'SELECT COUNT(*) AS c FROM lounge_messages WHERE user_id = ? AND deleted_at IS NULL',
+        [uid]
+      );
+
+      member = {
+        id: u.id,
+        nickname: u.nickname || u.username || '旅人',
+        role: u.role || 'member',
+        bio: u.bio || '',
+        avatar_color: u.avatar_color || '#00f0ff',
+        is_guest: Number(u.is_guest || 0) === 1,
+        created_at: u.created_at || '',
+        stats: {
+          todosTotal,
+          todosDone,
+          focusMinutes,
+          sparksCount,
+          trpgRooms: trpgRooms + trpgHosted,
+          arcadeScores,
+          arcadeBestScore,
+          arcadeGamesPlayed,
+          loungeMessages,
+        },
+      };
+    }
+  }
+
+  return res.json({ profile, siteSummary, member });
+});
+
 router.put('/', requireAdmin, (req, res) => {
   const site_title = String(req.body?.site_title || '').trim();
   const display_name = String(req.body?.display_name || '').trim();

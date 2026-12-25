@@ -5,14 +5,12 @@ import { cyberAudio } from './AudioEngine.js';
 import { BentoCommandGrid } from './BentoCommandGrid.js';
 import { CharacterHUD } from './CharacterHUD.js';
 import { CyberTerminal } from './CyberTerminal.js';
-import { WorksFilmstrip } from './WorksFilmstrip.js';
-import { ArcadeHighScoreStrip } from './ArcadeHighScoreStrip.js';
+import { FlagshipShowcase } from './FlagshipShowcase.js';
 
 let characterHud = null;
 let bentoGrid = null;
 let cyberTerminal = null;
-let worksFilmstrip = null;
-let arcadeHighScoreStrip = null;
+let flagshipShowcase = null;
 let overdriveActive = localStorage.getItem('neural_overdrive') === 'on';
 let hudLoopRaf = null;
 let hudLoopPaused = false;
@@ -110,7 +108,6 @@ function startTopHudLoop() {
     if (document.hidden || ts - lastUiUpdate < 42) return;
     lastUiUpdate = ts;
 
-    // 1. 精确到毫秒的赛博实时时钟 HH:MM:SS(.mmm)，≤1200px 由 CSS 隐藏毫秒段
     if (clockHmsEl || clockEl) {
       const now = new Date();
       const pad2 = (n) => String(n).padStart(2, '0');
@@ -125,7 +122,6 @@ function startTopHudLoop() {
       }
     }
 
-    // 2. 8~12 根动态霓虹频谱柱（融合音效引擎 + 氛围音景真实频谱；静音时平滑模拟律动）
     if (barEls.length) {
       const levels = cyberAudio.sampleSpectrum(barEls.length, ts, overdriveActive);
       const ambientBuf = sampleAmbientEnergy();
@@ -184,13 +180,26 @@ function bindHudControlsAndHoverSfx() {
     toggleOverdriveMode();
   });
 
-  // 全局轻量委托：悬停卡片与战术按钮触发微弱高频滴答声
+  // 终端折叠开关（默认紧凑，一键展开完整黑客交互终端）
+  const termToggle = $('#homeTerminalToggleBtn');
+  const termWrap = $('#homeTerminalCollapsible');
+  if (termToggle && termWrap) {
+    termToggle.addEventListener('click', () => {
+      const expanded = termWrap.classList.toggle('is-expanded');
+      termToggle.textContent = expanded ? '收起交互终端 ▴' : '展开完整黑客终端 ▾';
+      termToggle.setAttribute('aria-expanded', String(expanded));
+      if (expanded) {
+        setTimeout(() => $('#cyberTermInput')?.focus?.(), 120);
+      }
+    });
+  }
+
   document.addEventListener(
     'pointerover',
     (e) => {
       if (!cyberAudio.isEnabled()) return;
       const hit = e.target.closest(
-        '.deck-card, .bento-jump-btn, .summon-capsule-btn, .terminal-chip, .mech-overdrive-switch, .nav-tab, .btn-primary'
+        '.deck-card, .bento-jump-btn, .summon-capsule-btn, .terminal-chip, .mech-overdrive-switch, .nav-tab, .btn-primary, .home-game-tile'
       );
       if (hit && !hit.contains(e.relatedTarget)) {
         cyberAudio.playHover();
@@ -200,25 +209,48 @@ function bindHudControlsAndHoverSfx() {
   );
 }
 
-export function initNeuralHomepage({ getUser, onNavigate, onSummonChat, onOpenWork, onLaunchGame }) {
+export function initNeuralHomepage({
+  getUser,
+  onNavigate,
+  onSummonChat,
+  onOpenWork,
+  onLaunchGame,
+  onOpenOss,
+  onJumpTrpgRoom,
+  onOpenAccount,
+  onCycleAmbient,
+}) {
   bindHudControlsAndHoverSfx();
   startTopHudLoop();
 
-  characterHud = new CharacterHUD($('#characterHudMount')).mount();
+  flagshipShowcase = new FlagshipShowcase({
+    stageMount: $('#homeFlagshipStageMount'),
+    arcadeHubMount: $('#homeArcadeHubMount'),
+    ecosystemMount: $('#homeEcosystemMount'),
+    photoCarouselEl: $('#heroShowcase'),
+    onNavigate,
+    onOpenWork,
+    onLaunchGame,
+    onOpenOss,
+    onJumpTrpgRoom,
+  }).mount();
+
+  characterHud = new CharacterHUD($('#characterHudMount'), {
+    getUser,
+    onNavigate,
+    onLaunchGame,
+    onOpenAccount,
+    onCycleAmbient,
+    onLaunchRandomGame: () => flagshipShowcase?.launchRandomGame(),
+  }).mount();
+
   bentoGrid = new BentoCommandGrid($('#bentoCommandMount'), {
     getUser,
     onNavigate,
     onSummonChat,
     onDiceAlert: showFullScreenBanner,
   }).mount();
-  worksFilmstrip = new WorksFilmstrip($('#homeWorksFilmstripMount'), {
-    onOpenWork,
-    onOpenArchive: () => onNavigate?.('works'),
-  }).mount();
-  arcadeHighScoreStrip = new ArcadeHighScoreStrip($('#homeArcadeHighScoreMount'), {
-    onLaunchGame,
-    onOpenArcade: () => onNavigate?.('arcade'),
-  }).mount();
+
   cyberTerminal = new CyberTerminal($('#cyberTerminalMount'), {
     onNavigate,
     onToggleOverdrive: toggleOverdriveMode,
@@ -227,7 +259,6 @@ export function initNeuralHomepage({ getUser, onNavigate, onSummonChat, onOpenWo
     onLaunchGame,
   }).mount();
 
-  // 应用初始主题状态（首次加载不触发震屏）
   setOverdriveMode(overdriveActive, false);
 
   window.addEventListener(
@@ -236,8 +267,7 @@ export function initNeuralHomepage({ getUser, onNavigate, onSummonChat, onOpenWo
       if (hudLoopRaf) cancelAnimationFrame(hudLoopRaf);
       characterHud?.destroy();
       bentoGrid?.destroy();
-      worksFilmstrip?.destroy();
-      arcadeHighScoreStrip?.destroy();
+      flagshipShowcase?.destroy();
       cyberTerminal?.destroy();
     },
     { once: true }
@@ -246,11 +276,8 @@ export function initNeuralHomepage({ getUser, onNavigate, onSummonChat, onOpenWo
 
 export async function refreshNeuralHomepage(liveStats = null) {
   await Promise.all([
+    characterHud?.refreshFromServer(liveStats),
     bentoGrid?.refreshData(),
-    worksFilmstrip?.refresh(),
-    arcadeHighScoreStrip?.refresh(),
+    flagshipShowcase?.refresh(),
   ]);
-  if (liveStats) {
-    characterHud?.animateCounters(liveStats);
-  }
 }

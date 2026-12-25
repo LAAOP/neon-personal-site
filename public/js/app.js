@@ -357,8 +357,8 @@ async function loadProfileAndStats(countVisit = false) {
     currentProfile = profile;
     document.title = profile.site_title;
     if ($('#navSiteTitle')) $('#navSiteTitle').textContent = profile.site_title;
-    // 若站长在控制台自定义了非默认模板代号，则同步覆盖主页 CharacterHUD，否则保留 homepageConfig.js 配置
-    if (profile.display_name && profile.display_name !== 'CYBER_HOST') {
+    // 仅在站长视图或未登录时同步站长资料，已登录成员的左侧人物面板由 CharacterHUD 动态驱动
+    if (profile.display_name && profile.display_name !== 'CYBER_HOST' && (!currentUser || currentUser.role === 'admin')) {
       if ($('#profileName')) $('#profileName').textContent = profile.display_name;
       if ($('#profileTagline')) $('#profileTagline').textContent = profile.tagline;
       if ($('#profileBio')) $('#profileBio').textContent = profile.bio;
@@ -935,18 +935,17 @@ function bindGlobalEvents() {
     if (thumb) showSlide(Number(thumb.dataset.slideIdx));
   });
 
-  // 站长实时状态（Emoji 芯片网格 + 色块单选，评审 3.1 #05）
-  $$('.open-live-status-trigger').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      if (currentUser?.role !== 'admin') return;
-      $('#stEmoji').value = currentProfile?.status_emoji || '⚡';
-      $('#stText').value = currentProfile?.status_text || '';
-      selectedStatusColor = currentProfile?.status_color || '#00ff9d';
-      $$('#stColorSwatches .swatch-btn').forEach((b) =>
-        b.classList.toggle('active', b.dataset.colorVal === selectedStatusColor)
-      );
-      openModal('statusModal');
-    });
+  // 站长实时状态（改为事件委托，确保 CharacterHUD 动态重绘后仍可点击）
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.open-live-status-trigger')) return;
+    if (currentUser?.role !== 'admin') return;
+    $('#stEmoji').value = currentProfile?.status_emoji || '⚡';
+    $('#stText').value = currentProfile?.status_text || '';
+    selectedStatusColor = currentProfile?.status_color || '#00ff9d';
+    $$('#stColorSwatches .swatch-btn').forEach((b) =>
+      b.classList.toggle('active', b.dataset.colorVal === selectedStatusColor)
+    );
+    openModal('statusModal');
   });
 
   $('#stEmojiGrid')?.addEventListener('click', (e) => {
@@ -1147,6 +1146,7 @@ function bindGlobalEvents() {
       currentUser = user;
       syncAuthUI();
       showToast('✅ 个人资料已更新', 'ok');
+      refreshNeuralHomepage().catch(() => {});
     } catch (err) {
       setNotice('#accProfileNotice', err.message, 'err');
     }
@@ -1375,6 +1375,10 @@ async function bootstrap() {
     onNavigate: (view) => switchView(view),
     onOpenWork: openWorkById,
     onLaunchGame: launchArcadeGame,
+    onOpenOss: openOssBySlug,
+    onJumpTrpgRoom: jumpToTrpgRoom,
+    onOpenAccount: openAccountCenter,
+    onCycleAmbient: cycleAmbientScene,
     onSummonChat: (promptText) => {
       queueChatSummonPrompt(promptText);
       const url = new URL(window.location.href);

@@ -296,120 +296,153 @@
 
   <!-- ==================== 1. 个人主页（赛博朋克 2077 / 神经中控台 + 全息影像画廊 + 访客信号板） ==================== -->
   <section class="view-section active" id="view-home">
-    <div class="container neural-deck-container">
-      <!-- 首屏核心：左栏赛博义体 HUD 面板 + 右栏四大模块 Bento 实时数据舱 -->
-      <div class="neural-deck-upper">
+    <div class="container neural-deck-container home-flagship-container">
+      <!-- 第一幕（首屏核心）：左 33% 千人千面动态人物档案舱 + 右 67% 偏游戏旗舰主视觉舞台 & 精密战术中控四舱 -->
+      <div class="neural-deck-upper home-flagship-upper">
         <aside id="characterHudMount" class="neural-hud-col"></aside>
-        <div id="bentoCommandMount" class="neural-bento-col"></div>
+
+        <div class="home-flagship-right-col">
+          <!-- 首屏右侧上半：旗舰主视觉巨幕（热门街机 / 精选造物 / 精选摄影三模切换） -->
+          <div class="deck-card home-flagship-stage-shell">
+            <div class="home-flagship-stage-head">
+              <div class="home-flagship-title-group">
+                <span class="section-kicker" style="margin:0;">FLAGSHIP_DECK // 游乐旗舰视窗</span>
+                <h2 id="navSiteTitle" class="home-flagship-site-title">NEON // 赛博游乐指挥舰桥</h2>
+              </div>
+              <div class="home-flagship-tabs" id="homeFlagshipTabs" role="tablist" aria-label="旗舰主视觉频道">
+                <button class="flagship-tab-btn active" data-flagship-tab="games" role="tab" aria-selected="true" type="button">🕹 热门街机</button>
+                <button class="flagship-tab-btn" data-flagship-tab="works" role="tab" aria-selected="false" type="button">🧬 精选造物</button>
+                <button class="flagship-tab-btn" data-flagship-tab="photos" role="tab" aria-selected="false" type="button">🎬 精选影像</button>
+              </div>
+            </div>
+
+            <!-- 街机 / 造物旗舰巨幕渲染槽 -->
+            <div id="homeFlagshipStageMount" class="home-flagship-stage-mount"></div>
+
+            <!-- 精选全息摄影轮播（切换至「🎬 精选影像」时原地无缝呈现，保留全部站长轮播与灯箱能力） -->
+            <div class="hero-showcase fx-fade home-embedded-hero" id="heroShowcase" style="display:none;">
+              <div class="hero-slides-track" id="heroSlidesTrack"></div>
+              <div class="hero-vignette"></div>
+
+              <div class="hero-overlay-content">
+                <div class="hero-top-bar">
+                  <div class="hud-badge">
+                    <span class="pulse-dot"></span>
+                    <span id="heroSlideCounter">01 / 03</span>
+                  </div>
+                  <div class="hero-top-controls">
+                    <select id="heroTransitionSelect" class="hero-fx-select admin-only-ctrl" aria-label="轮播切换动效" style="display:none;">
+                      <option value="fade">淡入切换</option>
+                      <option value="glitch">故障闪切</option>
+                      <option value="zoom">推进缩放</option>
+                    </select>
+                    <button class="btn btn-sm btn-ghost admin-only-ctrl" id="manageSlidesQuickBtn" type="button" style="display:none;">⚙ 管理轮播</button>
+                    <button class="btn btn-sm btn-ghost" id="heroLightboxBtn" type="button" title="全屏灯箱欣赏">⛶ 全屏</button>
+                    <button class="btn btn-sm btn-ghost" id="heroToggleAuto" type="button" aria-label="轮播播放中，点击暂停" title="轮播播放中，点击暂停">⏸</button>
+                  </div>
+                </div>
+
+                <div class="hero-caption">
+                  <span class="hero-slide-tag" id="heroSlideTag">FEATURED</span>
+                  <h3 id="heroSlideTitle" class="deck-slide-title">正在接入精选影像流…</h3>
+                  <p id="heroSlideSubtitle"></p>
+                  <div class="hero-slide-meta" id="heroSlideMeta"></div>
+
+                  <div class="hero-nav-strip">
+                    <button class="icon-act-btn hero-arrow-btn" id="heroPrevBtn" type="button" aria-label="上一张">◀</button>
+                    <div class="hero-thumbs" id="heroThumbs"></div>
+                    <button class="icon-act-btn hero-arrow-btn" id="heroNextBtn" type="button" aria-label="下一张">▶</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="hero-progress-bar">
+                <div class="hero-progress-fill" id="heroProgressFill"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 首屏右侧下半：精密战术中控四舱（待办环 / 灵感流 / 跑团1D100 / AI快捷召唤） -->
+          <div id="bentoCommandMount" class="neural-bento-col"></div>
+        </div>
       </div>
 
-      <!-- 方案 A：最新造物横向胶片带（最近 6 件公开作品，无作品时整块自动隐藏） -->
-      <div id="homeWorksFilmstripMount" class="home-works-filmstrip-wrap" style="display:none;"></div>
+      <!-- 第二幕（偏游戏核心专区）：霓虹街机速玩大厅 × 本周战神榜 × 热门剧本杀速开 -->
+      <section id="homeArcadeHubMount" class="home-arcade-hub-section" aria-label="霓虹街机速玩大厅"></section>
 
-      <!-- 方案 A：本周霓虹榜横向数据条（本周最热游戏 Top 3，无本周成绩时整块自动隐藏） -->
-      <div id="homeArcadeHighScoreMount" class="home-arcade-hs-wrap" style="display:none;"></div>
+      <!-- 第三幕：全站生态双栏画廊（数字美术馆精选 × 开源高星兵器库 × 跑团实况与聊天室） -->
+      <section id="homeEcosystemMount" class="home-eco-section" aria-label="全站生态精选"></section>
 
-      <!-- 底部核心：沉浸式黑客交互终端 -->
-      <div id="cyberTerminalMount" class="neural-terminal-wrap"></div>
+      <!-- 第四幕：全宽工业风「氛围音景合成器 × 全站节点实时遥测仪表条」 -->
+      <section class="deck-card home-audio-telemetry-bar" aria-label="氛围音景与全站运行遥测">
+        <div class="home-at-audio">
+          <div class="home-at-audio-head">
+            <div>
+              <span class="section-kicker" style="margin:0;">AMBIENT_SYNTH // 零外链环境声景</span>
+              <h3>🎧 赛博氛围音景台</h3>
+            </div>
+            <button class="btn btn-sm btn-ghost-accent ambient-toggle-btn" type="button">▶ 启动音景</button>
+          </div>
+          <canvas id="ambientVizCanvas" width="360" height="46" class="ambient-viz-canvas"></canvas>
+          <div class="ambient-scenes-row">
+            <button class="chip-btn active" data-ambient-scene="rain" type="button">🌧 霓虹雨夜</button>
+            <button class="chip-btn" data-ambient-scene="synth" type="button">🎹 赛博脉冲</button>
+            <button class="chip-btn" data-ambient-scene="lofi" type="button">☕ 深夜专注</button>
+            <button class="chip-btn" data-ambient-scene="orbit" type="button">🛰 深空轨道</button>
+          </div>
+        </div>
 
-      <!-- 扩展舱：精选全息影像轮播画廊 + 赛博氛围音景台 -->
-      <div class="deck-gallery-section">
-        <div class="section-head" style="margin-bottom:12px;">
+        <div class="home-at-divider" aria-hidden="true"></div>
+
+        <div class="home-at-telemetry">
+          <div class="home-at-tele-head">
+            <span class="section-kicker" style="margin:0;">NODE_VITALITY // 全站实时节点遥测</span>
+            <button class="btn btn-sm btn-ghost" id="heroScrollGuestbookBtn" type="button">📡 直达留言板 ↓</button>
+          </div>
+          <div class="home-at-stats-grid">
+            <div class="stat-cell">
+              <strong id="statHomeGames">0</strong>
+              <span>可玩街机</span>
+            </div>
+            <div class="stat-cell">
+              <strong id="statHomeWorks">0</strong>
+              <span>数字造物</span>
+            </div>
+            <div class="stat-cell">
+              <strong id="statRooms">0</strong>
+              <span>跑团战局</span>
+            </div>
+            <div class="stat-cell">
+              <strong id="statFocus">0m</strong>
+              <span>累计专注</span>
+            </div>
+            <div class="stat-cell">
+              <strong id="statSparks">0</strong>
+              <span>灵感节点</span>
+            </div>
+            <div class="stat-cell">
+              <strong id="statVisits">0</strong>
+              <span>访问脉冲</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 第五幕：可折叠黑客交互终端（默认紧凑，点击展开完整命令行） -->
+      <section class="deck-card home-terminal-shell" aria-label="赛博黑客交互终端">
+        <div class="home-terminal-bar">
           <div>
-            <span class="section-kicker">HOLO_GALLERY // 精选视觉档案</span>
-            <h2 id="navSiteTitle" style="font-size:1.25rem;">NEON // 影像与环境声景舱</h2>
+            <span class="section-kicker" style="margin:0;">CYBER_TERMINAL // 神经命令行</span>
+            <strong class="home-terminal-hint">支持 `help` / `roll 1d100` / `overdrive` / `matrix` / `whoami` 等指令</strong>
           </div>
-          <div class="section-tools">
-            <button class="btn btn-sm btn-ghost" id="heroScrollGuestbookBtn" type="button">📡 访客信号板 ↓</button>
-          </div>
+          <button class="btn btn-sm btn-ghost-accent" id="homeTerminalToggleBtn" type="button" aria-expanded="false">展开完整黑客终端 ▾</button>
         </div>
-
-        <div class="deck-gallery-grid">
-          <div class="hero-showcase deck-card fx-fade" id="heroShowcase">
-            <div class="hero-slides-track" id="heroSlidesTrack"></div>
-            <div class="hero-vignette"></div>
-
-            <div class="hero-overlay-content">
-              <div class="hero-top-bar">
-                <div class="hud-badge">
-                  <span class="pulse-dot"></span>
-                  <span id="heroSlideCounter">01 / 03</span>
-                </div>
-                <div class="hero-top-controls">
-                  <select id="heroTransitionSelect" class="hero-fx-select admin-only-ctrl" aria-label="轮播切换动效" style="display:none;">
-                    <option value="fade">淡入切换</option>
-                    <option value="glitch">故障闪切</option>
-                    <option value="zoom">推进缩放</option>
-                  </select>
-                  <button class="btn btn-sm btn-ghost admin-only-ctrl" id="manageSlidesQuickBtn" type="button" style="display:none;">⚙ 管理轮播</button>
-                  <button class="btn btn-sm btn-ghost" id="heroLightboxBtn" type="button" title="全屏灯箱欣赏">⛶ 全屏</button>
-                  <button class="btn btn-sm btn-ghost" id="heroToggleAuto" type="button" aria-label="轮播播放中，点击暂停" title="轮播播放中，点击暂停">⏸</button>
-                </div>
-              </div>
-
-              <div class="hero-caption">
-                <span class="hero-slide-tag" id="heroSlideTag">FEATURED</span>
-                <h3 id="heroSlideTitle" class="deck-slide-title">正在接入精选影像流…</h3>
-                <p id="heroSlideSubtitle"></p>
-                <div class="hero-slide-meta" id="heroSlideMeta"></div>
-
-                <div class="hero-nav-strip">
-                  <button class="icon-act-btn hero-arrow-btn" id="heroPrevBtn" type="button" aria-label="上一张">◀</button>
-                  <div class="hero-thumbs" id="heroThumbs"></div>
-                  <button class="icon-act-btn hero-arrow-btn" id="heroNextBtn" type="button" aria-label="下一张">▶</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="hero-progress-bar">
-              <div class="hero-progress-fill" id="heroProgressFill"></div>
-            </div>
-          </div>
-
-          <div class="deck-side-telemetry">
-            <div class="deck-card ambient-card">
-              <div class="card-head-row">
-                <div>
-                  <span class="section-kicker" style="margin:0;">AMBIENT_SYNTH</span>
-                  <h3 style="margin:2px 0 0;font-size:0.98rem;">🎧 赛博氛围音景台</h3>
-                </div>
-                <button class="btn btn-sm btn-ghost-accent ambient-toggle-btn" type="button">▶ 启动音景</button>
-              </div>
-              <canvas id="ambientVizCanvas" width="280" height="44" class="ambient-viz-canvas"></canvas>
-              <div class="ambient-scenes-row">
-                <button class="chip-btn active" data-ambient-scene="rain" type="button">🌧 夜雨</button>
-                <button class="chip-btn" data-ambient-scene="synth" type="button">🎹 脉冲</button>
-                <button class="chip-btn" data-ambient-scene="lofi" type="button">☕ 专注</button>
-                <button class="chip-btn" data-ambient-scene="orbit" type="button">🛰 轨道</button>
-              </div>
-            </div>
-
-            <div class="deck-card telemetry-card">
-              <span class="section-kicker">NODE_VITALITY // 实时节点遥测</span>
-              <div class="stats-2x2">
-                <div class="stat-cell">
-                  <strong id="statFocus">0m</strong>
-                  <span>累计专注</span>
-                </div>
-                <div class="stat-cell">
-                  <strong id="statSparks">0</strong>
-                  <span>灵感节点</span>
-                </div>
-                <div class="stat-cell">
-                  <strong id="statRooms">0</strong>
-                  <span>跑团战局</span>
-                </div>
-                <div class="stat-cell">
-                  <strong id="statVisits">0</strong>
-                  <span>访问脉冲</span>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div class="home-terminal-collapsible" id="homeTerminalCollapsible">
+          <div id="cyberTerminalMount" class="neural-terminal-wrap"></div>
         </div>
-      </div>
+      </section>
 
-      <!-- 访客信号留言板 -->
+      <!-- 第六幕：升级版访客赛博信号留言板 -->
       <div class="guestbook-section" id="guestbookSection">
         <div class="section-head">
           <div>

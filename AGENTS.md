@@ -100,3 +100,6 @@ Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-seed-oss.db, ./data/c
 
 - **分支与收尾**：新需求切出 `feat/<模块>` 分支；如新增核心能力，补充对应 `node --test` 回归用例并同步更新 `docs/SPRINT_BOARD.md`。
 - **本地启动**：`npm start` 或 `npm run dev`（默认监听 `9000` 端口）。
+- **远程生产部署**：
+  - 统一通过 `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy.ps1` 发布（脚本自动加载本地未提交的 `.env.deploy`）。
+  - 服务器地址、SSH 账号、远程目录与计划任务名称**一律以本地 `.env.deploy` 为唯一真相源**，切勿沿用旧对话里的历史 IP，也严禁将 `.env.deploy` 或真实公网 SSH 信息提交至公开仓库。
