@@ -22,6 +22,12 @@ let activeClueCat = '';
 let activeLeftTab = 'chars'; // 'chars' | 'ai' | 'polls'
 let activeLobbyFilter = 'all'; // 'all' | 'mine' | 'recruiting'
 let activePresetCat = 'all'; // 'all' | '剧本杀' | '跑团'
+let activePresetIndex = 0;
+let cinemaTimer = null;
+let cinemaPaused = false;
+let lobbyRoomsSearch = '';
+let lobbyRoomsPage = 1;
+let lobbyRoomsPageSize = 6;
 let cachedRooms = [];
 let cachedPresets = [];
 let cachedLogs = [];
@@ -184,63 +190,184 @@ function closeRoomStream() {
   renderAiTypingStatus({ busy: false });
 }
 
+function stopCinemaAutoplay() {
+  if (cinemaTimer) {
+    clearInterval(cinemaTimer);
+    cinemaTimer = null;
+  }
+}
+
+function prefersReducedMotionOrLowFx() {
+  return Boolean(
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.dataset.fx === 'low'
+  );
+}
+
+function getFilteredPresets() {
+  return activePresetCat === 'all'
+    ? cachedPresets
+    : cachedPresets.filter((p) => p.category === activePresetCat);
+}
+
+function startCinemaAutoplay() {
+  stopCinemaAutoplay();
+  const list = getFilteredPresets();
+  if (list.length <= 1 || cinemaPaused || currentRoomId || prefersReducedMotionOrLowFx()) {
+    return;
+  }
+  cinemaTimer = setInterval(() => {
+    const viewEl = $('#view-trpg');
+    if (cinemaPaused || currentRoomId || !viewEl?.classList.contains('active') || document.hidden) {
+      return;
+    }
+    const items = getFilteredPresets();
+    if (items.length <= 1) return;
+    activePresetIndex = (activePresetIndex + 1) % items.length;
+    renderPresetCards(false);
+  }, 7000);
+}
+
+function updateLobbyTelemetry() {
+  const el = $('#trpgLobbyTelemetry');
+  if (!el) return;
+  const totalOnline = cachedRooms.reduce((sum, r) => sum + Number(r.online_count || 0), 0);
+  el.textContent = `${cachedPresets.length} 部精选剧本 · ${cachedRooms.length} 场战局${totalOnline > 0 ? ` · 🟢 ${totalOnline} 人在线` : ''}`;
+}
+
+function renderRoomsPagination(totalFiltered) {
+  const bar = $('#trpgRoomsPagination');
+  if (!bar) return;
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / lobbyRoomsPageSize));
+  if (totalFiltered <= lobbyRoomsPageSize) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+  if (lobbyRoomsPage > totalPages) lobbyRoomsPage = totalPages;
+  if (lobbyRoomsPage < 1) lobbyRoomsPage = 1;
+
+  const startIdx = (lobbyRoomsPage - 1) * lobbyRoomsPageSize + 1;
+  const endIdx = Math.min(totalFiltered, lobbyRoomsPage * lobbyRoomsPageSize);
+  const nums = Array.from({ length: totalPages }, (_, i) => i + 1);
+
+  bar.style.display = 'flex';
+  bar.innerHTML = `
+    <div class="steam-page-summary">
+      <span>显示第 <strong>${startIdx}–${endIdx}</strong> 场 · 共 <strong>${totalFiltered}</strong> 场战局</span>
+    </div>
+    <div class="steam-page-btns" role="navigation" aria-label="联机战局分页">
+      <button class="btn btn-sm btn-ghost steam-page-btn" type="button" data-trpg-page="${lobbyRoomsPage - 1}" ${lobbyRoomsPage <= 1 ? 'disabled' : ''}>‹ 上一页</button>
+      ${nums
+        .map(
+          (n) =>
+            `<button class="btn btn-sm ${n === lobbyRoomsPage ? 'btn-ghost-accent active' : 'btn-ghost'} steam-page-num" type="button" data-trpg-page="${n}" ${n === lobbyRoomsPage ? 'aria-current="page"' : ''}>${n}</button>`
+        )
+        .join('')}
+      <button class="btn btn-sm btn-ghost steam-page-btn" type="button" data-trpg-page="${lobbyRoomsPage + 1}" ${lobbyRoomsPage >= totalPages ? 'disabled' : ''}>下一页 ›</button>
+    </div>
+  `;
+}
+
 function renderLobbyCards() {
   const grid = $('#trpgRoomsGrid');
+  if (!grid) return;
+
   let list = cachedRooms;
   if (activeLobbyFilter === 'mine') {
     list = list.filter((r) => r.joined_by_me);
   } else if (activeLobbyFilter === 'recruiting') {
     list = list.filter((r) => r.player_count < r.max_players);
   }
+  if (lobbyRoomsSearch) {
+    const q = lobbyRoomsSearch.toLowerCase();
+    list = list.filter((r) =>
+      `${r.title || ''} ${r.synopsis || ''} ${r.room_type || ''} ${r.creator_name || ''}`.toLowerCase().includes(q)
+    );
+  }
 
-  const aiQuickCard = `
-    <article class="cyber-card ai-quick-room-card">
-      <span class="badge badge-primary">🤖 AI 编剧速开</span>
-      <h3 style="margin:6px 0 4px;font-size:1.1rem;color:var(--fg-1);">一分钟定制原创剧本战局</h3>
-      <p style="margin:0 0 12px;color:var(--fg-2);font-size:0.88rem;flex:1;">输入任意一句话脑洞，自动生成世界观、KP 开场导言与 2 条初始调查线索。</p>
-      <form id="lobbyAiRoomForm" style="display:flex;gap:8px;">
-        <input id="lobbyAiThemeInput" type="text" maxlength="40" placeholder="如：停电的深海潜艇" style="padding:7px 10px;font-size:0.85rem;" />
-        <button class="btn btn-sm btn-primary" type="submit">速开 →</button>
-      </form>
-    </article>
-  `;
+  updateLobbyTelemetry();
 
   if (!list.length) {
-    grid.innerHTML =
-      `<div class="cyber-card"><p style="margin:0;color:var(--fg-2);">当前筛选下暂无战局。</p></div>` + aiQuickCard;
+    renderRoomsPagination(0);
+    grid.innerHTML = `
+      <div class="cyber-card trpg-live-empty">
+        <div class="section-kicker">NO_ACTIVE_SIGNAL // 暂无匹配战局</div>
+        <p>${lobbyRoomsSearch || activeLobbyFilter !== 'all' ? '当前筛选下暂无进行中的联机战局，可以切换筛选或点上方精选剧本秒开一局。' : '大厅暂时空置，点上方精选剧本或「一分钟定制原创剧本」开启第一场推演吧！'}</p>
+      </div>
+    `;
     return;
   }
 
-  const cardsHtml = list
+  const totalPages = Math.max(1, Math.ceil(list.length / lobbyRoomsPageSize));
+  if (lobbyRoomsPage > totalPages) lobbyRoomsPage = totalPages;
+  if (lobbyRoomsPage < 1) lobbyRoomsPage = 1;
+  const start = (lobbyRoomsPage - 1) * lobbyRoomsPageSize;
+  const pageList = list.slice(start, start + lobbyRoomsPageSize);
+
+  const fallbackImgs = ['/images/hero-1.jpg', '/images/hero-2.jpg', '/images/hero-3.jpg'];
+
+  grid.innerHTML = pageList
     .map((r) => {
-      const statusText = r.current_act > 1 ? '推演进行中' : '招募入座中';
-      const statusCls = r.current_act > 1 ? 'badge-primary' : 'badge-success';
+      const acts = Array.isArray(r.acts) && r.acts.length ? r.acts : ['第一幕', '第二幕', '第三幕', '最终幕'];
+      const curAct = Math.min(Math.max(Number(r.current_act || 1), 1), acts.length);
+      const statusText = curAct > 1 ? '推演进行中' : '招募入座中';
+      const statusCls = curAct > 1 ? 'badge-primary' : 'badge-success';
+      const sceneCover = isSafeImagePath(r.current_scene_image)
+        ? r.current_scene_image
+        : fallbackImgs[Number(r.id || 0) % fallbackImgs.length];
       const avatars = (r.players || [])
         .map(
           (p) =>
             `<span class="mini-avatar" style="background:${escapeHtml(p.avatar_color || '#00f0ff')};" title="${escapeHtml(p.char_name)}">${escapeHtml((p.char_name || 'P').slice(0, 1))}</span>`
         )
         .join('');
+      const actSegments = acts
+        .map((label, idx) => {
+          const num = idx + 1;
+          const cls = num === curAct ? 'current' : num < curAct ? 'passed' : '';
+          return `<span class="trpg-live-act-seg ${cls}" title="${escapeHtml(label)}"></span>`;
+        })
+        .join('');
 
       return `
-        <article class="cyber-card" style="display:flex;flex-direction:column;gap:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div style="display:flex;gap:6px;align-items:center;">
-              <span class="badge ${statusCls}">${statusText}</span>
-              <span class="badge">${escapeHtml(r.room_type)} · 第 ${r.current_act || 1} 幕</span>
-            </div>
-            <span class="gb-time">角色 ${r.player_count}/${r.max_players}${r.online_count ? ` · 🟢 ${r.online_count} 在线` : ''}</span>
+        <article class="trpg-live-card cyber-card ${r.online_count ? 'is-online' : ''}" data-enter-room="${r.id}">
+          <div class="trpg-live-act-track" aria-label="剧本进度：第 ${curAct}/${acts.length} 幕">
+            ${actSegments}
           </div>
-          <h3 style="margin:0;font-size:1.15rem;color:var(--fg-1);">${escapeHtml(r.title)}</h3>
-          <p style="margin:0;color:var(--fg-2);font-size:0.88rem;flex:1;">${escapeHtml(r.synopsis || '暂无剧情简介')}</p>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <div class="avatar-stack">${avatars}</div>
-              <span class="gb-time">KP: ${escapeHtml(r.creator_name)}</span>
+
+          <div class="trpg-live-card-inner">
+            <div class="trpg-live-thumb">
+              <img src="${escapeHtml(sceneCover)}" alt="${escapeHtml(r.title)}" loading="lazy" decoding="async" />
+              <span class="trpg-live-type-pill">${escapeHtml(r.room_type)}</span>
+              ${
+                r.online_count
+                  ? `<span class="trpg-live-online-pill"><i class="trpg-live-dot" aria-hidden="true"></i>${r.online_count} 在线</span>`
+                  : ''
+              }
             </div>
-            <div style="display:flex;gap:6px;">
-              <button class="btn btn-sm btn-ghost" data-copy-invite="${r.id}" type="button" title="复制邀请链接给朋友">🔗 邀请</button>
-              <button class="btn btn-sm btn-primary" data-enter-room="${r.id}" type="button">${r.joined_by_me ? '回到桌面 →' : '入座 / 旁观 →'}</button>
+
+            <div class="trpg-live-body">
+              <div class="trpg-live-top-badges">
+                <span class="badge ${statusCls}">${statusText}</span>
+                <span class="badge">第 ${curAct}/${acts.length} 幕</span>
+                ${Number(r.ai_kp_enabled) !== 0 ? '<span class="badge badge-accent">🤖 AI KP</span>' : ''}
+                <span class="gb-time trpg-live-seats">角色 ${r.player_count}/${r.max_players}</span>
+              </div>
+
+              <h3 class="trpg-live-card-title">${escapeHtml(r.title)}</h3>
+              <p class="trpg-live-card-synopsis">${escapeHtml(r.synopsis || '暂无剧情简介，进入桌面查看最新推演日志。')}</p>
+
+              <div class="trpg-live-foot">
+                <div class="trpg-live-kp-info">
+                  ${avatars ? `<div class="avatar-stack">${avatars}</div>` : ''}
+                  <span class="gb-time">KP: ${escapeHtml(r.creator_name)}${r.last_active_at ? ` · ${timeTagHtml(r.last_active_at)}` : ''}</span>
+                </div>
+                <div class="trpg-live-card-actions" data-stop-enter="1">
+                  <button class="btn btn-sm btn-ghost" data-copy-invite="${r.id}" type="button" title="复制邀请链接给朋友">🔗 邀请</button>
+                  <button class="btn btn-sm btn-ghost-accent" data-enter-room="${r.id}" type="button">${r.joined_by_me ? '回到桌面 →' : '入座 / 旁观 →'}</button>
+                </div>
+              </div>
             </div>
           </div>
         </article>
@@ -248,75 +375,161 @@ function renderLobbyCards() {
     })
     .join('');
 
-  grid.innerHTML = cardsHtml + aiQuickCard;
+  renderRoomsPagination(list.length);
 }
 
-function renderPresetCards() {
+function renderPresetCards(restartTimer = true) {
   const section = $('#trpgPresetsSection');
-  const grid = $('#trpgPresetsGrid');
-  if (!section || !grid) return;
+  const showcase = $('#trpgCinemaShowcase');
+  const shelf = $('#trpgPresetsGrid');
+  if (!section || !showcase || !shelf) return;
 
   if (!cachedPresets.length) {
     section.style.display = 'none';
+    stopCinemaAutoplay();
     return;
   }
 
   section.style.display = 'block';
-  const list =
-    activePresetCat === 'all'
-      ? cachedPresets
-      : cachedPresets.filter((p) => p.category === activePresetCat);
+  const list = getFilteredPresets();
 
   if (!list.length) {
-    grid.innerHTML = `<div class="cyber-card"><p style="margin:0;color:var(--fg-2);">当前分类下暂无精选剧本。</p></div>`;
+    stopCinemaAutoplay();
+    showcase.innerHTML = `<div class="cyber-card"><p style="margin:0;color:var(--fg-2);">当前分类下暂无精选剧本。</p></div>`;
+    shelf.innerHTML = '';
     return;
   }
 
-  grid.innerHTML = list
-    .map((p) => {
-      const isMurder = p.category === '剧本杀';
-      const catBadgeCls = isMurder ? 'badge-accent' : 'badge-primary';
-      const catLabel = isMurder ? '🕵️ 剧本杀' : '🎲 TRPG跑团';
-      const coverSrc = isSafeImagePath(p.cover_url) ? p.cover_url : '/images/hero-1.jpg';
-      const npcAvatars = (p.npcs_preview || [])
-        .map(
-          (n) =>
-            `<span class="mini-avatar" style="background:${escapeHtml(n.avatar_color)};" title="${escapeHtml(`${n.name} · ${n.role}`)}">${escapeHtml((n.name || 'N').slice(0, 1))}</span>`
-        )
-        .join('');
+  if (activePresetIndex < 0 || activePresetIndex >= list.length) {
+    activePresetIndex = 0;
+  }
 
-      return `
-        <article class="cyber-card trpg-preset-card">
-          <div class="trpg-preset-cover">
-            <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(p.title)}" loading="lazy" />
-            <div class="trpg-preset-cover-badges">
-              <span class="badge ${catBadgeCls}">${catLabel}</span>
-              <span class="badge">2–${Number(p.max_players) || 6}人 · ${Number(p.acts_count) || 4}幕</span>
-            </div>
+  const p = list[activePresetIndex];
+  const isMurder = p.category === '剧本杀';
+  const catBadgeCls = isMurder ? 'badge-accent' : 'badge-primary';
+  const catLabel = isMurder ? '🕵️ 剧本杀' : '🎲 TRPG跑团';
+  const coverSrc = isSafeImagePath(p.cover_url) ? p.cover_url : '/images/hero-1.jpg';
+  const tagsHtml = (Array.isArray(p.tags) ? p.tags : [])
+    .slice(0, 4)
+    .map((t) => `<span class="arcade-tag-chip">#${escapeHtml(t)}</span>`)
+    .join('');
+
+  const castHtml = (p.npcs_preview || [])
+    .slice(0, 4)
+    .map(
+      (n) => `
+        <div class="trpg-cast-chip" title="${escapeHtml(`${n.name} · ${n.role}`)}">
+          <span class="trpg-cast-dot" style="background:${escapeHtml(n.avatar_color || '#00f0ff')};">${escapeHtml((n.name || 'N').slice(0, 1))}</span>
+          <div class="trpg-cast-text">
+            <strong>${escapeHtml(n.name)}</strong>
+            <span>${escapeHtml(n.role)}</span>
           </div>
-          <div class="trpg-preset-body">
-            <h3>${escapeHtml(p.title)}</h3>
-            <p class="trpg-preset-summary">${escapeHtml(p.summary)}</p>
-            <div class="trpg-preset-meta">
-              <div style="display:flex;align-items:center;gap:6px;">
-                <div class="avatar-stack">${npcAvatars}</div>
-                <span class="gb-time">${Number(p.npc_count) || 0} AI NPC · ${Number(p.clue_count) || 0} 线索</span>
+        </div>
+      `
+    )
+    .join('');
+
+  // 1. Steam 影院分屏主舞台（左 62% 巨幕剧照 + 右 38% 卷宗情报与 AI NPC 阵容）
+  showcase.innerHTML = `
+    <div class="trpg-cinema-stage">
+      <div class="trpg-cinema-screen">
+        <img class="trpg-cinema-img" src="${escapeHtml(coverSrc)}" alt="${escapeHtml(p.title)}" decoding="async" />
+        <div class="trpg-cinema-vignette" aria-hidden="true"></div>
+        <span class="arcade-hud-corner tl" aria-hidden="true"></span>
+        <span class="arcade-hud-corner tr" aria-hidden="true"></span>
+        <span class="arcade-hud-corner bl" aria-hidden="true"></span>
+        <span class="arcade-hud-corner br" aria-hidden="true"></span>
+
+        <div class="trpg-cinema-top-pills">
+          <span class="arcade-rank-pill">🎬 主打剧目 #${activePresetIndex + 1}</span>
+          <span class="badge ${catBadgeCls}">${catLabel}</span>
+          <span class="trpg-cinema-counter">${String(activePresetIndex + 1).padStart(2, '0')} / ${String(list.length).padStart(2, '0')}</span>
+        </div>
+
+        ${
+          list.length > 1
+            ? `
+              <button class="arcade-hero-nav prev" type="button" data-cinema-step="-1" aria-label="上一部剧本">‹</button>
+              <button class="arcade-hero-nav next" type="button" data-cinema-step="1" aria-label="下一部剧本">›</button>
+            `
+            : ''
+        }
+
+        ${
+          p.scene_title
+            ? `<div class="trpg-cinema-scene-bar"><span>📍 首幕场景</span><strong>${escapeHtml(p.scene_title)}</strong></div>`
+            : ''
+        }
+      </div>
+
+      <aside class="trpg-cinema-dossier">
+        <div class="trpg-dossier-head">
+          <span class="trpg-dossier-kicker">DOSSIER // 剧本卷宗</span>
+          <span class="badge badge-success">🤖 含 AI KP 大纲</span>
+        </div>
+
+        <h2 class="trpg-dossier-title">${escapeHtml(p.title)}</h2>
+        ${tagsHtml ? `<div class="trpg-dossier-tags">${tagsHtml}</div>` : ''}
+
+        <div class="trpg-dossier-stats">
+          <div><span>👥 建议人数</span><strong>2–${Number(p.max_players) || 6} 人</strong></div>
+          <div><span>🎬 剧情结构</span><strong>${Number(p.acts_count) || 4} 幕推演</strong></div>
+          <div><span>🤖 参演 NPC</span><strong>${Number(p.npc_count) || 0} 名 AI</strong></div>
+          <div><span>🔎 预埋线索</span><strong>${Number(p.clue_count) || 0} 条证物</strong></div>
+        </div>
+
+        <p class="trpg-dossier-summary">${escapeHtml(p.summary || '')}</p>
+
+        ${
+          castHtml
+            ? `
+              <div class="trpg-dossier-cast">
+                <div class="trpg-dossier-cast-label">CAST // 本剧可交互 AI NPC 阵容</div>
+                <div class="trpg-cast-grid">${castHtml}</div>
               </div>
-              <span class="gb-time">含 AI KP 大纲</span>
-            </div>
-            <div class="trpg-preset-actions">
-              <a class="btn btn-sm btn-ghost" href="#works/${Number(p.work_id)}" title="查看公开剧本导读">📖 导读</a>
-              <button class="btn btn-sm btn-ghost trpg-preset-play-btn" type="button" data-launch-preset="${Number(p.work_id)}">🎲 一键开房开玩</button>
+            `
+            : ''
+        }
+
+        <div class="trpg-dossier-actions">
+          <button class="btn btn-ghost-accent trpg-dossier-play-btn" type="button" data-launch-preset="${Number(p.work_id)}">🎲 一键开房开玩</button>
+          <a class="btn btn-ghost trpg-dossier-guide-btn" href="#works/${Number(p.work_id)}" title="查看公开剧本导读">📖 剧本导读</a>
+        </div>
+      </aside>
+    </div>
+  `;
+
+  // 2. 底部剧目海报片单（点击/悬停切主舞台 + 快速开房按钮）
+  shelf.innerHTML = list
+    .map((item, idx) => {
+      const act = idx === activePresetIndex;
+      const itemMurder = item.category === '剧本杀';
+      const itemCover = isSafeImagePath(item.cover_url) ? item.cover_url : '/images/hero-1.jpg';
+      return `
+        <article class="trpg-poster-card ${act ? 'active' : ''}" role="option" aria-selected="${act}" tabindex="0" data-cinema-pick="${idx}">
+          <div class="trpg-poster-media">
+            <img src="${escapeHtml(itemCover)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" />
+            <span class="trpg-poster-cat ${itemMurder ? 'is-murder' : 'is-trpg'}">${itemMurder ? '剧本杀' : 'TRPG'}</span>
+            <span class="trpg-poster-num">0${idx + 1}</span>
+          </div>
+          <div class="trpg-poster-foot">
+            <strong class="trpg-poster-title">${escapeHtml(item.title)}</strong>
+            <div class="trpg-poster-meta">
+              <span>${Number(item.npc_count) || 0} NPC · ${Number(item.clue_count) || 0} 线索</span>
+              <button class="trpg-poster-quick-btn" type="button" data-launch-preset="${Number(item.work_id)}" title="直接一键开房">⚡ 开房</button>
             </div>
           </div>
         </article>
       `;
     })
     .join('');
+
+  if (restartTimer) startCinemaAutoplay();
 }
 
 export async function loadTrpgLobby() {
   closeRoomStream();
+  stopCinemaAutoplay();
   currentRoomId = null;
   currentRoomData = null;
   $('#trpgLobby').style.display = 'block';
@@ -328,7 +541,7 @@ export async function loadTrpgLobby() {
   ]);
   cachedRooms = roomsRes.rooms || [];
   cachedPresets = presetsRes.presets || [];
-  renderPresetCards();
+  renderPresetCards(true);
   renderLobbyCards();
 }
 
@@ -945,6 +1158,7 @@ function syncLeftTabsUI() {
 
 export async function enterRoomById(roomId, getUser) {
   closeRoomStream();
+  stopCinemaAutoplay();
   currentRoomId = roomId;
   activeClueCat = '';
   activeLeftTab = 'chars';
@@ -1049,8 +1263,30 @@ export function initTrpg(getUser, promptLogin, onGuestLoggedIn, onArchiveToWork 
   $$('[data-lobby-filter]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeLobbyFilter = btn.dataset.lobbyFilter;
+      lobbyRoomsPage = 1;
       $$('[data-lobby-filter]').forEach((b) => b.classList.toggle('active', b === btn));
       renderLobbyCards();
+    });
+  });
+
+  // 联机战局搜索
+  $('#trpgRoomsSearchInput')?.addEventListener('input', (e) => {
+    lobbyRoomsSearch = String(e.target.value || '').trim();
+    lobbyRoomsPage = 1;
+    renderLobbyCards();
+  });
+
+  // 联机战局分页
+  $('#trpgRoomsPagination')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-trpg-page]');
+    if (!btn || btn.disabled) return;
+    const next = Number(btn.dataset.trpgPage);
+    if (!Number.isInteger(next) || next < 1 || next === lobbyRoomsPage) return;
+    lobbyRoomsPage = next;
+    renderLobbyCards();
+    $('.trpg-live-head')?.scrollIntoView({
+      behavior: prefersReducedMotionOrLowFx() ? 'auto' : 'smooth',
+      block: 'start',
     });
   });
 
@@ -1058,14 +1294,14 @@ export function initTrpg(getUser, promptLogin, onGuestLoggedIn, onArchiveToWork 
   $$('[data-preset-cat]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activePresetCat = btn.dataset.presetCat;
+      activePresetIndex = 0;
       $$('[data-preset-cat]').forEach((b) => b.classList.toggle('active', b === btn));
-      renderPresetCards();
+      renderPresetCards(true);
     });
   });
 
-  // 精选剧本库「🎲 一键开房开玩」
-  $('#trpgPresetsGrid')?.addEventListener('click', async (e) => {
-    const btn = e.target.closest('[data-launch-preset]');
+  // 精选剧本一键开房共用函数
+  const launchPresetByBtn = async (btn) => {
     if (!btn || btn.disabled) return;
     if (!getUser()) return promptLogin();
 
@@ -1089,11 +1325,74 @@ export function initTrpg(getUser, promptLogin, onGuestLoggedIn, onArchiveToWork 
       btn.disabled = false;
       btn.textContent = prevText;
     }
+  };
+
+  // Steam 影院主舞台交互（悬停暂停轮播、左右切剧、一键开房）
+  const presetSection = $('#trpgPresetsSection');
+  if (presetSection) {
+    presetSection.addEventListener('pointerenter', () => {
+      cinemaPaused = true;
+    });
+    presetSection.addEventListener('pointerleave', () => {
+      cinemaPaused = false;
+    });
+  }
+
+  $('#trpgCinemaShowcase')?.addEventListener('click', (e) => {
+    const stepBtn = e.target.closest('[data-cinema-step]');
+    if (stepBtn) {
+      const list = getFilteredPresets();
+      if (list.length > 1) {
+        const delta = Number(stepBtn.dataset.cinemaStep) || 1;
+        activePresetIndex = (activePresetIndex + delta + list.length) % list.length;
+        renderPresetCards(true);
+      }
+      return;
+    }
+    const launchBtn = e.target.closest('[data-launch-preset]');
+    if (launchBtn) {
+      launchPresetByBtn(launchBtn);
+    }
   });
 
-  $('#trpgRoomsGrid').addEventListener('click', (e) => {
+  // 底部海报片单：点击或悬停切换剧目 + 快捷「⚡ 开房」
+  $('#trpgPresetsGrid')?.addEventListener('click', (e) => {
+    const launchBtn = e.target.closest('[data-launch-preset]');
+    if (launchBtn) {
+      e.stopPropagation();
+      launchPresetByBtn(launchBtn);
+      return;
+    }
+    const pick = e.target.closest('[data-cinema-pick]');
+    if (pick) {
+      const idx = Number(pick.dataset.cinemaPick);
+      const list = getFilteredPresets();
+      if (idx >= 0 && idx < list.length) {
+        activePresetIndex = idx;
+        renderPresetCards(true);
+      }
+    }
+  });
+
+  $('#trpgPresetsGrid')?.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const pick = e.target.closest('[data-cinema-pick]');
+    if (pick && !e.target.closest('button')) {
+      e.preventDefault();
+      const idx = Number(pick.dataset.cinemaPick);
+      const list = getFilteredPresets();
+      if (idx >= 0 && idx < list.length) {
+        activePresetIndex = idx;
+        renderPresetCards(true);
+      }
+    }
+  });
+
+  // 联机战局卡片点击（复制邀请 / 进入桌面）
+  $('#trpgRoomsGrid')?.addEventListener('click', (e) => {
     const inv = e.target.closest('[data-copy-invite]');
     if (inv) {
+      e.stopPropagation();
       copyInviteLink(Number(inv.dataset.copyInvite));
       return;
     }
@@ -1102,12 +1401,28 @@ export function initTrpg(getUser, promptLogin, onGuestLoggedIn, onArchiveToWork 
     enterRoomById(Number(btn.dataset.enterRoom), getUser).catch((err) => showToast(err.message, 'err'));
   });
 
-  // 大厅内 AI 速开一局表单（评审 3.5 #12）
-  $('#trpgRoomsGrid').addEventListener('submit', async (e) => {
-    if (e.target.id !== 'lobbyAiRoomForm') return;
+  // AI 编剧导演台：一键灵感脑洞填充
+  $('#trpgDirectorSeeds')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-ai-seed-theme]');
+    if (!chip) return;
+    const inp = $('#lobbyAiThemeInput');
+    if (inp) {
+      inp.value = chip.dataset.aiSeedTheme || '';
+      inp.focus();
+    }
+  });
+
+  // AI 编剧导演台：一分钟定制原创剧本战局提交（保留原 /newroom 链路）
+  $('#lobbyAiRoomForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!getUser()) return promptLogin();
     const theme = $('#lobbyAiThemeInput')?.value?.trim() || '雨夜失联档案';
+    const submitBtn = $('#lobbyAiRoomSubmitBtn');
+    const prevText = submitBtn?.textContent || '⚡ 一分钟速开 →';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⏳ 正在编剧建房…';
+    }
     try {
       const { sessions } = await api('/api/chat/sessions');
       const sid = sessions[0]?.id;
@@ -1116,11 +1431,17 @@ export function initTrpg(getUser, promptLogin, onGuestLoggedIn, onArchiveToWork 
         body: JSON.stringify({ content: `/newroom ${theme}` }),
       });
       if (res.meta?.createdRoomId) {
+        if ($('#lobbyAiThemeInput')) $('#lobbyAiThemeInput').value = '';
         showToast('🎭 AI 剧本房间已生成！', 'ok');
         await enterRoomById(res.meta.createdRoomId, getUser);
       }
     } catch (err) {
       showToast(err.message, 'err');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevText;
+      }
     }
   });
 

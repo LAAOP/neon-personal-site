@@ -961,45 +961,89 @@
     </div>
   </section>
 
-  <!-- ==================== 5. 剧本杀 / 跑团联机板块（大厅 + 1440×900 一屏三栏桌面） ==================== -->
+  <!-- ==================== 5. 剧本杀 / 跑团联机板块（Steam 影院风大厅 + 1440×900 一屏三栏桌面） ==================== -->
   <section class="view-section" id="view-trpg">
-    <!-- 5A. 跑团大厅 -->
+    <!-- 5A. Steam 影院风跑团大厅 -->
     <div class="container page-pad" id="trpgLobby">
-      <div class="section-head">
+      <div class="section-head trpg-lobby-head">
         <div>
-          <span class="section-kicker">TRPG &amp; MURDER MYSTERY // 实时联机推演大厅</span>
+          <span class="section-kicker">TRPG &amp; MYSTERY THEATER // 赛博剧本剧场</span>
           <h1>🎲 剧本杀 / 跑团大厅</h1>
         </div>
         <div class="section-tools">
-          <div class="segmented-ctrl">
-            <button class="seg-btn active" data-lobby-filter="all" type="button">全部战局</button>
-            <button class="seg-btn" data-lobby-filter="recruiting" type="button">招募中</button>
-            <button class="seg-btn" data-lobby-filter="mine" type="button">我参与的</button>
-          </div>
+          <span class="trpg-lobby-telemetry" id="trpgLobbyTelemetry">正在扫描剧场信号…</span>
           <button class="btn btn-primary btn-sm" id="openCreateRoomBtn" type="button">+ 创建新战局</button>
         </div>
       </div>
 
-      <!-- 精选原创剧本库：直接开房即玩（内置 AI KP 隐藏大纲 + 4 AI NPC + 8 条分幕线索） -->
-      <section class="trpg-presets-section" id="trpgPresetsSection" style="display:none;">
-        <div class="trpg-presets-head">
-          <div>
-            <h2 class="trpg-presets-title">🎭 精选剧本库 · 点击直接开玩</h2>
-            <p class="trpg-presets-sub">每套剧本已内置 AI KP 隐藏真相大纲、4 名防共振 AI NPC、8 条分幕线索与专属赛博场景图，零配置秒开房。</p>
+      <!-- 区块一：Steam 影院分屏主舞台（左 62% 巨幕封面 + 右 38% 剧本卷宗与 AI NPC 阵容）+ 竖版海报片单 -->
+      <section class="trpg-cinema-section" id="trpgPresetsSection" style="display:none;" aria-label="精选剧本剧场">
+        <div class="trpg-cinema-bar">
+          <div class="trpg-cinema-bar-left">
+            <span class="arcade-sub-kicker">NOW SHOWING // 精选原创剧本剧场</span>
+            <span class="gb-time">内置 AI KP 真相大纲 · 4 名防共振 AI NPC · 分幕线索与场景图，零配置秒开房</span>
           </div>
-          <div class="segmented-ctrl">
+          <div class="segmented-ctrl" role="tablist" aria-label="剧本分类筛选">
             <button class="seg-btn active" data-preset-cat="all" type="button">全部剧本</button>
             <button class="seg-btn" data-preset-cat="剧本杀" type="button">🕵️ 剧本杀</button>
             <button class="seg-btn" data-preset-cat="跑团" type="button">🎲 TRPG跑团</button>
           </div>
         </div>
-        <div class="trpg-presets-grid" id="trpgPresetsGrid"></div>
+
+        <!-- 左巨幕 + 右情报卡无缝分屏舞台 -->
+        <div class="trpg-cinema-showcase" id="trpgCinemaShowcase"></div>
+
+        <!-- 底部剧目海报切换片单 -->
+        <div class="trpg-poster-shelf" id="trpgPresetsGrid" role="listbox" aria-label="切换剧目海报"></div>
       </section>
 
-      <div class="trpg-rooms-subhead">
-        <h2>📡 进行中的联机战局</h2>
-      </div>
-      <div class="rooms-grid" id="trpgRoomsGrid"></div>
+      <!-- 区块二：AI 编剧导演台（一分钟定制原创剧本战局 — 全宽赛博指令横幅） -->
+      <section class="trpg-director-deck cyber-card" id="trpgAiDirectorDeck" aria-label="一分钟定制原创剧本战局">
+        <div class="trpg-director-left">
+          <div class="trpg-director-kicker-row">
+            <span class="badge badge-primary">🤖 AI 编剧速开</span>
+            <span class="trpg-director-code">DIRECTOR_DECK // 60s GENERATOR</span>
+          </div>
+          <h2 class="trpg-director-title">一分钟定制原创剧本战局</h2>
+          <p class="trpg-director-desc">输入任意一句话脑洞，AI 编剧自动生成世界观、KP 开场导言与初始调查线索并一键建房直达桌面。</p>
+        </div>
+        <div class="trpg-director-right">
+          <form id="lobbyAiRoomForm" class="trpg-director-form">
+            <div class="trpg-director-input-box">
+              <span class="trpg-director-prompt" aria-hidden="true">&gt;_</span>
+              <input id="lobbyAiThemeInput" type="text" maxlength="40" placeholder="输入一句剧本脑洞，例如：停电的深海潜艇…" autocomplete="off" />
+            </div>
+            <button class="btn btn-ghost-accent btn-sm trpg-director-submit" id="lobbyAiRoomSubmitBtn" type="submit">⚡ 一分钟速开 →</button>
+          </form>
+          <div class="trpg-director-seeds" id="trpgDirectorSeeds">
+            <span class="gb-time">灵感直填：</span>
+            <button class="arcade-tag-chip" type="button" data-ai-seed-theme="停电的深海潜艇">停电的深海潜艇</button>
+            <button class="arcade-tag-chip" type="button" data-ai-seed-theme="零号车厢停电谜案">零号车厢停电谜案</button>
+            <button class="arcade-tag-chip" type="button" data-ai-seed-theme="赛博古宅午夜拍卖">赛博古宅午夜拍卖</button>
+            <button class="arcade-tag-chip" type="button" data-ai-seed-theme="失联的南极科考站">失联的南极科考站</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 区块三：正在进行中的联机战局（Steam 实况战局墙 + 筛选 + 分页） -->
+      <section class="trpg-live-section" aria-label="正在进行中的联机战局">
+        <div class="trpg-live-head">
+          <div class="trpg-live-title-group">
+            <span class="arcade-sub-kicker">LIVE SESSIONS // 实时联机大厅</span>
+            <h2 class="trpg-live-title">📡 进行中的联机战局</h2>
+          </div>
+          <div class="trpg-live-controls">
+            <div class="segmented-ctrl" role="tablist" aria-label="战局状态筛选">
+              <button class="seg-btn active" data-lobby-filter="all" type="button">全部战局</button>
+              <button class="seg-btn" data-lobby-filter="recruiting" type="button">招募中</button>
+              <button class="seg-btn" data-lobby-filter="mine" type="button">我参与的</button>
+            </div>
+            <input id="trpgRoomsSearchInput" class="trpg-rooms-search" type="search" maxlength="40" placeholder="🔍 搜战局名、房主、类型…" aria-label="搜索联机战局" />
+          </div>
+        </div>
+        <div class="trpg-live-grid" id="trpgRoomsGrid" aria-live="polite"></div>
+        <div class="steam-pagination-bar" id="trpgRoomsPagination" style="display:none;"></div>
+      </section>
     </div>
 
     <!-- 5B. 单屏三栏沉浸跑团桌面（calc(100dvh - 68px)，各栏独立滚动，输入与骰子永驻首屏内） -->
