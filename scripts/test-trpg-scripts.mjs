@@ -207,3 +207,45 @@ test('以精选剧本一键开房全自动装配大纲/NPC/线索，且严格隔
     '非房主绝不可收到他人创建的 NPC secret_info'
   );
 });
+
+test('跑团大厅 GET /api/trpg/presets 零剧透展示 5 套精选剧本，且 POST /from-preset/:workId 一键开房开玩', async () => {
+  const hostCookie = await registerAndGetCookie('preset_host_1', '大厅开房房主');
+  const guestCookie = await registerAndGetCookie('preset_player_2', '大厅围观玩家');
+
+  const presetsRes = await fetch(`${baseUrl}/api/trpg/presets`);
+  assert.equal(presetsRes.status, 200);
+  const { presets } = await presetsRes.json();
+  assert.equal(presets.length, 5, '大厅精选剧本库应直接展示全部 5 套剧本');
+  assert.equal(presets.filter((p) => p.category === '剧本杀').length, 2);
+  assert.equal(presets.filter((p) => p.category === '跑团').length, 3);
+
+  const rawText = JSON.stringify(presets);
+  assert.ok(!rawText.includes('ai_kp_outline'), '公开精选列表绝不可泄露 ai_kp_outline');
+  assert.ok(!rawText.includes('secret_info'), '公开精选列表绝不可泄露 NPC secret_info');
+  assert.ok(!rawText.includes('真凶'), '公开精选列表绝不可泄露真凶剧透');
+
+  const pick = presets.find((p) => p.slug === 'submerged-line-4');
+  assert.ok(pick && pick.work_id > 0);
+  assert.equal(pick.npc_count, 4);
+  assert.equal(pick.clue_count, 8);
+
+  const launchRes = await fetch(`${baseUrl}/api/trpg/rooms/from-preset/${pick.work_id}`, {
+    method: 'POST',
+    headers: { Cookie: hostCookie },
+  });
+  assert.equal(launchRes.status, 201);
+  const launched = await launchRes.json();
+  assert.equal(launched.room.room_type, 'TRPG跑团');
+  assert.equal(launched.seeded.npcs, 4);
+  assert.equal(launched.seeded.clues, 8);
+  assert.equal(launched.room.current_scene_image, '/images/trpg/submerged-line-4.svg');
+  assert.ok(launched.room.ai_kp_outline.includes('零号折返线'));
+
+  const guestViewRes = await fetch(`${baseUrl}/api/trpg/rooms/${launched.room.id}`, {
+    headers: { Cookie: guestCookie },
+  });
+  assert.equal(guestViewRes.status, 200);
+  const guestView = await guestViewRes.json();
+  assert.equal(guestView.room.ai_kp_outline, undefined);
+  assert.ok(guestView.npcs.every((n) => n.secret_info === undefined));
+});

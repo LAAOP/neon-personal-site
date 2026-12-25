@@ -2544,6 +2544,151 @@ input[type="file"]::file-selector-button:hover {
 }
 
 /* ==================== View 5: 跑团大厅 & 1440×900 一屏三栏桌面 ==================== */
+.trpg-presets-section {
+  margin-bottom: 28px;
+}
+
+.trpg-presets-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.trpg-presets-title {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+  color: var(--fg-1);
+}
+
+.trpg-presets-sub {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--fg-2);
+}
+
+.trpg-presets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 16px;
+}
+
+.trpg-preset-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.trpg-preset-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--c-primary);
+  box-shadow: var(--glow-primary);
+}
+
+.trpg-preset-cover {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--bg-2);
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+}
+
+.trpg-preset-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.trpg-preset-cover-badges {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.trpg-preset-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px 16px;
+  flex: 1;
+}
+
+.trpg-preset-body h3 {
+  margin: 0;
+  font-size: 1.06rem;
+  color: var(--fg-1);
+  line-height: 1.35;
+}
+
+.trpg-preset-summary {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--fg-2);
+  line-height: 1.55;
+  flex: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.trpg-preset-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.trpg-preset-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.trpg-preset-actions .btn {
+  min-height: 36px;
+}
+
+.trpg-preset-play-btn {
+  flex: 1;
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}
+
+.trpg-preset-play-btn:hover {
+  background: var(--c-primary);
+  color: var(--bg-0);
+}
+
+.trpg-rooms-subhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8px 0 12px;
+}
+
+.trpg-rooms-subhead h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--fg-2);
+}
+
 .rooms-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));

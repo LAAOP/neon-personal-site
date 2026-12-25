@@ -21,7 +21,9 @@ let myCharacter = null;
 let activeClueCat = '';
 let activeLeftTab = 'chars'; // 'chars' | 'ai' | 'polls'
 let activeLobbyFilter = 'all'; // 'all' | 'mine' | 'recruiting'
+let activePresetCat = 'all'; // 'all' | '剧本杀' | '跑团'
 let cachedRooms = [];
+let cachedPresets = [];
 let cachedLogs = [];
 let seenLogIds = new Set();
 let onlineUserSet = new Set();
@@ -249,6 +251,70 @@ function renderLobbyCards() {
   grid.innerHTML = cardsHtml + aiQuickCard;
 }
 
+function renderPresetCards() {
+  const section = $('#trpgPresetsSection');
+  const grid = $('#trpgPresetsGrid');
+  if (!section || !grid) return;
+
+  if (!cachedPresets.length) {
+    section.style.display = 'none';
+    return;
+  }
+
+  section.style.display = 'block';
+  const list =
+    activePresetCat === 'all'
+      ? cachedPresets
+      : cachedPresets.filter((p) => p.category === activePresetCat);
+
+  if (!list.length) {
+    grid.innerHTML = `<div class="cyber-card"><p style="margin:0;color:var(--fg-2);">当前分类下暂无精选剧本。</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = list
+    .map((p) => {
+      const isMurder = p.category === '剧本杀';
+      const catBadgeCls = isMurder ? 'badge-accent' : 'badge-primary';
+      const catLabel = isMurder ? '🕵️ 剧本杀' : '🎲 TRPG跑团';
+      const coverSrc = isSafeImagePath(p.cover_url) ? p.cover_url : '/images/hero-1.jpg';
+      const npcAvatars = (p.npcs_preview || [])
+        .map(
+          (n) =>
+            `<span class="mini-avatar" style="background:${escapeHtml(n.avatar_color)};" title="${escapeHtml(`${n.name} · ${n.role}`)}">${escapeHtml((n.name || 'N').slice(0, 1))}</span>`
+        )
+        .join('');
+
+      return `
+        <article class="cyber-card trpg-preset-card">
+          <div class="trpg-preset-cover">
+            <img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(p.title)}" loading="lazy" />
+            <div class="trpg-preset-cover-badges">
+              <span class="badge ${catBadgeCls}">${catLabel}</span>
+              <span class="badge">2–${Number(p.max_players) || 6}人 · ${Number(p.acts_count) || 4}幕</span>
+            </div>
+          </div>
+          <div class="trpg-preset-body">
+            <h3>${escapeHtml(p.title)}</h3>
+            <p class="trpg-preset-summary">${escapeHtml(p.summary)}</p>
+            <div class="trpg-preset-meta">
+              <div style="display:flex;align-items:center;gap:6px;">
+                <div class="avatar-stack">${npcAvatars}</div>
+                <span class="gb-time">${Number(p.npc_count) || 0} AI NPC · ${Number(p.clue_count) || 0} 线索</span>
+              </div>
+              <span class="gb-time">含 AI KP 大纲</span>
+            </div>
+            <div class="trpg-preset-actions">
+              <a class="btn btn-sm btn-ghost" href="#works/${Number(p.work_id)}" title="查看公开剧本导读">📖 导读</a>
+              <button class="btn btn-sm btn-ghost trpg-preset-play-btn" type="button" data-launch-preset="${Number(p.work_id)}">🎲 一键开房开玩</button>
+            </div>
+          </div>
+        </article>
+      `;
+    })
+    .join('');
+}
+
 export async function loadTrpgLobby() {
   closeRoomStream();
   currentRoomId = null;
@@ -256,8 +322,13 @@ export async function loadTrpgLobby() {
   $('#trpgLobby').style.display = 'block';
   $('#trpgRoomView').style.display = 'none';
 
-  const { rooms } = await api('/api/trpg/rooms');
-  cachedRooms = rooms || [];
+  const [roomsRes, presetsRes] = await Promise.all([
+    api('/api/trpg/rooms'),
+    api('/api/trpg/presets').catch(() => ({ presets: [] })),
+  ]);
+  cachedRooms = roomsRes.rooms || [];
+  cachedPresets = presetsRes.presets || [];
+  renderPresetCards();
   renderLobbyCards();
 }
 
@@ -981,6 +1052,43 @@ export function initTrpg(getUser, promptLogin, onGuestLoggedIn, onArchiveToWork 
       $$('[data-lobby-filter]').forEach((b) => b.classList.toggle('active', b === btn));
       renderLobbyCards();
     });
+  });
+
+  // 精选剧本库分类切换（全部 / 剧本杀 / TRPG跑团）
+  $$('[data-preset-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activePresetCat = btn.dataset.presetCat;
+      $$('[data-preset-cat]').forEach((b) => b.classList.toggle('active', b === btn));
+      renderPresetCards();
+    });
+  });
+
+  // 精选剧本库「🎲 一键开房开玩」
+  $('#trpgPresetsGrid')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-launch-preset]');
+    if (!btn || btn.disabled) return;
+    if (!getUser()) return promptLogin();
+
+    const workId = Number(btn.dataset.launchPreset);
+    const prevText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '⏳ 装配战局中…';
+    try {
+      const { room, seeded } = await api(`/api/trpg/rooms/from-preset/${workId}`, {
+        method: 'POST',
+      });
+      const extra =
+        seeded && (seeded.npcs || seeded.clues)
+          ? `（已装配大纲、${seeded.npcs} 名 NPC 与 ${seeded.clues} 条线索）`
+          : '';
+      showToast(`🎲 已开房《${room.title}》${extra}！`, 'ok');
+      await enterRoomById(room.id, getUser);
+    } catch (err) {
+      showToast(`开房失败：${err.message}`, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = prevText;
+    }
   });
 
   $('#trpgRoomsGrid').addEventListener('click', (e) => {
