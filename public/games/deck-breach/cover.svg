@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+<title>DECK BREACH / 神经牌组</title>
+<defs>
+<radialGradient id="b" cx="65%" cy="38%" r="80%"><stop stop-color="#182344"/><stop offset=".5" stop-color="#090E21"/><stop offset="1" stop-color="#050814"/></radialGradient>
+<linearGradient id="c" x2="1" y2="1"><stop stop-color="#19233E"/><stop offset=".45" stop-color="#0B1123"/><stop offset="1" stop-color="#060914"/></linearGradient>
+<linearGradient id="m" x2=".8" y2="1"><stop stop-color="#182039"/><stop offset=".5" stop-color="#090D1B"/><stop offset="1" stop-color="#03050C"/></linearGradient>
+<pattern id="p" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#00F3FF" stroke-opacity=".07"/></pattern>
+<filter id="g" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="640" height="360" fill="#050814"/>
+<rect width="640" height="360" fill="url(#b)"/>
+<rect width="640" height="360" fill="url(#p)"/>
+<path d="M0 0H222L153 130H0ZM640 0V211L591 172L605 66Z" fill="#27345C" opacity=".1"/>
+<g fill="none" stroke="#00F3FF" stroke-width=".6" opacity=".13">
+<path d="M0 267H640M0 292H640M0 323H640M0 351H640"/>
+<path d="M320 246L64 360M320 246L177 360M320 246L463 360M320 246L576 360"/>
+</g>
+<path d="M14 38V14H38M602 14H626V38M14 322V346H38M602 346H626V322" fill="none" stroke="#607098" stroke-width="1"/>
+<g font-family="Arial,Helvetica,sans-serif" font-size="7" letter-spacing="1.5" fill="#70809F">
+<text x="28" y="25">NEURAL ARENA // RUN 07</text><text x="612" y="25" text-anchor="end">NODE 09 : SIGNAL LOST</text>
+</g>
+<g fill="none" stroke-linejoin="bevel" filter="url(#g)">
+<path d="M399 91L369 77L377 99L347 95L360 116L336 132" stroke="#00F3FF" stroke-width="1.4"/>
+<path d="M540 84L570 65L564 91L600 80L584 108L614 117" stroke="#FF2E97" stroke-width="1.5"/>
+<path d="M548 184L581 173L572 197L606 207L592 220" stroke="#00F3FF" stroke-width="1.2"/>
+</g>
+<g>
+<polygon points="403,59 470,32 538,60 560,104 552,237 513,275 414,260 382,203 386,102" fill="#02040B" stroke="#293657" stroke-width="2"/>
+<polygon points="411,67 471,44 528,68 545,106 537,226 505,258 423,246 397,197 400,111" fill="url(#m)" stroke="#596586" stroke-opacity=".6"/>
+<path d="M403 59L421 83L400 111M470 32V44L493 70L538 60M552 237L526 217L537 226M414 260L423 246L397 197" fill="none" stroke="#3B496D"/>
+<path d="M414 93L423 224M525 92L518 225M431 76L445 88M507 79L520 92" fill="none" stroke="#00F3FF" stroke-opacity=".18"/>
+<polygon points="435,119 468,101 505,116 511,151 477,173 439,158" fill="#030611" stroke="#FF2E97" stroke-width="1.4"/>
+<path d="M443 137L469 123L497 137L470 153Z" fill="#FF2E97" fill-opacity=".12" stroke="#FF2E97"/>
+<path d="M453 137L470 129L487 137L470 146Z" fill="#00F3FF" filter="url(#g)"/>
+<circle cx="470" cy="137" r="3" fill="#F4F7FF"/>
+<g fill="none" filter="url(#g)">
+<path d="M471 45L461 84L475 105L458 119M461 84L443 75L436 59M475 105L493 88L510 89" stroke="#00F3FF" stroke-width="1.2"/>
+<path d="M511 151L496 178L504 195L482 220L488 251M496 178L474 184M504 195L525 190" stroke="#FF2E97" stroke-width="1.2"/>
+</g>
+<g font-family="Arial,Helvetica,sans-serif" text-anchor="middle">
+<text x="470" y="199" font-size="8" font-weight="700" letter-spacing="2" fill="#B6C2DA">BLACKWALL</text>
+<text x="470" y="211" font-size="5.5" letter-spacing="1.2" fill="#FF2E97">HOSTILE INTELLIGENCE</text>
+</g>
+<path d="M427 231H454M486 231H515" stroke="#00F3FF" stroke-opacity=".35"/>
+</g>
+<g font-family="Arial,Helvetica,sans-serif">
+<text x="28" y="69" font-size="42" font-weight="900" letter-spacing="-1"><tspan fill="#F4F7FF">DECK</tspan><tspan dx="7" fill="#FF2E97">BREACH</tspan></text>
+<rect x="30" y="80" width="42" height="2" fill="#FF2E97"/><rect x="77" y="80" width="244" height="1" fill="#00F3FF" opacity=".35"/>
+<text x="30" y="105" font-size="21" font-weight="700" letter-spacing="6" fill="#00F3FF">神经牌组</text>
+<text x="31" y="121" font-size="7" letter-spacing="1.5" fill="#8190AE">ROGUELIKE DECKBUILDER // BREACH PROTOCOL</text>
+</g>
+<ellipse cx="245" cy="319" rx="196" ry="15" fill="#00F3FF" opacity=".045"/>
+<g transform="translate(72 179) rotate(-21 44 62)" font-family="Arial,Helvetica,sans-serif">
+<rect x="-3" y="-3" width="94" height="130" rx="8" fill="#FF2E97" opacity=".12" filter="url(#g)"/>
+<rect width="88" height="124" rx="6" fill="url(#c)" stroke="#FF2E97" stroke-width="1.7"/>
+<path d="M1 25H87M1 98H87M1 12V1H12M76 1H87V12M1 112V123H12M76 123H87V112" fill="none" stroke="#FF2E97" stroke-opacity=".55"/>
+<text x="7" y="15" font-size="6.5" font-weight="700" fill="#FF2E97">01 / ATTACK</text>
+<path d="M68 5H80L84 12L80 20H68L64 12Z" fill="#FF2E97" fill-opacity=".14" stroke="#FF2E97" stroke-width=".7"/>
+<text x="74" y="15" text-anchor="middle" font-size="9" font-weight="900" fill="#F4F7FF">1</text>
+<path d="M20 70L49 36M32 82L65 43M18 52L37 30" fill="none" stroke="#FF2E97" stroke-width="4"/>
+<path d="M19 75L25 82M60 37L67 30" stroke="#F4F7FF" stroke-width="1.2"/>
+<text x="8" y="113" font-size="9" font-weight="800" fill="#F4F7FF">STRIKE</text><text x="80" y="114" text-anchor="end" font-size="13" font-weight="900" fill="#FF2E97">12</text>
+</g>
+<g transform="translate(154 151) rotate(-8 44 62)" font-family="Arial,Helvetica,sans-serif">
+<rect x="-3" y="-3" width="94" height="130" rx="8" fill="#00F3FF" opacity=".11" filter="url(#g)"/>
+<rect width="88" height="124" rx="6" fill="url(#c)" stroke="#00F3FF" stroke-width="1.7"/>
+<path d="M1 25H87M1 98H87M1 12V1H12M76 1H87V12M1 112V123H12M76 123H87V112" fill="none" stroke="#00F3FF" stroke-opacity=".55"/>
+<text x="7" y="15" font-size="6.5" font-weight="700" fill="#00F3FF">02 / DEFENSE</text>
+<path d="M68 5H80L84 12L80 20H68L64 12Z" fill="#00F3FF" fill-opacity=".14" stroke="#00F3FF" stroke-width=".7"/>
+<text x="74" y="15" text-anchor="middle" font-size="9" font-weight="900" fill="#F4F7FF">2</text>
+<path d="M44 32L65 41V57C65 71 55 80 44 85C33 80 23 71 23 57V41Z" fill="#00F3FF" fill-opacity=".08" stroke="#00F3FF" stroke-width="1.7"/>
+<path d="M44 42V73M32 52H56M35 65H53" fill="none" stroke="#00F3FF" stroke-width="1.3"/><circle cx="44" cy="52" r="4" fill="#00F3FF"/>
+<text x="8" y="113" font-size="8.5" font-weight="800" fill="#F4F7FF">FIREWALL</text><text x="80" y="114" text-anchor="end" font-size="12" font-weight="900" fill="#00F3FF">+18</text>
+</g>
+<g transform="translate(236 151) rotate(8 44 62)" font-family="Arial,Helvetica,sans-serif">
+<rect x="-3" y="-3" width="94" height="130" rx="8" fill="#FFD166" opacity=".11" filter="url(#g)"/>
+<rect width="88" height="124" rx="6" fill="url(#c)" stroke="#FFD166" stroke-width="1.7"/>
+<path d="M1 25H87M1 98H87M1 12V1H12M76 1H87V12M1 112V123H12M76 123H87V112" fill="none" stroke="#FFD166" stroke-opacity=".55"/>
+<text x="7" y="15" font-size="6.5" font-weight="700" fill="#FFD166">03 / SKILL</text>
+<path d="M68 5H80L84 12L80 20H68L64 12Z" fill="#FFD166" fill-opacity=".14" stroke="#FFD166" stroke-width=".7"/>
+<text x="74" y="15" text-anchor="middle" font-size="9" font-weight="900" fill="#F4F7FF">0</text>
+<polygon points="49,30 27,62 41,62 35,87 64,50 49,50" fill="#FFD166" fill-opacity=".16" stroke="#FFD166" stroke-width="1.7"/>
+<path d="M20 43H28M61 75H70M19 78H27" stroke="#FFD166" stroke-width="1.2"/>
+<text x="8" y="113" font-size="8" font-weight="800" fill="#F4F7FF">OVERCLOCK</text><text x="80" y="114" text-anchor="end" font-size="13" font-weight="900" fill="#FFD166">×2</text>
+</g>
+<g transform="translate(318 179) rotate(21 44 62)" font-family="Arial,Helvetica,sans-serif">
+<rect x="-3" y="-3" width="94" height="130" rx="8" fill="#00FF9D" opacity=".11" filter="url(#g)"/>
+<rect width="88" height="124" rx="6" fill="url(#c)" stroke="#00FF9D" stroke-width="1.7"/>
+<path d="M1 25H87M1 98H87M1 12V1H12M76 1H87V12M1 112V123H12M76 123H87V112" fill="none" stroke="#00FF9D" stroke-opacity=".55"/>
+<text x="7" y="15" font-size="6.5" font-weight="700" fill="#00FF9D">04 / VIRUS</text>
+<path d="M68 5H80L84 12L80 20H68L64 12Z" fill="#00FF9D" fill-opacity=".14" stroke="#00FF9D" stroke-width=".7"/>
+<text x="74" y="15" text-anchor="middle" font-size="9" font-weight="900" fill="#F4F7FF">1</text>
+<g fill="none" stroke="#00FF9D" stroke-width="1.5"><path d="M44 58L27 40M44 58L63 39M44 58L67 69M44 58L31 81M44 58L20 62"/><circle cx="44" cy="58" r="11" fill="#00FF9D" fill-opacity=".1"/><circle cx="27" cy="40" r="4"/><circle cx="63" cy="39" r="4"/><circle cx="67" cy="69" r="4"/><circle cx="31" cy="81" r="4"/><circle cx="20" cy="62" r="3"/></g>
+<path d="M39 58H49M44 53V63" stroke="#F4F7FF"/>
+<text x="8" y="113" font-size="9" font-weight="800" fill="#F4F7FF">VIRUS</text><text x="80" y="114" text-anchor="end" font-size="13" font-weight="900" fill="#00FF9D">-4</text>
+</g>
+<g fill="#00F3FF"><path d="M56 158H60V162H56ZM456 152H460V156H456Z" opacity=".7"/><path d="M471 177L474 180L471 183L468 180Z" fill="#FF2E97"/></g>
+<g font-family="Arial,Helvetica,sans-serif">
+<text x="492" y="291" font-size="7" font-weight="700" letter-spacing="1.4" fill="#FF2E97">AI-09 // OMEGA</text>
+<rect x="492" y="299" width="120" height="3" fill="#252B42"/><rect x="492" y="299" width="79" height="3" fill="#FF2E97"/>
+<text x="492" y="316" font-size="6.5" letter-spacing="1" fill="#7F8BA8">BREACH THE BLACKWALL</text>
+<path d="M28 332H612" stroke="#43506F" stroke-opacity=".45"/>
+<text x="28" y="341" font-size="6" letter-spacing="1.3" fill="#63728F">INSERT DECK // INITIALIZE BREACH</text>
+<text x="612" y="341" text-anchor="end" font-size="6" letter-spacing="1.3" fill="#63728F">BUILD / BREAK / REPEAT</text>
+</g>
+</svg>

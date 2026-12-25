@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1">
+      <stop stop-color="#050814"/>
+      <stop offset=".62" stop-color="#081127"/>
+      <stop offset="1" stop-color="#030610"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#00F3FF" stop-opacity=".18"/>
+      <stop offset=".48" stop-color="#2550A0" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#050814" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="cyan" x2="0" y2="1">
+      <stop stop-color="#00F3FF" stop-opacity=".38"/>
+      <stop offset=".45" stop-color="#073747" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#071526"/>
+    </linearGradient>
+    <linearGradient id="magenta" x2="0" y2="1">
+      <stop stop-color="#FF2E97" stop-opacity=".4"/>
+      <stop offset=".45" stop-color="#411331" stop-opacity=".78"/>
+      <stop offset="1" stop-color="#160D22"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#FFD166" stop-opacity=".42"/>
+      <stop offset=".45" stop-color="#403317" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#171522"/>
+    </linearGradient>
+    <linearGradient id="reflection" x2="0" y2="1">
+      <stop stop-color="#00F3FF" stop-opacity=".16"/>
+      <stop offset="1" stop-color="#00F3FF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-50%" width="180%" height="200%">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <ellipse cx="478" cy="174" rx="190" ry="181" fill="url(#halo)"/>
+  <ellipse cx="481" cy="319" rx="98" ry="12" fill="#00F3FF" opacity=".12" filter="url(#soft)"/>
+
+  <g fill="#8EDBFF">
+    <circle cx="36" cy="26" r=".7" opacity=".65"/><circle cx="110" cy="160" r=".6" opacity=".45"/>
+    <circle cx="184" cy="26" r=".8" opacity=".55"/><circle cx="279" cy="42" r=".6" opacity=".65"/>
+    <circle cx="309" cy="113" r=".8" opacity=".45"/><circle cx="581" cy="91" r=".8" opacity=".7"/>
+    <circle cx="613" cy="24" r=".6" opacity=".6"/><circle cx="356" cy="76" r=".7" opacity=".5"/>
+    <circle cx="77" cy="119" r=".6" opacity=".4"/><circle cx="235" cy="164" r=".7" opacity=".45"/>
+  </g>
+  <path d="M0 262H640" stroke="#00F3FF" stroke-opacity=".09"/>
+
+  <path d="M0 291V211H24V184H51V244H69V158H98V199H117V133H151V220H175V178H204V240H229V151H260V207H286V174H317V253H344V188H372V220H399V138H429V224H455V177H484V231H510V152H541V205H568V169H599V221H640V291Z" fill="#080F22" stroke="#162642" stroke-width=".8"/>
+  <g stroke="#254263" stroke-width="1" opacity=".7">
+    <path d="M134 133V113M128 119H140M413 138V113M407 120H419M584 169V146"/>
+    <path d="M82 158V145H90M241 151V138H249M523 152V137H531"/>
+  </g>
+  <g fill="#00F3FF" opacity=".2">
+    <path d="M77 172h5v3h-5zm12 0h5v3h-5zm-12 13h5v3h-5zm12 13h5v3h-5zm36-51h5v3h-5zm13 0h5v3h-5zm-13 14h5v3h-5zm13 28h5v3h-5zm98-25h5v3h-5zm13 0h5v3h-5zm-13 15h5v3h-5zm161-25h5v3h-5zm14 0h5v3h-5zm-14 15h5v3h-5zm111 12h5v3h-5zm13 0h5v3h-5zm50-19h5v3h-5zm13 15h5v3h-5zm45-5h5v3h-5zm12 0h5v3h-5z"/>
+  </g>
+  <g fill="#FF2E97" opacity=".19">
+    <path d="M31 199h4v3h-4zm0 14h4v3h-4zm151-20h5v3h-5zm0 16h5v3h-5zm113-20h5v3h-5zm164-36h5v3h-5zm0 17h5v3h-5zm116 37h5v3h-5zm0 15h5v3h-5z"/>
+  </g>
+
+  <path d="M0 291H640M0 307H640M0 327H640M0 351H640M40 360L303 262M144 360L312 262M248 360L320 262M392 360L328 262M496 360L336 262M600 360L345 262" fill="none" stroke="#00F3FF" stroke-opacity=".09" stroke-width=".8"/>
+  <path d="M405 324H559L579 360H384Z" fill="url(#reflection)"/>
+
+  <g font-family="Arial, Helvetica, sans-serif">
+    <path d="M33 25H62" stroke="#FF2E97" stroke-width="3"/>
+    <text x="70" y="28" fill="#7D9ABB" font-size="7.5" font-weight="700" letter-spacing="2">NIGHTSHIFT ARCADE // 07</text>
+    <text x="31" y="85" font-size="29" font-weight="900" letter-spacing=".7" filter="url(#glow)"><tspan fill="#00F3FF">NEON</tspan><tspan fill="#F4FBFF"> STACKER</tspan></text>
+    <text x="34" y="112" fill="#FFD166" font-family="'Noto Sans SC','Microsoft YaHei',sans-serif" font-size="17" font-weight="700" letter-spacing="5">霓虹摩天塔</text>
+    <path d="M34 126H274M34 126H91" stroke="#28445F" stroke-width="1"/>
+    <path d="M34 126H91" stroke="#00F3FF" stroke-width="2"/>
+    <text x="34" y="144" fill="#8AA4C2" font-size="7.5" font-weight="700" letter-spacing="1.6">ALIGN  /  DROP  /  DEFY GRAVITY</text>
+
+    <g transform="translate(34 181)">
+      <path d="M0 0H218M0 54H218M0 0V10M218 0V10M0 44V54M218 44V54" fill="none" stroke="#233C58"/>
+      <text y="17" fill="#6483A5" font-size="7" letter-spacing="1.5">LIVE STRUCTURE FEED</text>
+      <text y="39" fill="#00F3FF" font-size="15" font-weight="700">98.7%</text>
+      <text x="70" y="37" fill="#A9BCD2" font-size="7" letter-spacing="1">SYNC</text>
+      <path d="M112 39V29M120 39V23M128 39V32M136 39V18M144 39V26M152 39V13M160 39V22M168 39V9" stroke="#FF2E97" stroke-width="3"/>
+      <text x="183" y="38" fill="#FFD166" font-size="8" font-weight="700">WIND</text>
+      <text x="183" y="48" fill="#809AB7" font-size="7">04.2</text>
+    </g>
+    <text x="34" y="320" fill="#54718F" font-size="7" letter-spacing="1.5">STABILIZE THE SIGNAL.</text>
+    <text x="34" y="334" fill="#D5E9F5" font-size="9" font-weight="700" letter-spacing="2">OWN THE SKY.</text>
+    <path d="M34 344H160" stroke="#FF2E97" stroke-width="2"/>
+    <path d="M165 344H181" stroke="#FFD166" stroke-width="2"/>
+  </g>
+
+  <g fill="none" stroke-linecap="round">
+    <path d="M366 89H413M378 101H423M354 116H404M565 85H603M558 109H615M568 127H597" stroke="#00F3FF" stroke-opacity=".5" stroke-width="1.2"/>
+    <path d="M385 132H421M552 139H585" stroke="#FFD166" stroke-opacity=".6"/>
+    <path d="M371 94H393M577 116H602" stroke="#FF2E97" stroke-opacity=".6" stroke-width="2"/>
+  </g>
+
+  <g filter="url(#glow)">
+    <path d="M349 35H592L604 43 592 51H349L337 43Z" fill="#111827" stroke="#FFD166" stroke-width="1.2"/>
+    <path d="M355 38H586M355 48H586M365 37L383 49 401 37 419 49 437 37 455 49 473 37 491 49 509 37 527 49 545 37 563 49 581 37" fill="none" stroke="#6F633C" stroke-width=".8"/>
+    <path d="M341 51H365M576 51H600" stroke="#00F3FF" stroke-width="3"/>
+    <path d="M344 55H362M579 55H597" stroke="#00F3FF" stroke-opacity=".35" stroke-width="5"/>
+    <path d="M489 52V84" stroke="#FFD166" stroke-width="1.2"/>
+    <path d="M493 52V84" stroke="#6E654A" stroke-width=".8"/>
+    <path d="M485 84H497V89H493V93H488" fill="none" stroke="#FFD166" stroke-width="1.5"/>
+    <text x="360" y="46" fill="#FFD166" font-family="Arial,Helvetica,sans-serif" font-size="6" font-weight="700" letter-spacing="1.3">MAG-CRANE 07</text>
+  </g>
+
+  <path d="M437 121L431 156M545 121L536 156" fill="none" stroke="#FFD166" stroke-width="1.2" stroke-dasharray="4 3" filter="url(#glow)"/>
+  <path d="M437 121L431 156H536L545 121Z" fill="#FFD166" opacity=".035"/>
+  <path d="M491 122V148" stroke="#FFD166" stroke-opacity=".45" stroke-dasharray="2 3"/>
+
+  <g filter="url(#glow)" stroke-linejoin="round">
+    <polygon points="437,96 447,89 555,89 545,96" fill="#0B4853" stroke="#00F3FF" stroke-width="1.2"/>
+    <polygon points="545,96 555,89 555,114 545,121" fill="#062733" stroke="#00F3FF" stroke-width="1.2"/>
+    <rect x="437" y="96" width="108" height="25" rx="1" fill="url(#cyan)" stroke="#00F3FF" stroke-width="1.5"/>
+    <path d="M443 102H538M443 115H538M457 100V117M477 100V117M497 100V117M517 100V117" fill="none" stroke="#00F3FF" stroke-opacity=".55" stroke-width=".8"/>
+    <path d="M439 98H543" stroke="#C8FCFF" stroke-width="1"/>
+  </g>
+
+  <g stroke-linejoin="round">
+    <g filter="url(#glow)">
+      <polygon points="402,296 412,289 572,289 562,296" fill="#0A3C49" stroke="#00F3FF"/>
+      <polygon points="562,296 572,289 572,316 562,323" fill="#062531" stroke="#00F3FF"/>
+      <rect x="402" y="296" width="160" height="27" fill="url(#cyan)" stroke="#00F3FF" stroke-width="1.4"/>
+      <path d="M409 303H554M409 316H554M425 300V319M450 300V319M475 300V319M500 300V319M525 300V319" stroke="#00F3FF" stroke-opacity=".42" stroke-width=".8"/>
+      <path d="M404 298H560" stroke="#BFFBFF"/>
+    </g>
+    <g filter="url(#glow)">
+      <polygon points="417,268 427,261 567,261 557,268" fill="#431336" stroke="#FF2E97"/>
+      <polygon points="557,268 567,261 567,288 557,295" fill="#271029" stroke="#FF2E97"/>
+      <rect x="417" y="268" width="140" height="27" fill="url(#magenta)" stroke="#FF2E97" stroke-width="1.4"/>
+      <path d="M424 275H550M424 288H550M441 272V291M465 272V291M489 272V291M513 272V291M537 272V291" stroke="#FF2E97" stroke-opacity=".45" stroke-width=".8"/>
+      <path d="M419 270H555" stroke="#FFC0DF"/>
+    </g>
+    <g filter="url(#glow)">
+      <polygon points="394,240 404,233 562,233 552,240" fill="#473919" stroke="#FFD166"/>
+      <polygon points="552,240 562,233 562,260 552,267" fill="#2B2418" stroke="#FFD166"/>
+      <rect x="394" y="240" width="158" height="27" fill="url(#gold)" stroke="#FFD166" stroke-width="1.4"/>
+      <path d="M401 247H545M401 260H545M418 244V263M443 244V263M468 244V263M493 244V263M518 244V263" stroke="#FFD166" stroke-opacity=".43" stroke-width=".8"/>
+      <path d="M396 242H550" stroke="#FFF0B8"/>
+    </g>
+    <g filter="url(#glow)">
+      <polygon points="425,212 435,205 554,205 544,212" fill="#0A3C49" stroke="#00F3FF"/>
+      <polygon points="544,212 554,205 554,232 544,239" fill="#062531" stroke="#00F3FF"/>
+      <rect x="425" y="212" width="119" height="27" fill="url(#cyan)" stroke="#00F3FF" stroke-width="1.4"/>
+      <path d="M432 219H537M432 232H537M449 216V235M473 216V235M497 216V235M521 216V235" stroke="#00F3FF" stroke-opacity=".43" stroke-width=".8"/>
+      <path d="M427 214H542" stroke="#BFFBFF"/>
+    </g>
+    <g filter="url(#glow)">
+      <polygon points="408,184 418,177 561,177 551,184" fill="#431336" stroke="#FF2E97"/>
+      <polygon points="551,184 561,177 561,204 551,211" fill="#271029" stroke="#FF2E97"/>
+      <rect x="408" y="184" width="143" height="27" fill="url(#magenta)" stroke="#FF2E97" stroke-width="1.4"/>
+      <path d="M415 191H544M415 204H544M432 188V207M456 188V207M480 188V207M504 188V207M528 188V207" stroke="#FF2E97" stroke-opacity=".45" stroke-width=".8"/>
+      <path d="M410 186H549" stroke="#FFC0DF"/>
+    </g>
+    <g filter="url(#glow)">
+      <polygon points="431,156 441,149 546,149 536,156" fill="#473919" stroke="#FFD166"/>
+      <polygon points="536,156 546,149 546,176 536,183" fill="#2B2418" stroke="#FFD166"/>
+      <rect x="431" y="156" width="105" height="27" fill="url(#gold)" stroke="#FFD166" stroke-width="1.4"/>
+      <path d="M438 163H529M438 176H529M455 160V179M478 160V179M501 160V179M524 160V179" stroke="#FFD166" stroke-opacity=".45" stroke-width=".8"/>
+      <path d="M433 158H534" stroke="#FFF0B8"/>
+    </g>
+  </g>
+
+  <g fill="#FFD166" filter="url(#glow)">
+    <circle cx="431" cy="156" r="2"/><circle cx="536" cy="156" r="2"/>
+  </g>
+  <path d="M390 324H574M382 329H582" stroke="#00F3FF" stroke-opacity=".55"/>
+  <path d="M421 327H543" stroke="#FFD166" stroke-opacity=".35" stroke-width="2"/>
+  <g font-family="Arial,Helvetica,sans-serif" font-size="6" font-weight="700" letter-spacing="1.4">
+    <text x="577" y="320" fill="#54718F">ALT</text>
+    <text x="577" y="331" fill="#00F3FF" font-size="9">128.4M</text>
+    <text x="577" y="343" fill="#FF2E97">STACK +06</text>
+  </g>
+</svg>

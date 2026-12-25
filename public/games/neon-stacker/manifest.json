@@ -1,0 +1,27 @@
+{
+  "slug": "neon-stacker",
+  "title": "霓虹摩天塔",
+  "subtitle": "NEON STACKER",
+  "subtitle_en": "NEON STACKER",
+  "summary": "单人挑战精准连击盖百层赛博摩天楼，或 2–4 人联机轮流落块叠叠乐，谁把塔叠塌谁出局！",
+  "tagline": "高空横风精准落块，轮流堆叠决战重心极限",
+  "description": "单人冲顶与 2–4 人联机轮流落块双模式赛博叠塔游戏。精准对齐触发金色完美连击与建筑扩容，高层逐渐刮起脉冲横风与微幅摇摆；联机模式下玩家轮流投放模块，落空或塔身失衡坍塌即淘汰，最后屹立者胜出！",
+  "cover_url": "/games/neon-stacker/cover.svg",
+  "genre": "party",
+  "tags": ["精准叠塔", "物理派对", "联机轮盘", "单指操作", "连击冲分"],
+  "difficulty": "easy",
+  "estimated_minutes": 2,
+  "supports_touch": true,
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 4,
+  "allow_bot_fill": 1,
+  "aspect": "16:9",
+  "version": "1.0.0",
+  "creator_name": "WorkBuddy × NEON",
+  "ai_credit": "WorkBuddy",
+  "controls": [
+    { "keys": "Space / 点击 / 触屏", "desc": "释放空中滑行的霓虹建筑模块落塔" },
+    { "keys": "P / ESC", "desc": "单机暂停游戏" }
+  ]
+}

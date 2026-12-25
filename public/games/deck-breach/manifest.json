@@ -1,0 +1,27 @@
+{
+  "slug": "deck-breach",
+  "title": "神经牌组 · 潜入者",
+  "subtitle": "DECK BREACH",
+  "subtitle_en": "DECK BREACH",
+  "summary": "赛博朋克肉鸽卡牌构筑！3 费行动点、攻击/护盾/超频/病毒四大流派与芯片遗物，闯关击溃黑墙 BOSS。",
+  "tagline": "轻量赛博杀戮尖塔，构筑牌组突破三层黑墙防线",
+  "description": "单人深度耐玩的赛博肉鸽卡牌构筑游戏。每回合 3 点算力能量，打出攻击、防火墙护盾、算力超频、持续腐蚀病毒等 18+ 张特色协议卡牌；每战胜利后三选一扩充牌组并拾取被动义体芯片，沿 3 层节点路线推进，最终挑战多阶段黑墙守护者 BOSS！",
+  "cover_url": "/games/deck-breach/cover.svg",
+  "genre": "card",
+  "tags": ["肉鸽卡牌", "牌组构筑", "单人耐玩", "策略闯关", "黑墙潜入"],
+  "difficulty": "medium",
+  "estimated_minutes": 8,
+  "supports_touch": true,
+  "multiplayer_mode": "solo",
+  "min_players": 1,
+  "max_players": 1,
+  "allow_bot_fill": 0,
+  "aspect": "16:9",
+  "version": "1.0.0",
+  "creator_name": "WorkBuddy × NEON",
+  "ai_credit": "WorkBuddy",
+  "controls": [
+    { "keys": "鼠标点击 / 触屏", "desc": "出牌、选择战斗奖励与推进潜入节点" },
+    { "keys": "1–5 / E", "desc": "快捷键打出对应手牌 / 结束当前回合" }
+  ]
+}

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>神经牌组 · 潜入者 · NEON 游戏厅</title>
+<style>
+:root{
+  --ng-primary:#00f3ff;--ng-accent:#ff2e97;--ng-gold:#ffd166;--ng-green:#00ff9d;--ng-violet:#a855f7;
+  --ng-bg:#050814;--ng-panel:rgba(9,16,32,.9);--ng-text:#eafcff;--ng-dim:#89a7bd;
+}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040a;color:var(--ng-text);font-family:Inter,"Microsoft YaHei",system-ui,sans-serif}
+body{display:grid;place-items:center}
+#stage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);overflow:hidden;background:#050814;box-shadow:0 0 65px #000}
+#fxCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#topbar{position:absolute;z-index:5;left:2%;right:2%;top:2%;height:8%;display:flex;align-items:center;gap:10px}
+.brand{font-weight:1000;font-size:clamp(13px,1.65vw,22px);letter-spacing:.08em;color:var(--ng-primary);text-shadow:0 0 12px rgba(0,243,255,.55)}
+.brand small{display:block;font-size:.48em;letter-spacing:.22em;color:var(--ng-dim)}
+.chip{padding:5px 11px;background:var(--ng-panel);border:1px solid rgba(0,243,255,.32);clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);font-size:clamp(10px,1vw,13px);font-weight:800;white-space:nowrap}
+#nodesBar{display:flex;gap:5px;margin-left:auto;align-items:center}
+.nd{width:clamp(22px,2.2vw,30px);height:clamp(22px,2.2vw,30px);border-radius:6px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);display:grid;place-items:center;font-size:clamp(10px,1vw,13px);opacity:.5}
+.nd.done{opacity:.85;border-color:var(--ng-green);color:var(--ng-green)}
+.nd.cur{opacity:1;border-color:var(--ng-gold);background:rgba(255,209,102,.18);box-shadow:0 0 12px rgba(255,209,102,.5)}
+#relicsBar{position:absolute;z-index:5;left:2%;top:11.5%;display:flex;gap:6px;flex-wrap:wrap;max-width:42%}
+.relic{padding:3px 9px;background:rgba(168,85,247,.16);border:1px solid rgba(168,85,247,.55);border-radius:6px;font-size:clamp(9px,.9vw,12px);font-weight:800;color:#e9d5ff}
+#arena{position:absolute;z-index:3;left:3%;right:3%;top:16%;height:43%;display:grid;grid-template-columns:1fr .8fr 1fr;align-items:center;gap:2%}
+.unit{background:var(--ng-panel);border:1px solid rgba(0,243,255,.28);clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);padding:14px 16px;display:flex;flex-direction:column;gap:8px;position:relative;transition:transform .14s}
+.unit.enemy{border-color:rgba(255,46,151,.48)}
+.unit.hit{transform:translateX(8px);border-color:#ff477e}
+.uhead{display:flex;justify-content:space-between;align-items:center}
+.uname{font-size:clamp(14px,1.5vw,21px);font-weight:1000;letter-spacing:.05em}
+.utag{font-size:clamp(9px,.9vw,12px);padding:2px 8px;border-radius:4px;background:rgba(0,243,255,.14);color:var(--ng-primary);font-weight:800}
+.unit.enemy .utag{background:rgba(255,46,151,.16);color:var(--ng-accent)}
+.hpbar{height:18px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden;position:relative;border:1px solid rgba(255,255,255,.12)}
+.hpfill{height:100%;background:linear-gradient(90deg,#00d4ff,#00ff9d);transition:width .25s}
+.unit.enemy .hpfill{background:linear-gradient(90deg,#ff2e97,#ff7a2f)}
+.hptxt{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:900;text-shadow:0 1px 3px #000}
+.statuses{display:flex;gap:8px;flex-wrap:wrap;min-height:22px;font-size:clamp(10px,.95vw,13px);font-weight:800}
+.st{padding:2px 8px;border-radius:4px;background:rgba(255,255,255,.06)}
+.st.sh{color:var(--ng-primary);border:1px solid rgba(0,243,255,.35)}
+.st.vi{color:var(--ng-green);border:1px solid rgba(0,255,157,.35)}
+.st.vu{color:var(--ng-gold);border:1px solid rgba(255,209,102,.35)}
+.st.amp{color:var(--ng-accent);border:1px solid rgba(255,46,151,.4)}
+#intentBox{padding:8px 10px;background:rgba(255,46,151,.1);border:1px dashed rgba(255,46,151,.48);border-radius:6px;font-size:clamp(11px,1.05vw,14px);font-weight:800;color:#ffd2e8}
+#midCol{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+#energyOrb{width:clamp(64px,7vw,92px);height:clamp(64px,7vw,92px);border-radius:50%;background:radial-gradient(circle at 35% 30%,#44f8ff,#006b8f 70%,#041224);border:2px solid var(--ng-primary);box-shadow:0 0 26px rgba(0,243,255,.55);display:grid;place-items:center;font-size:clamp(18px,2.2vw,30px);font-weight:1000;color:#fff}
+#energyOrb small{display:block;font-size:.36em;letter-spacing:.15em;opacity:.85}
+#turnLog{font-size:clamp(10px,1vw,13px);color:var(--ng-gold);min-height:2.4em;max-width:220px;line-height:1.4;font-weight:700}
+#endBtn{padding:9px 20px;border:1px solid var(--ng-gold);background:rgba(255,209,102,.14);color:var(--ng-gold);font-weight:900;font-size:clamp(11px,1.15vw,15px);cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:.14s}
+#endBtn:hover:not(:disabled){background:var(--ng-gold);color:#041016;box-shadow:0 0 18px rgba(255,209,102,.55)}
+#endBtn:disabled{opacity:.35;cursor:not-allowed}
+#handWrap{position:absolute;z-index:4;left:2%;right:2%;bottom:2.5%;height:35%;display:flex;flex-direction:column;justify-content:flex-end}
+#pileBar{display:flex;justify-content:space-between;font-size:clamp(10px,.95vw,13px);color:var(--ng-dim);padding:0 1% 6px;font-weight:700}
+#hand{display:flex;justify-content:center;align-items:flex-end;gap:clamp(6px,1vw,12px);height:86%;padding-bottom:4px}
+.card{position:relative;width:clamp(112px,14.2vw,178px);height:96%;max-height:208px;padding:10px 10px 8px;background:linear-gradient(155deg,#101d3b,#070d1e);border:1.5px solid var(--cc,#00f3ff);border-radius:10px;display:flex;flex-direction:column;gap:5px;text-align:left;color:var(--ng-text);cursor:pointer;transition:transform .14s,box-shadow .14s;box-shadow:0 6px 18px rgba(0,0,0,.6)}
+.card:hover:not(:disabled){transform:translateY(-14px) scale(1.03);box-shadow:0 0 24px var(--cc,#00f3ff)}
+.card:disabled{opacity:.42;cursor:not-allowed;filter:saturate(.4)}
+.chead{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.ccost{width:24px;height:24px;border-radius:50%;background:var(--cc,#00f3ff);color:#040814;font-weight:1000;font-size:13px;display:grid;place-items:center;flex:0 0 auto}
+.cname{font-weight:900;font-size:clamp(11px,1.15vw,15px);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctype{font-size:clamp(8px,.78vw,10px);letter-spacing:.12em;color:var(--cc,#00f3ff);font-weight:800;text-transform:uppercase}
+.cdesc{font-size:clamp(10px,.95vw,13px);line-height:1.45;color:#cfe4f2;flex:1}
+.ckey{font-size:9px;color:var(--ng-dim);text-align:right}
+#modal{position:absolute;z-index:12;inset:0;display:grid;place-items:center;background:rgba(2,5,14,.8);backdrop-filter:blur(6px)}
+#mcard{width:min(680px,88%);padding:clamp(18px,3vw,32px);text-align:center;background:linear-gradient(155deg,rgba(12,22,46,.97),rgba(4,8,20,.98));border:1px solid var(--ng-primary);clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);box-shadow:0 0 46px rgba(0,243,255,.24)}
+#mTitle{margin:0;font-size:clamp(22px,3.2vw,40px);font-weight:1000;color:var(--ng-primary)}
+#mSub{margin:6px 0 12px;font-size:clamp(10px,1vw,13px);letter-spacing:.22em;color:var(--ng-accent)}
+#mDesc{margin:0 auto 16px;max-width:40em;font-size:clamp(11px,1.1vw,15px);line-height:1.65;color:var(--ng-dim)}
+#choices{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.pick{width:clamp(140px,22vw,185px);padding:12px;background:rgba(255,255,255,.04);border:1.5px solid var(--cc,#00f3ff);border-radius:10px;text-align:left;color:var(--ng-text);cursor:pointer;transition:.15s}
+.pick:hover{transform:translateY(-4px);background:rgba(0,243,255,.12);box-shadow:0 0 20px var(--cc,#00f3ff)}
+.btn{padding:.72em 1.6em;border:1px solid var(--ng-primary);background:rgba(0,243,255,.14);color:var(--ng-primary);font-weight:900;font-size:clamp(12px,1.2vw,16px);cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.btn:hover{background:var(--ng-primary);color:#041016}
+.btn.alt{border-color:rgba(255,255,255,.3);color:var(--ng-dim);background:transparent}
+#pauseTag{position:absolute;z-index:16;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 32px;background:#040814;border:1px solid var(--ng-primary);color:var(--ng-primary);font-size:clamp(18px,2.8vw,34px);font-weight:1000;letter-spacing:.26em}
+body.lowfx *{box-shadow:none!important;backdrop-filter:none!important}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="神经牌组潜入者肉鸽卡牌终端">
+  <canvas id="fxCanvas"></canvas>
+  <header id="topbar">
+    <div class="brand">神经牌组 · 潜入者<small>DECK BREACH // CYBER ROGUELIKE</small></div>
+    <div class="chip" id="floorChip">节点 1 / 7</div>
+    <div class="chip" id="bestChip">最佳 0</div>
+    <div id="nodesBar"></div>
+  </header>
+  <div id="relicsBar"></div>
+  <section id="arena">
+    <div class="unit player" id="playerBox">
+      <div class="uhead"><span class="uname">潜入者 · 你</span><span class="utag" id="deckTag">牌库 10</span></div>
+      <div class="hpbar"><div class="hpfill" id="pHpFill"></div><div class="hptxt" id="pHpTxt">60 / 60</div></div>
+      <div class="statuses" id="pStatus"></div>
+    </div>
+    <div id="midCol">
+      <div id="energyOrb"><span id="energyVal">3/3</span><small>ENERGY</small></div>
+      <div id="turnLog">选择卡牌打出，或按 E 结束回合</div>
+      <button id="endBtn" disabled>结束回合 (E)</button>
+    </div>
+    <div class="unit enemy" id="enemyBox">
+      <div class="uhead"><span class="uname" id="eName">哨戒防火墙</span><span class="utag" id="eAct">ACT 1</span></div>
+      <div class="hpbar"><div class="hpfill" id="eHpFill"></div><div class="hptxt" id="eHpTxt">40 / 40</div></div>
+      <div class="statuses" id="eStatus"></div>
+      <div id="intentBox">下回合意图：⚔️ 攻击 9</div>
+    </div>
+  </section>
+  <section id="handWrap">
+    <div id="pileBar"><span id="drawInfo">抽牌堆 0</span><span>快捷键 1–5 出牌 · E 结束回合</span><span id="discInfo">弃牌堆 0</span></div>
+    <div id="hand"></div>
+  </section>
+  <div id="pauseTag" hidden>已暂停</div>
+  <div id="modal">
+    <div id="mcard">
+      <h1 id="mTitle">神经牌组 · 潜入者</h1>
+      <div id="mSub">DECK BREACH · 3-ACT CYBER ROGUELIKE</div>
+      <p id="mDesc">每回合 3 点算力能量，自由构筑「攻击 / 防火墙 / 超频 / 病毒」四大流派牌组，装配义体芯片，闯过 7 个潜入节点并击溃黑墙守护者 BOSS！</p>
+      <div id="choices" hidden></div>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap">
+        <button class="btn" id="startBtn">启动潜入行动</button>
+        <button class="btn alt" id="skipBtn" hidden>跳过奖励</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<script>
+(function(){
+'use strict';
+const ARCH={atk:{label:'ATTACK',c:'#ff2e97'},def:{label:'FIREWALL',c:'#00f3ff'},oc:{label:'OVERCLOCK',c:'#ffd166'},vir:{label:'VIRUS',c:'#00ff9d'}};
+const CARDS={
+  strike:{id:'strike',name:'脉冲打击',arch:'atk',cost:1,desc:'造成 6 点伤害。'},
+  twin:{id:'twin',name:'双重穿透',arch:'atk',cost:1,desc:'连续造成 4 点伤害 × 2 次。'},
+  rail:{id:'rail',name:'磁轨重击',arch:'atk',cost:2,desc:'造成 16 点重击伤害。'},
+  shatter:{id:'shatter',name:'数据斩杀',arch:'atk',cost:1,desc:'清空敌人护盾并造成 8 点伤害。'},
+  shield:{id:'shield',name:'防火墙',arch:'def',cost:1,desc:'获得 6 点护盾。'},
+  mirror:{id:'mirror',name:'镜像矩阵',arch:'def',cost:2,desc:'获得 13 点护盾，抽 1 张牌。'},
+  thorns:{id:'thorns',name:'反射护壁',arch:'def',cost:1,desc:'获得 5 点护盾，本回合反伤 4 点。'},
+  reboot:{id:'reboot',name:'应急重启',arch:'def',cost:0,desc:'0 费获得 4 点护盾。'},
+  overclock:{id:'overclock',name:'超频过载',arch:'oc',cost:0,desc:'失去 2 点生命，获得 +2 能量。'},
+  accel:{id:'accel',name:'神经加速',arch:'oc',cost:1,desc:'立刻抽 3 张牌。'},
+  surge:{id:'surge',name:'算力爆发',arch:'oc',cost:1,desc:'本回合下一张攻击牌伤害翻倍！'},
+  cache:{id:'cache',name:'缓存回收',arch:'oc',cost:1,desc:'获得 4 点护盾，抽 2 张牌。'},
+  trojan:{id:'trojan',name:'植入木马',arch:'vir',cost:1,desc:'对敌施加 4 层腐蚀病毒。'},
+  entropy:{id:'entropy',name:'熵增扩散',arch:'vir',cost:2,desc:'造成 4 伤并施加 7 层病毒。'},
+  corrode:{id:'corrode',name:'神经腐蚀',arch:'vir',cost:1,desc:'立刻触发一次敌方病毒层数伤害。'},
+  zeroday:{id:'zeroday',name:'零日漏洞',arch:'vir',cost:1,desc:'造成 5 伤并施加 2 回合易伤(+50%)。'},
+};
+const REWARD_POOL=['twin','rail','shatter','mirror','thorns','reboot','overclock','accel','surge','cache','trojan','entropy','corrode','zeroday'];
+const RELICS=[
+  {id:'cap',name:'量子电容',desc:'每回合额外 +1 点最大能量'},
+  {id:'nano',name:'纳米修复',desc:'每场战斗胜利后回复 8 点生命'},
+  {id:'vamp',name:'病毒放大器',desc:'施加的所有病毒额外 +2 层'},
+  {id:'titan',name:'钛金核心',desc:'每场战斗开局自带 8 点护盾'},
+  {id:'draw',name:'超频芯片',desc:'每回合多抽 1 张牌'},
+  {id:'pierce',name:'破甲插件',desc:'所有攻击伤害额外 +2'},
+];
+const NODES=[
+  {type:'combat',icon:'⚔',act:'ACT 1',name:'巡逻哨戒无人机',hp:36,pat:[{t:'atk',v:8},{t:'def',v:7},{t:'atk',v:10}]},
+  {type:'combat',icon:'⚔',act:'ACT 1',name:'黑市电子猎犬',hp:44,pat:[{t:'atk',v:10},{t:'atk',v:7,s:6},{t:'buff',v:2}]},
+  {type:'rest',icon:'💚',act:'ACT 1',name:'安全屋维护终端'},
+  {type:'combat',icon:'💀',act:'ACT 2 · 精英',name:'重装脉冲炮塔',hp:62,elite:true,pat:[{t:'def',v:12},{t:'atk',v:14},{t:'atk',v:10,s:8}]},
+  {type:'combat',icon:'⚔',act:'ACT 2',name:'神经审计特工',hp:56,pat:[{t:'atk',v:11},{t:'buff',v:3},{t:'atk',v:15}]},
+  {type:'relic',icon:'💎',act:'ACT 2',name:'黑市义体芯片舱'},
+  {type:'combat',icon:'👑',act:'ACT 3 · BOSS',name:'黑墙守护者 · SENTINEL',hp:98,boss:true,pat:[{t:'atk',v:13,s:10},{t:'buff',v:3},{t:'atk',v:19},{t:'def',v:16}]},
+];
+
+const $=id=>document.getElementById(id);
+const ui={fx:$('fxCanvas'),floorChip:$('floorChip'),bestChip:$('bestChip'),nodesBar:$('nodesBar'),relicsBar:$('relicsBar'),
+  playerBox:$('playerBox'),deckTag:$('deckTag'),pHpFill:$('pHpFill'),pHpTxt:$('pHpTxt'),pStatus:$('pStatus'),
+  energyVal:$('energyVal'),turnLog:$('turnLog'),endBtn:$('endBtn'),enemyBox:$('enemyBox'),eName:$('eName'),eAct:$('eAct'),
+  eHpFill:$('eHpFill'),eHpTxt:$('eHpTxt'),eStatus:$('eStatus'),intentBox:$('intentBox'),drawInfo:$('drawInfo'),
+  discInfo:$('discInfo'),hand:$('hand'),pauseTag:$('pauseTag'),modal:$('modal'),mTitle:$('mTitle'),mSub:$('mSub'),
+  mDesc:$('mDesc'),choices:$('choices'),startBtn:$('startBtn'),skipBtn:$('skipBtn')};
+
+let cfg={muted:false,volume:0.65,lowFx:false};
+let bestScore=0,paused=false,phase='menu',busy=false;
+let nodeIdx=0,hp=60,maxHp=60,shield=0,thorns=0,doubleAtk=false,energy=3,maxEnergy=3;
+let deck=[],drawPile=[],hand=[],discard=[],relics=[];
+let enemy=null,particles=[];
+let AC=null,master=null;
+
+function initAudio(){
+  try{
+    if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C();master=AC.createGain();master.connect(AC.destination);syncAudio();}
+    if(AC.state==='suspended')AC.resume().catch(()=>{});
+  }catch(_){}
+}
+function syncAudio(){
+  if(!AC||!master)return;
+  let v=Number(cfg.volume);if(!Number.isFinite(v))v=0.65;if(v>1)v/=100;
+  master.gain.setTargetAtTime(cfg.muted?0:Math.max(0,Math.min(1,v)),AC.currentTime,0.02);
+}
+function tone(f1,f2,d,type,g,delay){
+  if(!AC||!master||cfg.muted)return;
+  const t=AC.currentTime+(delay||0),o=AC.createOscillator(),gn=AC.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f2),t+d);
+  gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(g||0.09,t+0.01);gn.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  o.connect(gn);gn.connect(master);o.start(t);o.stop(t+d+0.02);
+}
+function sfx(name){
+  if(!AC||cfg.muted)return;
+  if(name==='atk'){tone(260,70,0.14,'sawtooth',0.12,0);tone(540,180,0.08,'square',0.06,0.02);}
+  else if(name==='def'){tone(380,760,0.14,'triangle',0.09,0);}
+  else if(name==='oc'){tone(240,880,0.18,'sine',0.08,0);}
+  else if(name==='vir'){tone(520,240,0.18,'sawtooth',0.07,0);}
+  else if(name==='hurt'){tone(140,42,0.22,'sawtooth',0.14,0);}
+  else if(name==='win'){tone(392,523,0.16,'triangle',0.09,0);tone(523,659,0.18,'triangle',0.09,0.12);tone(659,1046,0.28,'triangle',0.1,0.24);}
+}
+
+function hasRelic(id){return relics.some(r=>r.id===id);}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function burst(rx,ry,color,n){
+  if(cfg.lowFx)n=Math.min(6,n);
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2,sp=50+Math.random()*220;
+    particles.push({x:rx*ui.fx.width,y:ry*ui.fx.height,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.45+Math.random()*0.3,max:0.75,c:color,sz:3+Math.random()*3});
+  }
+}
+function flashBox(el){el.classList.add('hit');setTimeout(()=>el.classList.remove('hit'),160);}
+
+function startRun(){
+  initAudio();
+  nodeIdx=0;hp=60;maxHp=60;relics=[];paused=false;
+  deck=['strike','strike','strike','strike','strike','shield','shield','shield','shield','overclock'];
+  ui.modal.hidden=true;ui.choices.hidden=true;ui.skipBtn.hidden=true;
+  enterNode(0);
+}
+
+function enterNode(idx){
+  nodeIdx=idx;
+  const nd=NODES[idx];
+  if(!nd){finishRun(true);return;}
+  if(nd.type==='rest'){showRestModal();return;}
+  if(nd.type==='relic'){showRelicModal();return;}
+  phase='battle';busy=false;
+  enemy={name:nd.name,act:nd.act,hp:nd.hp,maxHp:nd.hp,shield:0,virus:0,vuln:0,str:0,pat:nd.pat,step:0,boss:!!nd.boss,elite:!!nd.elite};
+  shield=hasRelic('titan')?8:0;thorns=0;doubleAtk=false;
+  drawPile=shuffle(deck);hand=[];discard=[];
+  startPlayerTurn();
+}
+
+function drawCards(n){
+  for(let i=0;i<n;i++){
+    if(hand.length>=8)break;
+    if(!drawPile.length){
+      if(!discard.length)break;
+      drawPile=shuffle(discard);discard=[];
+    }
+    hand.push(drawPile.pop());
+  }
+}
+
+function startPlayerTurn(){
+  maxEnergy=3+(hasRelic('cap')?1:0);
+  energy=maxEnergy;shield=Math.min(shield,hasRelic('titan')&&enemy.step===0?8:0);
+  if(enemy.step>0)shield=0;
+  thorns=0;doubleAtk=false;
+  drawCards(5+(hasRelic('draw')?1:0));
+  ui.turnLog.textContent='你的回合：消耗能量打出协议卡牌';
+  render();
+}
+
+function calcDmg(base){
+  let d=base+(hasRelic('pierce')?2:0);
+  if(doubleAtk)d*=2;
+  if(enemy.vuln>0)d=Math.round(d*1.5);
+  return d;
+}
+function hitEnemy(dmg){
+  let rem=dmg;
+  if(enemy.shield>0){const blk=Math.min(enemy.shield,rem);enemy.shield-=blk;rem-=blk;}
+  enemy.hp=Math.max(0,enemy.hp-rem);
+  flashBox(ui.enemyBox);burst(0.76,0.36,'#ff2e97',16);
+}
+function hitPlayer(dmg){
+  let rem=dmg;
+  if(shield>0){const blk=Math.min(shield,rem);shield-=blk;rem-=blk;}
+  hp=Math.max(0,hp-rem);
+  flashBox(ui.playerBox);burst(0.24,0.36,'#ff477e',16);
+  if(thorns>0&&enemy&&enemy.hp>0){enemy.hp=Math.max(0,enemy.hp-thorns);burst(0.76,0.36,'#00f3ff',10);}
+}
+
+function playCard(handIdx){
+  initAudio();
+  if(phase!=='battle'||paused||busy)return;
+  const cid=hand[handIdx],c=CARDS[cid];
+  if(!c||energy<c.cost)return;
+  energy-=c.cost;
+  hand.splice(handIdx,1);
+  discard.push(cid);
+
+  if(cid==='strike'){const d=calcDmg(6);doubleAtk=false;hitEnemy(d);sfx('atk');ui.turnLog.textContent='脉冲打击造成 '+d+' 点伤害！';}
+  else if(cid==='twin'){const d=calcDmg(4);doubleAtk=false;hitEnemy(d);hitEnemy(d);sfx('atk');ui.turnLog.textContent='双重穿透连击造成 '+(d*2)+' 点伤害！';}
+  else if(cid==='rail'){const d=calcDmg(16);doubleAtk=false;hitEnemy(d);sfx('atk');ui.turnLog.textContent='磁轨重击轰出 '+d+' 点巨额伤害！';}
+  else if(cid==='shatter'){enemy.shield=0;const d=calcDmg(8);doubleAtk=false;hitEnemy(d);sfx('atk');ui.turnLog.textContent='粉碎护盾并造成 '+d+' 点伤害！';}
+  else if(cid==='shield'){shield+=6;sfx('def');burst(0.24,0.36,'#00f3ff',12);ui.turnLog.textContent='展开防火墙：+6 护盾';}
+  else if(cid==='mirror'){shield+=13;drawCards(1);sfx('def');burst(0.24,0.36,'#00f3ff',16);ui.turnLog.textContent='镜像矩阵：+13 护盾并抽 1 牌';}
+  else if(cid==='thorns'){shield+=5;thorns+=4;sfx('def');burst(0.24,0.36,'#00f3ff',12);ui.turnLog.textContent='反射护壁：+5 护盾与 4 反伤';}
+  else if(cid==='reboot'){shield+=4;sfx('def');burst(0.24,0.36,'#00f3ff',10);ui.turnLog.textContent='应急重启：0 费 +4 护盾';}
+  else if(cid==='overclock'){hp=Math.max(1,hp-2);energy+=2;sfx('oc');burst(0.5,0.35,'#ffd166',14);ui.turnLog.textContent='超频过载：-2 生命，+2 算力能量！';}
+  else if(cid==='accel'){drawCards(3);sfx('oc');ui.turnLog.textContent='神经加速：立刻抽取 3 张协议！';}
+  else if(cid==='surge'){doubleAtk=true;sfx('oc');burst(0.24,0.36,'#ffd166',14);ui.turnLog.textContent='算力爆发：下张攻击牌伤害翻倍！';}
+  else if(cid==='cache'){shield+=4;drawCards(2);sfx('oc');ui.turnLog.textContent='缓存回收：+4 护盾并抽 2 牌';}
+  else if(cid==='trojan'){const v=4+(hasRelic('vamp')?2:0);enemy.virus+=v;sfx('vir');burst(0.76,0.36,'#00ff9d',14);ui.turnLog.textContent='植入木马：敌方 +'+v+' 层病毒';}
+  else if(cid==='entropy'){const d=calcDmg(4);doubleAtk=false;hitEnemy(d);const v=7+(hasRelic('vamp')?2:0);enemy.virus+=v;sfx('vir');burst(0.76,0.36,'#00ff9d',18);ui.turnLog.textContent='熵增扩散：'+d+' 伤 +'+v+' 层病毒！';}
+  else if(cid==='corrode'){const vd=enemy.virus;if(vd>0){enemy.hp=Math.max(0,enemy.hp-vd);flashBox(ui.enemyBox);burst(0.76,0.36,'#00ff9d',20);}sfx('vir');ui.turnLog.textContent='神经腐蚀引爆 '+vd+' 点病毒真伤！';}
+  else if(cid==='zeroday'){const d=calcDmg(5);doubleAtk=false;hitEnemy(d);enemy.vuln+=2;sfx('vir');ui.turnLog.textContent='零日漏洞：'+d+' 伤并施加 2 回合易伤！';}
+
+  if(enemy.hp<=0){onBattleWin();return;}
+  render();
+}
+
+function endTurn(){
+  initAudio();
+  if(phase!=='battle'||paused||busy)return;
+  busy=true;
+  while(hand.length)discard.push(hand.pop());
+  render();
+  setTimeout(()=>{
+    if(!enemy||phase!=='battle'){busy=false;return;}
+    // Virus tick at enemy turn start
+    if(enemy.virus>0){
+      enemy.hp=Math.max(0,enemy.hp-enemy.virus);
+      flashBox(ui.enemyBox);burst(0.76,0.36,'#00ff9d',14);sfx('vir');
+      enemy.virus=Math.max(0,enemy.virus-1);
+      if(enemy.hp<=0){busy=false;onBattleWin();return;}
+    }
+    enemy.shield=0;
+    const act=enemy.pat[enemy.step%enemy.pat.length];
+    if(act.t==='atk'){
+      const dmg=act.v+enemy.str;
+      hitPlayer(dmg);sfx('hurt');
+      if(act.s)enemy.shield+=act.s;
+      ui.turnLog.textContent=enemy.name+' 发起攻击造成 '+dmg+' 点威胁！';
+    }else if(act.t==='def'){
+      enemy.shield+=act.v;sfx('def');ui.turnLog.textContent=enemy.name+' 强化了 '+act.v+' 点护盾';
+    }else if(act.t==='buff'){
+      enemy.str+=act.v;sfx('oc');ui.turnLog.textContent=enemy.name+' 算力超频，攻击永久 +'+act.v+'！';
+    }
+    enemy.step++;
+    if(enemy.vuln>0)enemy.vuln--;
+    if(hp<=0){busy=false;finishRun(false);return;}
+    if(enemy.hp<=0){busy=false;onBattleWin();return;}
+    busy=false;
+    startPlayerTurn();
+  },420);
+}
+
+function onBattleWin(){
+  sfx('win');
+  if(hasRelic('nano'))hp=Math.min(maxHp,hp+8);
+  if(enemy.boss){finishRun(true);return;}
+  phase='reward';
+  const picks=shuffle(REWARD_POOL).slice(0,3);
+  ui.mTitle.textContent='节点突破成功！';
+  ui.mSub.textContent=enemy.elite?'ELITE BREACHED · PICK REWARD':'PICK 1 PROTOCOL CARD';
+  ui.mDesc.textContent=enemy.elite?'精英防线已瓦解！额外获得 1 枚随机义体芯片，并从下方三选一扩充你的神经牌组：':'挑选 1 张新协议卡牌加入牌库：';
+  if(enemy.elite){
+    const avail=RELICS.filter(r=>!hasRelic(r.id));
+    if(avail.length){const r=avail[Math.floor(Math.random()*avail.length)];relics.push(r);ui.mDesc.textContent='精英防线已瓦解！获得义体芯片「'+r.name+'」('+r.desc+')，并挑选 1 张新牌：';}
+  }
+  ui.choices.textContent='';
+  picks.forEach(cid=>{
+    const c=CARDS[cid],ar=ARCH[c.arch];
+    const b=document.createElement('button');b.className='pick';b.style.setProperty('--cc',ar.c);
+    const t=document.createElement('div');t.style.fontWeight='900';t.style.marginBottom='4px';t.textContent='['+c.cost+'费] '+c.name;
+    const tp=document.createElement('div');tp.style.fontSize='10px';tp.style.color=ar.c;tp.style.marginBottom='6px';tp.textContent=ar.label;
+    const ds=document.createElement('div');ds.style.fontSize='12px';ds.style.color='#cfe4f2';ds.textContent=c.desc;
+    b.append(t,tp,ds);
+    b.addEventListener('click',()=>{deck.push(cid);ui.modal.hidden=true;enterNode(nodeIdx+1);});
+    ui.choices.appendChild(b);
+  });
+  ui.choices.hidden=false;ui.startBtn.hidden=true;ui.skipBtn.hidden=false;ui.modal.hidden=false;
+  render();
+}
+
+function showRestModal(){
+  phase='rest';
+  ui.mTitle.textContent='安全屋维护终端';
+  ui.mSub.textContent='SAFEHOUSE // ACT 1 REST NODE';
+  ui.mDesc.textContent='当前生命 '+hp+'/'+maxHp+'。选择恢复生命或获取一枚随机强化芯片：';
+  ui.choices.textContent='';
+  const b1=document.createElement('button');b1.className='pick';b1.style.setProperty('--cc','#00ff9d');
+  b1.innerHTML='';
+  const b1t=document.createElement('div');b1t.style.fontWeight='900';b1t.textContent='💚 纳米医疗舱';
+  const b1d=document.createElement('div');b1d.style.fontSize='12px';b1d.style.marginTop='6px';b1d.textContent='恢复 24 点生命并提升 5 点最大生命上限';
+  b1.append(b1t,b1d);
+  b1.addEventListener('click',()=>{maxHp+=5;hp=Math.min(maxHp,hp+24);sfx('def');ui.modal.hidden=true;enterNode(nodeIdx+1);});
+
+  const avail=RELICS.filter(r=>!hasRelic(r.id));
+  const pickedRelic=avail[Math.floor(Math.random()*avail.length)]||RELICS[0];
+  const b2=document.createElement('button');b2.className='pick';b2.style.setProperty('--cc','#a855f7');
+  const b2t=document.createElement('div');b2t.style.fontWeight='900';b2t.textContent='💎 安装：'+pickedRelic.name;
+  const b2d=document.createElement('div');b2d.style.fontSize='12px';b2d.style.marginTop='6px';b2d.textContent=pickedRelic.desc;
+  b2.append(b2t,b2d);
+  b2.addEventListener('click',()=>{if(!hasRelic(pickedRelic.id))relics.push(pickedRelic);sfx('oc');ui.modal.hidden=true;enterNode(nodeIdx+1);});
+
+  ui.choices.append(b1,b2);
+  ui.choices.hidden=false;ui.startBtn.hidden=true;ui.skipBtn.hidden=true;ui.modal.hidden=false;
+  render();
+}
+
+function showRelicModal(){
+  phase='relic';
+  const avail=shuffle(RELICS.filter(r=>!hasRelic(r.id))).slice(0,3);
+  ui.mTitle.textContent='黑市义体芯片舱';
+  ui.mSub.textContent='CYBERWARE TERMINAL // BOSS PREP';
+  ui.mDesc.textContent='前方即将遭遇黑墙守护者 BOSS！任选 1 枚顶级义体芯片并回复 12 点生命：';
+  ui.choices.textContent='';
+  avail.forEach(r=>{
+    const b=document.createElement('button');b.className='pick';b.style.setProperty('--cc','#ffd166');
+    const t=document.createElement('div');t.style.fontWeight='900';t.textContent='⚡ '+r.name;
+    const d=document.createElement('div');d.style.fontSize='12px';d.style.marginTop='6px';d.textContent=r.desc;
+    b.append(t,d);
+    b.addEventListener('click',()=>{relics.push(r);hp=Math.min(maxHp,hp+12);sfx('oc');ui.modal.hidden=true;enterNode(nodeIdx+1);});
+    ui.choices.appendChild(b);
+  });
+  ui.choices.hidden=false;ui.startBtn.hidden=true;ui.skipBtn.hidden=true;ui.modal.hidden=false;
+  render();
+}
+
+function finishRun(won){
+  phase='over';
+  const score=(won?7:nodeIdx)*180+hp*8+relics.length*120+(won?600:0);
+  if(score>bestScore){
+    bestScore=score;
+    try{const p=NeonGame.save('best',{best:bestScore});if(p&&p.catch)p.catch(()=>{});}catch(_){}
+  }
+  try{NeonGame.submitScore(score);}catch(_){}
+  try{NeonGame.gameOver({score,won,floor:nodeIdx+1});}catch(_){}
+  ui.mTitle.textContent=won?'黑墙彻底击穿 · 潜入胜利！':'神经链接中断';
+  ui.mSub.textContent=won?'BLACKWALL SENTINEL DEFEATED':'RUN TERMINATED';
+  ui.mDesc.textContent='推进至节点 '+(Math.min(7,nodeIdx+1))+' / 7 · 牌库 '+deck.length+' 张 · 芯片 '+relics.length+' 枚 · 本局得分 '+score+'（历史最佳 '+bestScore+'）';
+  ui.choices.hidden=true;ui.skipBtn.hidden=true;
+  ui.startBtn.textContent='重新开启潜入';ui.startBtn.hidden=false;ui.modal.hidden=false;
+  render();
+}
+
+function render(){
+  ui.floorChip.textContent='节点 '+Math.min(7,nodeIdx+1)+' / 7';
+  ui.bestChip.textContent='最佳 '+bestScore;
+  ui.deckTag.textContent='牌库 '+deck.length;
+  ui.nodesBar.textContent='';
+  NODES.forEach((n,i)=>{
+    const d=document.createElement('div');d.className='nd'+(i<nodeIdx?' done':i===nodeIdx?' cur':'');
+    d.textContent=n.icon;d.title=n.name;ui.nodesBar.appendChild(d);
+  });
+  ui.relicsBar.textContent='';
+  relics.forEach(r=>{
+    const el=document.createElement('span');el.className='relic';el.textContent='◆ '+r.name;el.title=r.desc;ui.relicsBar.appendChild(el);
+  });
+
+  ui.pHpFill.style.width=(hp*100/maxHp)+'%';ui.pHpTxt.textContent='HP '+hp+' / '+maxHp;
+  ui.pStatus.textContent='';
+  if(shield>0){const s=document.createElement('span');s.className='st sh';s.textContent='🛡 护盾 '+shield;ui.pStatus.appendChild(s);}
+  if(thorns>0){const s=document.createElement('span');s.className='st sh';s.textContent='⚡ 反伤 '+thorns;ui.pStatus.appendChild(s);}
+  if(doubleAtk){const s=document.createElement('span');s.className='st amp';s.textContent='🔥 下次攻击×2';ui.pStatus.appendChild(s);}
+
+  ui.energyVal.textContent=energy+'/'+maxEnergy;
+  ui.endBtn.disabled=phase!=='battle'||paused||busy;
+  ui.drawInfo.textContent='抽牌堆 '+drawPile.length;
+  ui.discInfo.textContent='弃牌堆 '+discard.length;
+
+  if(enemy){
+    ui.eName.textContent=enemy.name;ui.eAct.textContent=enemy.act;
+    ui.eHpFill.style.width=(enemy.hp*100/enemy.maxHp)+'%';ui.eHpTxt.textContent='HP '+enemy.hp+' / '+enemy.maxHp;
+    ui.eStatus.textContent='';
+    if(enemy.shield>0){const s=document.createElement('span');s.className='st sh';s.textContent='🛡 护盾 '+enemy.shield;ui.eStatus.appendChild(s);}
+    if(enemy.virus>0){const s=document.createElement('span');s.className='st vi';s.textContent='☣ 病毒 '+enemy.virus;ui.eStatus.appendChild(s);}
+    if(enemy.vuln>0){const s=document.createElement('span');s.className='st vu';s.textContent='⚠ 易伤 '+enemy.vuln+'回合';ui.eStatus.appendChild(s);}
+    if(enemy.str>0){const s=document.createElement('span');s.className='st amp';s.textContent='⚔ 强化 +'+enemy.str;ui.eStatus.appendChild(s);}
+    const next=enemy.pat[enemy.step%enemy.pat.length];
+    ui.intentBox.textContent=next.t==='atk'?('下回合意图：⚔️ 攻击 '+(next.v+enemy.str)+(next.s?' + 🛡 护盾 '+next.s:'')):next.t==='def'?('下回合意图：🛡 强化护盾 '+next.v):('下回合意图：⚡ 超频蓄力 (攻击 +'+next.v+')');
+  }
+
+  ui.hand.textContent='';
+  hand.forEach((cid,i)=>{
+    const c=CARDS[cid],ar=ARCH[c.arch];
+    const b=document.createElement('button');b.className='card';b.style.setProperty('--cc',ar.c);
+    b.disabled=phase!=='battle'||paused||busy||energy<c.cost;
+    const h=document.createElement('div');h.className='chead';
+    const cost=document.createElement('span');cost.className='ccost';cost.textContent=String(c.cost);
+    const nm=document.createElement('span');nm.className='cname';nm.textContent=c.name;
+    h.append(cost,nm);
+    const tp=document.createElement('div');tp.className='ctype';tp.textContent=ar.label;
+    const ds=document.createElement('div');ds.className='cdesc';ds.textContent=c.desc;
+    const ky=document.createElement('div');ky.className='ckey';ky.textContent=i<5?'['+(i+1)+']':'';
+    b.append(h,tp,ds,ky);
+    b.addEventListener('click',()=>playCard(i));
+    ui.hand.appendChild(b);
+  });
+}
+
+ui.startBtn.addEventListener('click',startRun);
+ui.skipBtn.addEventListener('click',()=>{ui.modal.hidden=true;enterNode(nodeIdx+1);});
+ui.endBtn.addEventListener('click',endTurn);
+window.addEventListener('keydown',e=>{
+  if(phase!=='battle'||paused||busy)return;
+  if(e.key>='1'&&e.key<='5'){const idx=Number(e.key)-1;if(idx<hand.length)playCard(idx);}
+  else if(e.key==='e'||e.key==='E'){e.preventDefault();endTurn();}
+});
+
+// Ambient Canvas2D & Particles
+const fctx=ui.fx.getContext('2d');
+function resizeFx(){const r=ui.fx.getBoundingClientRect();if(!r.width||!r.height)return;ui.fx.width=Math.round(r.width);ui.fx.height=Math.round(r.height);}
+window.addEventListener('resize',resizeFx);resizeFx();
+let lastTs=0;
+function loop(now){
+  const dt=Math.min(0.05,lastTs?(now-lastTs)/1000:0.016);lastTs=now;
+  const w=ui.fx.width,h=ui.fx.height;
+  if(w&&h){
+    fctx.clearRect(0,0,w,h);
+    fctx.strokeStyle='rgba(0,243,255,0.06)';fctx.lineWidth=1;
+    const off=(now*0.018)%56;
+    for(let x=off;x<w;x+=56){fctx.beginPath();fctx.moveTo(x,0);fctx.lineTo(x,h);fctx.stroke();}
+    for(let y=off;y<h;y+=56){fctx.beginPath();fctx.moveTo(0,y);fctx.lineTo(w,y);fctx.stroke();}
+    for(let i=particles.length-1;i>=0;i--){
+      const pt=particles[i];pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;pt.vx*=0.93;pt.vy*=0.93;pt.life-=dt;
+      if(pt.life<=0){particles.splice(i,1);continue;}
+      fctx.globalAlpha=Math.max(0,pt.life/pt.max);fctx.fillStyle=pt.c;
+      fctx.fillRect(pt.x-pt.sz/2,pt.y-pt.sz/2,pt.sz,pt.sz);
+    }
+    fctx.globalAlpha=1;
+  }
+  requestAnimationFrame(loop);
+}
+
+function applySettings(s){
+  if(!s)return;
+  if(typeof s.muted==='boolean')cfg.muted=s.muted;
+  if(typeof s.volume==='number')cfg.volume=s.volume;
+  if(typeof s.lowFx==='boolean')cfg.lowFx=s.lowFx;
+  document.body.classList.toggle('lowfx',!!cfg.lowFx);
+  syncAudio();
+}
+NeonGame.on('settings',applySettings);
+NeonGame.on('pause',()=>{paused=true;ui.pauseTag.hidden=false;});
+NeonGame.on('resume',()=>{paused=false;ui.pauseTag.hidden=true;});
+NeonGame.on('restart',startRun);
+NeonGame.ready({title:'神经牌组 · 潜入者',version:'1.0.0'});
+applySettings(NeonGame.settings||{});
+try{
+  const p=NeonGame.load('best');
+  const done=v=>{if(v&&Number(v.best)>0){bestScore=Number(v.best);render();}};
+  if(p&&typeof p.then==='function')p.then(done).catch(()=>{});else done(p);
+}catch(_){}
+render();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

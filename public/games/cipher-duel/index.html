@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>密码破译 · 珠玑对决 · NEON 游戏厅</title>
+<style>
+:root{
+  --ng-primary:#00f3ff;--ng-accent:#ff2e97;--ng-gold:#ffd166;--ng-green:#00ff9d;
+  --ng-bg:#050814;--ng-panel:rgba(9,15,30,.9);--ng-text:#eafcff;--ng-dim:#85a3b8;
+}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040b;color:var(--ng-text);font-family:Inter,"Microsoft YaHei",system-ui,sans-serif}
+body{display:grid;place-items:center}
+#stage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);overflow:hidden;background:radial-gradient(ellipse at 35% 20%,#0d1b36 0%,#050814 60%,#02040a 100%);box-shadow:0 0 60px #000}
+#stage.jammed::after{content:"";position:absolute;inset:0;z-index:25;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,46,151,.18) 0 3px,rgba(0,243,255,.14) 3px 6px,transparent 6px 12px);animation:jamFlash .14s steps(2) infinite}
+@keyframes jamFlash{0%{transform:translateX(-4px)}50%{transform:translateX(4px)}100%{transform:translateX(0)}}
+#bg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.45}
+#topbar{position:absolute;z-index:4;left:2%;right:2%;top:2%;height:8.5%;display:flex;align-items:center;gap:12px}
+.brand{font-weight:1000;font-size:clamp(13px,1.7vw,24px);letter-spacing:.08em;color:var(--ng-primary);text-shadow:0 0 14px rgba(0,243,255,.55)}
+.brand small{display:block;font-size:.46em;letter-spacing:.24em;color:var(--ng-dim);margin-top:2px}
+.chip{padding:5px 12px;background:var(--ng-panel);border:1px solid rgba(0,243,255,.35);clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);font-size:clamp(10px,1.05vw,14px);font-weight:800;white-space:nowrap}
+#timerChip{margin-left:auto;color:var(--ng-gold);border-color:rgba(255,209,102,.5);font-variant-numeric:tabular-nums}
+#layout{position:absolute;z-index:3;left:2%;right:2%;top:12.5%;bottom:3%;display:grid;grid-template-columns:1.45fr 1fr;gap:2%}
+.panel{background:var(--ng-panel);border:1px solid rgba(0,243,255,.28);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);padding:12px 14px;display:flex;flex-direction:column;min-height:0}
+.ptitle{font-size:clamp(10px,1vw,13px);letter-spacing:.18em;color:var(--ng-primary);font-weight:900;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+#history{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding-right:4px;min-height:0}
+.hrow{display:flex;align-items:center;gap:8px;padding:6px 10px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.07);border-radius:6px}
+.hidx{width:26px;font-size:clamp(10px,.95vw,13px);color:var(--ng-dim);font-weight:800}
+.hpegs{display:flex;gap:7px;flex:1}
+.peg{width:clamp(24px,2.8vw,38px);height:clamp(24px,2.8vw,38px);border-radius:7px;display:grid;place-items:center;font-weight:1000;font-size:clamp(11px,1.15vw,16px);color:#040814;box-shadow:0 0 10px var(--pc,transparent);border:1px solid rgba(255,255,255,.25)}
+.hleds{display:flex;gap:5px;align-items:center}
+.led{width:11px;height:11px;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2)}
+.led.exact{background:var(--ng-primary);border-color:var(--ng-primary);box-shadow:0 0 8px var(--ng-primary)}
+.led.near{background:var(--ng-gold);border-color:var(--ng-gold);box-shadow:0 0 8px var(--ng-gold)}
+.htag{font-size:clamp(9px,.85vw,12px);color:var(--ng-dim);min-width:68px;text-align:right;font-variant-numeric:tabular-nums}
+#console{margin-top:10px;padding-top:10px;border-top:1px solid rgba(0,243,255,.18);display:flex;flex-direction:column;gap:8px}
+#slots{display:flex;align-items:center;justify-content:center;gap:10px}
+.slot{width:clamp(42px,4.8vw,64px);height:clamp(42px,4.8vw,64px);border-radius:10px;border:2px dashed rgba(0,243,255,.4);background:rgba(4,9,22,.85);display:grid;place-items:center;font-size:clamp(16px,1.9vw,26px);font-weight:1000;color:#040814;cursor:pointer;transition:.14s}
+.slot.filled{border-style:solid;border-color:#fff;box-shadow:0 0 16px var(--pc,transparent)}
+.slot.active{border-color:var(--ng-gold);box-shadow:0 0 0 2px rgba(255,209,102,.35)}
+#palette{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.ckey{padding:8px 4px;border-radius:8px;border:1px solid rgba(255,255,255,.22);font-weight:900;font-size:clamp(11px,1.1vw,15px);color:#040814;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;transition:transform .12s}
+.ckey:hover{transform:translateY(-2px);filter:brightness(1.12)}
+.ckey small{font-size:.65em;opacity:.8}
+#actions{display:flex;gap:8px}
+.abtn{flex:1;padding:9px 12px;border:1px solid var(--ng-primary);background:rgba(0,243,255,.12);color:var(--ng-primary);font-weight:900;font-size:clamp(11px,1.1vw,15px);cursor:pointer;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px);transition:.14s}
+.abtn:hover:not(:disabled){background:var(--ng-primary);color:#041016;box-shadow:0 0 18px rgba(0,243,255,.5)}
+.abtn:disabled{opacity:.35;cursor:not-allowed}
+.abtn.warn{border-color:var(--ng-accent);color:var(--ng-accent);background:rgba(255,46,151,.1)}
+.abtn.warn:hover:not(:disabled){background:var(--ng-accent);color:#fff}
+.abtn.dim{border-color:rgba(255,255,255,.25);color:var(--ng-dim);background:rgba(255,255,255,.04);flex:.55}
+#radar{display:flex;flex-direction:column;gap:8px;overflow-y:auto;flex:1}
+.rivals{padding:10px;background:rgba(255,255,255,.035);border-left:3px solid var(--rc,#00f3ff);border-radius:6px;display:flex;flex-direction:column;gap:6px}
+.rhead{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:clamp(11px,1.1vw,15px)}
+.rsub{display:flex;justify-content:space-between;font-size:clamp(10px,.92vw,12px);color:var(--ng-dim)}
+.rprog{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
+.rprog i{display:block;height:100%;background:linear-gradient(90deg,var(--ng-primary),var(--ng-green));transition:width .25s}
+#legend{margin-top:auto;padding-top:10px;border-top:1px solid rgba(0,243,255,.15);font-size:clamp(10px,.9vw,12px);color:var(--ng-dim);line-height:1.65}
+#banner{position:absolute;z-index:9;left:50%;top:12%;transform:translateX(-50%);padding:6px 16px;background:rgba(4,10,24,.94);border:1px solid var(--ng-accent);color:#fff;font-weight:900;font-size:clamp(11px,1.15vw,15px);pointer-events:none;opacity:0;transition:opacity .2s}
+#banner.show{opacity:1}
+#overlay{position:absolute;z-index:12;inset:0;display:grid;place-items:center;background:rgba(2,5,14,.76);backdrop-filter:blur(5px)}
+#card{width:min(540px,84%);padding:clamp(18px,3vw,34px);text-align:center;background:linear-gradient(155deg,rgba(10,18,38,.97),rgba(4,8,20,.98));border:1px solid var(--ng-primary);clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);box-shadow:0 0 42px rgba(0,243,255,.22)}
+#ovTitle{margin:0;font-size:clamp(24px,3.6vw,44px);font-weight:1000;color:var(--ng-primary);letter-spacing:.08em}
+#ovSub{margin:6px 0 12px;font-size:clamp(10px,1vw,13px);letter-spacing:.24em;color:var(--ng-accent)}
+#ovDesc{margin:0 auto 14px;max-width:36em;font-size:clamp(11px,1.15vw,15px);line-height:1.65;color:var(--ng-dim)}
+#revealBox{display:flex;justify-content:center;gap:8px;margin-bottom:14px}
+#ovScores{margin:0 0 14px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.srow{display:flex;justify-content:space-between;padding:6px 10px;background:rgba(255,255,255,.04);border-left:3px solid var(--c,#00f3ff);font-size:clamp(11px,1.05vw,14px)}
+.btns{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.btn{padding:.72em 1.5em;border:1px solid var(--ng-primary);background:rgba(0,243,255,.12);color:var(--ng-primary);font-weight:900;font-size:clamp(12px,1.2vw,16px);cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.btn:hover{background:var(--ng-primary);color:#041016}
+.btn.alt{border-color:var(--ng-accent);color:var(--ng-accent);background:rgba(255,46,151,.1)}
+#pauseTag{position:absolute;z-index:15;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 32px;background:#040814;border:1px solid var(--ng-primary);color:var(--ng-primary);font-size:clamp(18px,2.8vw,34px);font-weight:1000;letter-spacing:.26em}
+body.lowfx *{box-shadow:none!important;backdrop-filter:none!important}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="密码破译珠玑对决控制台">
+  <canvas id="bg"></canvas>
+  <header id="topbar">
+    <div class="brand">密码破译 · 珠玑对决<small>CIPHER DUEL // MASTERMIND RACE</small></div>
+    <div class="chip" id="modeChip">单机终端</div>
+    <div class="chip" id="triesChip">步数 0 / 10</div>
+    <div class="chip" id="timerChip">02:30</div>
+  </header>
+  <section id="layout">
+    <div class="panel">
+      <div class="ptitle"><span>DECRYPTION MATRIX // 破译记录</span><span id="statusHint">点击色块或按 1–6 填码</span></div>
+      <div id="history"></div>
+      <div id="console">
+        <div id="slots"></div>
+        <div id="palette"></div>
+        <div id="actions">
+          <button class="abtn dim" id="clearBtn">清空</button>
+          <button class="abtn" id="submitBtn" disabled>提交破译 (Enter)</button>
+          <button class="abtn warn" id="jamBtn" disabled>⚡ 干扰脉冲 (1)</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ptitle"><span>OPPONENT RADAR // 竞速进度</span><span id="graceHint"></span></div>
+      <div id="radar"></div>
+      <div id="legend">
+        <div><span style="color:var(--ng-primary)">● 青灯（全对）</span>：颜色与位置均完全正确</div>
+        <div><span style="color:var(--ng-gold)">● 金灯（半对）</span>：颜色存在，但位置错误</div>
+        <div>同场玩家破译同一组 4 位加密色码（允许重复色）；首位破译者触发 15 秒冲刺倒计时！</div>
+      </div>
+    </div>
+  </section>
+  <div id="banner"></div>
+  <div id="pauseTag" hidden>已暂停</div>
+  <div id="overlay">
+    <div id="card">
+      <h1 id="ovTitle">密码破译 · 珠玑对决</h1>
+      <div id="ovSub">CIPHER DUEL · 2–4P MASTERMIND</div>
+      <p id="ovDesc">4 位高熵霓虹密钥隐藏在黑墙金库中。凭青灯（位置+颜色全对）与金灯（仅颜色对）逻辑推理，在 10 步内抢先破译密码赢下对决！</p>
+      <div id="revealBox" hidden></div>
+      <div id="ovScores" hidden></div>
+      <div class="btns">
+        <button class="btn" id="startBtn">单人极速破译</button>
+        <button class="btn alt" id="againBtn" hidden>再来一局</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<script>
+(function(){
+'use strict';
+const CODE_LEN=4,MAX_TRIES=10,MATCH_SEC=150;
+const SYMS=[
+  {id:0,name:'青',hex:'#00f3ff',glyph:'▲'},
+  {id:1,name:'粉',hex:'#ff2e97',glyph:'◆'},
+  {id:2,name:'金',hex:'#ffd166',glyph:'●'},
+  {id:3,name:'翠',hex:'#00ff9d',glyph:'■'},
+  {id:4,name:'紫',hex:'#a855f7',glyph:'★'},
+  {id:5,name:'橙',hex:'#ff7a2f',glyph:'⬢'},
+];
+const SEAT_COLS=['#00f3ff','#ff2e97','#ffd166','#00ff9d'];
+const $=id=>document.getElementById(id);
+const ui={stage:$('stage'),bg:$('bg'),modeChip:$('modeChip'),triesChip:$('triesChip'),timerChip:$('timerChip'),
+  statusHint:$('statusHint'),history:$('history'),slots:$('slots'),palette:$('palette'),clearBtn:$('clearBtn'),
+  submitBtn:$('submitBtn'),jamBtn:$('jamBtn'),radar:$('radar'),graceHint:$('graceHint'),banner:$('banner'),
+  pauseTag:$('pauseTag'),overlay:$('overlay'),ovTitle:$('ovTitle'),ovSub:$('ovSub'),ovDesc:$('ovDesc'),
+  revealBox:$('revealBox'),ovScores:$('ovScores'),startBtn:$('startBtn'),againBtn:$('againBtn')};
+
+let cfg={muted:false,volume:0.65,lowFx:false};
+let phase='lobby',timeLeft=MATCH_SEC,graceLeft=-1,paused=false,overSent=false;
+let players=[],secretCode=null,revealedCode=null;
+let historiesBySeat={},botPools={},botTimers={};
+let myHistory=[],draft=[-1,-1,-1,-1],activeSlot=0,jamUsed=false,submitting=false;
+let lastTs=0,bannerTimer=0,jamTimer=0,tickAccum=0;
+let AC=null,master=null;
+
+function isMp(){return !!NeonGame.room.isMultiplayer;}
+function roomInfo(){return NeonGame.room.info||{};}
+function isHost(){return !isMp()||!!roomInfo().isHost;}
+function mySeat(){if(!isMp())return 0;const s=Number(roomInfo().mySeat);return Number.isInteger(s)?s:0;}
+function cleanName(v,fb){return String(v||fb).replace(/[<>]/g,'').slice(0,12);}
+function safeRoom(fn){try{fn();}catch(_){}}
+
+function initAudio(){
+  try{
+    if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C();master=AC.createGain();master.connect(AC.destination);syncAudio();}
+    if(AC.state==='suspended')AC.resume().catch(()=>{});
+  }catch(_){}
+}
+function syncAudio(){
+  if(!AC||!master)return;
+  let v=Number(cfg.volume);if(!Number.isFinite(v))v=0.65;if(v>1)v/=100;
+  master.gain.setTargetAtTime(cfg.muted?0:Math.max(0,Math.min(1,v)),AC.currentTime,0.02);
+}
+function tone(f1,f2,d,type,g,delay){
+  if(!AC||!master||cfg.muted)return;
+  const t=AC.currentTime+(delay||0),o=AC.createOscillator(),gn=AC.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(Math.max(30,f2),t+d);
+  gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(g||0.09,t+0.01);gn.gain.exponentialRampToValueAtTime(0.0001,t+d);
+  o.connect(gn);gn.connect(master);o.start(t);o.stop(t+d+0.02);
+}
+function sfx(name,n){
+  if(!AC||cfg.muted)return;
+  if(name==='key')tone(460+(n||0)*55,540+(n||0)*55,0.055,'triangle',0.06,0);
+  else if(name==='scan'){tone(340,620,0.09,'sine',0.07,0);tone(540,780,0.09,'sine',0.06,0.06);}
+  else if(name==='crack'){tone(440,660,0.16,'triangle',0.1,0);tone(660,880,0.18,'triangle',0.1,0.12);tone(880,1320,0.28,'triangle',0.11,0.25);}
+  else if(name==='jam'){tone(180,55,0.32,'sawtooth',0.14,0);tone(980,220,0.2,'square',0.06,0.05);}
+  else if(name==='fail'){tone(220,90,0.28,'sawtooth',0.1,0);}
+}
+
+function showBanner(msg){
+  ui.banner.textContent=msg;ui.banner.classList.add('show');
+  if(bannerTimer)clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(()=>ui.banner.classList.remove('show'),2400);
+}
+function triggerJamVisual(){
+  ui.stage.classList.add('jammed');
+  if(jamTimer)clearTimeout(jamTimer);
+  jamTimer=setTimeout(()=>ui.stage.classList.remove('jammed'),2400);
+}
+
+function evalGuess(secret,guess){
+  let exact=0,near=0;
+  const sc=[0,0,0,0,0,0],gc=[0,0,0,0,0,0];
+  for(let i=0;i<CODE_LEN;i++){
+    if(secret[i]===guess[i])exact++;
+    else{sc[secret[i]]++;gc[guess[i]]++;}
+  }
+  for(let c=0;c<6;c++)near+=Math.min(sc[c],gc[c]);
+  return {exact,near};
+}
+
+function allCodes(){
+  const list=[];
+  for(let a=0;a<6;a++)for(let b=0;b<6;b++)for(let c=0;c<6;c++)for(let d=0;d<6;d++)list.push([a,b,c,d]);
+  return list;
+}
+
+function buildRoster(){
+  if(!isMp()){
+    return [
+      {seat:0,name:'你',bot:false,online:true},
+      {seat:1,name:'AI-图灵',bot:true,online:true},
+      {seat:2,name:'AI-香农',bot:true,online:true},
+      {seat:3,name:'AI-恩尼格',bot:true,online:true},
+    ];
+  }
+  const raw=Array.isArray(roomInfo().seats)?roomInfo().seats:[];
+  const out=[];
+  for(const s of raw){
+    if(!s)continue;
+    const seat=Number(s.seat);
+    if(!Number.isInteger(seat)||seat<0||seat>3)continue;
+    if(!s.nickname&&!s.isBot&&!s.online)continue;
+    if(out.some(p=>p.seat===seat))continue;
+    out.push({seat,name:cleanName(s.nickname,s.isBot?'BOT-'+(seat+1):'P'+(seat+1)),bot:!!s.isBot,online:s.online!==false});
+  }
+  if(!out.length)out.push({seat:mySeat(),name:'房主',bot:false,online:true});
+  for(let s=0;s<4&&out.length<4;s++){
+    if(!out.some(p=>p.seat===s))out.push({seat:s,name:'AI-0'+(s+1),bot:true,online:true});
+  }
+  return out.sort((a,b)=>a.seat-b.seat).slice(0,4);
+}
+
+function startMatch(){
+  if(!isHost())return;
+  secretCode=Array.from({length:CODE_LEN},()=>Math.floor(Math.random()*6));
+  revealedCode=null;
+  phase='play';timeLeft=MATCH_SEC;graceLeft=-1;paused=false;overSent=false;
+  historiesBySeat={};botPools={};botTimers={};
+  const roster=buildRoster();
+  players=roster.map(r=>{
+    historiesBySeat[r.seat]=[];
+    botPools[r.seat]=allCodes();
+    botTimers[r.seat]=4.5+Math.random()*3.5;
+    return {seat:r.seat,name:r.name,bot:r.bot,online:r.online,tries:0,bestExact:0,bestNear:0,solved:false,solveTime:0,score:0,jamUsed:false};
+  });
+  myHistory=[];draft=[-1,-1,-1,-1];activeSlot=0;jamUsed=false;submitting=false;
+  ui.overlay.hidden=true;ui.revealBox.hidden=true;ui.ovScores.hidden=true;ui.pauseTag.hidden=true;
+  showBanner('4 位黑墙密钥已锁定 · 竞速破译开始！');
+  syncHostState(true);
+  renderAll();
+}
+
+function makePublic(){
+  return {
+    phase,t:+timeLeft.toFixed(1),grace:graceLeft>=0?+graceLeft.toFixed(1):-1,
+    revealedCode:phase==='over'?revealedCode:null,
+    players:players.map(p=>({seat:p.seat,name:p.name,bot:p.bot,online:p.online,tries:p.tries,bestExact:p.bestExact,bestNear:p.bestNear,solved:p.solved,solveTime:+p.solveTime.toFixed(1),score:p.score,jamUsed:p.jamUsed}))
+  };
+}
+
+function syncHostState(saveSnap){
+  if(!isMp()||!isHost())return;
+  const pub=makePublic();
+  safeRoom(()=>NeonGame.room.broadcast('pub_state',pub));
+  if(saveSnap){
+    const priv={};
+    for(const p of players)priv[String(p.seat)]={history:historiesBySeat[p.seat]||[]};
+    safeRoom(()=>NeonGame.room.saveSnapshot({publicState:pub,privateStates:priv,hostState:{secretCode}}));
+  }
+}
+
+function processGuess(seat,code){
+  if(!isHost()||phase!=='play'||!secretCode)return;
+  const p=players.find(q=>q.seat===seat);
+  if(!p||p.solved||p.tries>=MAX_TRIES)return;
+  if(!Array.isArray(code)||code.length!==CODE_LEN||code.some(c=>!Number.isInteger(c)||c<0||c>5))return;
+  const {exact,near}=evalGuess(secretCode,code);
+  const entry={code:code.slice(),exact,near};
+  const hist=historiesBySeat[seat]||(historiesBySeat[seat]=[]);
+  hist.push(entry);
+  p.tries=hist.length;
+  if(exact>p.bestExact||(exact===p.bestExact&&near>p.bestNear)){p.bestExact=exact;p.bestNear=near;}
+  if(exact===CODE_LEN){
+    p.solved=true;
+    p.solveTime=MATCH_SEC-timeLeft;
+    p.score=Math.round(1000+(MAX_TRIES-p.tries)*110+timeLeft*3);
+    showBanner('🔓 '+p.name+' 率先破译黑墙密钥！（'+p.tries+' 步）');
+    if(graceLeft<0)graceLeft=15;
+    if(seat===mySeat())sfx('crack');
+  }else{
+    p.score=Math.max(p.score,p.bestExact*120+p.bestNear*45);
+    if(seat===mySeat()){sfx(p.tries>=MAX_TRIES?'fail':'scan');}
+  }
+  if(seat===mySeat()){myHistory=hist.slice();submitting=false;}
+  else if(isMp()&&!p.bot&&p.online!==false){
+    safeRoom(()=>NeonGame.room.sendTo(seat,'my_hist',{history:hist}));
+  }
+  // Check if all players done
+  const allDone=players.every(q=>q.solved||q.tries>=MAX_TRIES);
+  if(allDone){endMatch();}
+  else{syncHostState(true);renderAll();}
+}
+
+function processJam(seat){
+  if(!isHost()||phase!=='play')return;
+  const p=players.find(q=>q.seat===seat);
+  if(!p||p.jamUsed)return;
+  p.jamUsed=true;
+  if(seat===mySeat())jamUsed=true;
+  showBanner('⚡ '+p.name+' 释放了全频段干扰脉冲！');
+  if(seat!==mySeat())triggerJamVisual();
+  sfx('jam');
+  if(isMp())safeRoom(()=>NeonGame.room.broadcast('jam_fx',{fromSeat:seat,name:p.name}));
+  syncHostState(false);renderAll();
+}
+
+function stepBot(p){
+  const pool=botPools[p.seat]||[];
+  if(!pool.length)return;
+  const pick=p.tries===0?[0,0,1,2]:pool[Math.floor(Math.random()*pool.length)];
+  const res=evalGuess(secretCode,pick);
+  botPools[p.seat]=pool.filter(cand=>{
+    const e=evalGuess(cand,pick);
+    return e.exact===res.exact&&e.near===res.near;
+  });
+  processGuess(p.seat,pick);
+}
+
+function endMatch(){
+  if(phase==='over')return;
+  phase='over';revealedCode=secretCode?secretCode.slice():revealedCode;
+  const sorted=players.slice().sort((a,b)=>(b.solved?1:0)-(a.solved?1:0)||b.score-a.score||a.tries-b.tries);
+  const win=sorted[0];
+  if(isMp()&&isHost()){
+    syncHostState(true);
+    const scores={};
+    for(const p of players)scores[String(p.seat)]=p.score;
+    safeRoom(()=>NeonGame.room.finishMatch({winnerSeats:[win.seat],scores,summary:win.name+(win.solved?' 破译密钥夺冠（'+win.tries+' 步）':' 进度领先获胜')}));
+  }
+  showOverUI(sorted);
+}
+
+function showOverUI(sorted){
+  const list=sorted||players.slice().sort((a,b)=>(b.solved?1:0)-(a.solved?1:0)||b.score-a.score);
+  const win=list[0],me=players.find(p=>p.seat===mySeat())||list[0];
+  ui.ovTitle.textContent=win&&win.seat===mySeat()?'破译成功 · 夺冠':'对决终结';
+  ui.ovSub.textContent=win?(win.name+(win.solved?' 成功破译密钥':' 进度第一')):'MATCH FINISHED';
+  ui.ovDesc.textContent='你的成绩：'+(me.solved?'已破译 ('+me.tries+' 步)':'最佳 '+me.bestExact+' 青 '+me.bestNear+' 金')+' · 得分 '+me.score;
+  ui.revealBox.textContent='';
+  if(Array.isArray(revealedCode)){
+    revealedCode.forEach(c=>{
+      const s=SYMS[c]||SYMS[0],d=document.createElement('div');
+      d.className='peg';d.style.background=s.hex;d.style.setProperty('--pc',s.hex);d.textContent=s.glyph;
+      ui.revealBox.appendChild(d);
+    });
+    ui.revealBox.hidden=false;
+  }
+  ui.ovScores.textContent='';
+  list.forEach((p,rank)=>{
+    const row=document.createElement('div');row.className='srow';row.style.setProperty('--c',SEAT_COLS[p.seat%4]);
+    const l=document.createElement('span');l.textContent='#'+(rank+1)+' '+p.name+(p.seat===mySeat()?' (你)':'');
+    const r=document.createElement('span');r.textContent=(p.solved?'🔓 '+p.tries+'步':'步数 '+p.tries)+' · '+p.score+'分';
+    row.append(l,r);ui.ovScores.appendChild(row);
+  });
+  ui.ovScores.hidden=false;
+  ui.startBtn.hidden=isMp();
+  ui.againBtn.hidden=isMp()&&!isHost();
+  ui.againBtn.textContent=isMp()?'房主再来一局':'再来一局';
+  ui.overlay.hidden=false;
+  if(!overSent){
+    overSent=true;
+    try{NeonGame.submitScore(me.score);}catch(_){}
+    try{NeonGame.gameOver({score:me.score,won:win&&win.seat===mySeat(),solved:me.solved,tries:me.tries});}catch(_){}
+  }
+}
+
+function applyPublic(pub){
+  if(!pub||!Array.isArray(pub.players))return;
+  phase=pub.phase||'play';timeLeft=Number(pub.t)||0;graceLeft=Number(pub.grace??-1);
+  if(Array.isArray(pub.revealedCode))revealedCode=pub.revealedCode.slice();
+  players=pub.players.map(p=>({seat:Number(p.seat),name:cleanName(p.name,'P'+(Number(p.seat)+1)),bot:!!p.bot,online:p.online!==false,
+    tries:Number(p.tries)||0,bestExact:Number(p.bestExact)||0,bestNear:Number(p.bestNear)||0,solved:!!p.solved,solveTime:Number(p.solveTime)||0,score:Number(p.score)||0,jamUsed:!!p.jamUsed}));
+  const me=players.find(p=>p.seat===mySeat());
+  if(me)jamUsed=me.jamUsed;
+  if(phase==='play')ui.overlay.hidden=true;
+  else if(phase==='over')showOverUI();
+  renderAll();
+}
+
+function renderAll(){
+  const sec=Math.max(0,Math.ceil(timeLeft)),m=Math.floor(sec/60),s=sec%60;
+  ui.timerChip.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+  ui.modeChip.textContent=isMp()?(isHost()?'联机 · 房主权威':'联机 · 座位 '+(mySeat()+1)):'单机终端 · 4P';
+  ui.triesChip.textContent='步数 '+myHistory.length+' / '+MAX_TRIES;
+  ui.graceHint.textContent=graceLeft>=0?'冲刺 '+Math.ceil(graceLeft)+'s':'';
+
+  // History rows
+  ui.history.textContent='';
+  if(!myHistory.length){
+    const emp=document.createElement('div');emp.style.color='var(--ng-dim)';emp.style.fontSize='13px';emp.style.padding='16px 6px';
+    emp.textContent='尚无提交记录：选择 4 位霓虹色块后点击「提交破译」。';ui.history.appendChild(emp);
+  }else{
+    myHistory.forEach((h,i)=>{
+      const row=document.createElement('div');row.className='hrow';
+      const num=document.createElement('span');num.className='hidx';num.textContent='#'+String(i+1).padStart(2,'0');
+      const pegs=document.createElement('div');pegs.className='hpegs';
+      h.code.forEach(c=>{
+        const sym=SYMS[c]||SYMS[0],pg=document.createElement('span');
+        pg.className='peg';pg.style.background=sym.hex;pg.style.setProperty('--pc',sym.hex);pg.textContent=sym.glyph;
+        pegs.appendChild(pg);
+      });
+      const leds=document.createElement('div');leds.className='hleds';
+      for(let k=0;k<CODE_LEN;k++){
+        const l=document.createElement('i');l.className='led'+(k<h.exact?' exact':k<h.exact+h.near?' near':'');leds.appendChild(l);
+      }
+      const tag=document.createElement('span');tag.className='htag';tag.textContent=h.exact+'青 '+h.near+'金';
+      row.append(num,pegs,leds,tag);ui.history.appendChild(row);
+    });
+    ui.history.scrollTop=ui.history.scrollHeight;
+  }
+
+  // Slots
+  ui.slots.textContent='';
+  for(let i=0;i<CODE_LEN;i++){
+    const b=document.createElement('button');
+    const c=draft[i],sym=c>=0?SYMS[c]:null;
+    b.className='slot'+(sym?' filled':'')+(i===activeSlot?' active':'');
+    if(sym){b.style.background=sym.hex;b.style.setProperty('--pc',sym.hex);b.textContent=sym.glyph;}
+    else{b.textContent=String(i+1);b.style.color='var(--ng-dim)';}
+    b.addEventListener('click',()=>{initAudio();activeSlot=i;if(draft[i]>=0)draft[i]=-1;renderAll();});
+    ui.slots.appendChild(b);
+  }
+
+  const me=players.find(p=>p.seat===mySeat());
+  const canAct=phase==='play'&&!paused&&!submitting&&me&&!me.solved&&myHistory.length<MAX_TRIES;
+  ui.submitBtn.disabled=!(canAct&&draft.every(v=>v>=0));
+  ui.jamBtn.disabled=!(phase==='play'&&!paused&&!jamUsed);
+  ui.jamBtn.textContent=jamUsed?'⚡ 脉冲已耗尽':'⚡ 干扰脉冲 (1)';
+  ui.statusHint.textContent=me&&me.solved?'🎉 你已破译成功，等待本局结算…':myHistory.length>=MAX_TRIES?'步数耗尽，等待其他玩家…':'点击色块或按 1–6 填码';
+
+  // Radar
+  ui.radar.textContent='';
+  const sorted=players.slice().sort((a,b)=>(b.solved?1:0)-(a.solved?1:0)||b.bestExact-a.bestExact||b.bestNear-a.bestNear);
+  sorted.forEach(p=>{
+    const box=document.createElement('div');box.className='rivals';box.style.setProperty('--rc',SEAT_COLS[p.seat%4]);
+    const h=document.createElement('div');h.className='rhead';
+    const n=document.createElement('span');n.textContent=p.name+(p.seat===mySeat()?' · 你':'')+(p.bot?' [AI]':'');
+    const st=document.createElement('span');st.style.color=p.solved?'var(--ng-green)':'var(--ng-gold)';
+    st.textContent=p.solved?'🔓 已破译':('步数 '+p.tries+'/'+MAX_TRIES);
+    h.append(n,st);
+    const sub=document.createElement('div');sub.className='rsub';
+    sub.textContent='最高线索：'+p.bestExact+' 青灯 · '+p.bestNear+' 金灯 · 得分 '+p.score;
+    const bar=document.createElement('div');bar.className='rprog';
+    const fill=document.createElement('i');fill.style.width=(p.solved?100:Math.min(95,p.bestExact*22+p.bestNear*8))+'%';
+    bar.appendChild(fill);box.append(h,sub,bar);ui.radar.appendChild(box);
+  });
+}
+
+// Build palette once
+SYMS.forEach(s=>{
+  const b=document.createElement('button');b.className='ckey';b.style.background=s.hex;
+  b.textContent=s.glyph+' '+s.name;
+  const sm=document.createElement('small');sm.textContent='['+(s.id+1)+']';b.appendChild(sm);
+  b.addEventListener('click',()=>pickColor(s.id));
+  ui.palette.appendChild(b);
+});
+
+function pickColor(cid){
+  initAudio();if(phase!=='play'||paused)return;
+  const idxSlot=draft[activeSlot]<0?activeSlot:draft.indexOf(-1);
+  const target=idxSlot>=0?idxSlot:activeSlot;
+  draft[target]=cid;
+  const nextEmpty=draft.indexOf(-1);
+  activeSlot=nextEmpty>=0?nextEmpty:(target+1)%CODE_LEN;
+  sfx('key',cid);renderAll();
+}
+function submitDraft(){
+  initAudio();if(ui.submitBtn.disabled)return;
+  const code=draft.slice();
+  draft=[-1,-1,-1,-1];activeSlot=0;
+  if(isHost()){processGuess(mySeat(),code);}
+  else{submitting=true;renderAll();safeRoom(()=>NeonGame.room.sendToHost('guess',{code}));}
+}
+ui.clearBtn.addEventListener('click',()=>{initAudio();draft=[-1,-1,-1,-1];activeSlot=0;renderAll();});
+ui.submitBtn.addEventListener('click',submitDraft);
+ui.jamBtn.addEventListener('click',()=>{
+  initAudio();if(ui.jamBtn.disabled)return;
+  if(isHost())processJam(mySeat());
+  else{jamUsed=true;renderAll();safeRoom(()=>NeonGame.room.sendToHost('jam',{}));}
+});
+ui.startBtn.addEventListener('click',()=>{initAudio();startMatch();});
+ui.againBtn.addEventListener('click',()=>{initAudio();if(isHost())startMatch();});
+
+window.addEventListener('keydown',e=>{
+  if(phase!=='play'||paused)return;
+  if(e.key>='1'&&e.key<='6'){e.preventDefault();pickColor(Number(e.key)-1);}
+  else if(e.key==='Backspace'){
+    e.preventDefault();
+    for(let i=CODE_LEN-1;i>=0;i--)if(draft[i]>=0){draft[i]=-1;activeSlot=i;break;}
+    renderAll();
+  }else if(e.key==='Enter'){e.preventDefault();submitDraft();}
+});
+
+// Ambient Canvas2D Matrix grid
+const bctx=ui.bg.getContext('2d');
+function resizeBg(){
+  const r=ui.bg.getBoundingClientRect();if(!r.width||!r.height)return;
+  ui.bg.width=Math.round(r.width);ui.bg.height=Math.round(r.height);
+}
+window.addEventListener('resize',resizeBg);resizeBg();
+
+function loop(now){
+  const dt=Math.min(0.05,lastTs?(now-lastTs)/1000:0.016);lastTs=now;
+  if(phase==='play'&&!paused&&isHost()){
+    timeLeft=Math.max(0,timeLeft-dt);
+    if(graceLeft>=0)graceLeft=Math.max(0,graceLeft-dt);
+    for(const p of players){
+      if((p.bot||p.online===false)&&!p.solved&&p.tries<MAX_TRIES){
+        botTimers[p.seat]=(botTimers[p.seat]||6)-dt;
+        if(botTimers[p.seat]<=0){botTimers[p.seat]=5.2+Math.random()*3.2;stepBot(p);}
+      }
+    }
+    tickAccum+=dt;
+    if(tickAccum>=1.0){tickAccum=0;syncHostState(false);renderAll();}
+    if(timeLeft<=0||graceLeft===0)endMatch();
+  }
+  const w=ui.bg.width,h=ui.bg.height;
+  if(w&&h){
+    bctx.clearRect(0,0,w,h);
+    bctx.strokeStyle='rgba(0,243,255,0.08)';bctx.lineWidth=1;
+    const off=(now*0.02)%48;
+    for(let x=off;x<w;x+=48){bctx.beginPath();bctx.moveTo(x,0);bctx.lineTo(x,h);bctx.stroke();}
+    for(let y=off;y<h;y+=48){bctx.beginPath();bctx.moveTo(0,y);bctx.lineTo(w,y);bctx.stroke();}
+  }
+  requestAnimationFrame(loop);
+}
+
+function applySettings(s){
+  if(!s)return;
+  if(typeof s.muted==='boolean')cfg.muted=s.muted;
+  if(typeof s.volume==='number')cfg.volume=s.volume;
+  if(typeof s.lowFx==='boolean')cfg.lowFx=s.lowFx;
+  document.body.classList.toggle('lowfx',!!cfg.lowFx);
+  syncAudio();
+}
+
+// UNCONDITIONAL SDK v2 registration BEFORE NeonGame.ready()
+NeonGame.room.on('state',info=>{
+  if(!info||!info.roomCode)return;
+  ui.startBtn.hidden=true;
+  const snap=info.snapshot||{};
+  if(snap.privateState&&Array.isArray(snap.privateState.history)){myHistory=snap.privateState.history.slice();}
+  if(isHost()&&snap.hostState&&Array.isArray(snap.hostState.secretCode)&&!secretCode){
+    secretCode=snap.hostState.secretCode.slice();
+  }
+  if(snap.publicState&&Array.isArray(snap.publicState.players)){applyPublic(snap.publicState);return;}
+  if(phase==='lobby'){
+    ui.ovTitle.textContent='密码破译 · 联机就绪';
+    ui.ovDesc.textContent=isHost()?'等待大厅开始，密钥仅由房主加密持有，绝不泄露给任何客户端。':'已接入联机房间，等待房主生成密钥开局…';
+    ui.againBtn.hidden=!isHost();ui.againBtn.textContent='房主开局';
+    ui.overlay.hidden=false;renderAll();
+  }
+});
+NeonGame.room.on('start',()=>{
+  ui.startBtn.hidden=true;overSent=false;
+  if(isHost())startMatch();
+  else{phase='waiting';myHistory=[];draft=[-1,-1,-1,-1];ui.overlay.hidden=true;showBanner('正在同步密钥金库…');renderAll();}
+});
+NeonGame.room.on('event',ev=>{
+  if(!ev)return;
+  if(ev.type==='pub_state'&&!isHost()){applyPublic(ev.data);return;}
+  if(ev.type==='my_hist'&&ev.data&&Array.isArray(ev.data.history)){
+    myHistory=ev.data.history.slice();submitting=false;
+    const last=myHistory[myHistory.length-1];
+    if(last)sfx(last.exact===CODE_LEN?'crack':'scan');
+    renderAll();return;
+  }
+  if(ev.type==='jam_fx'&&ev.data&&Number(ev.data.fromSeat)!==mySeat()){
+    triggerJamVisual();showBanner('⚡ '+cleanName(ev.data.name,'对手')+' 释放了干扰脉冲！');sfx('jam');return;
+  }
+  if(!isHost()||phase!=='play')return;
+  if(ev.type==='guess'&&ev.data)processGuess(Number(ev.fromSeat),ev.data.code);
+  else if(ev.type==='jam')processJam(Number(ev.fromSeat));
+});
+NeonGame.room.on('rematch',()=>{overSent=false;if(isHost())startMatch();else{phase='waiting';myHistory=[];ui.overlay.hidden=true;}});
+NeonGame.room.on('closed',()=>{phase='lobby';paused=false;ui.ovTitle.textContent='房间已关闭';ui.ovDesc.textContent='联机通道已断开。';ui.overlay.hidden=false;});
+
+NeonGame.on('settings',applySettings);
+NeonGame.on('pause',()=>{if(!isMp()){paused=true;ui.pauseTag.hidden=false;}});
+NeonGame.on('resume',()=>{paused=false;ui.pauseTag.hidden=true;});
+NeonGame.on('restart',()=>{overSent=false;if(isHost())startMatch();});
+NeonGame.ready({title:'密码破译 · 珠玑对决',version:'1.0.0'});
+applySettings(NeonGame.settings||{});
+renderAll();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

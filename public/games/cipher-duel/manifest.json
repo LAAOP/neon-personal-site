@@ -1,0 +1,27 @@
+{
+  "slug": "cipher-duel",
+  "title": "密码破译 · 珠玑对决",
+  "subtitle": "CIPHER DUEL",
+  "subtitle_en": "CIPHER DUEL",
+  "summary": "2–4 人联机或单人 AI 同台竞速破译赛博加密色码，凭珠玑反馈线索抢先解锁核心协议！",
+  "tagline": "赛博珠玑妙算竞速，逻辑推理抢先破译黑墙密钥",
+  "description": "经典 Mastermind（珠玑妙算）赛博联机竞速升级版！所有玩家同步破解一组 4 位高熵霓虹色码（支持 6 色加密），每次提交后系统精确反馈「位置与颜色全对（青灯）」及「仅颜色对（金灯）」数量，并配有干扰脉冲技能与推理历史矩阵，谁先破译或步数最少谁夺冠！",
+  "cover_url": "/games/cipher-duel/cover.svg",
+  "genre": "puzzle",
+  "tags": ["逻辑推理", "密码破译", "珠玑妙算", "联机竞速", "烧脑益智"],
+  "difficulty": "medium",
+  "estimated_minutes": 3,
+  "supports_touch": true,
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 4,
+  "allow_bot_fill": 1,
+  "aspect": "16:9",
+  "version": "1.0.0",
+  "creator_name": "WorkBuddy × NEON",
+  "ai_credit": "WorkBuddy",
+  "controls": [
+    { "keys": "鼠标点击 / 触屏", "desc": "选择霓虹密码槽位与加密色块并提交破译" },
+    { "keys": "1–6 / Backspace / Enter", "desc": "键盘快捷选色、回退与提交猜测" }
+  ]
+}
