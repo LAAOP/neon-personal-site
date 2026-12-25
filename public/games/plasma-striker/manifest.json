@@ -1,0 +1,28 @@
+{
+  "slug": "plasma-striker",
+  "title": "等离子碰碰球",
+  "subtitle": "PLASMA STRIKER",
+  "subtitle_en": "PLASMA STRIKER",
+  "summary": "2–4 人联机或单人 AI 混战的悬浮霓虹物理弹射擂台：拉弓蓄力撞飞对手，五局三胜制！",
+  "tagline": "悬浮霓虹擂台蓄力弹射，把对手撞出黑洞边缘",
+  "cover_url": "/games/plasma-striker/cover.svg",
+  "description": "2–4 人联机或单人 AI 混战的物理弹射擂台。鼠标或触屏拖拽蓄力瞄准方向，利用高弹性碰撞、能量加速环与不断缩小的霓虹平台，将对手击落深渊！每回合同步行动或实时弹射，五局三胜制，手感爽快零门槛。",
+  "genre": "action",
+  "tags": ["物理弹射", "擂台撞飞", "实时联机", "触屏友好", "派对乱斗"],
+  "difficulty": "easy",
+  "estimated_minutes": 3,
+  "supports_touch": true,
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 4,
+  "allow_bot_fill": 1,
+  "aspect": "16:9",
+  "version": "1.0.0",
+  "creator_name": "WorkBuddy × NEON",
+  "ai_credit": "WorkBuddy",
+  "controls": [
+    { "keys": "鼠标 / 触屏拖拽", "desc": "在己方等离子核心上反向拉弓蓄力并松手弹射" },
+    { "keys": "Space / 冲击按钮", "desc": "冷却就绪时释放近身等离子震荡波" },
+    { "keys": "R", "desc": "单机快速重开" }
+  ]
+}

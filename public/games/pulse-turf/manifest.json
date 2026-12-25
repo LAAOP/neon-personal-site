@@ -1,0 +1,28 @@
+{
+  "slug": "pulse-turf",
+  "title": "脉冲圈地",
+  "subtitle": "PULSE TURF",
+  "subtitle_en": "PULSE TURF",
+  "summary": "2–4 人联机或单人 AI 竞技的赛博圈地大战：划出能量光轨闭合领地，截断对手尾迹一击清盘！",
+  "tagline": "划出光轨圈占赛博领地，截断对手尾迹一击清盘",
+  "cover_url": "/games/pulse-turf/cover.svg",
+  "description": "2–4 人联机或单人 AI 竞技的赛博圈地大战。离开安全区拉出能量光轨并回到领地即可闭合占领整片区域；撞断对手未闭合的尾迹可瞬间淘汰对方并夺取积分。90 秒倒计时结束后按领地占比决胜，支持触屏摇杆/滑动与全键盘操控。",
+  "genre": "action",
+  "tags": ["圈地竞技", "实时联机", "光轨截断", "快节奏", "派对对战"],
+  "difficulty": "easy",
+  "estimated_minutes": 2,
+  "supports_touch": true,
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 4,
+  "allow_bot_fill": 1,
+  "aspect": "16:9",
+  "version": "1.0.0",
+  "creator_name": "WorkBuddy × NEON",
+  "ai_credit": "WorkBuddy",
+  "controls": [
+    { "keys": "WASD / 方向键", "desc": "控制光驱节点移动方向（四向防 180° 自撞）" },
+    { "keys": "触屏滑动 / 虚拟方向键", "desc": "移动端单指划动转向圈地" },
+    { "keys": "P / ESC", "desc": "单机暂停 / 查看战局" }
+  ]
+}

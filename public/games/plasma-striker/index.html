@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>等离子碰碰球 · NEON 游戏厅</title>
+<style>
+:root{
+  --ng-primary:#00f3ff;--ng-accent:#ff2e97;--ng-gold:#ffd166;--ng-violet:#a855f7;
+  --ng-bg:#050814;--ng-panel:rgba(8,14,28,.86);--ng-text:#eafcff;--ng-dim:#8aa6bd;
+}
+*{box-sizing:border-box;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#03050d;color:var(--ng-text);font-family:Inter,"Microsoft YaHei",system-ui,sans-serif}
+body{display:grid;place-items:center}
+#stage{position:relative;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);overflow:hidden;background:var(--ng-bg);box-shadow:0 0 60px #000}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+#hud{position:absolute;z-index:4;left:1.8%;right:1.8%;top:2%;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;pointer-events:none}
+.pill{padding:6px 12px;background:var(--ng-panel);border:1px solid rgba(0,243,255,.36);clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);backdrop-filter:blur(4px)}
+#brand{font-weight:900;font-size:clamp(12px,1.5vw,20px);letter-spacing:.08em;color:var(--ng-primary);text-shadow:0 0 12px rgba(0,243,255,.55)}
+#brand small{display:block;font-size:.55em;letter-spacing:.2em;color:var(--ng-dim);margin-top:2px}
+#roundBox{text-align:center;min-width:140px}
+#roundVal{font-size:clamp(14px,1.8vw,22px);font-weight:1000;color:var(--ng-gold);letter-spacing:.08em}
+#subVal{font-size:clamp(9px,.85vw,12px);color:var(--ng-dim);margin-top:2px}
+#roster{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pchip{padding:5px 10px;background:var(--ng-panel);border:1px solid rgba(255,255,255,.14);border-left:3px solid var(--c,#00f3ff);font-size:clamp(10px,1vw,13px);font-weight:800;min-width:86px}
+.pchip.dead{opacity:.4;filter:grayscale(.75)}
+.pchip .crowns{display:block;font-size:.85em;color:var(--ng-gold);letter-spacing:2px;margin-top:2px}
+#pulseBtn{position:absolute;z-index:5;right:2.4%;bottom:4%;padding:10px 18px;border:1px solid var(--ng-accent);background:rgba(255,46,151,.16);color:#fff;font-weight:900;font-size:clamp(11px,1.2vw,16px);letter-spacing:.06em;cursor:pointer;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);transition:.15s;touch-action:manipulation}
+#pulseBtn:not(:disabled):hover{background:var(--ng-accent);box-shadow:0 0 24px rgba(255,46,151,.65)}
+#pulseBtn:disabled{opacity:.38;cursor:not-allowed}
+#tip{position:absolute;z-index:4;left:2.2%;bottom:3.8%;font-size:clamp(10px,.95vw,13px);color:var(--ng-dim);pointer-events:none}
+#banner{position:absolute;z-index:6;left:50%;top:16%;transform:translateX(-50%);padding:8px 20px;background:rgba(5,10,24,.92);border:1px solid var(--ng-gold);color:var(--ng-gold);font-size:clamp(13px,1.5vw,20px);font-weight:900;letter-spacing:.08em;pointer-events:none;opacity:0;transition:opacity .2s}
+#banner.show{opacity:1}
+#overlay{position:absolute;z-index:10;inset:0;display:grid;place-items:center;background:rgba(2,5,14,.74);backdrop-filter:blur(5px)}
+#card{width:min(520px,82%);padding:clamp(18px,3vw,34px);text-align:center;background:linear-gradient(155deg,rgba(10,18,38,.96),rgba(4,8,20,.98));border:1px solid var(--ng-primary);clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);box-shadow:0 0 42px rgba(0,243,255,.22)}
+#ovTitle{margin:0;font-size:clamp(24px,3.6vw,44px);font-weight:1000;color:var(--ng-primary);letter-spacing:.08em;text-shadow:0 0 18px rgba(0,243,255,.55)}
+#ovSub{margin:6px 0 14px;font-size:clamp(10px,1vw,13px);letter-spacing:.26em;color:var(--ng-accent)}
+#ovDesc{margin:0 auto 18px;max-width:34em;font-size:clamp(11px,1.15vw,15px);line-height:1.65;color:var(--ng-dim)}
+#ovScores{margin:0 0 16px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.srow{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:rgba(255,255,255,.04);border-left:3px solid var(--c,#00f3ff);font-size:clamp(11px,1.1vw,14px)}
+.btns{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.btn{padding:.72em 1.5em;border:1px solid var(--ng-primary);background:rgba(0,243,255,.12);color:var(--ng-primary);font-weight:900;font-size:clamp(12px,1.2vw,16px);letter-spacing:.06em;cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px);transition:.15s}
+.btn:hover{background:var(--ng-primary);color:#041016;box-shadow:0 0 22px rgba(0,243,255,.55)}
+.btn.alt{border-color:var(--ng-accent);color:var(--ng-accent);background:rgba(255,46,151,.1)}
+.btn.alt:hover{background:var(--ng-accent);color:#fff}
+#pauseTag{position:absolute;z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);padding:12px 32px;background:#040814;border:1px solid var(--ng-primary);color:var(--ng-primary);font-size:clamp(18px,2.8vw,34px);font-weight:1000;letter-spacing:.26em}
+body.lowfx *{box-shadow:none!important;backdrop-filter:none!important}
+</style>
+</head>
+<body>
+<main id="stage" aria-label="等离子碰碰球悬浮擂台">
+  <canvas id="cv"></canvas>
+  <header id="hud">
+    <div class="pill" id="brand">等离子碰碰球<small>PLASMA STRIKER · BO5</small></div>
+    <div class="pill" id="roundBox">
+      <div id="roundVal">第 1 回合 · 先赢 3 局</div>
+      <div id="subVal">单机终端 · 4P 混战</div>
+    </div>
+    <div id="roster"></div>
+  </header>
+  <div id="banner"></div>
+  <div id="tip">拖拽蓄力弹射 · 空格或右下角按钮释放等离子震荡波</div>
+  <button id="pulseBtn" disabled>⚡ 等离子震荡波 (Space)</button>
+  <div id="pauseTag" hidden>已暂停</div>
+  <div id="overlay">
+    <div id="card">
+      <h1 id="ovTitle">等离子碰碰球</h1>
+      <div id="ovSub">PLASMA STRIKER · NEON PHYSICS ARENA</div>
+      <p id="ovDesc">在画布上反向拖拽蓄力并松手弹射！借助高弹性碰撞、能量加速环、弹力柱与不断缩小的霓虹擂台，把对手全部撞落深渊。五局三胜制！</p>
+      <div id="ovScores" hidden></div>
+      <div class="btns">
+        <button class="btn" id="startBtn">单机混战开局</button>
+        <button class="btn alt" id="againBtn" hidden>再来一局</button>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<script>
+(function(){
+'use strict';
+const COLORS=['#00f3ff','#ff2e97','#ffd166','#a855f7'];
+const WORLD_R=310,MIN_R=135,PUCK_R=22,WIN_CROWNS=3,LAUNCH_CD=0.85,PULSE_CD=4.5,MAX_IMPULSE=760;
+const BUMPERS=[{x:0,y:-120,r:20},{x:-115,y:88,r:20},{x:115,y:88,r:20}];
+const BOOSTS=[{x:-145,y:-55,r:28},{x:145,y:-55,r:28}];
+
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const ui={roundVal:$('roundVal'),subVal:$('subVal'),roster:$('roster'),pulseBtn:$('pulseBtn'),
+  banner:$('banner'),overlay:$('overlay'),ovTitle:$('ovTitle'),ovSub:$('ovSub'),ovDesc:$('ovDesc'),
+  ovScores:$('ovScores'),startBtn:$('startBtn'),againBtn:$('againBtn'),pauseTag:$('pauseTag')};
+
+let cfg={muted:false,volume:0.65,reducedMotion:false,lowFx:false};
+let pucks=[],particles=[],waves=[],stars=[];
+let phase='lobby',round=1,roundTimer=0,arenaR=WORLD_R,intermission=0,paused=false,overSent=false;
+let shake=0,lastTs=0,tickAcc=0,bannerTimer=0;
+let drag=null;
+let cw=1280,ch=720,dpr=1;
+let AC=null,master=null;
+
+for(let i=0;i<90;i++)stars.push({x:Math.random(),y:Math.random(),s:0.8+Math.random()*2,p:Math.random()*6.28});
+
+function isMp(){return !!NeonGame.room.isMultiplayer;}
+function roomInfo(){return NeonGame.room.info||{};}
+function isHost(){return !isMp()||!!roomInfo().isHost;}
+function mySeat(){if(!isMp())return 0;const s=Number(roomInfo().mySeat);return Number.isInteger(s)?s:0;}
+function cleanName(v,fb){return String(v||fb).replace(/[<>]/g,'').slice(0,12);}
+function safeRoom(fn){try{fn();}catch(_){}}
+
+function initAudio(){
+  try{
+    if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;AC=new C();master=AC.createGain();master.connect(AC.destination);syncAudio();}
+    if(AC.state==='suspended')AC.resume().catch(()=>{});
+  }catch(_){}
+}
+function syncAudio(){
+  if(!AC||!master)return;
+  let v=Number(cfg.volume);if(!Number.isFinite(v))v=0.65;if(v>1)v/=100;
+  master.gain.setTargetAtTime(cfg.muted?0:Math.max(0,Math.min(1,v)),AC.currentTime,0.02);
+}
+function tone(f1,f2,dur,type,gain,delay){
+  if(!AC||!master||cfg.muted)return;
+  const t=AC.currentTime+(delay||0),o=AC.createOscillator(),g=AC.createGain();
+  o.type=type||'sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(Math.max(25,f2),t+dur);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(gain||0.1,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+0.02);
+}
+function sfx(name,v){
+  if(!AC||cfg.muted)return;
+  if(name==='launch'){tone(210,560,0.14,'triangle',0.1,0);}
+  else if(name==='hit'){const p=Math.min(1,v||0.5);tone(280+p*420,90,0.12,'square',0.06+p*0.12,0);}
+  else if(name==='bumper'){tone(520,980,0.1,'sine',0.1,0);}
+  else if(name==='boost'){tone(340,1080,0.18,'sawtooth',0.08,0);}
+  else if(name==='pulse'){tone(140,42,0.34,'sawtooth',0.16,0);tone(460,180,0.22,'triangle',0.08,0);}
+  else if(name==='fall'){tone(420,55,0.48,'sine',0.12,0);}
+  else if(name==='win'){tone(392,523,0.16,'triangle',0.09,0);tone(523,659,0.18,'triangle',0.09,0.14);tone(659,1046,0.3,'triangle',0.1,0.28);}
+}
+
+function showBanner(msg){
+  ui.banner.textContent=msg;ui.banner.classList.add('show');
+  if(bannerTimer)clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(()=>ui.banner.classList.remove('show'),2100);
+}
+
+function spawnSparks(wx,wy,color,cnt){
+  if(cfg.lowFx)cnt=Math.min(6,cnt);
+  for(let i=0;i<cnt;i++){
+    const a=Math.random()*Math.PI*2,sp=80+Math.random()*280;
+    particles.push({x:wx,y:wy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:0.35+Math.random()*0.3,max:0.65,c:color,sz:2.5+Math.random()*3});
+  }
+}
+
+function buildRoster(){
+  if(!isMp()){
+    return [
+      {seat:0,name:'你',bot:false,online:true},
+      {seat:1,name:'AI-炽焰',bot:true,online:true},
+      {seat:2,name:'AI-磁暴',bot:true,online:true},
+      {seat:3,name:'AI-虚空',bot:true,online:true},
+    ];
+  }
+  const raw=Array.isArray(roomInfo().seats)?roomInfo().seats:[];
+  const out=[];
+  for(const s of raw){
+    if(!s)continue;
+    const seat=Number(s.seat);
+    if(!Number.isInteger(seat)||seat<0||seat>3)continue;
+    if(!s.nickname&&!s.isBot&&!s.online)continue;
+    if(out.some(p=>p.seat===seat))continue;
+    out.push({seat,name:cleanName(s.nickname,s.isBot?'BOT-'+(seat+1):'P'+(seat+1)),bot:!!s.isBot,online:s.online!==false});
+  }
+  if(!out.length)out.push({seat:mySeat(),name:'房主',bot:false,online:true});
+  for(let s=0;s<4&&out.length<4;s++){
+    if(!out.some(p=>p.seat===s))out.push({seat:s,name:'AI-0'+(s+1),bot:true,online:true});
+  }
+  return out.sort((a,b)=>a.seat-b.seat).slice(0,4);
+}
+
+function startMatch(){
+  if(!isHost())return;
+  const roster=buildRoster();
+  pucks=roster.map(r=>({
+    seat:r.seat,name:r.name,bot:r.bot,online:r.online,color:COLORS[r.seat%4],
+    x:0,y:0,vx:0,vy:0,alive:true,fall:0,cd:0,pcd:0,wins:0,kos:0,lastHitBy:-1,lastHitT:0,
+    trail:[],aiWait:0.5+Math.random()*0.5
+  }));
+  round=1;overSent=false;paused=false;
+  ui.overlay.hidden=true;ui.ovScores.hidden=true;ui.pauseTag.hidden=true;
+  startRound();
+}
+
+function startRound(){
+  phase='play';roundTimer=0;arenaR=WORLD_R;intermission=0;particles=[];waves=[];drag=null;
+  const n=pucks.length;
+  pucks.forEach((p,i)=>{
+    const ang=(i/n)*Math.PI*2-Math.PI/4;
+    p.x=Math.cos(ang)*175;p.y=Math.sin(ang)*175;p.vx=0;p.vy=0;
+    p.alive=true;p.fall=0;p.cd=0.2;p.pcd=1.2;p.lastHitBy=-1;p.lastHitT=0;p.trail=[];p.aiWait=0.4+Math.random()*0.4;
+  });
+  showBanner('第 '+round+' 回合开始！');
+  renderHud();
+  if(isMp()){
+    const s=packState();
+    safeRoom(()=>NeonGame.room.broadcast('tick',s));
+    safeRoom(()=>NeonGame.room.saveSnapshot({publicState:s,privateStates:{},hostState:null}));
+  }
+}
+
+function applyLaunch(p,vx,vy){
+  if(!p||!p.alive||p.cd>0||phase!=='play')return;
+  const mag=Math.hypot(vx,vy);
+  if(mag<35)return;
+  const scale=Math.min(MAX_IMPULSE,mag)/mag;
+  p.vx+=vx*scale;p.vy+=vy*scale;
+  p.cd=LAUNCH_CD;
+  spawnSparks(p.x,p.y,p.color,10);
+  sfx('launch');
+}
+
+function applyPulse(p){
+  if(!p||!p.alive||p.pcd>0||phase!=='play')return;
+  p.pcd=PULSE_CD;
+  waves.push({x:p.x,y:p.y,r:PUCK_R,maxR:185,c:p.color,life:0.38,max:0.38});
+  shake=Math.max(shake,8);
+  for(const o of pucks){
+    if(!o.alive||o.seat===p.seat)continue;
+    const dx=o.x-p.x,dy=o.y-p.y,d=Math.hypot(dx,dy)||1;
+    if(d<195){
+      const f=(1-d/195)*560+180;
+      o.vx+=(dx/d)*f;o.vy+=(dy/d)*f;
+      o.lastHitBy=p.seat;o.lastHitT=roundTimer;
+      spawnSparks(o.x,o.y,p.color,10);
+    }
+  }
+  sfx('pulse');
+}
+
+function updateBot(p,dt){
+  p.aiWait-=dt;
+  const distC=Math.hypot(p.x,p.y);
+  // Shockwave if rival is close and we can knock them outward
+  if(p.pcd<=0){
+    const close=pucks.find(o=>o.alive&&o.seat!==p.seat&&Math.hypot(o.x-p.x,o.y-p.y)<120);
+    if(close&&Math.hypot(close.x,close.y)>=distC-15){applyPulse(p);return;}
+  }
+  if(p.cd>0||p.aiWait>0)return;
+  // Emergency inward recovery near shrinking rim
+  if(distC>arenaR*0.68){
+    const ang=Math.atan2(-p.y,-p.x)+(Math.random()-0.5)*0.22;
+    const spd=Math.min(MAX_IMPULSE,420+distC*1.3);
+    applyLaunch(p,Math.cos(ang)*spd,Math.sin(ang)*spd);
+    p.aiWait=0.45;return;
+  }
+  // Pick best target (closest to arena edge)
+  const foes=pucks.filter(o=>o.alive&&o.seat!==p.seat);
+  if(!foes.length)return;
+  foes.sort((a,b)=>Math.hypot(b.x,b.y)-Math.hypot(a.x,a.y));
+  const t=foes[0];
+  const leadX=t.x+t.vx*0.18,leadY=t.y+t.vy*0.18;
+  const ang=Math.atan2(leadY-p.y,leadX-p.x)+(Math.random()-0.5)*0.12;
+  const spd=480+Math.random()*240;
+  applyLaunch(p,Math.cos(ang)*spd,Math.sin(ang)*spd);
+  p.aiWait=0.45+Math.random()*0.45;
+}
+
+function stepPhysics(dt){
+  roundTimer+=dt;
+  if(roundTimer>12)arenaR=Math.max(MIN_R,WORLD_R-(roundTimer-12)*6.8);
+
+  for(const p of pucks){
+    if(p.cd>0)p.cd=Math.max(0,p.cd-dt);
+    if(p.pcd>0)p.pcd=Math.max(0,p.pcd-dt);
+    if(!p.alive){
+      if(p.fall<1)p.fall=Math.min(1,p.fall+dt*1.9);
+      p.x+=p.vx*dt*0.4;p.y+=p.vy*dt*0.4;
+      continue;
+    }
+    if(p.bot||p.online===false)updateBot(p,dt);
+    p.x+=p.vx*dt;p.y+=p.vy*dt;
+    const damp=Math.pow(0.24,dt);
+    p.vx*=damp;p.vy*=damp;
+    if(Math.hypot(p.vx,p.vy)<4){p.vx=0;p.vy=0;}
+    p.trail.push([p.x,p.y]);if(p.trail.length>14)p.trail.shift();
+
+    // Boost pads
+    for(const b of BOOSTS){
+      const d=Math.hypot(p.x-b.x,p.y-b.y);
+      if(d<b.r+PUCK_R*0.5&&Math.hypot(p.vx,p.vy)>60){
+        const sp=Math.min(1080,Math.hypot(p.vx,p.vy)*1.08);
+        const a=Math.atan2(p.vy,p.vx);
+        p.vx=Math.cos(a)*sp;p.vy=Math.sin(a)*sp;
+        if(Math.random()<0.3){spawnSparks(p.x,p.y,'#00f3ff',4);sfx('boost');}
+      }
+    }
+    // Bumper pillars
+    for(const bm of BUMPERS){
+      const dx=p.x-bm.x,dy=p.y-bm.y,d=Math.hypot(dx,dy)||0.01,minD=PUCK_R+bm.r;
+      if(d<minD){
+        const nx=dx/d,ny=dy/d;
+        p.x=bm.x+nx*minD;p.y=bm.y+ny*minD;
+        const vn=p.vx*nx+p.vy*ny;
+        if(vn<0){
+          const imp=-2.15*vn+95;
+          p.vx+=nx*imp;p.vy+=ny*imp;
+          shake=Math.max(shake,5);spawnSparks(bm.x+nx*bm.r,bm.y+ny*bm.r,'#ffd166',10);sfx('bumper');
+        }
+      }
+    }
+  }
+
+  // Elastic puck-puck collisions
+  for(let i=0;i<pucks.length;i++){
+    const a=pucks[i];if(!a.alive)continue;
+    for(let j=i+1;j<pucks.length;j++){
+      const b=pucks[j];if(!b.alive)continue;
+      const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||0.01,minD=PUCK_R*2;
+      if(d<minD){
+        const nx=dx/d,ny=dy/d,ov=(minD-d)*0.52;
+        a.x-=nx*ov;a.y-=ny*ov;b.x+=nx*ov;b.y+=ny*ov;
+        const rvx=b.vx-a.vx,rvy=b.vy-a.vy,vn=rvx*nx+rvy*ny;
+        if(vn<0){
+          const jImp=-1.28*vn;
+          a.vx-=nx*jImp;a.vy-=ny*jImp;b.vx+=nx*jImp;b.vy+=ny*jImp;
+          a.lastHitBy=b.seat;a.lastHitT=roundTimer;b.lastHitBy=a.seat;b.lastHitT=roundTimer;
+          const power=Math.min(1,Math.abs(vn)/600);
+          shake=Math.max(shake,3+power*9);
+          spawnSparks((a.x+b.x)/2,(a.y+b.y)/2,'#ffffff',Math.round(8+power*14));
+          sfx('hit',power);
+        }
+      }
+    }
+  }
+
+  // Check abyss ring-out
+  for(const p of pucks){
+    if(!p.alive)continue;
+    if(Math.hypot(p.x,p.y)>arenaR+PUCK_R*0.28){
+      p.alive=false;p.fall=0.01;
+      if(p.lastHitBy>=0&&roundTimer-p.lastHitT<4.0){
+        const k=pucks.find(q=>q.seat===p.lastHitBy);
+        if(k)k.kos++;
+      }
+      spawnSparks(p.x,p.y,p.color,24);shake=Math.max(shake,7);sfx('fall');
+    }
+  }
+
+  const alive=pucks.filter(p=>p.alive);
+  if(alive.length<=1){
+    if(alive.length===1){
+      alive[0].wins++;
+      showBanner('👑 '+alive[0].name+' 赢下第 '+round+' 回合！');
+    }else{
+      showBanner('双双坠落 · 本回合平局');
+    }
+    const champ=pucks.find(p=>p.wins>=WIN_CROWNS);
+    if(champ){
+      endMatch(champ);
+    }else{
+      phase='between';intermission=2.2;
+      if(isMp()){const s=packState();safeRoom(()=>NeonGame.room.broadcast('tick',s));safeRoom(()=>NeonGame.room.saveSnapshot({publicState:s,privateStates:{},hostState:null}));}
+    }
+    renderHud();
+  }
+}
+
+function scoreOf(p){return p.wins*300+p.kos*120;}
+
+function endMatch(champ){
+  if(phase==='over')return;
+  phase='over';
+  const sorted=pucks.slice().sort((a,b)=>b.wins-a.wins||b.kos-a.kos);
+  const win=champ||sorted[0];
+  if(isMp()&&isHost()){
+    const snap=packState();
+    safeRoom(()=>NeonGame.room.broadcast('tick',snap));
+    safeRoom(()=>NeonGame.room.saveSnapshot({publicState:snap,privateStates:{},hostState:null}));
+    const scores={};
+    for(const p of pucks)scores[String(p.seat)]=scoreOf(p);
+    safeRoom(()=>NeonGame.room.finishMatch({winnerSeats:[win.seat],scores,summary:win.name+' 以 '+win.wins+' 皇冠称霸擂台！'}));
+  }
+  showOverUI(sorted);
+}
+
+function showOverUI(sorted){
+  const list=sorted||pucks.slice().sort((a,b)=>b.wins-a.wins||b.kos-a.kos);
+  const win=list[0],me=pucks.find(p=>p.seat===mySeat())||list[0];
+  ui.ovTitle.textContent=win&&win.seat===mySeat()?'擂台制霸 · 胜利':'比赛结束';
+  ui.ovSub.textContent=win?(win.name+' 夺得 '+win.wins+' 顶皇冠'):'MATCH OVER';
+  ui.ovDesc.textContent='你的战绩：'+me.wins+' 胜 · 击落 '+me.kos+' 次 · 总分 '+scoreOf(me);
+  ui.ovScores.textContent='';
+  list.forEach((p,r)=>{
+    const row=document.createElement('div');row.className='srow';row.style.setProperty('--c',p.color);
+    const l=document.createElement('span');l.textContent='#'+(r+1)+' '+p.name+(p.seat===mySeat()?' (你)':'');
+    const rt=document.createElement('span');rt.textContent='👑 '+p.wins+' · 击落 '+p.kos+' · '+scoreOf(p)+'分';
+    row.append(l,rt);ui.ovScores.appendChild(row);
+  });
+  ui.ovScores.hidden=false;
+  ui.startBtn.hidden=isMp();
+  ui.againBtn.hidden=isMp()&&!isHost();
+  ui.againBtn.textContent=isMp()?'房主再来一局':'再来一局';
+  ui.overlay.hidden=false;
+  if(!overSent){
+    overSent=true;
+    const sc=scoreOf(me);
+    try{NeonGame.submitScore(sc);}catch(_){}
+    try{NeonGame.gameOver({score:sc,won:win&&win.seat===mySeat(),wins:me.wins,kos:me.kos});}catch(_){}
+    sfx('win');
+  }
+}
+
+function packState(){
+  return {
+    phase,round,r:+arenaR.toFixed(1),t:+roundTimer.toFixed(1),
+    p:pucks.map(p=>({s:p.seat,n:p.name,b:p.bot?1:0,o:p.online?1:0,x:+p.x.toFixed(1),y:+p.y.toFixed(1),vx:+p.vx.toFixed(1),vy:+p.vy.toFixed(1),a:p.alive?1:0,f:+p.fall.toFixed(2),cd:+p.cd.toFixed(2),pcd:+p.pcd.toFixed(2),w:p.wins,k:p.kos}))
+  };
+}
+function applyState(st){
+  if(!st||!Array.isArray(st.p))return;
+  phase=st.phase||'play';round=st.round||1;arenaR=Number(st.r)||WORLD_R;roundTimer=Number(st.t)||0;
+  const prevMap=new Map(pucks.map(p=>[p.seat,p]));
+  pucks=st.p.map(q=>{
+    const prev=prevMap.get(q.s);
+    const trail=prev?prev.trail.slice(-12):[];
+    if(q.a)trail.push([q.x,q.y]);
+    return {seat:q.s,name:cleanName(q.n,'P'+(q.s+1)),bot:!!q.b,online:q.o!==0,color:COLORS[q.s%4],
+      x:q.x,y:q.y,vx:q.vx,vy:q.vy,alive:!!q.a,fall:q.f||0,cd:q.cd||0,pcd:q.pcd||0,wins:q.w||0,kos:q.k||0,
+      lastHitBy:-1,lastHitT:0,trail,aiWait:0.5};
+  });
+  if(phase==='play'||phase==='between')ui.overlay.hidden=true;
+  else if(phase==='over')showOverUI();
+  renderHud();
+}
+
+function renderHud(){
+  ui.roundVal.textContent='第 '+round+' 回合 · 先赢 '+WIN_CROWNS+' 局';
+  ui.subVal.textContent=(isMp()?(isHost()?'联机 · 房主权威':'联机 · 座位 '+(mySeat()+1)):'单机终端 · 4P 混战')+(roundTimer>12?' · 擂台收缩中！':'');
+  ui.roster.textContent='';
+  pucks.forEach(p=>{
+    const c=document.createElement('div');c.className='pchip'+(p.alive?'':' dead');c.style.setProperty('--c',p.color);
+    const nm=document.createElement('div');nm.textContent=p.name+(p.seat===mySeat()?' · 你':'');
+    const cr=document.createElement('span');cr.className='crowns';cr.textContent='★'.repeat(p.wins)+'☆'.repeat(Math.max(0,WIN_CROWNS-p.wins));
+    c.append(nm,cr);ui.roster.appendChild(c);
+  });
+  const me=pucks.find(p=>p.seat===mySeat());
+  const ready=phase==='play'&&!paused&&me&&me.alive&&me.pcd<=0;
+  ui.pulseBtn.disabled=!ready;
+  ui.pulseBtn.textContent=me&&me.pcd>0?'⚡ 震荡波冷却 '+me.pcd.toFixed(1)+'s':'⚡ 等离子震荡波 (Space)';
+}
+
+function worldTransform(){
+  const sc=Math.min(cw/820,ch/700);
+  return {cx:cw*0.5,cy:ch*0.53,sc};
+}
+function screenToWorld(clientX,clientY){
+  const rect=cv.getBoundingClientRect(),{cx,cy,sc}=worldTransform();
+  return {x:(clientX-rect.left-cx)/sc,y:(clientY-rect.top-cy)/sc};
+}
+
+function draw(now){
+  const dt=Math.min(0.05,lastTs?(now-lastTs)/1000:0.016);lastTs=now;
+  if(!paused){
+    if(isHost()){
+      if(phase==='play')stepPhysics(dt);
+      else if(phase==='between'){intermission-=dt;if(intermission<=0){round++;startRound();}}
+      if(isMp()&&(phase==='play'||phase==='between')){
+        tickAcc+=dt;
+        if(tickAcc>=0.066){tickAcc=0;safeRoom(()=>NeonGame.room.broadcast('tick',packState()));}
+      }
+      if(phase==='play')renderHud();
+    }else if(phase==='play'){
+      for(const p of pucks){if(p.alive){p.x+=p.vx*dt*0.6;p.y+=p.vy*dt*0.6;}}
+      renderHud();
+    }
+  }
+  shake=Math.max(0,shake-dt*28);
+  for(let i=particles.length-1;i>=0;i--){
+    const pt=particles[i];pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;pt.vx*=0.92;pt.vy*=0.92;pt.life-=dt;
+    if(pt.life<=0)particles.splice(i,1);
+  }
+  for(let i=waves.length-1;i>=0;i--){
+    const w=waves[i];w.life-=dt;w.r=PUCK_R+(w.maxR-PUCK_R)*(1-w.life/w.max);
+    if(w.life<=0)waves.splice(i,1);
+  }
+
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const bg=ctx.createRadialGradient(cw*0.5,ch*0.53,40,cw*0.5,ch*0.53,cw*0.7);
+  bg.addColorStop(0,'#0c1430');bg.addColorStop(0.55,'#050816');bg.addColorStop(1,'#02030a');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,cw,ch);
+
+  // Starfield
+  ctx.fillStyle='#8eeeff';
+  for(const st of stars){
+    ctx.globalAlpha=0.18+0.35*Math.sin(now*0.002+st.p);
+    ctx.fillRect(st.x*cw,st.y*ch,st.s,st.s);
+  }
+  ctx.globalAlpha=1;
+
+  const {cx,cy,sc}=worldTransform();
+  const sx=shake?(Math.random()-0.5)*shake:0,sy=shake?(Math.random()-0.5)*shake:0;
+  ctx.save();ctx.translate(cx+sx,cy+sy);ctx.scale(sc,sc);
+
+  // Outer void danger ring
+  ctx.strokeStyle='rgba(255,46,151,0.16)';ctx.lineWidth=2;ctx.setLineDash([8,8]);
+  ctx.beginPath();ctx.arc(0,0,WORLD_R,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+
+  // Floating neon arena platform
+  const platG=ctx.createRadialGradient(0,0,10,0,0,arenaR);
+  platG.addColorStop(0,'#132245');platG.addColorStop(0.78,'#0a132c');platG.addColorStop(1,'#191233');
+  ctx.fillStyle=platG;
+  ctx.beginPath();ctx.arc(0,0,arenaR,0,Math.PI*2);ctx.fill();
+
+  // Concentric platform rings & crosshairs
+  ctx.strokeStyle='rgba(0,243,255,0.12)';ctx.lineWidth=1.5;
+  for(const frac of [0.35,0.68]){ctx.beginPath();ctx.arc(0,0,arenaR*frac,0,Math.PI*2);ctx.stroke();}
+  ctx.beginPath();ctx.moveTo(-arenaR,0);ctx.lineTo(arenaR,0);ctx.moveTo(0,-arenaR);ctx.lineTo(0,arenaR);ctx.stroke();
+
+  // Platform glowing rim
+  const shrinking=roundTimer>12;
+  ctx.save();
+  if(!cfg.lowFx){ctx.shadowBlur=22;ctx.shadowColor=shrinking?'#ff2e97':'#00f3ff';}
+  ctx.strokeStyle=shrinking?'#ff2e97':'#00f3ff';ctx.lineWidth=4;
+  ctx.beginPath();ctx.arc(0,0,arenaR,0,Math.PI*2);ctx.stroke();
+  ctx.restore();
+
+  // Boost pads
+  for(const b of BOOSTS){
+    if(Math.hypot(b.x,b.y)+b.r>arenaR)continue;
+    ctx.save();
+    ctx.strokeStyle='rgba(0,243,255,0.65)';ctx.lineWidth=2.5;
+    const pulse=1+0.12*Math.sin(now*0.008);
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r*pulse,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='rgba(0,243,255,0.16)';ctx.fill();
+    ctx.fillStyle='#00f3ff';ctx.font='900 13px sans-serif';ctx.textAlign='center';ctx.fillText('⚡',b.x,b.y+5);
+    ctx.restore();
+  }
+
+  // Bumper pillars
+  for(const bm of BUMPERS){
+    if(Math.hypot(bm.x,bm.y)+bm.r>arenaR)continue;
+    ctx.save();
+    if(!cfg.lowFx){ctx.shadowBlur=14;ctx.shadowColor='#ffd166';}
+    ctx.fillStyle='#241c10';ctx.strokeStyle='#ffd166';ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(bm.x,bm.y,bm.r,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#ffd166';ctx.beginPath();ctx.arc(bm.x,bm.y,6,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  }
+
+  // Shockwaves
+  for(const w of waves){
+    ctx.save();ctx.globalAlpha=Math.max(0,w.life/w.max);ctx.strokeStyle=w.c;ctx.lineWidth=5;
+    ctx.beginPath();ctx.arc(w.x,w.y,w.r,0,Math.PI*2);ctx.stroke();ctx.restore();
+  }
+
+  // Pucks
+  for(const p of pucks){
+    if(!p.alive&&p.fall>=1)continue;
+    const scale=p.alive?1:Math.max(0.05,1-p.fall);
+    // Velocity trail
+    if(p.alive&&p.trail.length>1){
+      for(let i=0;i<p.trail.length;i++){
+        const [tx,ty]=p.trail[i];
+        ctx.fillStyle=p.color;ctx.globalAlpha=(i/p.trail.length)*0.22;
+        ctx.beginPath();ctx.arc(tx,ty,PUCK_R*(0.4+0.5*i/p.trail.length),0,Math.PI*2);ctx.fill();
+      }
+      ctx.globalAlpha=1;
+    }
+    ctx.save();ctx.translate(p.x,p.y);ctx.scale(scale,scale);
+    if(!cfg.lowFx){ctx.shadowBlur=18;ctx.shadowColor=p.color;}
+    ctx.fillStyle='#0a1224';ctx.strokeStyle=p.color;ctx.lineWidth=4;
+    ctx.beginPath();ctx.arc(0,0,PUCK_R,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(0,0,PUCK_R*0.42,0,Math.PI*2);ctx.fill();
+    // Cooldown arc
+    if(p.alive&&p.cd>0){
+      ctx.strokeStyle='rgba(255,255,255,0.65)';ctx.lineWidth=2.5;
+      ctx.beginPath();ctx.arc(0,0,PUCK_R+6,-Math.PI/2,-Math.PI/2+(1-p.cd/LAUNCH_CD)*Math.PI*2);ctx.stroke();
+    }
+    if(p.seat===mySeat()&&p.alive){
+      ctx.strokeStyle='#ffffff';ctx.lineWidth=1.8;ctx.setLineDash([4,4]);
+      ctx.beginPath();ctx.arc(0,0,PUCK_R+11,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+    }
+    ctx.shadowBlur=0;ctx.fillStyle='#eafcff';ctx.font='700 11px Inter,sans-serif';ctx.textAlign='center';
+    ctx.fillText(p.name,0,-PUCK_R-13);
+    ctx.restore();
+  }
+
+  // Aim slingshot indicator
+  if(drag&&phase==='play'&&!paused){
+    const me=pucks.find(p=>p.seat===mySeat());
+    if(me&&me.alive){
+      const dx=drag.sx-drag.cx,dy=drag.sy-drag.cy,len=Math.min(180,Math.hypot(dx,dy));
+      if(len>10){
+        const ang=Math.atan2(dy,dx),tx=me.x+Math.cos(ang)*len,ty=me.y+Math.sin(ang)*len;
+        ctx.save();ctx.strokeStyle='#ffffff';ctx.lineWidth=3;ctx.setLineDash([7,6]);
+        ctx.beginPath();ctx.moveTo(me.x,me.y);ctx.lineTo(tx,ty);ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle=len>130?'#ff2e97':'#00f3ff';
+        ctx.beginPath();ctx.arc(tx,ty,6,0,Math.PI*2);ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  // Particles
+  for(const pt of particles){
+    ctx.globalAlpha=Math.max(0,pt.life/pt.max);ctx.fillStyle=pt.c;
+    ctx.fillRect(pt.x-pt.sz/2,pt.y-pt.sz/2,pt.sz,pt.sz);
+  }
+  ctx.globalAlpha=1;
+  ctx.restore();
+  requestAnimationFrame(draw);
+}
+
+function triggerLaunch(vx,vy){
+  initAudio();
+  if(phase!=='play'||paused)return;
+  if(isHost()){
+    const me=pucks.find(p=>p.seat===mySeat());
+    applyLaunch(me,vx,vy);
+  }else{
+    safeRoom(()=>NeonGame.room.sendToHost('launch',{vx,vy}));
+  }
+}
+function triggerPulse(){
+  initAudio();
+  if(phase!=='play'||paused)return;
+  if(isHost()){
+    const me=pucks.find(p=>p.seat===mySeat());
+    applyPulse(me);
+  }else{
+    safeRoom(()=>NeonGame.room.sendToHost('pulse',{}));
+  }
+}
+
+cv.addEventListener('pointerdown',e=>{
+  initAudio();if(phase!=='play'||paused)return;
+  const w=screenToWorld(e.clientX,e.clientY);
+  drag={sx:w.x,sy:w.y,cx:w.x,cy:w.y};
+});
+window.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  const w=screenToWorld(e.clientX,e.clientY);
+  drag.cx=w.x;drag.cy=w.y;
+});
+window.addEventListener('pointerup',()=>{
+  if(!drag)return;
+  const dx=drag.sx-drag.cx,dy=drag.sy-drag.cy;
+  drag=null;
+  if(Math.hypot(dx,dy)>10)triggerLaunch(dx*4.6,dy*4.6);
+});
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();triggerPulse();}
+  else if((e.key==='r'||e.key==='R')&&!isMp()&&phase!=='lobby'){startMatch();}
+});
+ui.pulseBtn.addEventListener('click',()=>triggerPulse());
+ui.startBtn.addEventListener('click',()=>{initAudio();startMatch();});
+ui.againBtn.addEventListener('click',()=>{initAudio();if(isHost())startMatch();});
+
+function applySettings(s){
+  if(!s)return;
+  if(typeof s.muted==='boolean')cfg.muted=s.muted;
+  if(typeof s.volume==='number')cfg.volume=s.volume;
+  if(typeof s.reducedMotion==='boolean')cfg.reducedMotion=s.reducedMotion;
+  if(typeof s.lowFx==='boolean')cfg.lowFx=s.lowFx;
+  document.body.classList.toggle('lowfx',!!cfg.lowFx);
+  syncAudio();resize();
+}
+
+function syncOnlineRoster(){
+  if(!isMp()||!isHost())return;
+  const raw=Array.isArray(roomInfo().seats)?roomInfo().seats:[];
+  for(const p of pucks){
+    if(p.bot)continue;
+    const s=raw.find(x=>x&&Number(x.seat)===p.seat);
+    p.online=!!(s&&s.online!==false);
+  }
+}
+
+// UNCONDITIONAL SDK v2 registration BEFORE NeonGame.ready()
+NeonGame.room.on('state',info=>{
+  if(!info||!info.roomCode)return;
+  ui.startBtn.hidden=true;
+  syncOnlineRoster();
+  const snap=info.snapshot&&info.snapshot.publicState;
+  if(snap&&snap.p){applyState(snap);return;}
+  if(phase==='lobby'){
+    ui.ovTitle.textContent='等离子碰碰球 · 联机就绪';
+    ui.ovDesc.textContent=isHost()?'等待大厅点击开始对局，空余席位由 AI 自动补位。':'已接入联机房间，等待房主发令开局…';
+    ui.againBtn.hidden=!isHost();ui.againBtn.textContent='房主开局';
+    ui.overlay.hidden=false;renderHud();
+  }
+});
+NeonGame.room.on('start',()=>{
+  ui.startBtn.hidden=true;overSent=false;
+  if(isHost())startMatch();
+  else{phase='waiting';ui.overlay.hidden=true;showBanner('正在同步房主擂台…');}
+});
+NeonGame.room.on('event',ev=>{
+  if(!ev)return;
+  if(ev.type==='tick'&&!isHost()){applyState(ev.data);return;}
+  if(isHost()&&phase==='play'){
+    const p=pucks.find(q=>q.seat===Number(ev.fromSeat));
+    if(!p)return;
+    if(ev.type==='launch'&&ev.data)applyLaunch(p,Number(ev.data.vx)||0,Number(ev.data.vy)||0);
+    else if(ev.type==='pulse')applyPulse(p);
+  }
+});
+NeonGame.room.on('rematch',()=>{overSent=false;if(isHost())startMatch();else{phase='waiting';ui.overlay.hidden=true;}});
+NeonGame.room.on('closed',()=>{phase='lobby';paused=false;ui.ovTitle.textContent='房间已关闭';ui.ovDesc.textContent='联机通道已断开，可返回大厅重新开房。';ui.overlay.hidden=false;});
+
+NeonGame.on('settings',applySettings);
+NeonGame.on('pause',()=>{if(!isMp()){paused=true;ui.pauseTag.hidden=false;}});
+NeonGame.on('resume',()=>{paused=false;ui.pauseTag.hidden=true;});
+NeonGame.on('restart',()=>{overSent=false;if(isHost())startMatch();});
+NeonGame.ready({title:'等离子碰碰球',version:'1.0.0'});
+applySettings(NeonGame.settings||{});
+
+function resize(){
+  const r=cv.getBoundingClientRect();if(!r.width||!r.height)return;
+  dpr=Math.min(window.devicePixelRatio||1,cfg.lowFx?1:1.6);
+  cw=r.width;ch=r.height;cv.width=Math.round(cw*dpr);cv.height=Math.round(ch*dpr);
+}
+window.addEventListener('resize',resize);
+resize();renderHud();requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
