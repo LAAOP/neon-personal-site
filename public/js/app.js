@@ -11,7 +11,17 @@ import {
   showUndoToast,
   timeTagHtml,
 } from './api.js';
-import { initAmbientSynth, initCyberParticles, notifyRouteForFx } from './modules/fx.js';
+import {
+  cycleAmbientScene,
+  getCurrentAmbientScene,
+  initAmbientSynth,
+  initCyberParticles,
+  isAmbientPlaying,
+  notifyRouteForFx,
+  sampleAmbientEnergy,
+  toggleAmbientPlay,
+} from './modules/fx.js';
+import { initCyberPet, notifyRouteForPet } from './modules/pet/index.js';
 import { initNeuralHomepage, refreshNeuralHomepage } from './modules/home/index.js';
 import { initTodayCockpit, loadTodayCockpit } from './modules/today.js';
 import { initCommandPalette } from './modules/cmdk.js';
@@ -650,6 +660,7 @@ export function switchView(view, options = {}) {
   closeAllDropdowns();
   closeMobileNavSheet();
   notifyRouteForFx(currentView);
+  notifyRouteForPet(currentView);
   $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === `view-${currentView}`));
   syncNavActiveState(currentView);
 
@@ -678,6 +689,7 @@ export function jumpToTrpgRoom(roomId) {
   closeAllDropdowns();
   closeMobileNavSheet();
   notifyRouteForFx('trpg');
+  notifyRouteForPet('trpg');
   $$('.view-section').forEach((el) => el.classList.toggle('active', el.id === 'view-trpg'));
   syncNavActiveState('trpg');
   history.replaceState(null, '', '#trpg');
@@ -1373,6 +1385,40 @@ async function bootstrap() {
     },
   });
   initAmbientSynth();
+  initCyberPet({
+    getUser,
+    api,
+    showToast,
+    showUndoToast,
+    switchView,
+    loadSparks,
+    isAmbientPlaying,
+    getCurrentAmbientScene,
+    sampleAmbientEnergy,
+    toggleAmbientPlay,
+    cycleAmbientScene,
+    summonGuestbook: () => {
+      const focusBoard = () => {
+        const sec = $('#guestbookSection');
+        if (sec) {
+          sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          sec.classList.remove('guestbook-summon-pulse');
+          void sec.offsetWidth;
+          sec.classList.add('guestbook-summon-pulse');
+          setTimeout(() => sec.classList.remove('guestbook-summon-pulse'), 2400);
+        }
+        setTimeout(() => {
+          $('#gbMessage')?.focus?.({ preventScroll: true });
+        }, 420);
+      };
+      if (currentView !== 'home') {
+        switchView('home');
+        setTimeout(focusBoard, 260);
+      } else {
+        focusBoard();
+      }
+    },
+  });
   bindGlobalEvents();
 
   initTodayCockpit(getUser, switchView, jumpToTrpgRoom);

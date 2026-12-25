@@ -22,6 +22,7 @@ let duckedForMedia = false;
 let wasPlayingBeforeDuck = false;
 let duckFadeTimer = null;
 let ambientSyncUIFn = null;
+let ambientTogglePlayFn = null;
 
 export function pauseParticlesForModal() {
   modalPauseCount += 1;
@@ -363,6 +364,26 @@ export function syncSceneWithActivity(sceneKey) {
   }
 }
 
+export async function toggleAmbientPlay() {
+  if (typeof ambientTogglePlayFn === 'function') {
+    await ambientTogglePlayFn();
+  }
+  return isPlaying;
+}
+
+export async function cycleAmbientScene() {
+  const order = ['rain', 'synth', 'lofi', 'orbit'];
+  const idx = order.indexOf(currentScene);
+  currentScene = order[(idx + 1) % order.length];
+  if (!isPlaying && typeof ambientTogglePlayFn === 'function') {
+    await ambientTogglePlayFn();
+  } else {
+    if (isPlaying) buildScene(currentScene);
+    ambientSyncUIFn?.();
+  }
+  return currentScene;
+}
+
 export function initAmbientSynth() {
   const syncUI = () => {
     $$('.ambient-toggle-btn').forEach((btn) => {
@@ -417,6 +438,7 @@ export function initAmbientSynth() {
     syncUI();
     if (!isPlaying) drawSpectrum();
   };
+  ambientTogglePlayFn = togglePlay;
 
   $$('.ambient-toggle-btn').forEach((b) => b.addEventListener('click', togglePlay));
 

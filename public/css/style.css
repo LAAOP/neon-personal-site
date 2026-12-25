@@ -16369,3 +16369,653 @@ body.arcade-player-open .cyber-footer {
     min-height: 0;
   }
 }
+
+
+/* ==================== NEON-NEKO // 可扩展赛博黑猫桌面宠物 ==================== */
+.cyber-pet-root {
+  --pet-accent: var(--c-primary);
+  --pet-accent2: var(--c-accent);
+  --pet-collar: var(--c-highlight);
+  --pet-beat: 1;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 94;
+  transition: opacity 0.25s ease;
+}
+
+.cyber-pet-root.is-suppressed {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.cyber-pet-actor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 108px;
+  height: 102px;
+  pointer-events: auto;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  will-change: transform;
+  outline: none;
+}
+
+.cyber-pet-actor:focus-visible .cyber-pet-svg {
+  filter: drop-shadow(0 0 12px var(--pet-accent));
+}
+
+.cyber-pet-actor.is-dragging {
+  cursor: grabbing;
+}
+
+.cyber-pet-root.is-docked .cyber-pet-actor {
+  display: none;
+}
+
+.cyber-pet-stage {
+  --pet-eye-x: 0px;
+  --pet-eye-y: 0px;
+  --pet-drag-tilt: 0deg;
+  position: relative;
+  width: 108px;
+  height: 102px;
+  transform-origin: 50% 85%;
+  transition: filter 0.2s ease;
+}
+
+.cyber-pet-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+  transition: transform 0.16s ease;
+}
+
+.cyber-pet-stage.is-flipped .cyber-pet-svg {
+  transform: scaleX(-1);
+}
+
+.cyber-pet-actor:hover .cyber-pet-svg {
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 10px color-mix(in srgb, var(--pet-accent) 42%, transparent));
+}
+
+.pet-shadow {
+  fill: rgba(0, 0, 0, 0.42);
+  transform-origin: 70px 122px;
+}
+
+/* 眼球追踪与眨眼 */
+.pet-eye-track {
+  transform: translate(var(--pet-eye-x), var(--pet-eye-y));
+  transition: transform 0.08s linear;
+}
+
+.pet-eye-sclera,
+.pet-eye-pupil {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.09s ease;
+}
+
+.cyber-pet-stage.is-blinking .pet-eye-sclera,
+.cyber-pet-stage.is-blinking .pet-eye-pupil {
+  transform: scaleY(0.08);
+}
+
+/* 表情层切换 */
+.pet-face {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.cyber-pet-stage.expr-normal .face-normal,
+.cyber-pet-stage.expr-happy .face-happy,
+.cyber-pet-stage.expr-star .face-star,
+.cyber-pet-stage.expr-sleepy .face-sleepy,
+.cyber-pet-stage.expr-purr .face-purr,
+.cyber-pet-stage.expr-dizzy .face-dizzy,
+.cyber-pet-stage.expr-panic .face-panic,
+.cyber-pet-stage.expr-scan .face-scan,
+.cyber-pet-stage.expr-focus .face-focus,
+.cyber-pet-stage.expr-smug .face-smug {
+  opacity: 1;
+}
+
+.pet-blush {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.cyber-pet-stage.expr-purr .pet-blush,
+.cyber-pet-stage.expr-happy .pet-blush,
+.cyber-pet-stage.expr-star .pet-blush {
+  opacity: 0.68;
+}
+
+/* 道具层切换 */
+.pet-acc {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.cyber-pet-stage.acc-headphones .pet-acc-headphones,
+.cyber-pet-stage.acc-terminal .pet-acc-terminal,
+.cyber-pet-stage.acc-scanbeam .pet-acc-scanbeam,
+.cyber-pet-stage.acc-laser .pet-acc-laser,
+.cyber-pet-stage.acc-zzz .pet-acc-zzz {
+  opacity: 1;
+}
+
+/* 音景同步脉冲 */
+.cyber-pet-stage.music-synced .pet-collar-gem {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(var(--pet-beat));
+}
+
+/* 骨骼锚点 */
+.pet-rig {
+  transform-box: fill-box;
+  transform-origin: 50% 90%;
+}
+
+.pet-head-group {
+  transform-box: fill-box;
+  transform-origin: 50% 80%;
+}
+
+.pet-ear-left {
+  transform-box: fill-box;
+  transform-origin: 70% 90%;
+}
+
+.pet-ear-right {
+  transform-box: fill-box;
+  transform-origin: 30% 90%;
+}
+
+.pet-tail-group {
+  transform-box: fill-box;
+  transform-origin: 90% 90%;
+}
+
+.pet-paw-left,
+.pet-paw-right,
+.pet-hand-left,
+.pet-hand-right {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* ==================== 14 套黑猫动作动画关键帧 ==================== */
+@keyframes petBreathe {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  50% { transform: translateY(-2.4px) scaleY(1.018); }
+}
+
+@keyframes petTailSway {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(10deg); }
+}
+
+@keyframes petEarTwitch {
+  0%, 88%, 100% { transform: rotate(0deg); }
+  92% { transform: rotate(-11deg); }
+  96% { transform: rotate(4deg); }
+}
+
+@keyframes petJump {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  18% { transform: translateY(3px) scale(1.08, 0.9); }
+  46% { transform: translateY(-22px) scale(0.95, 1.08); }
+  72% { transform: translateY(2px) scale(1.06, 0.93); }
+}
+
+@keyframes petPatrolBounce {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-5px) rotate(2deg); }
+}
+
+@keyframes petPawStepL {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px) translateX(2px); }
+}
+
+@keyframes petPawStepR {
+  0%, 100% { transform: translateY(-4px) translateX(-2px); }
+  50% { transform: translateY(0); }
+}
+
+@keyframes petDanceGroove {
+  0%, 100% { transform: translateY(0) rotate(-5deg) scale(1.02, 0.98); }
+  25% { transform: translateY(-7px) rotate(0deg) scale(0.98, 1.03); }
+  50% { transform: translateY(0) rotate(5deg) scale(1.02, 0.98); }
+  75% { transform: translateY(-7px) rotate(0deg) scale(0.98, 1.03); }
+}
+
+@keyframes petHeadBob {
+  0%, 100% { transform: translateY(0) rotate(-4deg); }
+  50% { transform: translateY(3px) rotate(5deg); }
+}
+
+@keyframes petSleepSquish {
+  0%, 100% { transform: translateY(8px) scale(1.08, 0.84); }
+  50% { transform: translateY(10px) scale(1.12, 0.8); }
+}
+
+@keyframes petZzzFloat {
+  0% { opacity: 0; transform: translate(0, 6px) scale(0.75); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(10px, -16px) scale(1.1); }
+}
+
+@keyframes petGroomHand {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  35% { transform: translate(6px, -24px) rotate(24deg); }
+  65% { transform: translate(2px, -18px) rotate(10deg); }
+}
+
+@keyframes petStretch {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  35%, 65% { transform: translateY(5px) scale(1.16, 0.84); }
+}
+
+@keyframes petCuriousTilt {
+  0%, 100% { transform: rotate(0deg); }
+  25%, 75% { transform: rotate(15deg) translateX(2px); }
+}
+
+@keyframes petScanSweep {
+  0%, 100% { transform: rotate(-10deg); opacity: 0.65; }
+  50% { transform: rotate(10deg); opacity: 1; }
+}
+
+@keyframes petLaserDart {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-18px, -14px); }
+  55% { transform: translate(-6px, -28px); }
+  80% { transform: translate(-22px, -6px); }
+}
+
+@keyframes petLaserPounce {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  35% { transform: translate(6px, 3px) scale(1.06, 0.92); }
+  55% { transform: translate(12px, -10px) rotate(7deg); }
+}
+
+@keyframes petHackTypeL {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(5px, -6px); }
+}
+
+@keyframes petHackTypeR {
+  0%, 100% { transform: translate(-5px, -6px); }
+  50% { transform: translate(0, 0); }
+}
+
+@keyframes petPurrVibe {
+  0%, 100% { transform: translateY(0) scale(1.02, 0.98); }
+  50% { transform: translateY(-2px) scale(1.05, 0.96); }
+}
+
+@keyframes petDizzySpin {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  75% { transform: rotate(10deg); }
+}
+
+@keyframes petDragDangle {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(10deg); }
+}
+
+/* 各动作状态绑定 */
+.cyber-pet-stage.act-idle .pet-rig { animation: petBreathe 3.2s ease-in-out infinite; }
+.cyber-pet-stage.act-idle .pet-tail-group { animation: petTailSway 3.6s ease-in-out infinite; }
+.cyber-pet-stage.act-idle .pet-ear-right { animation: petEarTwitch 5.4s ease-in-out infinite; }
+
+.cyber-pet-stage.act-jump .pet-rig { animation: petJump 0.72s cubic-bezier(0.25, 0.8, 0.35, 1) 2; }
+.cyber-pet-stage.act-jump .pet-tail-group { animation: petTailSway 0.45s ease-in-out infinite; }
+
+.cyber-pet-stage.act-patrol .pet-rig { animation: petPatrolBounce 0.44s ease-in-out infinite; }
+.cyber-pet-stage.act-patrol .pet-paw-left { animation: petPawStepL 0.44s ease-in-out infinite; }
+.cyber-pet-stage.act-patrol .pet-paw-right { animation: petPawStepR 0.44s ease-in-out infinite; }
+.cyber-pet-stage.act-patrol .pet-tail-group { animation: petTailSway 0.9s ease-in-out infinite; }
+
+.cyber-pet-stage.act-dance .pet-rig { animation: petDanceGroove 0.7s ease-in-out infinite; }
+.cyber-pet-stage.act-dance .pet-head-group { animation: petHeadBob 0.35s ease-in-out infinite; }
+.cyber-pet-stage.act-dance .pet-tail-group { animation: petTailSway 0.35s ease-in-out infinite; }
+
+.cyber-pet-stage.act-sleep .pet-rig { animation: petSleepSquish 3.8s ease-in-out infinite; }
+.cyber-pet-stage.act-sleep .pet-zzz-1 { animation: petZzzFloat 2.4s ease-out infinite; }
+.cyber-pet-stage.act-sleep .pet-zzz-2 { animation: petZzzFloat 2.4s ease-out 0.65s infinite; }
+.cyber-pet-stage.act-sleep .pet-zzz-3 { animation: petZzzFloat 2.4s ease-out 1.3s infinite; }
+
+.cyber-pet-stage.act-groom .pet-hand-left { animation: petGroomHand 0.9s ease-in-out infinite; }
+.cyber-pet-stage.act-groom .pet-head-group { animation: petHeadBob 0.9s ease-in-out infinite; }
+
+.cyber-pet-stage.act-stretch .pet-rig { animation: petStretch 2.4s ease-in-out 1; }
+.cyber-pet-stage.act-stretch .pet-tail-group { transform: rotate(22deg); transition: transform 0.4s ease; }
+
+.cyber-pet-stage.act-curious .pet-head-group { animation: petCuriousTilt 2.8s ease-in-out 1; }
+.cyber-pet-stage.act-curious .pet-ear-left { animation: petEarTwitch 1.2s ease-in-out infinite; }
+
+.cyber-pet-stage.act-scan .pet-acc-scanbeam { transform-origin: 88px 58px; animation: petScanSweep 1.1s ease-in-out infinite; }
+.cyber-pet-stage.act-scan .pet-rig { animation: petBreathe 1.4s ease-in-out infinite; }
+
+.cyber-pet-stage.act-laser .pet-acc-laser { animation: petLaserDart 1.2s ease-in-out infinite; }
+.cyber-pet-stage.act-laser .pet-rig { animation: petLaserPounce 0.85s ease-in-out infinite; }
+.cyber-pet-stage.act-laser .pet-tail-group { animation: petTailSway 0.35s ease-in-out infinite; }
+.pet-laser-halo { fill: rgba(255, 42, 109, 0.35); }
+.pet-laser-dot { fill: #ff2a6d; filter: drop-shadow(0 0 6px #ff2a6d); }
+
+.cyber-pet-stage.act-hack .pet-hand-left { animation: petHackTypeL 0.22s ease-in-out infinite; }
+.cyber-pet-stage.act-hack .pet-hand-right { animation: petHackTypeR 0.22s ease-in-out infinite; }
+.cyber-pet-stage.act-hack .pet-head-group { animation: petHeadBob 0.7s ease-in-out infinite; }
+
+.cyber-pet-stage.act-purr .pet-rig { animation: petPurrVibe 0.34s ease-in-out infinite; }
+.cyber-pet-stage.act-purr .pet-tail-group { animation: petTailSway 0.6s ease-in-out infinite; }
+
+.cyber-pet-stage.act-dizzy .pet-head-group { animation: petDizzySpin 0.42s ease-in-out infinite; }
+
+.cyber-pet-stage.act-drag .pet-rig { transform: translateY(-6px) rotate(var(--pet-drag-tilt)) scale(0.95, 1.07); transition: transform 0.08s linear; }
+.cyber-pet-stage.act-drag .pet-paw-left { animation: petDragDangle 0.24s ease-in-out infinite; }
+.cyber-pet-stage.act-drag .pet-paw-right { animation: petDragDangle 0.24s ease-in-out 0.12s infinite; }
+.cyber-pet-stage.act-drag .pet-shadow { opacity: 0.18; transform: scale(0.6); }
+
+/* ==================== 台词气泡与粒子 ==================== */
+.cyber-pet-bubble {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translate(-50%, 6px) scale(0.95);
+  min-width: 150px;
+  max-width: 248px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-1) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pet-accent) 55%, var(--border));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 16px color-mix(in srgb, var(--pet-accent) 18%, transparent);
+  color: var(--fg-1);
+  font-size: 0.78rem;
+  line-height: 1.48;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  backdrop-filter: blur(10px);
+  z-index: 3;
+}
+
+.cyber-pet-bubble.open {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+.cyber-pet-bubble.bubble-below {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+
+.cyber-pet-bubble.bubble-align-left {
+  left: 0;
+  transform: translate(0, 6px) scale(0.95);
+}
+.cyber-pet-bubble.bubble-align-left.open {
+  transform: translate(0, 0) scale(1);
+}
+
+.cyber-pet-bubble.bubble-align-right {
+  left: auto;
+  right: 0;
+  transform: translate(0, 6px) scale(0.95);
+}
+.cyber-pet-bubble.bubble-align-right.open {
+  transform: translate(0, 0) scale(1);
+}
+
+.cyber-pet-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.pet-particle {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: var(--pet-accent);
+  text-shadow: 0 0 8px var(--pet-accent);
+  opacity: 0;
+  animation: petParticleRise 1.25s ease-out forwards;
+}
+
+.pet-particle.p-hearts { color: var(--pet-accent2); text-shadow: 0 0 8px var(--pet-accent2); }
+.pet-particle.p-stars { color: var(--pet-collar); text-shadow: 0 0 8px var(--pet-collar); }
+
+@keyframes petParticleRise {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--px)), var(--py)) scale(1.1); }
+}
+
+/* ==================== 右键自定义赛博菜单 ==================== */
+.cyber-pet-menu {
+  position: fixed;
+  width: 264px;
+  max-width: calc(100vw - 24px);
+  padding: 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-1) 96%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pet-accent) 48%, var(--border));
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 24px color-mix(in srgb, var(--pet-accent) 16%, transparent);
+  backdrop-filter: blur(16px);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.94);
+  transform-origin: top left;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  z-index: 98;
+}
+
+.cyber-pet-menu.open {
+  pointer-events: auto;
+  opacity: 1;
+  transform: scale(1);
+}
+
+.pet-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 8px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.05em;
+  color: var(--pet-accent);
+}
+
+.pet-menu-close {
+  border: 0;
+  background: transparent;
+  color: var(--fg-3);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.pet-menu-close:hover {
+  color: var(--fg-1);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pet-menu-section-label {
+  margin: 8px 4px 6px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  color: var(--fg-3);
+}
+
+.pet-menu-action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.pet-menu-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--fg-2);
+  font-size: 0.76rem;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.pet-menu-chip:hover,
+.pet-menu-chip.active {
+  border-color: color-mix(in srgb, var(--pet-accent) 65%, transparent);
+  color: var(--fg-1);
+  background: color-mix(in srgb, var(--pet-accent) 14%, transparent);
+}
+
+.pet-menu-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 8px 0 4px;
+}
+
+.pet-menu-cmd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pet-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fg-1);
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.pet-menu-row:hover {
+  background: color-mix(in srgb, var(--pet-accent) 13%, transparent);
+  border-color: color-mix(in srgb, var(--pet-accent) 36%, transparent);
+}
+
+.pet-menu-cmd-list.is-compact .pet-menu-row {
+  padding: 5px 8px;
+  font-size: 0.76rem;
+  color: var(--fg-2);
+}
+
+.pet-menu-row-ico {
+  width: 18px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.pet-menu-row-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ==================== 屏幕边缘收折胶囊 ==================== */
+.cyber-pet-dock-pill {
+  position: fixed;
+  right: 12px;
+  bottom: 18px;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--pet-accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--bg-1) 92%, transparent);
+  color: var(--fg-1);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), 0 0 12px color-mix(in srgb, var(--pet-accent) 22%, transparent);
+  pointer-events: auto;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+
+.cyber-pet-dock-pill:hover {
+  transform: translateY(-2px);
+  border-color: var(--pet-accent);
+}
+
+.cyber-pet-root.is-docked .cyber-pet-dock-pill {
+  display: inline-flex;
+}
+
+/* 召唤留言板高亮脉冲 */
+@keyframes guestbookSummonPulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-primary) 55%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c-primary) 22%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.guestbook-summon-pulse {
+  animation: guestbookSummonPulse 1.1s ease-out 2;
+}
+
+/* 低特效 / 减弱动效适配 */
+html[data-fx="low"] .cyber-pet-stage * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cyber-pet-stage * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* 移动端响应式缩小并避开底部导航栏 */
+@media (max-width: 768px) {
+  .cyber-pet-actor {
+    width: 86px;
+    height: 82px;
+  }
+  .cyber-pet-stage {
+    width: 86px;
+    height: 82px;
+  }
+  .cyber-pet-dock-pill {
+    bottom: 76px;
+    right: 10px;
+  }
+}
