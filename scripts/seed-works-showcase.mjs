@@ -202,12 +202,12 @@ const findWorkStmt = db.prepare(
 );
 const insertWorkStmt = db.prepare(
   `INSERT INTO works (
-     kind, title, subtitle_en, summary, body_md, cover_url, tags,
+     kind, title, summary, body_md, cover_url, tags,
      ai_tool, gen_meta, is_ai_generated,
      width, height, duration_sec, waveform_json, stats_json,
      visibility, featured, allow_download, license, sort_order, views, likes
    ) VALUES (
-     ?, ?, ?, ?, '', '', ?,
+     ?, ?, ?, '', '', ?,
      ?, ?, 1,
      ?, ?, ?, '', ?,
      'public', ?, 1, 'CC BY-NC 4.0', ?, 0, 0
@@ -215,7 +215,7 @@ const insertWorkStmt = db.prepare(
 );
 const updateWorkStmt = db.prepare(
   `UPDATE works
-   SET subtitle_en = ?, summary = ?, tags = ?, ai_tool = ?, gen_meta = ?,
+   SET summary = ?, tags = ?, ai_tool = ?, gen_meta = ?,
        width = ?, height = ?, duration_sec = ?, stats_json = ?,
        featured = ?, sort_order = ?, updated_at = datetime('now', '+8 hours')
    WHERE id = ?`
@@ -256,7 +256,6 @@ try {
       const info = insertWorkStmt.run(
         item.kind,
         item.title,
-        item.subtitle_en,
         item.summary,
         JSON.stringify(item.tags),
         item.ai_tool,
@@ -274,7 +273,6 @@ try {
       workId = existing.id;
       if (forceUpdate) {
         updateWorkStmt.run(
-          item.subtitle_en,
           item.summary,
           JSON.stringify(item.tags),
           item.ai_tool,
