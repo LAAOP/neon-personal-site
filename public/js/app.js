@@ -7,6 +7,7 @@ import {
   escapeHtml,
   openModal,
   readFileAsDataUrl,
+  registerApiErrorHook,
   setNotice,
   showToast,
   showUndoToast,
@@ -25,6 +26,7 @@ import {
 import { initCyberPet, notifyRouteForPet } from './modules/pet/index.js';
 import { initNeuralHomepage, refreshNeuralHomepage } from './modules/home/index.js';
 import { initCommandPalette } from './modules/cmdk.js';
+import { initErrorTelemetry, reportApiError, reportPageView } from './modules/telemetry.js';
 import {
   closeNotificationPanel,
   connectNotifications,
@@ -71,6 +73,7 @@ const LAZY_MODULE_SPECIFIERS = {
   oss: './modules/oss.js',
   lounge: './modules/lounge.js',
   player: './modules/player.js',
+  garden: './modules/garden.js',
 };
 
 const VIEW_MODULE_LABELS = {
@@ -84,6 +87,7 @@ const VIEW_MODULE_LABELS = {
   oss: '开源推荐',
   lounge: '赛博聊天室',
   player: '玩家档案',
+  garden: '数字花园',
 };
 
 const lazyModulePromises = new Map();
@@ -191,6 +195,8 @@ async function ensureModuleInitialized(name) {
       onLaunchGame: launchArcadeGame,
       onOpenAccount: openAccountCenter,
     });
+  } else if (name === 'garden') {
+    mod.initGarden();
   } else if (name === 'arcade') {
     mod.initArcade(getUser, {
       switchView,
@@ -329,6 +335,7 @@ const NAV_GROUPS = {
     items: [
       { view: 'works', icon: '🧬', label: '成果展示', shortLabel: '成果展示', desc: '图像、视频、3D、音频与剧本档案' },
       { view: 'oss', icon: '📦', label: '开源推荐', shortLabel: '开源推荐', desc: 'GitHub 精选开源项目与速览' },
+      { view: 'garden', icon: '🌱', label: '数字花园', shortLabel: '数字花园', desc: '站长公开灵感、随想与常青笔记' },
     ],
   },
   social: {
@@ -962,6 +969,7 @@ function openAccountCenter({ focusPassword = false } = {}) {
   const pubCb = $('#accProfilePublic');
   const pubHint = $('#accProfilePrivacyHint');
   const isGuest = Number(currentUser.is_guest || 0) === 1;
+  const isAdmin = currentUser.role === 'admin';
   if (pubCb) {
     pubCb.checked = !isGuest && Number(currentUser.profile_public ?? 1) !== 0;
     pubCb.disabled = isGuest;
@@ -970,6 +978,30 @@ function openAccountCenter({ focusPassword = false } = {}) {
     pubHint.textContent = isGuest
       ? '当前为临时游客账号，玩家档案默认仅你自己可见。'
       : '关闭后他人访问你的档案将返回 404，仅你自己可见。';
+  }
+  const upgradeForm = $('#accountUpgradeForm');
+  if (upgradeForm) {
+    upgradeForm.style.display = isGuest ? 'block' : 'none';
+    if (isGuest) {
+      if ($('#accUpgradeNickname')) $('#accUpgradeNickname').value = currentUser.nickname || '';
+      if ($('#accUpgradeUsername')) $('#accUpgradeUsername').value = '';
+      if ($('#accUpgradePwd')) $('#accUpgradePwd').value = '';
+      if ($('#accUpgradeConfirmPwd')) $('#accUpgradeConfirmPwd').value = '';
+      setNotice('#accUpgradeNotice', '');
+    }
+  }
+  const pwdForm = $('#accountPwdForm');
+  if (pwdForm) {
+    pwdForm.style.display = isGuest ? 'none' : 'block';
+  }
+  const delForm = $('#accountDeleteForm');
+  if (delForm) {
+    delForm.style.display = isAdmin ? 'none' : 'block';
+    const delPwdField = $('#accDeletePwdField');
+    if (delPwdField) delPwdField.style.display = isGuest ? 'none' : 'flex';
+    if ($('#accDeletePwd')) $('#accDeletePwd').value = '';
+    if ($('#accDeleteConfirmCb')) $('#accDeleteConfirmCb').checked = false;
+    setNotice('#accDeleteNotice', '');
   }
   openModal('accountModal');
   if (focusPassword) {
@@ -1107,11 +1139,13 @@ async function refreshCurrentView() {
   } else if (currentView === 'player') {
     const uname = pendingPlayerUsername || currentUser?.username || '';
     await runLazyView('player', (mod) => mod.loadPlayerProfile(uname));
+  } else if (currentView === 'garden') {
+    await runLazyView('garden', (mod) => mod.loadGarden());
   }
 }
 
 export function switchView(view, options = {}) {
-  const valid = ['today', 'home', 'works', 'oss', 'todos', 'chat', 'sparks', 'trpg', 'arcade', 'lounge', 'player'];
+  const valid = ['today', 'home', 'works', 'oss', 'todos', 'chat', 'sparks', 'trpg', 'arcade', 'lounge', 'player', 'garden'];
   let target = valid.includes(view) ? view : 'home';
   if (target === 'today' && !currentUser) target = 'home';
   if (currentView === 'lounge' && target !== 'lounge') {
@@ -1160,6 +1194,17 @@ export function switchView(view, options = {}) {
     }
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  const pvRoute =
+    currentView === 'works' && pendingWorkDeepLinkId
+      ? `works/${pendingWorkDeepLinkId}`
+      : currentView === 'oss' && pendingOssDeepLinkSlug
+        ? `oss/${pendingOssDeepLinkSlug}`
+        : currentView === 'arcade' && pendingArcadeDeepLinkSlug && !pendingArcadeRoomCode
+          ? `arcade/${pendingArcadeDeepLinkSlug}`
+          : currentView === 'player'
+            ? 'u'
+            : currentView;
+  reportPageView(pvRoute);
   refreshCurrentView().catch((err) => console.error(err));
 }
 
@@ -1199,7 +1244,7 @@ async function openAdminWithTab(tab) {
   }
   openModal('adminModal');
   $$('[data-admin-tab]').forEach((b) => b.classList.toggle('active', b.dataset.adminTab === tab));
-  ['slides', 'site', 'llm', 'lounge', 'backup'].forEach((t) => {
+  ['slides', 'site', 'llm', 'lounge', 'analytics', 'backup'].forEach((t) => {
     const pane = $(`#adminTab-${t}`);
     if (pane) pane.style.display = t === tab ? 'block' : 'none';
   });
@@ -1216,8 +1261,193 @@ async function openAdminWithTab(tab) {
     }
   } else if (tab === 'lounge') {
     await loadLoungeModerationAdminLazy();
+  } else if (tab === 'analytics') {
+    await loadAdminAnalytics();
   } else if (tab === 'backup') {
     await loadAdminTelemetry();
+  }
+}
+
+function buildPvUvSvgChart(series = []) {
+  const width = 680;
+  const height = 190;
+  const padL = 38;
+  const padR = 14;
+  const padT = 14;
+  const padB = 28;
+  const innerW = width - padL - padR;
+  const innerH = height - padT - padB;
+  const maxVal = Math.max(1, ...series.map((d) => Math.max(Number(d.views || 0), Number(d.uniques || 0))));
+  const count = Math.max(1, series.length);
+
+  const xAt = (i) => (count === 1 ? padL + innerW / 2 : padL + (i / (count - 1)) * innerW);
+  const yAt = (v) => padT + innerH - (Math.max(0, Number(v || 0)) / maxVal) * innerH;
+
+  const pvPts = series.map((d, i) => `${xAt(i).toFixed(1)},${yAt(d.views).toFixed(1)}`).join(' ');
+  const uvPts = series.map((d, i) => `${xAt(i).toFixed(1)},${yAt(d.uniques).toFixed(1)}`).join(' ');
+
+  const gridVals = [0, Math.round(maxVal / 2), maxVal];
+  const gridHtml = gridVals
+    .map((gv) => {
+      const y = yAt(gv).toFixed(1);
+      return `
+        <line x1="${padL}" y1="${y}" x2="${width - padR}" y2="${y}" class="adm-svg-grid" />
+        <text x="${padL - 6}" y="${Number(y) + 3}" text-anchor="end" class="adm-svg-axis">${gv}</text>
+      `;
+    })
+    .join('');
+
+  const labelIndices = Array.from(new Set([0, Math.floor((count - 1) / 2), count - 1]));
+  const xLabelsHtml = labelIndices
+    .filter((i) => series[i])
+    .map((i) => {
+      const x = xAt(i).toFixed(1);
+      return `<text x="${x}" y="${height - 8}" text-anchor="middle" class="adm-svg-axis">${escapeHtml(series[i].day.slice(5))}</text>`;
+    })
+    .join('');
+
+  const dotsHtml = series
+    .map((d, i) => {
+      const cx = xAt(i).toFixed(1);
+      const pvY = yAt(d.views).toFixed(1);
+      const uvY = yAt(d.uniques).toFixed(1);
+      return `
+        <circle cx="${cx}" cy="${pvY}" r="2.6" class="adm-svg-dot-pv"><title>${escapeHtml(d.day)} · PV: ${d.views} / UV: ${d.uniques}</title></circle>
+        <circle cx="${cx}" cy="${uvY}" r="2.2" class="adm-svg-dot-uv"><title>${escapeHtml(d.day)} · UV: ${d.uniques} / PV: ${d.views}</title></circle>
+      `;
+    })
+    .join('');
+
+  return `
+    <svg viewBox="0 0 ${width} ${height}" class="adm-svg-chart" role="img" aria-label="近30天PV与UV趋势折线图">
+      ${gridHtml}
+      ${xLabelsHtml}
+      <polyline points="${pvPts}" fill="none" class="adm-svg-line-pv" />
+      <polyline points="${uvPts}" fill="none" class="adm-svg-line-uv" />
+      ${dotsHtml}
+    </svg>
+  `;
+}
+
+async function loadAdminAnalytics() {
+  const kpiEl = $('#admAnalyticsKpis');
+  const chartEl = $('#admAnalyticsChart');
+  const routesEl = $('#admTopRoutesList');
+  const gamesEl = $('#admTopGamesList');
+  const worksEl = $('#admTopWorksList');
+  const errorsEl = $('#admClientErrorsList');
+  const errSumEl = $('#admErrorsSummary');
+  if (!kpiEl || !chartEl) return;
+
+  try {
+    const data = await api('/api/telemetry/admin/analytics');
+    const s = data.summary || {};
+    kpiEl.innerHTML = [
+      { label: '近 30 天 PV', val: Number(s.totalViews30d || 0).toLocaleString(), sub: `今日 ${Number(s.todayViews || 0)}` },
+      { label: '近 30 天 UV', val: Number(s.totalUniques30d || 0).toLocaleString(), sub: `今日 ${Number(s.todayUniques || 0)}` },
+      { label: '新注册用户', val: `${Number(s.newUsers30d || 0)}`, sub: `近 7 天 ${Number(s.newUsers7d || 0)} · 总计 ${Number(s.totalUsers || 0)}` },
+      { label: '待处理前端错误', val: String(Number(s.unresolvedErrors || 0)), sub: '30 天未复发自动清理' },
+    ]
+      .map(
+        (k) => `
+        <div class="adm-kpi-tile">
+          <span class="gb-time">${escapeHtml(k.label)}</span>
+          <strong>${escapeHtml(k.val)}</strong>
+          <small class="gb-time">${escapeHtml(k.sub)}</small>
+        </div>
+      `
+      )
+      .join('');
+
+    chartEl.innerHTML = buildPvUvSvgChart(data.dailySeries || []);
+
+    if (routesEl) {
+      routesEl.innerHTML = (data.topRoutes || []).length
+        ? data.topRoutes
+            .map(
+              (r, idx) => `
+              <div class="adm-rank-row">
+                <span class="adm-rank-idx">#${idx + 1}</span>
+                <span class="adm-rank-name">${escapeHtml(r.route)}</span>
+                <span class="adm-rank-metric">${Number(r.views)} PV · ${Number(r.uniques)} UV</span>
+              </div>
+            `
+            )
+            .join('')
+        : '<div class="gb-time">暂无访问记录</div>';
+    }
+
+    if (gamesEl) {
+      gamesEl.innerHTML = (data.topGames || []).length
+        ? data.topGames
+            .map(
+              (g, idx) => `
+              <div class="adm-rank-row">
+                <span class="adm-rank-idx">#${idx + 1}</span>
+                <span class="adm-rank-name">${escapeHtml(g.title)}</span>
+                <span class="adm-rank-metric">30天 ${Number(g.plays30d)} · 总 ${Number(g.totalPlays)}</span>
+              </div>
+            `
+            )
+            .join('')
+        : '<div class="gb-time">暂无游戏游玩数据</div>';
+    }
+
+    if (worksEl) {
+      worksEl.innerHTML = (data.topWorks || []).length
+        ? data.topWorks
+            .map(
+              (w, idx) => `
+              <div class="adm-rank-row">
+                <span class="adm-rank-idx">#${idx + 1}</span>
+                <span class="adm-rank-name">${escapeHtml(w.title)}</span>
+                <span class="adm-rank-metric">👁 ${Number(w.views)} · ♥ ${Number(w.likes)}</span>
+              </div>
+            `
+            )
+            .join('')
+        : '<div class="gb-time">暂无作品浏览数据</div>';
+    }
+
+    const errs = data.errors || [];
+    if (errSumEl) {
+      errSumEl.textContent = `未处理 ${Number(s.unresolvedErrors || 0)} 条 · 显示 Top ${errs.length}`;
+    }
+    if (errorsEl) {
+      errorsEl.innerHTML = errs.length
+        ? errs
+            .map((e) => {
+              const resolved = Boolean(e.resolved_at);
+              return `
+                <div class="adm-err-card ${resolved ? 'is-resolved' : ''}">
+                  <div class="adm-err-top">
+                    <div class="adm-err-title-wrap">
+                      <span class="badge ${resolved ? 'badge-success' : 'badge-danger'}">${resolved ? '已处理' : `×${Number(e.count || 1)}`}</span>
+                      <span class="badge">${escapeHtml(e.source || 'window')}</span>
+                      <strong class="adm-err-msg">${escapeHtml(e.message)}</strong>
+                    </div>
+                    <button class="btn btn-sm ${resolved ? 'btn-ghost' : 'btn-ghost-accent'}" type="button" data-resolve-err="${escapeHtml(e.fingerprint)}" data-next-resolved="${resolved ? '0' : '1'}">
+                      ${resolved ? '↺ 重开' : '✓ 标为已处理'}
+                    </button>
+                  </div>
+                  <div class="adm-err-meta">
+                    <span>路由：${escapeHtml(e.route || 'home')}</span>
+                    <span>浏览器：${escapeHtml(e.ua_family || 'Other')}</span>
+                    <span>最近：${timeTagHtml(e.last_seen)}</span>
+                  </div>
+                  ${
+                    e.stack
+                      ? `<details class="adm-err-stack-box"><summary>查看堆栈（前 2 KB）</summary><pre>${escapeHtml(e.stack)}</pre></details>`
+                      : ''
+                  }
+                </div>
+              `;
+            })
+            .join('')
+        : '<div class="gb-time">🎉 近期无前端报错记录！</div>';
+    }
+  } catch (err) {
+    showToast(err.message || '加载数据看板失败', 'err');
   }
 }
 
@@ -1723,16 +1953,80 @@ function bindGlobalEvents() {
     }
   });
 
+  $('#accountUpgradeForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pwd = $('#accUpgradePwd')?.value || '';
+    const confirmPwd = $('#accUpgradeConfirmPwd')?.value || '';
+    if (pwd !== confirmPwd) {
+      setNotice('#accUpgradeNotice', '两次输入的密码不一致', 'err');
+      return;
+    }
+    try {
+      const res = await api('/api/account/upgrade', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: $('#accUpgradeUsername')?.value || '',
+          nickname: $('#accUpgradeNickname')?.value || '',
+          password: pwd,
+          confirmPassword: confirmPwd,
+        }),
+      });
+      currentUser = res.user;
+      setNotice('#accUpgradeNotice', '');
+      syncAuthUI();
+      openAccountCenter();
+      showToast(`✨ ${res.message || '已升级为正式账号！'}`, 'ok');
+    } catch (err) {
+      setNotice('#accUpgradeNotice', err.message || '升级失败', 'err');
+    }
+  });
+
+  $('#accountDeleteForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!$('#accDeleteConfirmCb')?.checked) {
+      setNotice('#accDeleteNotice', '请先勾选确认框', 'err');
+      return;
+    }
+    const isGuest = Number(currentUser?.is_guest || 0) === 1;
+    const password = $('#accDeletePwd')?.value || '';
+    if (!isGuest && !password) {
+      setNotice('#accDeleteNotice', '请重新输入当前密码以确认身份', 'err');
+      return;
+    }
+    if (!confirm('最终确认：确定永久注销当前账号吗？此操作无法撤销！')) {
+      return;
+    }
+    try {
+      const res = await api('/api/account/delete', {
+        method: 'POST',
+        body: JSON.stringify({ confirm: true, password }),
+      });
+      leaveLoungeIfLoaded();
+      currentUser = null;
+      adminMustChangePassword = false;
+      closeModal('accountModal');
+      syncAuthUI();
+      switchView('home');
+      showToast(`✅ ${res.message || '账号已注销'}`, 'ok');
+    } catch (err) {
+      setNotice('#accDeleteNotice', err.message || '注销失败', 'err');
+    }
+  });
+
   $('#exportMyDataBtn')?.addEventListener('click', async () => {
-    const data = await api('/api/auth/export');
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `neon-my-data-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('✅ 已导出你的个人数据备份', 'ok');
+    try {
+      const data = await api('/api/account/export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `neon-account-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('✅ 已导出你的完整个人数据备份 (.json)', 'ok');
+    } catch (err) {
+      showToast(err.message || '导出失败', 'err');
+    }
   });
 
   $('#adminPwdWarnBtn')?.addEventListener('click', () => {
@@ -1909,10 +2203,35 @@ function bindGlobalEvents() {
       showToast(err.message, 'err');
     }
   });
+
+  // 站长数据看板刷新 & 标记前端错误为已处理
+  $('#admAnalyticsRefreshBtn')?.addEventListener('click', () => {
+    loadAdminAnalytics().catch(() => {});
+  });
+  $('#admClientErrorsList')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-resolve-err]');
+    if (!btn) return;
+    const fp = btn.dataset.resolveErr;
+    const resolved = btn.dataset.nextResolved === '1';
+    btn.disabled = true;
+    try {
+      await api(`/api/telemetry/admin/errors/${encodeURIComponent(fp)}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ resolved }),
+      });
+      showToast(resolved ? '✅ 已标记该错误为已处理' : '↺ 已重新打开该错误', 'ok');
+      await loadAdminAnalytics();
+    } catch (err) {
+      showToast(err.message || '更新状态失败', 'err');
+      btn.disabled = false;
+    }
+  });
 }
 
 /* ==================== 7. 启动入口 ==================== */
 async function bootstrap() {
+  initErrorTelemetry();
+  registerApiErrorHook(reportApiError);
   initCyberParticles();
   initNeuralHomepage({
     getUser,

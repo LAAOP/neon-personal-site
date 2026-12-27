@@ -21588,3 +21588,384 @@ html[data-fx="low"] .works-vinyl-disc.spinning {
     min-height: 52px;
   }
 }
+
+/* ==========================================================================
+   SPRINT 19 · 阶段 2：站长控制台「📈 数据」看板与原生 SVG 折线图
+   ========================================================================== */
+.adm-analytics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.adm-analytics-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.adm-kpi-tile {
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.adm-kpi-tile strong {
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  color: var(--c-primary);
+}
+
+.adm-chart-box {
+  margin-bottom: 12px;
+}
+
+.adm-chart-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+}
+
+.adm-legend-item.is-pv {
+  color: var(--c-primary);
+}
+
+.adm-legend-item.is-uv {
+  color: var(--c-accent);
+}
+
+.adm-svg-chart-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.adm-svg-chart {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.adm-svg-grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.adm-svg-axis {
+  fill: var(--fg-3);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.adm-svg-line-pv {
+  stroke: var(--c-primary);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.adm-svg-line-uv {
+  stroke: var(--c-accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 4 2;
+}
+
+.adm-svg-dot-pv {
+  fill: var(--c-primary);
+}
+
+.adm-svg-dot-uv {
+  fill: var(--c-accent);
+}
+
+.adm-analytics-ranks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.adm-rank-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.adm-rank-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--bg-0);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+}
+
+.adm-rank-idx {
+  font-family: var(--font-mono);
+  color: var(--c-highlight);
+  min-width: 24px;
+}
+
+.adm-rank-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-1);
+}
+
+.adm-rank-metric {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--fg-2);
+  flex-shrink: 0;
+}
+
+.adm-errors-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adm-err-card {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adm-err-card.is-resolved {
+  opacity: 0.68;
+}
+
+.adm-err-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.adm-err-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.adm-err-msg {
+  font-size: 0.82rem;
+  color: var(--fg-1);
+  word-break: break-word;
+}
+
+.adm-err-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--fg-3);
+}
+
+.adm-err-stack-box summary {
+  cursor: pointer;
+  font-size: 0.76rem;
+  color: var(--c-primary);
+}
+
+.adm-err-stack-box pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-1);
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+@media (max-width: 900px) {
+  .adm-analytics-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .adm-analytics-ranks {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   SPRINT 19 · 阶段 3：数字花园 (#garden) 与灵感「⋯」发布菜单
+   ========================================================================== */
+.garden-view-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.garden-tag-cloud-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.garden-tag-cloud-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.garden-tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.garden-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.garden-note-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-left: 3px solid var(--c-primary);
+}
+
+.garden-note-card.c-magenta {
+  border-left-color: var(--c-accent);
+}
+
+.garden-note-card.c-yellow {
+  border-left-color: var(--c-highlight);
+}
+
+.garden-note-card.c-purple {
+  border-left-color: var(--c-private);
+}
+
+.garden-note-card.c-green {
+  border-left-color: var(--c-success);
+}
+
+.garden-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.garden-note-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.garden-note-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.garden-empty-card {
+  padding: 32px 20px;
+  text-align: center;
+}
+
+.garden-more-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.spark-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.spark-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  min-width: 160px;
+  display: none;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-1);
+  box-shadow: var(--glow-primary);
+}
+
+.spark-more-menu.open {
+  display: flex;
+}
+
+.spark-more-item {
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-1);
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.spark-more-item:hover {
+  background: var(--bg-2);
+  color: var(--c-primary);
+}
+
+[data-fx="low"] .spark-more-menu {
+  box-shadow: none;
+}
+
+/* ==========================================================================
+   SPRINT 19 · 阶段 4：账号自助（游客转正卡片与红色描边注销危险区）
+   ========================================================================== */
+.acc-upgrade-box {
+  border-color: var(--c-primary);
+}
+
+.acc-danger-zone {
+  border-color: var(--c-danger);
+}
+
+.acc-danger-zone h4 {
+  color: var(--c-danger);
+}

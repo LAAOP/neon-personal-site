@@ -1488,10 +1488,10 @@ export function initOss(getUser) {
     }
 
     if (e.target.closest('#ossDetailCopyShareBtn') && state.activeDetail?.slug) {
-      const shareUrl = `${window.location.origin}/#oss/${state.activeDetail.slug}`;
+      const shareUrl = `${window.location.origin}/o/${encodeURIComponent(state.activeDetail.slug)}`;
       navigator.clipboard
         ?.writeText(shareUrl)
-        .then(() => showToast('✅ 分享链接已复制到剪贴板', 'ok'))
+        .then(() => showToast('✅ 分享短链已复制到剪贴板', 'ok'))
         .catch(() => showToast(shareUrl, 'ok'));
       return;
     }

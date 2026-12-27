@@ -165,6 +165,23 @@ function renderSparksStream() {
           ? `<button class="btn btn-sm btn-ghost" data-spark-to-work="${s.id}" type="button" title="以此灵感为源头创建造物">🧬 发展为作品</button>`
           : '';
 
+      const isPublicSpark = Number(s.is_public || 0) === 1;
+      const publicBadge = isPublicSpark
+        ? '<span class="badge badge-success">🌱 已发布到花园</span>'
+        : '';
+      const gardenMenuHtml = isAdmin
+        ? `
+          <div class="spark-more-wrap">
+            <button class="icon-act-btn" type="button" data-spark-more-btn="${s.id}" aria-label="更多操作" title="更多操作">⋯</button>
+            <div class="spark-more-menu" id="sparkMoreMenu-${s.id}">
+              <button type="button" class="spark-more-item" data-toggle-garden-spark="${s.id}" data-is-public="${isPublicSpark ? '1' : '0'}">
+                ${isPublicSpark ? '🔒 从数字花园撤回' : '🌱 发布到数字花园'}
+              </button>
+            </div>
+          </div>
+        `
+        : '';
+
       return `
         <article class="spark-card-rich c-${escapeHtml(s.color)}" data-dbl-edit="${s.id}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -172,6 +189,7 @@ function renderSparksStream() {
               ${timeTagHtml(s.created_at)}
               <span class="badge">${colorMeta.label}</span>
               ${s.pinned ? '<span class="badge badge-highlight">📌 置顶</span>' : ''}
+              ${publicBadge}
               ${linkedWorkBadge}
             </div>
             <!-- 悬停 / 触屏低噪工具条（评审 3.3 #08：告别 5 个常驻实心按钮） -->
@@ -181,6 +199,7 @@ function renderSparksStream() {
               <button class="icon-act-btn" data-edit-spark="${s.id}" type="button" title="编辑（也可双击正文）">✎</button>
               <button class="icon-act-btn" data-pin-spark="${s.id}" data-pinned="${s.pinned}" type="button" title="${s.pinned ? '取消置顶' : '置顶'}">📌</button>
               <button class="icon-act-btn" data-copy-spark="${s.id}" type="button" title="复制内容">📋</button>
+              ${gardenMenuHtml}
               <button class="icon-act-btn danger" data-del-spark="${s.id}" type="button" title="删除">🗑</button>
             </div>
           </div>
@@ -529,6 +548,36 @@ export function initSparks(getUser, onTodoCreated, deps = {}) {
       });
       showToast(nextPin ? '📌 已置顶' : '已取消置顶', 'ok');
       await loadSparks(getUser());
+      return;
+    }
+
+    const moreBtn = e.target.closest('[data-spark-more-btn]');
+    if (moreBtn) {
+      e.stopPropagation();
+      const targetId = `sparkMoreMenu-${moreBtn.dataset.sparkMoreBtn}`;
+      $$('.spark-more-menu.open').forEach((m) => {
+        if (m.id !== targetId) m.classList.remove('open');
+      });
+      document.getElementById(targetId)?.classList.toggle('open');
+      return;
+    }
+
+    const toggleGardenBtn = e.target.closest('[data-toggle-garden-spark]');
+    if (toggleGardenBtn) {
+      e.stopPropagation();
+      $$('.spark-more-menu.open').forEach((m) => m.classList.remove('open'));
+      const sparkId = toggleGardenBtn.dataset.toggleGardenSpark;
+      const nextPub = toggleGardenBtn.dataset.isPublic !== '1';
+      try {
+        await api(`/api/sparks/${sparkId}/public`, {
+          method: 'PUT',
+          body: JSON.stringify({ is_public: nextPub }),
+        });
+        showToast(nextPub ? '🌱 已发布到数字花园' : '🔒 已从数字花园撤回', 'ok');
+        await loadSparks(getUser());
+      } catch (err) {
+        showToast(err.message || '更新公开状态失败', 'err');
+      }
       return;
     }
 

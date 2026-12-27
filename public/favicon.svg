@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect width="64" height="64" rx="12" fill="#05050A" />
+  <rect x="3" y="3" width="58" height="58" rx="10" fill="none" stroke="#00F3FF" stroke-width="2.5" />
+  <path d="M10 14h6M48 50h6" stroke="#FF00FF" stroke-width="2.5" stroke-linecap="round" />
+  <text x="32" y="41" text-anchor="middle" fill="#00F3FF" font-family="Consolas, monospace" font-weight="700" font-size="26" letter-spacing="1">LP</text>
+</svg>

@@ -14,6 +14,7 @@ import {
   resolvePublicCacheControl,
 } from './middleware/compress.js';
 import authRoutes from './routes/auth.js';
+import accountRoutes from './routes/account.js';
 import profileRoutes from './routes/profile.js';
 import slidesRoutes from './routes/slides.js';
 import todosRoutes from './routes/todos.js';
@@ -28,6 +29,8 @@ import ossRoutes from './routes/oss.js';
 import loungeRoutes from './routes/lounge.js';
 import playersRoutes from './routes/players.js';
 import notificationsRoutes from './routes/notifications.js';
+import telemetryRoutes, { flushPendingPageViews, scheduleTelemetryCleanup } from './routes/telemetry.js';
+import { gameOgRouter, gardenApiRouter, ossOgRouter, seoFeedRouter } from './routes/growth.js';
 import { syncBuiltinGames } from './utils/arcade.js';
 
 export function createApp({
@@ -79,6 +82,7 @@ export function createApp({
   app.use('/api', attachUserMiddleware);
   app.use('/api', healthRoutes);
   app.use('/api/auth', authRoutes);
+  app.use('/api/account', accountRoutes);
   app.use('/api/profile', profileRoutes);
   app.use('/api/slides', slidesRoutes);
   app.use('/api/todos', todosRoutes);
@@ -92,12 +96,17 @@ export function createApp({
   app.use('/api/lounge', loungeRoutes);
   app.use('/api/players', playersRoutes);
   app.use('/api/notifications', notificationsRoutes);
+  app.use('/api/telemetry', telemetryRoutes);
+  app.use('/api/garden', gardenApiRouter);
 
   // 隔离托管游戏厅静态资源（位于 express.static(publicDir) 之前，使用专属安全响应头，不经过 attachUser）
   app.use('/play', arcadePlayRouter);
 
-  // 作品分享 OG 元数据短链（meta refresh 跳转至 /#works/:id，零内联脚本）
+  // 作品/游戏/开源分享 OG 元数据短链（meta refresh 跳转，零内联脚本）与 RSS / robots / sitemap
   app.use('/w', attachUserMiddleware, worksOgRouter);
+  app.use('/g', gameOgRouter);
+  app.use('/o', ossOgRouter);
+  app.use('/', seoFeedRouter);
 
   // 带权限校验与 Range 支持的作品媒体输出
   app.use('/media/works', attachUserMiddleware, worksMediaRouter);
@@ -156,6 +165,7 @@ if (isMainEntry) {
   syncBuiltinGames(db);
   scheduleDailyBackup();
   scheduleWorksCleanup();
+  scheduleTelemetryCleanup();
 
   const app = createApp();
   const server = app.listen(config.port, config.host, () => {
@@ -168,6 +178,11 @@ if (isMainEntry) {
 
   function shutdown(signal) {
     console.log(`[personal-site] received ${signal}, shutting down...`);
+    try {
+      flushPendingPageViews();
+    } catch {
+      // ignore flush errors during shutdown
+    }
     server.close(() => {
       closeDb();
       process.exit(0);
