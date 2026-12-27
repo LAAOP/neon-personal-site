@@ -28,6 +28,13 @@ import { initNeuralHomepage, refreshNeuralHomepage } from './modules/home/index.
 import { initCommandPalette } from './modules/cmdk.js';
 import { initErrorTelemetry, reportApiError, reportPageView } from './modules/telemetry.js';
 import {
+  captureShareTargetFromLocation,
+  clearPendingShareDraft,
+  initPwa,
+  peekPendingShareDraft,
+} from './modules/pwa.js';
+import { submitSparkWithOfflineFallback, syncOfflineSparks } from './modules/spark-offline-queue.js';
+import {
   closeNotificationPanel,
   connectNotifications,
   disconnectNotifications,
@@ -48,6 +55,7 @@ let currentProfile = null;
 let selectedMood = '👋 路过';
 let selectedAccColor = '#00f0ff';
 let selectedStatusColor = '#00ff9d';
+let selectedShareSparkColor = 'cyan';
 let editingSlideId = null;
 
 // 轮播状态
@@ -950,6 +958,27 @@ function syncAuthUI() {
     gbNickField.style.display = 'none';
     refreshNotificationBadgesDom();
     connectNotifications();
+
+    // 登录后自动尝试同步当前用户的离线灵感队列
+    if (navigator.onLine) {
+      syncOfflineSparks(getUser)
+        .then((res) => {
+          if (res?.syncedCount > 0) {
+            showToast(`⚡ 已自动同步 ${res.syncedCount} 条离线灵感`, 'ok');
+            const sm = loadedLazyModules.get('sparks');
+            if (sm && initializedLazyModules.has('sparks') && currentView === 'sparks') {
+              sm.loadSparks?.(currentUser).catch(() => {});
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
+    // 若之前通过 /share 入口带入分享内容且在等待登录，登录后自动弹出快速记灵感弹窗
+    const pendingShare = peekPendingShareDraft();
+    if (pendingShare && !$('#shareSparkModal')?.classList.contains('open')) {
+      setTimeout(() => openShareSparkModal(pendingShare), 80);
+    }
   } else {
     slot.innerHTML = '<button class="btn btn-primary btn-sm" id="openAuthBtn" type="button">登录 / 注册</button>';
     $('#openAuthBtn').addEventListener('click', openAuthLoginModal);
@@ -2226,12 +2255,98 @@ function bindGlobalEvents() {
       btn.disabled = false;
     }
   });
+
+  // Web Share Target (/share) 快速记灵感弹窗交互
+  $('#shareSparkColorPicker')?.addEventListener('click', (e) => {
+    const dot = e.target.closest('[data-share-color]');
+    if (!dot) return;
+    selectedShareSparkColor = dot.dataset.shareColor || 'cyan';
+    $$('#shareSparkColorPicker .color-dot').forEach((d) => d.classList.remove('active'));
+    dot.classList.add('active');
+  });
+
+  $('#shareSparkCancelBtn')?.addEventListener('click', () => {
+    clearPendingShareDraft();
+    closeModal('shareSparkModal');
+  });
+
+  $('#shareSparkModal')?.querySelector('[data-close-modal="shareSparkModal"]')?.addEventListener('click', () => {
+    clearPendingShareDraft();
+  });
+
+  $('#shareSparkForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!currentUser) {
+      openAuthLoginModal();
+      return;
+    }
+    const content = ($('#shareSparkContent')?.value || '').trim();
+    if (!content) {
+      setNotice('#shareSparkNotice', '灵感内容不能为空', 'err');
+      return;
+    }
+    const btn = $('#shareSparkSubmitBtn');
+    if (btn) btn.disabled = true;
+    setNotice('#shareSparkNotice', '');
+    try {
+      const res = await submitSparkWithOfflineFallback({
+        user: currentUser,
+        content,
+        color: selectedShareSparkColor,
+      });
+      clearPendingShareDraft();
+      closeModal('shareSparkModal');
+      if (res.queued) {
+        showToast('📴 离线模式：分享内容已存入本地待同步队列', 'ok');
+      } else {
+        showToast('⚡ 分享内容已保存至「灵感一闪」', 'ok');
+      }
+      const sm = loadedLazyModules.get('sparks');
+      if (sm && initializedLazyModules.has('sparks')) {
+        sm.loadSparks?.(currentUser).catch(() => {});
+      }
+      refreshNeuralHomepage?.();
+    } catch (err) {
+      setNotice('#shareSparkNotice', err?.message || '保存灵感失败', 'err');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+}
+
+function openShareSparkModal(draft) {
+  if (!draft?.content) return;
+  if (!currentUser) {
+    showToast('📩 已暂存系统分享内容，请先登录后保存为灵感', 'ok');
+    openAuthLoginModal();
+    return;
+  }
+  selectedShareSparkColor = 'cyan';
+  $$('#shareSparkColorPicker .color-dot').forEach((d) =>
+    d.classList.toggle('active', d.dataset.shareColor === 'cyan')
+  );
+  const ta = $('#shareSparkContent');
+  if (ta) ta.value = draft.content;
+  setNotice('#shareSparkNotice', '');
+  openModal('shareSparkModal');
+  setTimeout(() => ta?.focus?.(), 60);
 }
 
 /* ==================== 7. 启动入口 ==================== */
 async function bootstrap() {
+  const incomingShareDraft = captureShareTargetFromLocation();
   initErrorTelemetry();
   registerApiErrorHook(reportApiError);
+  initPwa({
+    getUser,
+    onSparksSynced: () => {
+      const sm = loadedLazyModules.get('sparks');
+      if (sm && initializedLazyModules.has('sparks') && currentUser) {
+        sm.loadSparks?.(currentUser).catch(() => {});
+      }
+      refreshNeuralHomepage?.();
+    },
+  });
   initCyberParticles();
   initNeuralHomepage({
     getUser,
@@ -2328,12 +2443,30 @@ async function bootstrap() {
     },
   });
 
-  const me = await api('/api/auth/me');
+  let me = { authenticated: false, user: null, mustChangePassword: false };
+  try {
+    me = await api('/api/auth/me');
+  } catch {
+    // 离线模式下无法校验会话，平滑降级为访客壳层渲染
+  }
   currentUser = me.authenticated ? me.user : null;
   adminMustChangePassword = Boolean(me.authenticated && me.mustChangePassword);
   syncAuthUI();
 
-  await Promise.all([loadSlides(), loadProfileAndStats(true), loadGuestbook()]);
+  await Promise.allSettled([loadSlides(), loadProfileAndStats(true), loadGuestbook()]);
+
+  // 若来自系统分享 (/share?title=&text=&url=)，引导登录或直接弹出快速记灵感弹窗
+  const shareDraft = incomingShareDraft || peekPendingShareDraft();
+  if (shareDraft) {
+    switchView('sparks');
+    if (currentUser) {
+      openShareSparkModal(shareDraft);
+    } else {
+      showToast('📩 已暂存系统分享内容，请先登录后保存为灵感', 'ok');
+      openAuthLoginModal();
+    }
+    return;
+  }
 
   // 检查跑团邀请直达链接 ?inviteRoom=<id> 或游戏厅联机邀请 ?arcadeRoom=<CODE>
   const urlParams = new URLSearchParams(window.location.search);

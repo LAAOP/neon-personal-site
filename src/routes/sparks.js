@@ -152,10 +152,29 @@ router.post('/', (req, res) => {
   const tags = extractInlineTags(content, req.body?.tags || '');
   const colorRaw = String(req.body?.color || 'cyan').toLowerCase();
   const color = VALID_COLORS.has(colorRaw) ? colorRaw : 'cyan';
+  const rawClientId = String(req.body?.client_id ?? '').trim();
+  let clientId = null;
+  if (rawClientId) {
+    if (rawClientId.length > 64 || !/^[A-Za-z0-9_.:-]+$/.test(rawClientId)) {
+      return res.status(400).json({ error: '无效的 client_id 格式' });
+    }
+    clientId = rawClientId;
+  }
   let image_url = '';
 
   if (!content || content.length > 3000) {
     return res.status(400).json({ error: '灵感内容必填且不超过 3000 字' });
+  }
+
+  const db = getDb();
+  // 离线补交 / 重试幂等：若同用户已存在相同 client_id，直接返回既有记录
+  if (clientId) {
+    const existing = db
+      .prepare('SELECT * FROM sparks WHERE user_id = ? AND client_id = ? LIMIT 1')
+      .get(req.user.id, clientId);
+    if (existing) {
+      return res.status(200).json({ spark: existing, deduplicated: true });
+    }
   }
 
   const imageData = String(req.body?.imageData || '').trim();
@@ -167,13 +186,24 @@ router.post('/', (req, res) => {
     }
   }
 
-  const db = getDb();
-  const info = db
-    .prepare('INSERT INTO sparks (user_id, content, tags, color, image_url) VALUES (?, ?, ?, ?, ?)')
-    .run(req.user.id, content, tags, color, image_url);
+  try {
+    const info = db
+      .prepare('INSERT INTO sparks (user_id, content, tags, color, image_url, client_id) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(req.user.id, content, tags, color, image_url, clientId);
 
-  const spark = db.prepare('SELECT * FROM sparks WHERE id = ?').get(info.lastInsertRowid);
-  return res.status(201).json({ spark });
+    const spark = db.prepare('SELECT * FROM sparks WHERE id = ?').get(info.lastInsertRowid);
+    return res.status(201).json({ spark, deduplicated: false });
+  } catch (err) {
+    if (clientId && String(err?.message || '').includes('UNIQUE')) {
+      const existing = db
+        .prepare('SELECT * FROM sparks WHERE user_id = ? AND client_id = ? LIMIT 1')
+        .get(req.user.id, clientId);
+      if (existing) {
+        return res.status(200).json({ spark: existing, deduplicated: true });
+      }
+    }
+    throw err;
+  }
 });
 
 router.put('/:id', (req, res) => {
