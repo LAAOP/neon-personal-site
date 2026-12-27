@@ -41,10 +41,36 @@ $RemoteParent = Split-Path -Parent $RemoteDirTrimmed
 $ReleasesDir = "$RemoteDirTrimmed-releases"
 $RemoteUploadTar = Join-Path $RemoteParent 'personal-site-deploy.tar.gz'
 $RemoteUploadScpPath = $RemoteUploadTar -replace '\\', '/'
-$sshOpts = @('-i', $KeyPath, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes')
+$sshOpts = @('-i', $KeyPath, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=10', '-o', 'ServerAliveCountMax=3')
+
+# 通过临时 UTF-8 BOM 脚本上传执行，彻底规避 Windows cmd 8191 字符限制与中文编码问题
+function Invoke-RemotePowerShellFile([string]$ScriptContent) {
+  $id = [Guid]::NewGuid().ToString('N').Substring(0, 10)
+  $localScript = Join-Path $env:TEMP "ps-deploy-$id.ps1"
+  $remoteScriptWin = Join-Path $RemoteParent ".ps-deploy-$id.ps1"
+  $remoteScriptScp = $remoteScriptWin -replace '\\', '/'
+
+  $utf8Bom = New-Object System.Text.UTF8Encoding($true)
+  [System.IO.File]::WriteAllText($localScript, $ScriptContent, $utf8Bom)
+  $remoteCode = 1
+  try {
+    & scp @sshOpts $localScript "${RemoteHost}:${remoteScriptScp}" | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      throw '上传远端执行脚本失败'
+    }
+    & ssh @sshOpts $RemoteHost "powershell -NoProfile -ExecutionPolicy Bypass -File `"$remoteScriptWin`"" | Out-Host
+    $remoteCode = $LASTEXITCODE
+  } finally {
+    Remove-Item -Force -LiteralPath $localScript -ErrorAction SilentlyContinue
+    & ssh @sshOpts $RemoteHost "if exist `"$remoteScriptWin`" del /f /q `"$remoteScriptWin`"" 2>$null | Out-Null
+  }
+  return $remoteCode
+}
 
 # 复用的远端 PowerShell 片段（重启服务与 10x2s 健康检查）
 $remoteHelpers = @"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
 function Restart-SiteService {
   Get-CimInstance Win32_Process -Filter "Name='node.exe'" -ErrorAction SilentlyContinue |
     Where-Object { `$_.CommandLine -and (`$_.CommandLine -like '*personal-site*server.js*' -or `$_.CommandLine -like '*$RemoteDirTrimmed*') } |
@@ -113,10 +139,9 @@ if (-not (Test-SiteHealth)) {
 Write-Host ("回滚成功！当前已恢复至：{0}" -f `$latestRelease.Name)
 "@
 
-  $rbEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($rollbackPs))
-  & ssh @sshOpts $RemoteHost "powershell -NoProfile -EncodedCommand $rbEncoded"
-  if ($LASTEXITCODE -ne 0) {
-    exit $LASTEXITCODE
+  $rbCode = Invoke-RemotePowerShellFile $rollbackPs
+  if ($rbCode -ne 0) {
+    exit $rbCode
   }
   exit 0
 }
@@ -206,11 +231,10 @@ try {
 }
 "@
 
-$encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($remotePs))
-& ssh @sshOpts $RemoteHost "powershell -NoProfile -EncodedCommand $encoded"
-if ($LASTEXITCODE -ne 0) {
+$deployCode = Invoke-RemotePowerShellFile $remotePs
+if ($deployCode -ne 0) {
   Write-Error '部署失败，已触发回滚或中止流程（非 0 退出）。'
-  exit $LASTEXITCODE
+  exit $deployCode
 }
 
 Write-Host '[4/4] 部署完成且健康检查通过！'

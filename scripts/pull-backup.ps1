@@ -37,19 +37,47 @@ if (-not $KeyPath -or -not $RemoteHost) {
   throw '缺少备份配置：请复制 .env.deploy.example 为 .env.deploy 并填写 DEPLOY_SSH_KEY 与 DEPLOY_REMOTE_HOST。'
 }
 
+$RemoteDirTrimmed = $RemoteDir.TrimEnd('\', '/')
+$RemoteParent = Split-Path -Parent $RemoteDirTrimmed
 $DateStamp = Get-Date -Format 'yyyy-MM-dd'
 $DayDir = Join-Path $BackupRoot $DateStamp
 $MirrorDir = Join-Path $BackupRoot '_mirror'
 New-Item -ItemType Directory -Force -Path $DayDir | Out-Null
 New-Item -ItemType Directory -Force -Path $MirrorDir | Out-Null
 
-$sshOpts = @('-i', $KeyPath, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes')
+$sshOpts = @('-i', $KeyPath, '-o', 'IdentitiesOnly=yes', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=15', '-o', 'ServerAliveInterval=10', '-o', 'ServerAliveCountMax=3')
 $triggerFlag = if ($SkipTrigger) { '0' } else { '1' }
+
+# 通过临时 UTF-8 BOM 脚本上传执行，彻底规避 Windows cmd 8191 字符限制与中文编码问题
+function Invoke-RemotePowerShellCapture([string]$ScriptContent) {
+  $id = [Guid]::NewGuid().ToString('N').Substring(0, 10)
+  $localScript = Join-Path $env:TEMP "ps-pull-$id.ps1"
+  $remoteScriptWin = Join-Path $RemoteParent ".ps-pull-$id.ps1"
+  $remoteScriptScp = $remoteScriptWin -replace '\\', '/'
+
+  $utf8Bom = New-Object System.Text.UTF8Encoding($true)
+  [System.IO.File]::WriteAllText($localScript, $ScriptContent, $utf8Bom)
+  try {
+    & scp @sshOpts $localScript "${RemoteHost}:${remoteScriptScp}" | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+      throw '上传远端备份脚本失败'
+    }
+    $output = & ssh @sshOpts $RemoteHost "powershell -NoProfile -ExecutionPolicy Bypass -File `"$remoteScriptWin`""
+    if ($LASTEXITCODE -ne 0) {
+      throw "远端备份脚本执行失败（退出码：$LASTEXITCODE）：$($output -join "`n")"
+    }
+    return $output
+  } finally {
+    Remove-Item -Force -LiteralPath $localScript -ErrorAction SilentlyContinue
+    & ssh @sshOpts $RemoteHost "if exist `"$remoteScriptWin`" del /f /q `"$remoteScriptWin`"" 2>$null | Out-Null
+  }
+}
 
 Write-Host "[1/4] 连接远端并准备数据库快照、作品清单与媒体归档..."
 $remotePrepPs = @"
 `$ErrorActionPreference = 'Stop'
-Set-Location -LiteralPath '$RemoteDir'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+Set-Location -LiteralPath '$RemoteDirTrimmed'
 `$trigger = '$triggerFlag' -eq '1'
 `$triggered = `$false
 `$triggerWarn = ''
@@ -68,7 +96,7 @@ if (`$trigger) {
   }
 }
 
-`$backupDir = Join-Path '$RemoteDir' 'data\backups'
+`$backupDir = Join-Path '$RemoteDirTrimmed' 'data\backups'
 `$latestDb = Get-ChildItem -Path `$backupDir -Filter '*.db' -File -ErrorAction SilentlyContinue |
   Sort-Object Name -Descending | Select-Object -First 1
 if (-not `$latestDb) {
@@ -80,7 +108,7 @@ if (-not `$latestDb) {
 
 `$mediaTargets = @()
 foreach (`$sub in @('data/works', 'data/uploads', 'data/games')) {
-  `$abs = Join-Path '$RemoteDir' (`$sub -replace '/', '\')
+  `$abs = Join-Path '$RemoteDirTrimmed' (`$sub -replace '/', '\')
   if (Test-Path -LiteralPath `$abs) {
     `$mediaTargets += `$sub
   }
@@ -114,11 +142,7 @@ if (`$mediaTargets.Count -gt 0) {
 `$result | ConvertTo-Json -Compress
 "@
 
-$prepEncoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($remotePrepPs))
-$prepRaw = & ssh @sshOpts $RemoteHost "powershell -NoProfile -EncodedCommand $prepEncoded"
-if ($LASTEXITCODE -ne 0) {
-  throw '远端备份准备失败，请检查 SSH 连接与远端目录权限。'
-}
+$prepRaw = Invoke-RemotePowerShellCapture $remotePrepPs
 
 $jsonLine = ($prepRaw | Where-Object { $_ -and $_.Trim().StartsWith('{') } | Select-Object -Last 1)
 if (-not $jsonLine) {
@@ -181,9 +205,7 @@ try {
 } finally {
   # 清理远端临时媒体 tar 包，避免占满服务器磁盘
   if ($meta.mediaTarPath) {
-    $cleanPs = "if (Test-Path -LiteralPath '$($meta.mediaTarPath)') { Remove-Item -Force -LiteralPath '$($meta.mediaTarPath)' -ErrorAction SilentlyContinue }"
-    $cleanEnc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cleanPs))
-    & ssh @sshOpts $RemoteHost "powershell -NoProfile -EncodedCommand $cleanEnc" | Out-Null
+    & ssh @sshOpts $RemoteHost "if exist `"$($meta.mediaTarPath)`" del /f /q `"$($meta.mediaTarPath)`"" 2>$null | Out-Null
   }
 }
 
@@ -196,8 +218,14 @@ $dateDirs = Get-ChildItem -Path $BackupRoot -Directory -ErrorAction SilentlyCont
 $prunedCount = 0
 for ($i = 0; $i -lt $dateDirs.Count; $i++) {
   $dir = $dateDirs[$i]
-  $parsedDate = $null
-  $isDate = [DateTime]::TryParseExact($dir.Name, 'yyyy-MM-dd', $null, [Globalization.DateTimeStyles]::None, [ref]$parsedDate)
+  $isDate = $false
+  $parsedDate = [DateTime]::MinValue
+  try {
+    $parsedDate = [DateTime]::ParseExact($dir.Name, 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+    $isDate = $true
+  } catch {
+    $isDate = $false
+  }
   if ($i -ge $RetentionDays -or ($isDate -and $parsedDate -lt $cutoffDate)) {
     Remove-Item -Recurse -Force -LiteralPath $dir.FullName
     $prunedCount += 1
