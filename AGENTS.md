@@ -6,9 +6,9 @@
 
 ## 1. 项目概览与技术栈
 
-- **定位**：赛博朋克风格个人全栈网站，集成个人主页（神经中控台）、成果展示、开源软件推荐、日常待办、灵感一闪、AI 聊天助手、剧本杀/跑团（含 AI KP 与多 AI NPC）、霓虹游戏厅（含 2–6 人联机房间）与注册用户专属赛博聊天室。
-- **后端**：Node.js 24（ESM）+ Express 4（**唯一 npm 依赖**）+ 原生 `node:sqlite`（WAL 模式）。
-- **前端**：原生 HTML / CSS / ES Modules（单页应用 `public/index.html` + hash 路由 `#view`）。
+- **定位**：赛博朋克风格个人全栈网站，集成个人主页（旗舰神经中控台与 8 模板人物面板）、成果展示（Cyber Atelier Gallery）、开源软件推荐、数字花园（含 RSS/SEO 落地页）、日常待办、灵感一闪（含 IndexedDB 离线队列）、AI 聊天助手、剧本杀/跑团（含 AI KP 与多 AI NPC）、霓虹游戏厅（44 款内置游戏 + 2–6 人联机房间 + 成就/每日周赛 + 玩家档案）、注册用户专属赛博聊天室、站内通知中心、NEON-NEKO 桌宠、站长运维监控与原生 PWA 离线能力。
+- **后端**：Node.js 24（ESM）+ Express 4（**唯一 npm 依赖**）+ 原生 `node:sqlite`（WAL 模式）+ 零依赖 `node:zlib` 压缩缓存。
+- **前端**：原生 HTML / CSS / ES Modules（`public/index.html` + `public/views/*.html` 按需模板 + `public/css/base.css` 与 `public/css/modules/*.css` 按需样式 + hash 路由 `#view` + 原生 Service Worker `public/sw.js`）。
 - **语言**：所有面向用户的界面文案、提示信息、文档与对话回复统一使用**简体中文**（可保留赛博风英文小标）。
 - **运行环境**：本地开发与远程部署均为 **Windows PowerShell**；CI 运行于 Ubuntu Node.js 24（`.github/workflows/ci.yml`）。
 
@@ -18,18 +18,22 @@
 
 | 区域 | 关键文件 | 说明 |
 | --- | --- | --- |
-| 服务与底座 | `src/server.js`, `src/config.js`, `src/db/index.js`, `src/db/init.js`, `src/db/backup.js` | Express 路由挂载、CSP/安全头、SQLite 建表与增量迁移、`VACUUM INTO` 热备份 |
-| 鉴权与公用工具 | `src/middleware/auth.js`, `src/utils/security.js`, `src/utils/llm.js` | Session Cookie / `requireUser` / `requireRegisteredUser`（拦未登录与 `is_guest=1` 游客）/ `requireAdmin`、密钥 AES-256-GCM 加密、图片魔数与元数据剥离、限流/配额、共享 OpenAI 兼容 LLM/生图客户端 |
-| 主页 & 驾驶舱 | `src/routes/profile.js`, `slides.js`, `guestbook.js`, `health.js`；`public/js/modules/home/*`, `today.js`, `cmdk.js`, `fx.js` | 神经中控台、轮播、留言板、`/api/undo` 软删撤销、`Ctrl+K` 命令面板、粒子背景与 Web Audio 音景 |
-| 成果展示 | `src/routes/works.js`；`public/js/modules/works*.js`, `works-viewers/*`, `public/vendor/three/` | 5 类造物（图/视频/3D/音频/剧本）、流式二进制上传、`/media/works/*` 权限 Range 输出、`/w/:id` OG 短链；详见 `docs/WORKS_GUIDE.md` |
-| 待办 & 灵感 | `src/routes/todos.js`, `sparks.js`；`public/js/modules/todos.js`, `sparks.js`, `markdown.js` | 三栏工作台/看板/番茄钟、12 周热力图/标签树/灵感↔待办双向同步 |
+| 服务与底座 | `src/server.js`, `src/config.js`, `src/middleware/compress.js`, `src/db/index.js`, `src/db/init.js`, `src/db/backup.js` | Express 路由挂载、CSP/安全头、`br/gzip` 零依赖 LRU 压缩与 `ASSET_VERSION` 版本注入、SQLite 建表与增量迁移、`VACUUM INTO` 热备份 |
+| 鉴权与账号自助 | `src/middleware/auth.js`, `src/routes/auth.js`, `src/routes/account.js`, `src/utils/security.js`, `src/utils/llm.js` | Session Cookie / `requireUser` / `requireRegisteredUser`（拦未登录与 `is_guest=1` 游客）/ `requireAdmin`、纯用户名失败锁、`getClientIp(req)`、密钥持久化、账号导出/游客转正/注销、AES-256-GCM 加密、图片魔数与 EXIF 剥离、共享 OpenAI 兼容 LLM/生图客户端 |
+| 主页 & 驾驶舱 | `src/routes/profile.js`, `slides.js`, `guestbook.js`, `health.js`；`public/js/modules/home/*`, `today.js`, `cmdk.js`, `fx.js` | 偏游戏旗舰舰桥主页（8 套用户专属人物模板 HUD + 主打街机舞台 + 精选造物/战神榜 + 氛围音景 + 黑客终端）、置顶寄语留言板、`/api/undo` 软删撤销、`Ctrl+K` 命令面板、粒子背景与低配自动降级 |
+| 桌面宠物 | `public/js/modules/pet/*`, `public/css/modules/pet.css` | 可扩展赛博黑猫 NEON-NEKO（14 套动作/台词/粒子、三身份文案、≤4 次/秒节流障碍避让、模态/游戏舱缩边、右键隐藏 24h 与移动端 40px 圆标） |
+| 成果展示 | `src/routes/works.js`；`public/js/modules/works.js`, `works-inspect.js`, `works-processing.js`, `works-publish/*`, `works-viewers/*`, `public/vendor/three/` | Cyber Atelier Gallery 美术馆五态差异化陈列（图/视频/3D/音频/剧本）与服务端分页、流式二进制上传、`/media/works/*` 权限 Range 输出、`/w/:id` OG 短链；详见 `docs/WORKS_GUIDE.md` |
+| 待办 & 灵感 | `src/routes/todos.js`, `sparks.js`；`public/js/modules/todos.js`, `sparks.js`, `spark-offline-queue.js`, `markdown.js` | 三栏工作台/看板/番茄钟、12 周热力图/标签树/灵感↔待办双向同步、IndexedDB 离线灵感队列与 `client_id` 幂等补交 |
 | 聊天助手 | `src/routes/chat.js`；`public/js/modules/chat.js` | SSE 流式对话、站内实时上下文注入、斜杠指令（`/todo` `/spark` `/review` `/newroom` `/roll` `/status`） |
-| 剧本杀 / 跑团 | `src/routes/trpg.js`, `src/utils/trpgAi.js`；`public/js/modules/trpg.js` | 1440×900 一屏三栏桌面、原生 SSE 推演流、AI KP 随时召唤与结构化动作、多 AI NPC **五层防共振调度器**；详见 `docs/TRPG_AI_GUIDE.md` |
-| 霓虹游戏厅 | `src/routes/arcade.js`, `arcade-rooms.js`, `src/utils/arcade.js`；`public/js/modules/arcade*.js`, `public/games/_sdk/neon-game-sdk.js`, `public/games/*` | `/play/:slug/:version/*` 隔离托管、SDK v2 (`NeonGame.room`)、2–6 人按座位隐私隔离 SSE 联机中继、站长游戏仓库；详见 `docs/ARCADE_GUIDE.md` |
-| 开源软件推荐 | `src/routes/oss.js`, `src/utils/oss.js`；`public/js/modules/oss.js`, `markdown.js` | `#oss` / `#oss/<slug>` 开源项目列表与详情、防 SSRF 的 GitHub 元数据一键抓取（锁定 `api.github.com`）、图片魔数清洗上传、指纹限赞、软删 `/api/undo` 与 `Ctrl+K` 联动 |
+| 剧本杀 / 跑团 | `src/routes/trpg.js`, `src/utils/trpgAi.js`；`public/js/modules/trpg/*` | Steam 分屏剧场大厅（5 套原创剧本包一键开房）与 1440×900 一屏三栏桌面、原生 SSE 推演流、AI KP 随时召唤与结构化动作、多 AI NPC **五层防共振调度器**；详见 `docs/TRPG_AI_GUIDE.md` |
+| 霓虹游戏厅 | `src/routes/arcade.js`, `arcade-rooms.js`, `src/utils/arcade.js`；`public/js/modules/arcade/*`, `arcade-bridge.js`, `arcade-studio.js`, `arcade-prompts.js`, `public/games/_sdk/neon-game-sdk.js`, `public/games/*` | 44 款内置游戏、Steam 商店风大厅与分页、`/play/:slug/:version/*` 隔离托管、SDK v2 (`NeonGame.room` / `NeonGame.daily`)、2–6 人按座位隐私隔离 SSE 联机中继、成就持久化、每日挑战/周赛与站长游戏仓库；详见 `docs/ARCADE_GUIDE.md` |
+| 开源软件推荐 | `src/routes/oss.js`, `src/utils/oss.js`；`public/js/modules/oss/*`, `markdown.js` | Steam 风格 `#oss` / `#oss/<slug>` 列表与详情（16 款兵器库精选种子）、防 SSRF 的 GitHub 元数据抓取（锁定 `api.github.com`）、图片魔数清洗上传、指纹限赞、`/o/:slug` OG 落地页与 `Ctrl+K` 联动 |
 | 赛博聊天室 | `src/routes/lounge.js`, `src/utils/loungeGuard.js`；`public/js/modules/lounge.js` | `#lounge` 仅限正式注册用户（`requireRegisteredUser`）、三频道原生 SSE 实时推送、纯文本与最多 3 条安全链接约束、敏感词 `NFKC`/去分隔符防绕过、多层防刷屏与站长风控审计 |
+| 玩家档案 & 通知 | `src/routes/players.js`, `notifications.js`, `src/utils/notifications.js`；`public/js/modules/player.js`, `notifications.js` | `#u/<username>` 公开玩家档案/成就墙/动态徽章/隐私开关、站内通知中心（6 大触发点 + 隐私脱敏 + 20s 心跳 SSE 限 3 连接 + 桌面下拉/移动端抽屉） |
+| 增长、花园与监控 | `src/routes/telemetry.js`, `growth.js`；`public/js/modules/telemetry.js`, `garden.js` | 前端错误指纹上报（2 KB 堆栈截断 + 30 天清理）、无 Cookie/无 IP 落库的日汇总 PV/UV 与站长「📈 数据」SVG 看板、`#garden` 数字花园、`/feed.xml` RSS 2.0、`/robots.txt`、动态 `/sitemap.xml` 与 `/g/:slug` & `/o/:slug` 零脚本 OG 落地页 |
+| PWA 与视图拆分 | `public/manifest.webmanifest`, `public/sw.js`, `public/icons/*`, `public/views/*.html`, `public/css/base.css`, `public/css/modules/*.css`, `public/js/modules/pwa.js` | 零 Workbox 原生 Service Worker（外壳版本缓存 + 已发布单机游戏离线原样缓存 + `/api` 与草稿永不缓存）、`/share` Web Share Target、路由级 CSS/HTML/JS 统一按需加载 |
 
-历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 17）。
+历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 21），发版前视觉走查规范见 `docs/VISUAL_QA_CHECKLIST.md`。
 
 ---
 
@@ -62,7 +66,7 @@
 
 - **数据库迁移**：统一写在 `src/db/init.js` 的 `initDatabase()` 中，遵循「`CREATE TABLE IF NOT EXISTS` + `PRAGMA table_info(表名)` 检查列 + `ALTER TABLE`」幂等模式，不破坏既有数据。
 - **防误删**：业务数据删除优先使用 `deleted_at` 软删除并接入 `src/routes/health.js` 的 `POST /api/undo` + 前端 `showUndoToast`。
-- **样式与双主题（`public/css/style.css`）**：
+- **样式与双主题（`public/css/base.css` + `public/css/modules/*.css`）**：
   - 严禁硬编码颜色，必须使用 `:root` 语义变量（`--bg-0..3`、`--deck-glass`、`--fg-1..3`、`--c-primary`、`--c-accent`、`--c-highlight`、`--c-danger`、`--c-success`、`--c-private`、`--border*`、`--glow-primary`），确保 `[data-theme="netrunner"]`、`[data-theme="overdrive"]`、`[data-fx="low"]` 与 `prefers-reduced-motion` 全部正常。
   - **每屏最多 1 个实心 `.btn-primary`**；危险按钮使用描边红；时间统一使用 `timeTagHtml()` 显示相对时间；移动端（`360px` / `390px`）可点击目标 ≥ `44px`。
 - **复用既有基础设施**：
@@ -77,7 +81,8 @@
 提交改动前，务必运行以下与 `.github/workflows/ci.yml` 一致的校验（**测试时不要污染 `data/site.db`**，使用独立 `DB_PATH` 或脚本自带临时库）：
 
 ```powershell
-# 1. 全量 JS 语法检查
+# 1. 全量 JS 语法检查（含 Service Worker）
+node --check public/sw.js; if ($LASTEXITCODE -ne 0) { exit 1 }
 Get-ChildItem -Recurse src, public\js, public\games\_sdk -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { exit 1 } }
 
 # 2. 数据库初始化冒烟测试（使用临时库后删除）
@@ -95,8 +100,8 @@ node scripts/verify-arcade-games.mjs
 # 新增或外部 Agent 交付的游戏请额外跑严格模式：node scripts/verify-arcade-games.mjs --strict <slug>
 node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs scripts/test-player-system.mjs
 
-# 5. 开源软件推荐、赛博聊天室与核心模块全量回归测试
-node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs scripts/test-oss.mjs scripts/test-lounge.mjs
+# 5. 开源软件推荐、赛博聊天室、PWA、增长监控与核心模块全量回归测试（与 CI 完全一致）
+node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-works-showcase.mjs scripts/test-chat.mjs scripts/test-oss.mjs scripts/test-lounge.mjs
 # 开源兵器库 16 款精选项目一键幂等导入（测试务必用临时库）
 $env:DB_PATH="./data/ci-seed-oss.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-oss.mjs
 Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-seed-oss.db, ./data/ci-seed-oss.db-wal, ./data/ci-seed-oss.db-shm

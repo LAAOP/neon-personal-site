@@ -1,0 +1,183 @@
+<!-- ==================== 开源软件推荐 · 项目详情检视弹窗 ==================== -->
+  <div class="modal-backdrop oss-detail-backdrop" id="ossDetailModal" role="dialog" aria-modal="true" aria-labelledby="ossDetailTitle">
+    <div class="modal-card oss-detail-card">
+      <div class="oss-detail-head">
+        <div class="oss-detail-title-wrap">
+          <div class="oss-detail-title-row">
+            <h2 id="ossDetailTitle">项目详情</h2>
+            <span class="oss-featured-badge" id="ossDetailFeaturedBadge" style="display:none;">★ 站长精选</span>
+          </div>
+          <p class="oss-detail-tagline" id="ossDetailTagline"></p>
+        </div>
+        <button class="icon-act-btn oss-modal-close-btn" id="ossDetailCloseBtn" type="button" aria-label="关闭项目详情">✕</button>
+      </div>
+
+      <div class="oss-detail-meta" id="ossDetailMeta"></div>
+      <div class="oss-detail-actions" id="ossDetailActions"></div>
+      <div class="oss-detail-tags" id="ossDetailTags"></div>
+
+      <div class="oss-detail-gallery" id="ossDetailGallery" style="display:none;"></div>
+
+      <div class="oss-detail-md-section">
+        <div class="section-kicker">README // 推荐评测与部署笔记</div>
+        <div class="oss-md-body" id="ossDetailMarkdown"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 开源软件推荐 · 截图全屏灯箱 ==================== -->
+  <div class="modal-backdrop oss-lightbox-backdrop" id="ossLightboxModal" role="dialog" aria-modal="true" aria-label="项目截图全屏预览">
+    <div class="oss-lightbox-shell">
+      <div class="oss-lightbox-bar">
+        <span class="oss-lightbox-counter" id="ossLightboxCounter">1 / 1</span>
+        <div class="oss-lightbox-nav">
+          <button class="btn btn-sm btn-ghost" id="ossLightboxPrevBtn" type="button" aria-label="上一张">◀ 上一张</button>
+          <button class="btn btn-sm btn-ghost" id="ossLightboxNextBtn" type="button" aria-label="下一张">下一张 ▶</button>
+          <button class="btn btn-sm btn-ghost" id="ossLightboxCloseBtn" type="button" aria-label="关闭灯箱">✕ 关闭</button>
+        </div>
+      </div>
+      <div class="oss-lightbox-stage">
+        <img id="ossLightboxImg" src="" alt="全屏截图" width="1280" height="720" loading="lazy" decoding="async" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 开源软件推荐 · 站长 560px 右侧管理抽屉 ==================== -->
+  <div class="modal-backdrop oss-drawer-backdrop" id="ossPublishDrawer" role="dialog" aria-modal="true" aria-labelledby="ossDrawerHeading">
+    <aside class="oss-drawer-panel">
+      <header class="oss-drawer-head">
+        <div>
+          <span class="section-kicker" style="margin:0;">OSS CURATOR // 站长推荐管理</span>
+          <h2 id="ossDrawerHeading" style="margin:4px 0 0;font-size:1.15rem;">推荐开源项目</h2>
+        </div>
+        <button class="icon-act-btn oss-modal-close-btn" id="ossDrawerCloseBtn" type="button" aria-label="关闭管理抽屉">✕</button>
+      </header>
+
+      <div class="oss-drawer-body">
+        <!-- 一键抓取 GitHub 元数据 -->
+        <div class="oss-fetch-box">
+          <label for="ossFetchUrlInput">⚡ GitHub 地址一键抓取（安全锁定 api.github.com）</label>
+          <div class="oss-fetch-row">
+            <input id="ossFetchUrlInput" type="url" maxlength="400" placeholder="https://github.com/owner/repo" />
+            <button class="btn btn-sm btn-ghost-accent" id="ossFetchGithubBtn" type="button">⚡ 一键抓取</button>
+          </div>
+          <div class="notice" id="ossFetchNotice"></div>
+        </div>
+
+        <form id="ossPublishForm" class="oss-form">
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="ossFormName">项目名称 *</label>
+              <input id="ossFormName" type="text" maxlength="80" required placeholder="如：Open WebUI" />
+            </div>
+            <div class="form-field">
+              <label for="ossFormSlug">短标识 Slug *</label>
+              <input id="ossFormSlug" type="text" maxlength="60" required placeholder="如：open-webui" />
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="ossFormTagline">一句话推荐简介（≤ 160 字）</label>
+            <input id="ossFormTagline" type="text" maxlength="160" placeholder="一句话说明这个项目解决什么痛点、为什么值得推荐…" />
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="ossFormRepoUrl">开源仓库地址 (https://) *</label>
+              <input id="ossFormRepoUrl" type="url" maxlength="500" required placeholder="https://github.com/owner/repo" />
+            </div>
+            <div class="form-field">
+              <label for="ossFormHomepageUrl">官网 / 文档 / Demo（可选）</label>
+              <input id="ossFormHomepageUrl" type="url" maxlength="500" placeholder="https://example.org" />
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-field">
+              <label for="ossFormCategory">所属分类</label>
+              <select id="ossFormCategory">
+                <option value="AI 工具">AI 工具</option>
+                <option value="开发效率" selected>开发效率</option>
+                <option value="自托管">自托管</option>
+                <option value="影音创作">影音创作</option>
+                <option value="系统工具">系统工具</option>
+                <option value="网络安全">网络安全</option>
+                <option value="游戏与引擎">游戏与引擎</option>
+                <option value="其他精选">其他精选</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="ossFormLanguage">编程语言</label>
+              <input id="ossFormLanguage" type="text" maxlength="40" placeholder="TypeScript / Rust / Python" />
+            </div>
+            <div class="form-field">
+              <label for="ossFormLicense">开源协议</label>
+              <input id="ossFormLicense" type="text" maxlength="40" placeholder="MIT / Apache-2.0" />
+            </div>
+          </div>
+
+          <div class="form-row-3">
+            <div class="form-field">
+              <label for="ossFormStars">Star 数量</label>
+              <input id="ossFormStars" type="number" min="0" max="10000000" value="0" />
+            </div>
+            <div class="form-field">
+              <label for="ossFormSortOrder">排序权重（小在前）</label>
+              <input id="ossFormSortOrder" type="number" min="0" max="99999" value="100" />
+            </div>
+            <div class="form-field oss-featured-check-field">
+              <label class="oss-check-label">
+                <input id="ossFormFeatured" type="checkbox" />
+                <span>★ 设为站长精选</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="ossFormTags">标签（逗号分隔，最多 10 个）</label>
+            <input id="ossFormTags" type="text" maxlength="220" placeholder="llm, docker, self-hosted, productivity" />
+          </div>
+
+          <!-- 封面图与最多 6 张截图上传 -->
+          <div class="form-field">
+            <label>封面图 & 项目截图（支持点击、拖放或 Ctrl+V 粘贴，自动去 EXIF）</label>
+            <div class="oss-upload-dropzone" id="ossUploadDropzone">
+              <div class="oss-upload-actions">
+                <label class="btn btn-sm btn-ghost oss-file-label">
+                  🖼 上传主封面
+                  <input id="ossCoverFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                </label>
+                <label class="btn btn-sm btn-ghost oss-file-label">
+                  ➕ 添加截图（最多 6 张）
+                  <input id="ossGalleryFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+                </label>
+                <span class="oss-upload-hint">可拖拽图片到此区域，或直接 Ctrl+V 粘贴截图</span>
+              </div>
+              <div class="oss-upload-preview-grid" id="ossDrawerCoverPreview"></div>
+              <div class="oss-upload-preview-grid" id="ossDrawerGalleryPreview"></div>
+            </div>
+          </div>
+
+          <!-- Markdown 评测与部署笔记 -->
+          <div class="form-field">
+            <div class="oss-md-editor-head">
+              <label for="ossFormDescMd">详细评测、亮点与部署笔记（Markdown，≤ 12000 字）</label>
+              <div class="oss-md-tabs">
+                <button type="button" class="chip-btn active" data-oss-md-tab="edit">编辑</button>
+                <button type="button" class="chip-btn" data-oss-md-tab="preview">实时预览</button>
+              </div>
+            </div>
+            <textarea id="ossFormDescMd" rows="8" maxlength="12000" placeholder="## 推荐理由&#10;- 开箱即用，支持 Docker 一键启动&#10;&#10;```bash&#10;docker compose up -d&#10;```"></textarea>
+            <div class="oss-md-body oss-md-preview-box" id="ossFormDescPreview" style="display:none;"></div>
+          </div>
+
+          <div class="notice" id="ossDrawerNotice"></div>
+
+          <div class="oss-drawer-foot">
+            <button type="button" class="btn btn-ghost" id="ossDrawerCancelBtn">取消</button>
+            <button type="submit" class="btn btn-primary" id="ossDrawerSubmitBtn">发布推荐项目</button>
+          </div>
+        </form>
+      </div>
+    </aside>
+  </div>

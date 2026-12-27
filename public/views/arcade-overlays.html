@@ -1,0 +1,689 @@
+<!-- 全屏游戏舱 Player（置于 body 顶层，避免被 .view-section z-index 层叠上下文限制） -->
+  <div class="arcade-player" id="arcadePlayer" role="dialog" aria-modal="true" aria-label="霓虹游戏舱" style="display:none;">
+      <header class="arcade-player-bar">
+        <div class="arcade-player-left">
+          <button class="btn btn-sm btn-ghost" id="arcadeBackBtn" type="button">← 返回大厅</button>
+          <span class="badge badge-primary" id="arcadePlayerBadge">CAB</span>
+          <span class="badge badge-highlight" id="arcadeDailyModePill" style="display:none;">⚡ 今日挑战</span>
+          <strong class="arcade-player-title" id="arcadePlayerTitle">加载中…</strong>
+          <button class="arcade-room-code-pill" id="arcadeMpCodePill" type="button" style="display:none;" title="点击复制房间码">ROOM: ------</button>
+        </div>
+        <div class="arcade-player-controls">
+          <button class="btn btn-sm btn-ghost-accent" id="arcadeDailyToggleBtn" type="button" style="display:none;" title="切换常规模式与今日种子挑战">⚡ 今日挑战</button>
+          <button class="btn btn-sm btn-ghost-accent" id="arcadeMpInviteBtn" type="button" style="display:none;" title="复制邀请朋友链接">🔗 邀请朋友</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeMpLeaveBtn" type="button" style="display:none;" title="离开联机房间">🚪 离开房间</button>
+          <button class="btn btn-sm btn-ghost" id="arcadePauseBtn" type="button" title="暂停 / 继续 (Esc)">⏸ 暂停</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeRestartBtn" type="button" title="重新开始">↻ 重开</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeMuteBtn" type="button" title="静音 / 开启游戏声音">🔊 声音</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeGamepadToggleBtn" type="button" style="display:none;" title="显示或隐藏虚拟手柄">🎮 手柄</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeFsBtn" type="button" title="全屏切换">⛶ 全屏</button>
+          <button class="btn btn-sm btn-ghost" id="arcadeInfoToggleBtn" type="button" aria-pressed="true" title="折叠或展开右侧信息栏">ℹ 信息</button>
+        </div>
+      </header>
+
+      <div class="arcade-player-body" id="arcadePlayerBody">
+        <!-- 中间机台舞台 -->
+        <div class="arcade-stage-shell" id="arcadeStageShell">
+          <!-- 免注册游客一键入座条（未登录进入联机房时显示） -->
+          <form class="arcade-mp-guest-bar" id="arcadeMpGuestBar" style="display:none;">
+            <span class="arcade-mp-guest-label">⚡ 受邀入座（免注册）：</span>
+            <input id="arcadeMpGuestNick" type="text" maxlength="20" placeholder="输入你的昵称直接入座…" required />
+            <button class="btn btn-sm btn-ghost-accent" id="arcadeMpGuestJoinBtn" type="submit">一键入座</button>
+          </form>
+
+          <!-- SSE 断线重连黄条 -->
+          <div class="arcade-mp-reconnect-bar" id="arcadeMpReconnectBar" style="display:none;" role="status">
+            <span>⚡ 联机通道连接中断，正在自动重连并同步最新对局快照…</span>
+          </div>
+
+          <!-- 开发/运行错误红条 -->
+          <div class="arcade-error-bar" id="arcadeErrorBar" style="display:none;" role="alert">
+            <span id="arcadeErrorText"></span>
+            <button class="arcade-err-close" id="arcadeErrorCloseBtn" type="button" aria-label="关闭错误提示">×</button>
+          </div>
+
+          <!-- 竖屏打开 16:9 游戏时的温和横屏建议 -->
+          <div class="arcade-rotate-hint" id="arcadeRotateHint" style="display:none;">
+            <span>📱 检测到竖屏访问 16:9 机台，横屏体验更佳</span>
+            <button class="arcade-err-close" id="arcadeRotateDismissBtn" type="button" aria-label="关闭提示">×</button>
+          </div>
+
+          <!-- CRT 机台外框 + 四角准星 + iframe 挂载点 -->
+          <div class="arcade-cabinet-frame" id="arcadeCabinetFrame">
+            <span class="arcade-hud-corner tl" aria-hidden="true"></span>
+            <span class="arcade-hud-corner tr" aria-hidden="true"></span>
+            <span class="arcade-hud-corner bl" aria-hidden="true"></span>
+            <span class="arcade-hud-corner br" aria-hidden="true"></span>
+
+            <div class="arcade-iframe-mount" id="arcadeIframeMount"></div>
+
+            <!-- 赛博开机加载遮罩（含 10s 超时降级操作） -->
+            <div class="arcade-boot-overlay" id="arcadeBootOverlay">
+              <div class="arcade-boot-box">
+                <div class="arcade-boot-kicker">NEON ARCADE // CARTRIDGE LOADER</div>
+                <div class="arcade-boot-text" id="arcadeBootText">BOOTING CARTRIDGE… 0%</div>
+                <div class="arcade-boot-track"><div class="arcade-boot-fill" id="arcadeBootFill"></div></div>
+                <div class="arcade-boot-timeout-actions" id="arcadeBootTimeoutActions" style="display:none;">
+                  <button class="btn btn-sm btn-ghost-accent" id="arcadeBootReloadBtn" type="button">↻ 重载机台</button>
+                  <button class="btn btn-sm btn-ghost" id="arcadeBootBackBtn" type="button">← 返回大厅</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 结算叠加面板（收到 gameOver 弹出） -->
+            <div class="arcade-gameover-overlay" id="arcadeGameOverOverlay" style="display:none;">
+              <div class="arcade-gameover-card">
+                <div class="arcade-go-kicker">SESSION COMPLETE // 战局结算</div>
+                <div class="arcade-go-record" id="arcadeGoNewRecord" style="display:none;">✨ NEW RECORD // 刷新个人纪录！</div>
+                <div class="arcade-go-score-row">
+                  <span class="arcade-go-label" id="arcadeGoScoreLabel">分数</span>
+                  <strong class="arcade-go-score" id="arcadeGoScoreVal">0</strong>
+                </div>
+                <p class="arcade-go-summary" id="arcadeGoSummary"></p>
+                <div class="arcade-go-rank-line" id="arcadeGoRankLine"></div>
+
+                <!-- 访客昵称提交区（未登录访客可修改昵称后上榜） -->
+                <form class="arcade-go-guest-form" id="arcadeGoGuestForm" style="display:none;">
+                  <input id="arcadeGoGuestNick" type="text" maxlength="16" placeholder="输入昵称提交到娱乐榜单（≤16字）" required />
+                  <button class="btn btn-sm btn-ghost-accent" id="arcadeGoSubmitScoreBtn" type="submit">🏆 提交上榜</button>
+                </form>
+
+                <!-- 前 5 名速览 -->
+                <div class="arcade-go-top5" id="arcadeGoTop5"></div>
+                <div class="arcade-lb-disclaimer">※ 前端计算的娱乐榜单，不做强防作弊</div>
+
+                <div class="arcade-go-actions">
+                  <button class="btn btn-primary btn-sm" id="arcadeGoRetryBtn" type="button">▶ 再来一局</button>
+                  <button class="btn btn-ghost-accent btn-sm" id="arcadeGoCopyBtn" type="button">📋 复制战绩</button>
+                  <button class="btn btn-ghost btn-sm" id="arcadeGoBackBtn" type="button">← 返回大厅</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 联机等待大厅遮罩（waiting 状态覆盖在舞台上方，不销毁 iframe） -->
+            <div class="arcade-mp-overlay" id="arcadeMpLobbyOverlay" style="display:none;">
+              <div class="arcade-mp-lobby-card">
+                <div class="arcade-mp-lobby-head">
+                  <div>
+                    <div class="arcade-go-kicker">MULTIPLAYER LOBBY // 联机等待大厅</div>
+                    <strong class="arcade-mp-lobby-title" id="arcadeMpLobbyTitle">等待玩家入座…</strong>
+                  </div>
+                  <span class="badge badge-primary" id="arcadeMpLobbyCount">0 / 2</span>
+                </div>
+                <div class="arcade-mp-seats-grid" id="arcadeMpSeatsGrid"></div>
+                <div class="arcade-mp-lobby-hint" id="arcadeMpStartHint"></div>
+                <form class="arcade-mp-invite-form" id="arcadeMpInviteUserForm" style="display:none;">
+                  <input id="arcadeMpInviteUsername" type="text" maxlength="32" placeholder="输入站内玩家用户名直接发送邀请通知…" required />
+                  <button class="btn btn-sm btn-ghost-accent" id="arcadeMpInviteUserBtn" type="submit">📩 发送邀请</button>
+                </form>
+                <div class="arcade-mp-lobby-actions" id="arcadeMpLobbyActions">
+                  <button class="btn btn-sm btn-ghost-accent" id="arcadeMpReadyBtn" type="button" style="display:none;">✓ 准备</button>
+                  <button class="btn btn-sm btn-ghost" id="arcadeMpAddBotBtn" type="button" style="display:none;">🤖 + Bot 补位</button>
+                  <button class="btn btn-sm btn-ghost" id="arcadeMpRemoveBotBtn" type="button" style="display:none;">🤖 - 移除 Bot</button>
+                  <button class="btn btn-sm btn-primary" id="arcadeMpStartBtn" type="button" style="display:none;">🚀 开始对局</button>
+                  <button class="btn btn-sm btn-ghost" id="arcadeMpLobbyInviteBtn" type="button">🔗 复制邀请链接</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 联机对局结算遮罩（收到 match_finished 弹出） -->
+            <div class="arcade-mp-overlay" id="arcadeMpFinishOverlay" style="display:none;">
+              <div class="arcade-gameover-card arcade-mp-finish-card">
+                <div class="arcade-go-kicker">MATCH COMPLETE // 联机战局结算</div>
+                <div class="arcade-mp-finish-winners" id="arcadeMpFinishWinners">本局结束</div>
+                <p class="arcade-go-summary" id="arcadeMpFinishSummary"></p>
+                <div class="arcade-mp-finish-scores" id="arcadeMpFinishScores"></div>
+                <div class="gb-time" id="arcadeMpFinishWaitText" style="display:none;text-align:center;">⏳ 等待房主开启下一局…</div>
+                <div class="arcade-go-actions">
+                  <button class="btn btn-primary btn-sm" id="arcadeMpRematchBtn" type="button" style="display:none;">🔄 再来一局</button>
+                  <button class="btn btn-ghost btn-sm" id="arcadeMpFinishLeaveBtn" type="button">← 返回大厅</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 成就解锁霓虹横幅容器 -->
+          <div class="arcade-ach-banner-stack" id="arcadeAchBannerStack" aria-live="polite" aria-atomic="true"></div>
+
+          <!-- 虚拟手柄覆盖层（仅触屏且 supports_touch=1 显示，支持多点触控，可手动隐藏） -->
+          <div class="arcade-vpad" id="arcadeVirtualGamepad" style="display:none;" aria-label="虚拟游戏手柄">
+            <button class="arcade-vpad-pause" type="button" data-vkey="Escape" aria-label="暂停">⏸</button>
+            <div class="arcade-vpad-dpad">
+              <button class="arcade-vbtn up" type="button" data-vkey="ArrowUp" aria-label="上">▲</button>
+              <button class="arcade-vbtn left" type="button" data-vkey="ArrowLeft" aria-label="左">◀</button>
+              <button class="arcade-vbtn right" type="button" data-vkey="ArrowRight" aria-label="右">▶</button>
+              <button class="arcade-vbtn down" type="button" data-vkey="ArrowDown" aria-label="下">▼</button>
+            </div>
+            <div class="arcade-vpad-ab">
+              <button class="arcade-vbtn ab-b" type="button" data-vkey="KeyX" aria-label="B键">B</button>
+              <button class="arcade-vbtn ab-a" type="button" data-vkey="Space" aria-label="A键">A</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右侧可折叠信息栏（宽 300px） -->
+        <aside class="arcade-sidebar" id="arcadeSidebar" aria-label="机台详情、排行榜与成就">
+          <div class="arcade-side-tabs" id="arcadeSideTabs" role="tablist" aria-label="游戏舱侧栏标签">
+            <button class="arcade-side-tab active" type="button" role="tab" aria-selected="true" data-side-tab="info">📟 信息排行</button>
+            <button class="arcade-side-tab" type="button" role="tab" aria-selected="false" data-side-tab="achievements">
+              <span>🏆 成就</span>
+              <span class="arcade-side-tab-count" id="arcadeAchTabCount">0/0</span>
+            </button>
+          </div>
+
+          <div class="arcade-side-pane" id="arcadeSidePaneInfo">
+            <div class="arcade-side-section" id="arcadeMpSeatsSideCard" style="display:none;">
+              <div class="arcade-side-head">
+                <strong>🌐 当前座位与在线状态</strong>
+                <span class="badge badge-primary" id="arcadeMpSideRound">第 1 局</span>
+              </div>
+              <div class="arcade-mp-side-seats" id="arcadeMpSideSeatsList"></div>
+            </div>
+
+            <div class="arcade-side-section">
+              <div class="arcade-side-head">
+                <strong>⌨ 操作说明</strong>
+                <span class="badge" id="arcadeSideVersion">v1</span>
+              </div>
+              <div class="arcade-controls-list" id="arcadeControlsList"></div>
+            </div>
+
+            <div class="arcade-side-section">
+              <div class="arcade-side-head">
+                <strong>🏆 排行榜</strong>
+                <div class="segmented-ctrl" id="arcadeLbRangeSeg">
+                  <button class="seg-btn active" type="button" data-lb-range="all">全部</button>
+                  <button class="seg-btn" type="button" data-lb-range="week">本周</button>
+                  <button class="seg-btn" type="button" data-lb-range="daily">今日</button>
+                  <button class="seg-btn" type="button" data-lb-range="weekly">周赛</button>
+                </div>
+              </div>
+              <div class="arcade-my-best-box" id="arcadeMyBestBox"></div>
+              <div class="arcade-lb-list" id="arcadeLbList"></div>
+              <div class="arcade-lb-disclaimer">※ 前端计算的娱乐榜单，不做强防作弊</div>
+            </div>
+
+            <div class="arcade-side-section">
+              <div class="arcade-side-head">
+                <strong>📟 机台档案</strong>
+                <span id="arcadeSideUpdated"></span>
+              </div>
+              <p class="arcade-side-desc" id="arcadeSideDesc"></p>
+            </div>
+          </div>
+
+          <div class="arcade-side-pane" id="arcadeSidePaneAch" style="display:none;">
+            <div class="arcade-side-section">
+              <div class="arcade-side-head">
+                <strong>🏆 成就进度</strong>
+                <span class="badge badge-primary" id="arcadeAchProgressText">0 / 0</span>
+              </div>
+              <div class="arcade-ach-progress-track" aria-hidden="true">
+                <div class="arcade-ach-progress-fill" id="arcadeAchProgressFill" style="width:0%;"></div>
+              </div>
+              <div class="arcade-ach-guest-hint" id="arcadeAchGuestHint" style="display:none;">
+                <span>🔐 登录后成就将被永久记录</span>
+                <button class="btn btn-sm btn-ghost-accent" id="arcadeAchLoginBtn" type="button">登录 / 注册</button>
+              </div>
+              <div class="arcade-ach-list" id="arcadeAchList"></div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- 站长「游戏仓库」右侧宽抽屉（桌面 640px，移动端全屏） -->
+    <div class="arcade-studio-backdrop" id="arcadeStudioDrawer" role="dialog" aria-modal="true" aria-label="站长游戏仓库">
+      <div class="arcade-studio-panel">
+        <header class="arcade-studio-head">
+          <div>
+            <div class="arcade-sub-kicker">ARCADE STUDIO // 站长游戏仓库</div>
+            <h3 id="arcadeStudioHeading">接入新游戏 // NEW CARTRIDGE</h3>
+          </div>
+          <button class="modal-close-x" id="arcadeStudioCloseBtn" type="button" aria-label="关闭游戏仓库">×</button>
+        </header>
+
+        <nav class="arcade-studio-tabs" id="arcadeStudioTabs" role="tablist" aria-label="游戏仓库步骤">
+          <button class="arcade-stab active" type="button" role="tab" data-studio-tab="meta"><span>01</span> 基本信息</button>
+          <button class="arcade-stab" type="button" role="tab" data-studio-tab="code"><span>02</span> 代码与版本</button>
+          <button class="arcade-stab" type="button" role="tab" data-studio-tab="preview"><span>03</span> 试玩与封面</button>
+        </nav>
+
+        <div class="arcade-studio-body">
+          <!-- Tab 1: 基本信息 -->
+          <section class="arcade-studio-pane" id="studioPane-meta">
+            <div class="arcade-prompt-banner">
+              <div>
+                <strong>🤖 AI 游戏生产闭环</strong>
+                <div class="gb-time">填好基础信息后，一键生成完整规格提示词发给 Gemini，再粘贴 HTML 上架。</div>
+              </div>
+              <button class="btn btn-sm btn-ghost-accent" id="studioGenNewPromptBtn" type="button">🤖 生成新游戏提示词</button>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="stGameTitle">游戏中文名 *</label>
+                <input id="stGameTitle" type="text" maxlength="60" placeholder="请填清晰中文名，避免中英混排导致难懂" />
+              </div>
+              <div class="form-field">
+                <label for="stGameSlug">
+                  URL Slug *
+                  <span class="arcade-slug-status" id="stSlugStatus"></span>
+                </label>
+                <input id="stGameSlug" type="text" maxlength="40" placeholder="neon-breaker（小写字母/数字/连字符）" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="stGameSubtitleEn">英文副标（选填）</label>
+                <input id="stGameSubtitleEn" type="text" maxlength="60" placeholder="如：NEON BREAKER（可选，仅在详情与副标展示）" />
+              </div>
+              <div class="form-field">
+                <label for="stGameCredit">创建者（≤ 32 字）</label>
+                <input id="stGameCredit" type="text" maxlength="32" value="Gemini" placeholder="Gemini" />
+                <div class="arcade-creator-chips" id="stCreatorChips" role="group" aria-label="快捷选择创建者">
+                  <button type="button" class="chip-btn" data-creator-preset="Gemini">Gemini</button>
+                  <button type="button" class="chip-btn" data-creator-preset="Codex">Codex</button>
+                  <button type="button" class="chip-btn" data-creator-preset="Claude">Claude</button>
+                  <button type="button" class="chip-btn" data-creator-preset="站长原创">站长原创</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="stGameSummary">一句话简介（<span id="stSummaryCnt">0</span>/200）</label>
+              <input id="stGameSummary" type="text" maxlength="200" placeholder="用 1–2 句大白话讲清楚怎么玩、怎么赢…" />
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="stGameGenre">游戏类型</label>
+                <select id="stGameGenre">
+                  <option value="board">棋类对战 (board)</option>
+                  <option value="card">牌类桌游 (card)</option>
+                  <option value="party">派对聚会 (party)</option>
+                  <option value="puzzle">益智解谜 (puzzle)</option>
+                  <option value="arcade">街机经典 (arcade)</option>
+                  <option value="action">动作射击 (action)</option>
+                  <option value="strategy">策略塔防 (strategy)</option>
+                  <option value="casual">轻松休闲 (casual)</option>
+                  <option value="rpg">角色冒险 (rpg)</option>
+                  <option value="text">文字剧情 (text)</option>
+                  <option value="racing">竞速体育 (racing)</option>
+                  <option value="music">音乐节奏 (music)</option>
+                  <option value="sim">模拟经营 (sim)</option>
+                  <option value="coop">合作闯关 (coop)</option>
+                  <option value="experimental">实验工具 (experimental)</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="stGamePlayers">游玩人数</label>
+                <input id="stGamePlayers" type="text" maxlength="16" value="1" placeholder="1 或 1-2" />
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="stGameTags">标签（逗号分隔，最多 12 个）</label>
+              <input id="stGameTags" type="text" maxlength="160" placeholder="赛博, 霓虹, 经典" />
+            </div>
+
+            <div class="form-field">
+              <label>画面比例（游戏舱将按此等比缩放）</label>
+              <div class="arcade-aspect-grid" id="stAspectPicker">
+                <button class="arcade-aspect-btn active" type="button" data-aspect="16:9">
+                  <span class="arcade-aspect-box r16x9"></span><span>16:9 横屏</span>
+                </button>
+                <button class="arcade-aspect-btn" type="button" data-aspect="4:3">
+                  <span class="arcade-aspect-box r4x3"></span><span>4:3 街机</span>
+                </button>
+                <button class="arcade-aspect-btn" type="button" data-aspect="1:1">
+                  <span class="arcade-aspect-box r1x1"></span><span>1:1 方形</span>
+                </button>
+                <button class="arcade-aspect-btn" type="button" data-aspect="9:16">
+                  <span class="arcade-aspect-box r9x16"></span><span>9:16 竖屏</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="arcade-check-inline">
+              <label class="trpg-check-row" for="stGameTouch" style="margin:0;">
+                <input id="stGameTouch" type="checkbox" checked />
+                <span>📱 支持触屏 / 虚拟手柄</span>
+              </label>
+              <label class="trpg-check-row" for="stGameFeatured" style="margin:0;">
+                <input id="stGameFeatured" type="checkbox" />
+                <span>⭐ 设为大厅精选机台</span>
+              </label>
+            </div>
+
+            <div class="arcade-studio-card">
+              <div class="arcade-side-head">
+                <strong>🌐 联机房间配置</strong>
+                <span class="gb-time" id="stMpSummaryBadge">仅单机</span>
+              </div>
+              <div class="segmented-ctrl arcade-mp-mode-seg" id="stMpModeSeg" role="radiogroup" aria-label="联机模式">
+                <button class="seg-btn active" type="button" data-mp-mode="solo">单机</button>
+                <button class="seg-btn" type="button" data-mp-mode="local">同屏多人</button>
+                <button class="seg-btn" type="button" data-mp-mode="online">仅在线联机</button>
+                <button class="seg-btn" type="button" data-mp-mode="both">单机+联机</button>
+              </div>
+              <div class="arcade-mp-studio-detail" id="stMpDetailBox" style="display:none;">
+                <div class="form-row-3">
+                  <div class="form-field" style="margin:0;">
+                    <label for="stMinPlayers">最少人数</label>
+                    <div class="arcade-stepper">
+                      <button type="button" class="arcade-step-btn" data-step-target="stMinPlayers" data-step-delta="-1">−</button>
+                      <input id="stMinPlayers" type="number" min="2" max="6" value="2" />
+                      <button type="button" class="arcade-step-btn" data-step-target="stMinPlayers" data-step-delta="1">+</button>
+                    </div>
+                  </div>
+                  <div class="form-field" style="margin:0;">
+                    <label for="stMaxPlayers">最多人数</label>
+                    <div class="arcade-stepper">
+                      <button type="button" class="arcade-step-btn" data-step-target="stMaxPlayers" data-step-delta="-1">−</button>
+                      <input id="stMaxPlayers" type="number" min="2" max="6" value="2" />
+                      <button type="button" class="arcade-step-btn" data-step-target="stMaxPlayers" data-step-delta="1">+</button>
+                    </div>
+                  </div>
+                  <div class="form-field" style="margin:0;">
+                    <label for="stRecPlayers">推荐人数</label>
+                    <div class="arcade-stepper">
+                      <button type="button" class="arcade-step-btn" data-step-target="stRecPlayers" data-step-delta="-1">−</button>
+                      <input id="stRecPlayers" type="number" min="2" max="6" value="2" />
+                      <button type="button" class="arcade-step-btn" data-step-target="stRecPlayers" data-step-delta="1">+</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="arcade-check-inline" style="margin-top:8px;">
+                  <label class="trpg-check-row" for="stFixedPlayers" style="margin:0;">
+                    <input id="stFixedPlayers" type="checkbox" />
+                    <span>🔒 固定人数（建房不可增减）</span>
+                  </label>
+                  <label class="trpg-check-row" for="stAllowBotFill" style="margin:0;">
+                    <input id="stAllowBotFill" type="checkbox" />
+                    <span>🤖 允许 AI Bot 补位开局</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="arcade-studio-card">
+              <div class="arcade-side-head"><strong>🏆 计分配置（娱乐榜单）</strong></div>
+              <div class="form-row-3">
+                <div class="form-field" style="margin:0;">
+                  <label for="stScoreLabel">分数名称</label>
+                  <input id="stScoreLabel" type="text" maxlength="24" value="分数" placeholder="分数 / 毫秒" />
+                </div>
+                <div class="form-field" style="margin:0;">
+                  <label for="stScoreOrder">排序方向</label>
+                  <select id="stScoreOrder">
+                    <option value="desc">降序（越高越好）</option>
+                    <option value="asc">升序（用时越短越好）</option>
+                  </select>
+                </div>
+                <div class="form-field" style="margin:0;">
+                  <label for="stScoreMax">分数上限（0=不限）</label>
+                  <input id="stScoreMax" type="number" min="0" value="0" />
+                </div>
+              </div>
+            </div>
+
+            <div class="arcade-studio-card">
+              <div class="arcade-side-head">
+                <strong>⌨ 操作说明编辑器</strong>
+                <button class="btn btn-sm btn-ghost" id="stAddCtrlRowBtn" type="button">+ 添加按键</button>
+              </div>
+              <div class="arcade-ctrl-editor" id="stControlsEditor"></div>
+            </div>
+
+            <div class="arcade-studio-card">
+              <div class="arcade-side-head">
+                <strong>🏆 成就白名单（manifest.achievements）</strong>
+                <button class="btn btn-sm btn-ghost" id="stAddAchRowBtn" type="button">+ 添加成就</button>
+              </div>
+              <div class="gb-time" style="margin-bottom:8px;">服务端只接受白名单内的成就 ID，并以这里的标题和描述为准，忽略客户端传入文案。</div>
+              <div class="arcade-ach-editor" id="stAchievementsEditor"></div>
+            </div>
+
+            <div class="form-field">
+              <label for="stGameDesc">详细介绍（Markdown）</label>
+              <textarea id="stGameDesc" rows="4" maxlength="8000" placeholder="可填写玩法规则、彩蛋与版本背景…"></textarea>
+            </div>
+          </section>
+
+          <!-- Tab 2: 代码与版本 -->
+          <section class="arcade-studio-pane" id="studioPane-code" style="display:none;">
+            <div class="arcade-code-bar">
+              <span class="gb-time" id="stCodeMetrics">0 行 · 0.0 KB（上限 3 MB）</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-sm btn-ghost" id="stPasteClipboardBtn" type="button">📋 从剪贴板粘贴</button>
+                <label class="btn btn-sm btn-ghost" style="cursor:pointer;">
+                  <span>📂 导入 .html</span>
+                  <input id="stHtmlFileInput" type="file" accept=".html,.htm,text/html" hidden />
+                </label>
+              </div>
+            </div>
+
+            <div class="arcade-code-dropzone" id="stCodeDropzone">
+              <textarea id="stHtmlEditor" class="arcade-code-textarea" rows="12" spellcheck="false" placeholder="在此粘贴完整单文件 HTML 游戏代码（<!DOCTYPE html> 开头），或直接拖入 .html 文件…"></textarea>
+            </div>
+
+            <div class="form-row-2" style="margin-top:10px;">
+              <div class="form-field">
+                <label for="stChangelog">本版修改说明 (changelog)</label>
+                <input id="stChangelog" type="text" maxlength="500" placeholder="如：初始版本 / 修复触屏判定与提速曲线" />
+              </div>
+              <div class="form-field" style="display:flex;align-items:flex-end;">
+                <button class="btn btn-sm btn-ghost-accent" id="stSaveVersionBtn" type="button" style="width:100%;">💾 保存为新版本并体检</button>
+              </div>
+            </div>
+
+            <details class="trpg-collapsible-box" style="margin-bottom:12px;">
+              <summary>📝 本版生成 / 修改提示词存档（可选）</summary>
+              <div class="trpg-collapsible-body">
+                <textarea id="stGenPrompt" rows="3" maxlength="12000" placeholder="记录生成这一版时发给 Gemini 的提示词，便于后续复盘迭代…"></textarea>
+              </div>
+            </details>
+
+            <!-- 静态体检报告 -->
+            <div class="arcade-studio-card" id="stLintCard" style="display:none;">
+              <div class="arcade-side-head">
+                <strong>🩺 静态体检报告</strong>
+                <span class="badge" id="stLintBadge">等待体检</span>
+              </div>
+              <div id="stLintBody" class="arcade-lint-body"></div>
+            </div>
+
+            <!-- 历史版本列表 -->
+            <div class="arcade-studio-card">
+              <div class="arcade-side-head">
+                <strong>🗂 历史版本与回滚</strong>
+                <span class="gb-time" id="stVersionsCount">共 0 版</span>
+              </div>
+              <div id="stVersionsList" class="arcade-versions-list"></div>
+            </div>
+
+            <!-- 逐行 Diff 对比面板 -->
+            <div class="arcade-studio-card" id="stDiffCard" style="display:none;">
+              <div class="arcade-side-head">
+                <strong id="stDiffHeading">⇄ 版本逐行对比</strong>
+                <button class="btn btn-sm btn-ghost" id="stCloseDiffBtn" type="button">关闭对比</button>
+              </div>
+              <pre class="arcade-diff-pre" id="stDiffPre"></pre>
+            </div>
+          </section>
+
+          <!-- Tab 3: 试玩与封面 -->
+          <section class="arcade-studio-pane" id="studioPane-preview" style="display:none;">
+            <div class="arcade-mini-bar">
+              <select id="stPreviewVerSelect" aria-label="选择要试玩的版本"></select>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-sm btn-ghost-accent" id="stOpenMpTestRoomBtn" type="button" style="display:none;">🧪 开启双窗联机试玩</button>
+                <button class="btn btn-sm btn-ghost" id="stMiniPauseBtn" type="button">⏸ 暂停</button>
+                <button class="btn btn-sm btn-ghost" id="stMiniRestartBtn" type="button">↻ 重开</button>
+                <button class="btn btn-sm btn-ghost" id="stMiniMuteBtn" type="button">🔊 声音</button>
+              </div>
+            </div>
+
+            <div class="arcade-mini-stage" id="stMiniStage">
+              <div class="arcade-mini-empty" id="stMiniEmpty">请先在「02 代码与版本」中保存一个版本，即可在此沙箱试玩。</div>
+              <div class="arcade-iframe-mount" id="stMiniIframeMount"></div>
+            </div>
+
+            <!-- 开发者控制台：SDK log / 错误 / postMessage 流量 -->
+            <div class="arcade-studio-card">
+              <div class="arcade-side-head">
+                <strong>🧪 开发者控制台</strong>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <div class="segmented-ctrl" id="stConsoleFilterSeg">
+                    <button class="seg-btn active" type="button" data-console-filter="all">全部</button>
+                    <button class="seg-btn" type="button" data-console-filter="log">日志/错误</button>
+                    <button class="seg-btn" type="button" data-console-filter="traffic">流量</button>
+                  </div>
+                  <button class="btn btn-sm btn-ghost" id="stClearConsoleBtn" type="button">清空</button>
+                </div>
+              </div>
+              <div class="arcade-dev-console" id="stDevConsole"></div>
+            </div>
+
+            <!-- 封面截取与上传 -->
+            <div class="arcade-studio-card">
+              <div class="arcade-side-head">
+                <strong>🖼 机台封面</strong>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button class="btn btn-sm btn-ghost-accent" id="stCaptureCoverBtn" type="button">📸 截取当前画面为封面</button>
+                  <label class="btn btn-sm btn-ghost" style="cursor:pointer;">
+                    <span>⬆ 手动上传</span>
+                    <input id="stCoverFileInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                  </label>
+                </div>
+              </div>
+              <div class="arcade-cover-preview-row">
+                <div class="arcade-cover-thumb-box" id="stCoverThumbBox">
+                  <span class="gb-time">暂无封面</span>
+                </div>
+                <div class="gb-time" id="stCoverHint">建议在试玩画面最精彩时点击「截取当前画面为封面」，自动保存为 WebP。</div>
+              </div>
+            </div>
+
+            <!-- 发布前必检清单 -->
+            <div class="arcade-studio-card">
+              <div class="arcade-side-head">
+                <strong>✅ 发布前试玩验收清单（勾选后可发布）</strong>
+                <span class="badge" id="stChecklistStat">0/6</span>
+              </div>
+              <div class="arcade-checklist-grid" id="stPublishChecklist">
+                <label class="trpg-check-row"><input type="checkbox" data-pub-check="start" /><span>能正常开始游戏</span></label>
+                <label class="trpg-check-row"><input type="checkbox" data-pub-check="pause" /><span>能正常暂停与恢复</span></label>
+                <label class="trpg-check-row"><input type="checkbox" data-pub-check="gameover" /><span>结束后出现结算面板</span></label>
+                <label class="trpg-check-row"><input type="checkbox" data-pub-check="mute" /><span>静音开关有效</span></label>
+                <label class="trpg-check-row" id="stCheckTouchRow"><input type="checkbox" data-pub-check="touch" /><span>触屏 / 虚拟手柄可玩</span></label>
+                <label class="trpg-check-row"><input type="checkbox" data-pub-check="noerr" /><span>开发者控制台无报错</span></label>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="arcade-studio-foot">
+          <span class="gb-time" id="stDirtyIndicator">● 就绪</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button class="btn btn-sm btn-ghost" id="stSaveDraftBtn" type="button">保存草稿</button>
+            <button class="btn btn-sm btn-primary" id="stPublishBtn" type="button" disabled title="请先保存版本、确保 0 error 并完成试玩检查清单">🚀 发布上线</button>
+          </div>
+        </footer>
+      </div>
+    </div>
+
+<!-- 游戏厅 AI 提示词生成与复制弹窗（新游戏 / 迭代修改共用） -->
+  <div class="modal-backdrop" id="arcadePromptModal" role="dialog" aria-modal="true" aria-label="Gemini 游戏提示词">
+    <div class="modal-panel lg">
+      <div class="modal-head">
+        <h3 id="arcadePromptModalTitle">🤖 给 Gemini 的游戏提示词</h3>
+        <button class="modal-close-x" data-close-modal="arcadePromptModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="gb-time" style="margin:0 0 8px;">可直接复制发给 Gemini（推荐 Canvas 模式），生成完整单文件 HTML 后粘贴回「02 代码与版本」。</p>
+        <textarea id="arcadePromptTextarea" class="arcade-code-textarea" rows="16" spellcheck="false"></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+          <button class="btn btn-sm btn-ghost" data-close-modal="arcadePromptModal" type="button">关闭</button>
+          <button class="btn btn-sm btn-primary" id="arcadePromptCopyBtn" type="button">📋 一键复制完整提示词</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 开设联机房弹窗 -->
+  <div class="modal-backdrop" id="arcadeCreateRoomModal" role="dialog" aria-modal="true" aria-label="开设联机房">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>🌐 开设联机房 // CREATE ROOM</h3>
+        <button class="modal-close-x" data-close-modal="arcadeCreateRoomModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <form class="modal-body" id="arcadeCreateRoomForm">
+        <div class="form-field">
+          <label for="crGameSelect">选择联机游戏</label>
+          <select id="crGameSelect" required></select>
+        </div>
+        <div class="form-field" id="crPlayersSection"></div>
+        <div class="arcade-cr-options">
+          <label class="trpg-check-row" for="crIsPrivate" style="margin:0;">
+            <input id="crIsPrivate" type="checkbox" />
+            <span>🔒 仅凭房间码 / 邀请链接进入（不在公开大厅显示）</span>
+          </label>
+          <label class="trpg-check-row" id="crBotWrap" for="crAllowBotFill" style="margin:0;display:none;">
+            <input id="crAllowBotFill" type="checkbox" checked />
+            <span>🤖 允许房主在空位添加 AI Bot 补位</span>
+          </label>
+        </div>
+        <div class="form-notice" id="crNotice"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;">
+          <button class="btn btn-sm btn-ghost" data-close-modal="arcadeCreateRoomModal" type="button">取消</button>
+          <button class="btn btn-sm btn-primary" id="crSubmitBtn" type="submit">🌐 创建并进入房间</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 房间码加入弹窗 -->
+  <div class="modal-backdrop" id="arcadeJoinCodeModal" role="dialog" aria-modal="true" aria-label="输入房间码加入">
+    <div class="modal-panel sm">
+      <div class="modal-head">
+        <h3>🔑 房间码加入</h3>
+        <button class="modal-close-x" data-close-modal="arcadeJoinCodeModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <form class="modal-body" id="arcadeJoinCodeForm">
+        <div class="form-field">
+          <label for="jcRoomCodeInput">输入 6 位房间码（如 NX7K2P）</label>
+          <input id="jcRoomCodeInput" class="arcade-room-code-input" type="text" maxlength="6" placeholder="XXXXXX" autocomplete="off" required />
+        </div>
+        <div class="form-notice" id="jcNotice"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+          <button class="btn btn-sm btn-ghost" data-close-modal="arcadeJoinCodeModal" type="button">取消</button>
+          <button class="btn btn-sm btn-primary" id="jcSubmitBtn" type="submit">→ 进入房间</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 站长双窗联机试玩邀请弹窗 -->
+  <div class="modal-backdrop" id="arcadeStudioMpTestModal" role="dialog" aria-modal="true" aria-label="双窗联机试玩">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>🧪 双窗联机试玩房已就绪</h3>
+        <button class="modal-close-x" data-close-modal="arcadeStudioMpTestModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="gb-time" style="margin:0 0 10px;">已为当前草稿创建私有联机测试房（不会在公开大厅展示）。点击下方按钮复制链接，在浏览器<strong>无痕窗口</strong>打开即可自己扮演 2 号玩家联调测试！</p>
+        <div class="arcade-mp-test-code-row">
+          <span class="badge badge-primary" id="stMpTestCode">ROOM: ------</span>
+          <input id="stMpTestUrl" type="text" readonly />
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-ghost" data-close-modal="arcadeStudioMpTestModal" type="button">关闭</button>
+          <button class="btn btn-sm btn-ghost-accent" id="stMpTestCopyBtn" type="button">📋 复制邀请链接</button>
+          <button class="btn btn-sm btn-primary" id="stMpTestEnterBtn" type="button">▶ 进入 1 号房主位</button>
+        </div>
+      </div>
+    </div>
+  </div>

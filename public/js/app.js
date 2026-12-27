@@ -98,9 +98,128 @@ const VIEW_MODULE_LABELS = {
   garden: '数字花园',
 };
 
+const VIEW_CSS_DEPS = {
+  today: ['/css/modules/today.css'],
+  todos: ['/css/modules/todos.css'],
+  sparks: ['/css/modules/sparks.css'],
+  chat: ['/css/modules/chat.css'],
+  trpg: ['/css/modules/trpg.css'],
+  works: ['/css/modules/works.css'],
+  arcade: ['/css/modules/arcade.css'],
+  'arcade-studio': ['/css/modules/arcade.css'],
+  oss: ['/css/modules/arcade.css', '/css/modules/oss.css'],
+  lounge: ['/css/modules/lounge.css'],
+  player: ['/css/modules/player.css'],
+  garden: ['/css/modules/garden.css'],
+};
+
+const VIEW_TEMPLATE_DEPS = {
+  today: { viewId: 'today', template: '/views/today.html' },
+  works: { viewId: 'works', template: '/views/works.html', overlays: '/views/works-overlays.html' },
+  todos: { viewId: 'todos', template: '/views/todos.html' },
+  chat: { viewId: 'chat', template: '/views/chat.html' },
+  sparks: { viewId: 'sparks', template: '/views/sparks.html' },
+  trpg: { viewId: 'trpg', template: '/views/trpg.html', overlays: '/views/trpg-overlays.html' },
+  arcade: { viewId: 'arcade', template: '/views/arcade.html', overlays: '/views/arcade-overlays.html' },
+  'arcade-studio': { overlays: '/views/arcade-overlays.html' },
+  oss: { viewId: 'oss', template: '/views/oss.html', overlays: '/views/oss-overlays.html' },
+  lounge: { viewId: 'lounge', template: '/views/lounge.html' },
+  garden: { viewId: 'garden', template: '/views/garden.html' },
+  player: { viewId: 'player', template: '/views/player.html' },
+};
+
 const lazyModulePromises = new Map();
 const loadedLazyModules = new Map();
 const initializedLazyModules = new Set();
+const loadedCssPromises = new Map();
+const fetchedTemplatePromises = new Map();
+const mountedViewIds = new Set();
+const mountedOverlayPaths = new Set();
+
+function fetchTemplateHtml(pathUrl) {
+  if (fetchedTemplatePromises.has(pathUrl)) {
+    return fetchedTemplatePromises.get(pathUrl);
+  }
+  const promise = fetch(assetUrl(pathUrl, window.location.origin), { credentials: 'same-origin' })
+    .then((res) => {
+      if (!res.ok) throw new Error(`视图模板加载失败 (${res.status}): ${pathUrl}`);
+      return res.text();
+    })
+    .catch((err) => {
+      fetchedTemplatePromises.delete(pathUrl);
+      throw err;
+    });
+  fetchedTemplatePromises.set(pathUrl, promise);
+  return promise;
+}
+
+async function ensureViewTemplateLoaded(name) {
+  const spec = VIEW_TEMPLATE_DEPS[name];
+  if (!spec) return;
+  const tasks = [];
+  if (spec.template && spec.viewId && !mountedViewIds.has(spec.viewId)) {
+    tasks.push(
+      fetchTemplateHtml(spec.template).then((html) => {
+        if (mountedViewIds.has(spec.viewId)) return;
+        const sec = $(`#view-${spec.viewId}`);
+        if (sec) {
+          sec.insertAdjacentHTML('beforeend', html);
+          mountedViewIds.add(spec.viewId);
+          if (spec.viewId === 'today' && currentProfile) {
+            renderLiveStatus(currentProfile);
+          }
+        }
+      })
+    );
+  }
+  if (spec.overlays && !mountedOverlayPaths.has(spec.overlays)) {
+    tasks.push(
+      fetchTemplateHtml(spec.overlays).then((html) => {
+        if (mountedOverlayPaths.has(spec.overlays)) return;
+        const mount = $('#lazyOverlaysMount') || document.body;
+        mount.insertAdjacentHTML('beforeend', html);
+        mountedOverlayPaths.add(spec.overlays);
+      })
+    );
+  }
+  if (tasks.length) {
+    await Promise.all(tasks);
+  }
+}
+
+function loadStylesheetOnce(hrefPath) {
+  if (loadedCssPromises.has(hrefPath)) {
+    return loadedCssPromises.get(hrefPath);
+  }
+  const existing = document.head.querySelector(`link[data-module-css="${hrefPath}"]`);
+  if (existing) {
+    const p = Promise.resolve();
+    loadedCssPromises.set(hrefPath, p);
+    return p;
+  }
+  const promise = new Promise((resolve) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = assetUrl(hrefPath, window.location.origin);
+    link.dataset.moduleCss = hrefPath;
+    link.addEventListener('load', () => resolve(), { once: true });
+    link.addEventListener('error', () => {
+      loadedCssPromises.delete(hrefPath);
+      resolve();
+    }, { once: true });
+    document.head.appendChild(link);
+  });
+  loadedCssPromises.set(hrefPath, promise);
+  return promise;
+}
+
+async function ensureModuleCssLoaded(name) {
+  const deps = VIEW_CSS_DEPS[name];
+  if (!deps || !deps.length) return;
+  for (const href of deps) {
+    await loadStylesheetOnce(href);
+  }
+}
 
 function loadLazyModuleRaw(name) {
   const spec = LAZY_MODULE_SPECIFIERS[name];
@@ -124,6 +243,10 @@ function loadLazyModuleRaw(name) {
 }
 
 function prefetchRouteModule(name) {
+  ensureModuleCssLoaded(name).catch(() => {});
+  const tplSpec = VIEW_TEMPLATE_DEPS[name];
+  if (tplSpec?.template) fetchTemplateHtml(tplSpec.template).catch(() => {});
+  if (tplSpec?.overlays) fetchTemplateHtml(tplSpec.overlays).catch(() => {});
   if (!LAZY_MODULE_SPECIFIERS[name] || lazyModulePromises.has(name)) return;
   loadLazyModuleRaw(name).catch(() => {});
 }
@@ -177,7 +300,11 @@ async function queueChatSummonPromptLazy(promptText) {
 }
 
 async function ensureModuleInitialized(name) {
-  const mod = await loadLazyModuleRaw(name);
+  const [mod] = await Promise.all([
+    loadLazyModuleRaw(name),
+    ensureModuleCssLoaded(name),
+    ensureViewTemplateLoaded(name),
+  ]);
   if (initializedLazyModules.has(name)) return mod;
   initializedLazyModules.add(name);
 

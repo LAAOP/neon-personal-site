@@ -1,0 +1,92 @@
+<div class="container page-pad">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">SPARK STREAM // 卡片盒微笔记</span>
+          <h1>⚡ 灵感一闪</h1>
+        </div>
+        <div class="section-tools" id="sparksHeaderTools" style="display:none;">
+          <button class="btn btn-sm btn-ghost" id="sparkPinnedToggle" type="button">📌 仅看置顶</button>
+          <button class="btn btn-sm btn-ghost" id="sparkExportMdBtn" type="button">⬇ 导出 Markdown</button>
+        </div>
+      </div>
+
+      <div class="cyber-card auth-gate-card" id="sparksGate" style="display:none;">
+        <h3>🔒 登录以开启你的私密灵感流</h3>
+        <p>像发推文一样无压力记录点子、书摘与跑团脑洞，支持 #多级标签、Ctrl+V 粘贴截图自动去 EXIF，并可一键转为待办任务。</p>
+        <button class="btn btn-primary" data-open-auth="1" type="button">立即登录 / 注册</button>
+      </div>
+
+      <div class="sparks-workbench" id="sparksApp" style="display:none;">
+        <!-- 左栏：高频标签与色卡分类置顶 → 统计与单色相热力图 → 旧灵感漫步（≥3条才显示） -->
+        <aside class="sparks-sidebar">
+          <div class="cyber-card">
+            <div class="sidebar-group-title"># 标签导航与色卡分类</div>
+            <div class="smart-nav" id="sparkTagTree"></div>
+            <div id="sparkColorFilterNav" class="color-filter-chips"></div>
+          </div>
+
+          <div class="cyber-card">
+            <div class="spark-kpi-mini">
+              <div><strong id="sparkStatTotal">0</strong><span>总灵感</span></div>
+              <div><strong id="sparkStatDays">0</strong><span>活跃天</span></div>
+              <div><strong id="sparkStatTags">0</strong><span>标签数</span></div>
+            </div>
+            <div class="sidebar-group-title" style="margin-top:12px;">近 12 周活跃热力（点击日期筛选）</div>
+            <div class="hm-months-row" id="sparkHeatmapMonths"></div>
+            <div class="spark-heatmap" id="sparkHeatmap"></div>
+          </div>
+
+          <div class="cyber-card" id="sparkDailyReviewCard" style="display:none;">
+            <div class="card-head-row" style="margin-bottom:6px;">
+              <span class="sidebar-group-title" style="margin:0;">灵感漫步</span>
+              <button class="icon-act-btn" id="sparkShuffleBtn" type="button" title="随机换一条">🔀</button>
+            </div>
+            <div id="sparkDailyReview"></div>
+          </div>
+        </aside>
+
+        <!-- 右栏：捕捉编辑器 + 单行筛选搜索条 + 低噪灵感流 -->
+        <div class="sparks-main">
+          <form class="cyber-card spark-editor-card" id="sparkForm">
+            <textarea id="sparkContent" rows="3" maxlength="3000" placeholder="记录此刻一闪而过的念头… 输入 #标签 自动归类，支持 Markdown 与 Ctrl+V 直接粘贴图片（Ctrl+Enter 快速发布）"></textarea>
+
+            <div class="spark-img-preview-wrap" id="sparkImgPreviewWrap" style="display:none;">
+              <img id="sparkImgPreview" alt="待发布配图预览" width="320" height="180" loading="lazy" decoding="async" />
+              <button class="btn btn-sm btn-danger" id="sparkImgRemoveBtn" type="button">移除配图</button>
+            </div>
+
+            <div class="spark-editor-toolbar">
+              <div class="spark-md-tools">
+                <button class="chip-btn" data-md-insert="#灵感 " type="button">#标签</button>
+                <button class="chip-btn" data-md-insert="**重点**" type="button">B 加粗</button>
+                <button class="chip-btn" data-md-insert="`代码`" type="button">&lt;/&gt; 代码</button>
+                <button class="chip-btn" data-md-insert="- " type="button">• 列表</button>
+                <label class="chip-btn file-chip-label" title="上传配图（自动剥离 EXIF）">
+                  <span>📷 配图</span>
+                  <input id="sparkImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                </label>
+              </div>
+
+              <div class="spark-submit-tools">
+                <div class="color-picker" id="sparkColorPicker" title="选择灵感类型色卡">
+                  <button type="button" class="color-dot c-cyan active" data-color="cyan" aria-label="点子"></button>
+                  <button type="button" class="color-dot c-magenta" data-color="magenta" aria-label="剧本"></button>
+                  <button type="button" class="color-dot c-yellow" data-color="yellow" aria-label="阅读"></button>
+                  <button type="button" class="color-dot c-purple" data-color="purple" aria-label="随想"></button>
+                  <button type="button" class="color-dot c-green" data-color="green" aria-label="代码"></button>
+                  <span class="color-meaning-label" id="sparkColorMeaningLabel">💡 点子</span>
+                </div>
+                <button class="btn btn-primary btn-sm" type="submit">捕捉灵感</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="spark-filter-bar">
+            <input id="sparkSearch" type="search" placeholder="🔍 全文检索灵感正文或标签…" aria-label="检索灵感" />
+            <div id="sparkActiveFilters" class="active-filter-chips"></div>
+          </div>
+
+          <div id="sparksGrid" class="sparks-stream"></div>
+        </div>
+      </div>
+    </div>

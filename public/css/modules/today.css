@@ -1,0 +1,87 @@
+/* ==================== View 0: 今日驾驶舱 ==================== */
+.cockpit-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.cockpit-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.kpi-card {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kpi-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
+.kpi-label {
+  font-size: 0.8rem;
+  color: var(--fg-2);
+}
+
+.kpi-val {
+  font-family: var(--font-mono);
+  font-size: 1.7rem;
+  color: var(--c-primary);
+}
+
+.kpi-val.kpi-danger {
+  color: var(--c-danger);
+}
+
+.cockpit-main-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.cockpit-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cockpit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cockpit-todo-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 4px;
+  background: var(--bg-0);
+  border: 1px solid var(--border-subtle);
+}
+
+.cockpit-random-spark {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 4px;
+  background: var(--bg-0);
+  border-left: 3px solid var(--c-primary);
+}
+
+
+/* ==== WORKS SITE-WIDE WEAVING (STAGE 5) ==== */
+/* 今日驾驶舱 5 张 KPI 卡片自适应列宽 */
+.cockpit-kpi-grid {
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+}

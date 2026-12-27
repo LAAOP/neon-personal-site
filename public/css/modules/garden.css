@@ -1,0 +1,89 @@
+/* ==========================================================================
+   SPRINT 19 · 阶段 3：数字花园 (#garden) 与灵感「⋯」发布菜单
+   ========================================================================== */
+.garden-view-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.garden-tag-cloud-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.garden-tag-cloud-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.garden-tag-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.garden-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.garden-note-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-left: 3px solid var(--c-primary);
+}
+
+.garden-note-card.c-magenta {
+  border-left-color: var(--c-accent);
+}
+
+.garden-note-card.c-yellow {
+  border-left-color: var(--c-highlight);
+}
+
+.garden-note-card.c-purple {
+  border-left-color: var(--c-private);
+}
+
+.garden-note-card.c-green {
+  border-left-color: var(--c-success);
+}
+
+.garden-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.garden-note-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.garden-note-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.garden-empty-card {
+  padding: 32px 20px;
+  text-align: center;
+}
+
+.garden-more-wrap {
+  display: flex;
+  justify-content: center;
+}

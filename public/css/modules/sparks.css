@@ -1,0 +1,312 @@
+/* ==================== View 4: 灵感一闪微笔记 ==================== */
+.sparks-workbench {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.sparks-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.color-filter-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.spark-kpi-mini {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  text-align: center;
+}
+
+.spark-kpi-mini div {
+  padding: 8px 4px;
+  border-radius: 4px;
+  background: var(--bg-0);
+  display: flex;
+  flex-direction: column;
+}
+
+.spark-kpi-mini strong {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  color: var(--c-primary);
+}
+
+.spark-kpi-mini span {
+  font-size: 0.74rem;
+  color: var(--fg-3);
+}
+
+/* 单色相青色 4 档明度单调递增热力图 */
+.hm-months-row {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--fg-3);
+  margin-bottom: 4px;
+}
+
+.spark-heatmap {
+  display: grid;
+  grid-template-rows: repeat(7, 13px);
+  grid-auto-flow: column;
+  grid-auto-columns: 13px;
+  gap: 4px;
+  justify-content: space-between;
+}
+
+.hm-cell {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.hm-cell.lv-0 { background: #10192b; }
+.hm-cell.lv-1 { background: rgba(0, 240, 255, 0.26); }
+.hm-cell.lv-2 { background: rgba(0, 240, 255, 0.56); }
+.hm-cell.lv-3 { background: #00f0ff; }
+
+.hm-cell:hover,
+.hm-cell.active-day {
+  border-color: var(--c-highlight);
+  transform: scale(1.15);
+}
+
+.sparks-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.spark-editor-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.spark-md-tools,
+.spark-submit-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.spark-img-preview-wrap {
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 8px;
+  border-radius: 4px;
+  background: var(--bg-0);
+}
+
+.spark-img-preview-wrap img {
+  max-height: 90px;
+  border-radius: 4px;
+}
+
+.color-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 16px;
+  background: var(--bg-0);
+  border: 1px solid var(--border-subtle);
+}
+
+.color-dot {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.color-dot.c-cyan { background: #00f0ff; }
+.color-dot.c-magenta { background: #ff2a6d; }
+.color-dot.c-yellow { background: #fcee0a; }
+.color-dot.c-purple { background: #b26bff; }
+.color-dot.c-green { background: #00ff9d; }
+
+.color-dot.active {
+  border-color: #fff;
+  transform: scale(1.18);
+}
+
+.color-meaning-label {
+  font-size: 0.78rem;
+  color: var(--fg-2);
+  margin-left: 3px;
+}
+
+.spark-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.spark-filter-bar input {
+  max-width: 320px;
+}
+
+.active-filter-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sparks-stream {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.spark-card-rich {
+  padding: 14px 16px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-subtle);
+  border-left: 3px solid var(--c-primary);
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spark-card-rich.c-magenta { border-left-color: #ff2a6d; }
+.spark-card-rich.c-yellow { border-left-color: #fcee0a; }
+.spark-card-rich.c-purple { border-left-color: #b26bff; }
+.spark-card-rich.c-green { border-left-color: #00ff9d; }
+
+.spark-hover-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.spark-card-rich:hover .spark-hover-tools {
+  opacity: 1;
+}
+
+.spark-md-body p {
+  margin: 0 0 6px;
+}
+.spark-md-body p:last-child {
+  margin-bottom: 0;
+}
+.spark-md-body pre {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--bg-0);
+  overflow-x: auto;
+}
+
+.inline-hashtag {
+  color: var(--c-primary);
+  font-weight: 600;
+  cursor: pointer;
+}
+.inline-hashtag:hover {
+  text-decoration: underline;
+}
+
+.spark-attach-img {
+  max-width: min(360px, 100%);
+  max-height: 240px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  cursor: zoom-in;
+}
+
+
+.spark-more-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.spark-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 40;
+  min-width: 160px;
+  display: none;
+  flex-direction: column;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-1);
+  box-shadow: var(--glow-primary);
+}
+
+.spark-more-menu.open {
+  display: flex;
+}
+
+.spark-more-item {
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--fg-1);
+  font-size: 0.8rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.spark-more-item:hover {
+  background: var(--bg-2);
+  color: var(--c-primary);
+}
+
+[data-fx="low"] .spark-more-menu {
+  box-shadow: none;
+}
+
+
+.spark-card-queued {
+  border-style: dashed;
+  border-color: var(--c-highlight);
+  background: var(--bg-1);
+}
+
+.spark-pending-badge {
+  border-color: var(--c-highlight);
+  color: var(--c-highlight);
+}
+
+.spark-pending-badge.is-failed {
+  border-color: var(--c-danger);
+  color: var(--c-danger);
+}
+
+.spark-queue-err {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--c-danger);
+}
