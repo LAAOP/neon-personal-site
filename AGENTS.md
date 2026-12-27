@@ -96,7 +96,7 @@ node scripts/verify-arcade-games.mjs
 node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs scripts/test-player-system.mjs
 
 # 5. 开源软件推荐、赛博聊天室与核心模块全量回归测试
-node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs scripts/test-oss.mjs scripts/test-lounge.mjs
+node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-ops-growth.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs scripts/test-oss.mjs scripts/test-lounge.mjs
 # 开源兵器库 16 款精选项目一键幂等导入（测试务必用临时库）
 $env:DB_PATH="./data/ci-seed-oss.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-oss.mjs
 Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-seed-oss.db, ./data/ci-seed-oss.db-wal, ./data/ci-seed-oss.db-shm

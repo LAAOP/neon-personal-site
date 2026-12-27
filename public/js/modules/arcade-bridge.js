@@ -121,6 +121,7 @@ function sanitizeRoomEvent(ev) {
 export function createGameBridge(iframe, options = {}) {
   const {
     slug = '',
+    version = '',
     getUser = () => null,
     getMuted = () => false,
     getVolume = () => 0.7,
@@ -612,11 +613,13 @@ export function createGameBridge(iframe, options = {}) {
       case 'error':
         if (isThirdPartyExtensionError(payload)) break;
         onError?.({
+          slug: String(slug || '').slice(0, 40),
+          version: String(version || '').slice(0, 16),
           message: String(payload.message || '游戏运行异常').slice(0, 300),
           filename: String(payload.filename || '').slice(0, 120),
           lineno: Number(payload.lineno || 0),
           colno: Number(payload.colno || 0),
-          stack: String(payload.stack || '').slice(0, 800),
+          stack: String(payload.stack || '').slice(0, 2048),
         });
         break;
       default:

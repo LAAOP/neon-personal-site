@@ -35,6 +35,7 @@ export function initCommandPalette(
       { icon: '🏠', title: '前往：个人主页 / 精选画廊', sub: '公开名片、轮播大图与访客留言板', run: () => onSwitchView('home') },
       { icon: '🧬', title: '前往：成果展示 // WORKS ARCHIVE', sub: 'AI 图像、视频、3D 模型、音频与剧本造物档案', run: () => onSwitchView('works') },
       { icon: '📦', title: '前往：开源软件推荐 // OPEN SOURCE', sub: 'GitHub 精选开源项目、简介、截图与外链', run: () => onSwitchView('oss') },
+      { icon: '🌱', title: '前往：数字花园 // DIGITAL GARDEN', sub: '站长公开灵感流、标签云与 RSS 订阅', run: () => onSwitchView('garden') },
       { icon: '🕹', title: '前往：游戏厅 // NEON ARCADE', sub: '街机大厅、娱乐排行榜与隔离沙箱游戏舱', run: () => onSwitchView('arcade') },
       { icon: '🎲', title: '前往：剧本杀 / 跑团大厅', sub: 'SSE 实时联机推演桌面与防作弊掷骰', run: () => onSwitchView('trpg') },
       { icon: '💬', title: '前往：赛博聊天室 // CYBER LOUNGE', sub: '正式注册成员实时加密公共频道', run: () => onSwitchView('lounge') },

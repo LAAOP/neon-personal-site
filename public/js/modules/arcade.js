@@ -19,6 +19,7 @@ import {
 import { pauseHomeHudLoop, resumeHomeHudLoop } from './home/index.js';
 import { getPomodoroStatus } from './todos.js';
 import { createGameBridge } from './arcade-bridge.js';
+import { reportArcadeError } from './telemetry.js';
 
 const RECENT_STORAGE_KEY = 'neon_arcade_recent';
 const GUEST_NICK_KEY = 'neon_arcade_guest_nick';
@@ -1791,6 +1792,7 @@ function mountGameIframe(playUrl, game, roomController = null) {
 
   activeBridge = createGameBridge(iframe, {
     slug: game.slug,
+    version: String(game.current_version || ''),
     getUser: getUserFn,
     getMuted: () => isGameMuted,
     getVolume: () => 0.75,
@@ -1819,6 +1821,15 @@ function mountGameIframe(playUrl, game, roomController = null) {
       }
     },
     onError: (err) => {
+      reportArcadeError({
+        slug: err?.slug || game.slug,
+        version: err?.version || String(game.current_version || ''),
+        message: err?.message || '未知脚本异常',
+        stack: err?.stack || '',
+        filename: err?.filename || '',
+        lineno: err?.lineno || 0,
+        colno: err?.colno || 0,
+      });
       const bar = $('#arcadeErrorBar');
       const txt = $('#arcadeErrorText');
       if (bar && txt) {
@@ -3406,10 +3417,11 @@ export function initArcade(getUser, deps = {}) {
   $('#arcadeGoCopyBtn')?.addEventListener('click', () => {
     if (!activeGame || !lastGameOverInfo) return;
     const rankPart = lastSubmittedRank ? `，排名 #${lastSubmittedRank}` : '';
-    const text = `我在 NEON ARCADE《${activeGame.title}》拿到 ${lastGameOverInfo.score} ${activeGame.score_label || '分'}${rankPart}`;
+    const shortUrl = `${window.location.origin}/g/${encodeURIComponent(activeGame.slug)}`;
+    const text = `我在 NEON ARCADE《${activeGame.title}》拿到 ${lastGameOverInfo.score} ${activeGame.score_label || '分'}${rankPart} — 来挑战：${shortUrl}`;
     if (navigator.clipboard) {
       navigator.clipboard.writeText(text).then(
-        () => showToast('📋 已复制战绩到剪贴板', 'ok'),
+        () => showToast('📋 已复制战绩与分享短链到剪贴板', 'ok'),
         () => prompt('复制战绩：', text)
       );
     } else {

@@ -196,16 +196,45 @@ router.put('/:id', (req, res) => {
   const color = VALID_COLORS.has(colorRaw) ? colorRaw : existing.color;
   const pinned = req.body?.pinned === undefined ? existing.pinned : req.body.pinned ? 1 : 0;
 
+  let isPublic = Number(existing.is_public || 0);
+  if (req.body?.is_public !== undefined) {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: '仅站长可将灵感发布到数字花园' });
+    }
+    isPublic = req.body.is_public ? 1 : 0;
+  }
+
   if (!content) {
     return res.status(400).json({ error: '灵感内容不能为空' });
   }
 
   db.prepare(
     `UPDATE sparks
-     SET content = ?, tags = ?, color = ?, pinned = ?, updated_at = datetime('now', '+8 hours')
+     SET content = ?, tags = ?, color = ?, pinned = ?, is_public = ?, updated_at = datetime('now', '+8 hours')
      WHERE id = ? AND user_id = ?`
-  ).run(content, tags, color, pinned, id, req.user.id);
+  ).run(content, tags, color, pinned, isPublic, id, req.user.id);
 
+  const spark = db.prepare('SELECT * FROM sparks WHERE id = ?').get(id);
+  return res.json({ spark });
+});
+
+// 站长快捷切换灵感是否公开到数字花园
+router.put('/:id/public', (req, res) => {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ error: '仅站长可将灵感发布到数字花园' });
+  }
+  const id = Number(req.params.id);
+  const db = getDb();
+  const existing = db
+    .prepare('SELECT * FROM sparks WHERE id = ? AND user_id = ? AND deleted_at IS NULL')
+    .get(id, req.user.id);
+  if (!existing) {
+    return res.status(404).json({ error: '灵感记录不存在' });
+  }
+  const isPublic = req.body?.is_public ? 1 : 0;
+  db.prepare(
+    `UPDATE sparks SET is_public = ?, updated_at = datetime('now', '+8 hours') WHERE id = ? AND user_id = ?`
+  ).run(isPublic, id, req.user.id);
   const spark = db.prepare('SELECT * FROM sparks WHERE id = ?').get(id);
   return res.json({ spark });
 });

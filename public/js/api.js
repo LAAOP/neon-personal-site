@@ -76,10 +76,17 @@ export function timeTagHtml(rawStr) {
   return `<time class="gb-time" datetime="${full}" title="${full}">${rel || full}</time>`;
 }
 
+let apiErrorHook = null;
+
+export function registerApiErrorHook(fn) {
+  apiErrorHook = typeof fn === 'function' ? fn : null;
+}
+
 export async function api(url, options = {}) {
   const method = String(options.method || 'GET').toUpperCase();
   const maxAttempts = method === 'GET' ? 2 : 1;
   let lastErr = null;
+  let lastStatus = 0;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
@@ -90,18 +97,44 @@ export async function api(url, options = {}) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || `请求失败 (${res.status})`);
+        lastStatus = res.status;
+        const err = new Error(data.error || `请求失败 (${res.status})`);
+        err.status = res.status;
+        throw err;
       }
       return data;
     } catch (err) {
       lastErr = err;
+      if (err && typeof err.status === 'number') {
+        lastStatus = err.status;
+      } else {
+        lastStatus = 0;
+      }
       if (attempt < maxAttempts) {
         await new Promise((r) => setTimeout(r, 260));
         continue;
       }
     }
   }
-  throw lastErr || new Error('网络连接异常，请稍后重试');
+  const finalErr = lastErr || new Error('网络连接异常，请稍后重试');
+  // 仅上报 5xx 与网络异常（忽略 4xx 业务/鉴权错误及 telemetry 自身）
+  if (
+    apiErrorHook &&
+    !String(url || '').startsWith('/api/telemetry') &&
+    (lastStatus === 0 || lastStatus >= 500)
+  ) {
+    try {
+      apiErrorHook({
+        url: String(url || ''),
+        method,
+        status: lastStatus,
+        message: finalErr.message,
+      });
+    } catch {
+      // ignore hook errors
+    }
+  }
+  throw finalErr;
 }
 
 export function setNotice(sel, text, type = '') {

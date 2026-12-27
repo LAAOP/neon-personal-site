@@ -323,6 +323,10 @@ export function initDatabase() {
     db.exec('ALTER TABLE sparks ADD COLUMN linked_todo_id INTEGER DEFAULT NULL;');
     db.exec('ALTER TABLE sparks ADD COLUMN deleted_at TEXT DEFAULT NULL;');
   }
+  if (!sparkColsLatest.includes('is_public')) {
+    db.exec('ALTER TABLE sparks ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0;');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS idx_sparks_public ON sparks(is_public, deleted_at, id DESC);');
 
   const chatSessColsLatest = db.prepare('PRAGMA table_info(chat_sessions)').all().map((c) => c.name);
   if (!chatSessColsLatest.includes('deleted_at')) {
@@ -656,6 +660,35 @@ export function initDatabase() {
 
     CREATE INDEX IF NOT EXISTS idx_notifications_user_read_id
       ON notifications(user_id, read_at, id DESC);
+
+    CREATE TABLE IF NOT EXISTS client_errors (
+      fingerprint TEXT PRIMARY KEY,
+      message TEXT NOT NULL,
+      stack TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'window',
+      route TEXT NOT NULL DEFAULT '',
+      ua_family TEXT NOT NULL DEFAULT 'Other',
+      count INTEGER NOT NULL DEFAULT 1,
+      resolved_at TEXT DEFAULT NULL,
+      first_seen TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      last_seen TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_client_errors_last_seen
+      ON client_errors(last_seen DESC);
+    CREATE INDEX IF NOT EXISTS idx_client_errors_resolved_count
+      ON client_errors(resolved_at, count DESC);
+
+    CREATE TABLE IF NOT EXISTS page_views_daily (
+      day TEXT NOT NULL,
+      route TEXT NOT NULL,
+      views INTEGER NOT NULL DEFAULT 0,
+      uniques INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (day, route)
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_page_views_daily_day
+      ON page_views_daily(day DESC);
   `);
 
   // 增量迁移兜底检查（遵循 PRAGMA table_info 模式）

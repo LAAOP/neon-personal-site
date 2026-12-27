@@ -4,6 +4,17 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>NEON // 个人赛博空间</title>
+  <meta name="description" content="NEON // 个人赛博空间：集 AI 造物展厅、数字花园、霓虹街机游戏厅（单机与多人联机）、开源软件推荐、AI KP 剧本杀跑团与效率工作台于一体的自托管站点。" />
+  <meta name="theme-color" content="#05050A" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="NEON // 个人赛博空间" />
+  <meta property="og:title" content="NEON // 个人赛博空间" />
+  <meta property="og:description" content="AI 造物展厅、数字花园、霓虹游戏厅、开源推荐与 AI KP 跑团空间。" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="NEON // 个人赛博空间" />
+  <meta name="twitter:description" content="AI 造物展厅、数字花园、霓虹游戏厅、开源推荐与 AI KP 跑团空间。" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="alternate" type="application/rss+xml" title="NEON // 个人赛博空间 RSS" href="/feed.xml" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
@@ -56,6 +67,13 @@
               <span class="nav-menu-copy">
                 <strong class="nav-menu-title">开源推荐</strong>
                 <small class="nav-menu-desc">GitHub 精选开源项目与速览</small>
+              </span>
+            </button>
+            <button type="button" class="dropdown-item nav-menu-item" data-nav="garden" role="menuitem">
+              <span class="nav-menu-ico" aria-hidden="true">🌱</span>
+              <span class="nav-menu-copy">
+                <strong class="nav-menu-title">数字花园</strong>
+                <small class="nav-menu-desc">站长公开灵感、随想与常青笔记</small>
               </span>
             </button>
           </div>
@@ -1502,6 +1520,35 @@
     </div>
   </section>
 
+  <!-- ==================== 视图 11：数字花园 (#garden) ==================== -->
+  <section class="view-section" id="view-garden">
+    <div class="container page-pad garden-view-wrap">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">DIGITAL GARDEN // 公开数字花园</span>
+          <h2>🌱 数字花园</h2>
+        </div>
+        <div class="section-tools">
+          <a class="btn btn-sm btn-ghost" href="/feed.xml" target="_blank" rel="noopener noreferrer">📡 RSS 订阅</a>
+        </div>
+      </div>
+
+      <div class="cyber-card garden-tag-cloud-card">
+        <div class="garden-tag-cloud-head">
+          <span class="bento-code">TAGS // 灵感标签云</span>
+          <span class="gb-time" id="gardenCountText">同步中…</span>
+        </div>
+        <div class="garden-tag-cloud" id="gardenTagCloud"></div>
+      </div>
+
+      <div class="garden-stream" id="gardenStream"></div>
+
+      <div class="garden-more-wrap" id="gardenMoreWrap" style="display:none;">
+        <button class="btn btn-sm btn-ghost-accent" id="gardenLoadMoreBtn" type="button">加载更多花园笔记 ↓</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ==================== 视图 10：玩家档案页 (#u/<username>) ==================== -->
   <section class="view-section" id="view-player">
     <div class="container page-pad player-profile-wrap">
@@ -2482,6 +2529,34 @@
           </div>
         </form>
 
+        <!-- 临时游客一键升级为正式账号（仅 is_guest=1 显示，完整保留历史战绩/存档/成就） -->
+        <form id="accountUpgradeForm" class="modal-section-box acc-upgrade-box" style="display:none;">
+          <h4>✨ 游客账号升级为正式账号</h4>
+          <p class="gb-time" style="margin:0 0 10px;">设置专属用户名与密码后，将自动升级为正式成员，原有的游戏战绩、云存档与成就全部完整保留。</p>
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="accUpgradeUsername">新用户名（3–24 位小写字母/数字）</label>
+              <input id="accUpgradeUsername" type="text" maxlength="24" pattern="[a-z0-9_-]{3,24}" required placeholder="如：neon_runner" />
+            </div>
+            <div class="form-field">
+              <label for="accUpgradeNickname">显示昵称</label>
+              <input id="accUpgradeNickname" type="text" maxlength="24" required />
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="accUpgradePwd">设置密码（≥6 位）</label>
+              <input id="accUpgradePwd" type="password" minlength="6" autocomplete="new-password" required />
+            </div>
+            <div class="form-field">
+              <label for="accUpgradeConfirmPwd">确认密码</label>
+              <input id="accUpgradeConfirmPwd" type="password" minlength="6" autocomplete="new-password" required />
+            </div>
+          </div>
+          <div class="notice" id="accUpgradeNotice"></div>
+          <button class="btn btn-ghost-accent btn-sm" type="submit">✨ 升级为正式账号</button>
+        </form>
+
         <form id="accountPwdForm" class="modal-section-box">
           <h4>安全修改密码（修改后自动吊销旧设备会话）</h4>
           <div class="form-field">
@@ -2500,6 +2575,22 @@
           </div>
           <div class="notice" id="accPwdNotice"></div>
           <button class="btn btn-ghost-accent btn-sm" type="submit">更新密码</button>
+        </form>
+
+        <!-- 危险操作区：自助注销账号（站长账号自动隐藏） -->
+        <form id="accountDeleteForm" class="modal-section-box acc-danger-zone" style="display:none;">
+          <h4>⚠ 注销账号（不可撤销）</h4>
+          <p class="gb-time" style="margin:0 0 8px;">注销后用户名将改为 <code>deleted_&lt;id&gt;</code>、昵称改为「已注销用户」，待办/灵感/聊天/留言将被清理、所有设备会话立即失效；历史游戏成绩将匿名保留。</p>
+          <div class="form-field" id="accDeletePwdField">
+            <label for="accDeletePwd">重新输入当前密码以确认身份</label>
+            <input id="accDeletePwd" type="password" autocomplete="current-password" placeholder="请输入当前账号密码" />
+          </div>
+          <label class="acc-privacy-toggle" style="margin-bottom:8px;">
+            <input id="accDeleteConfirmCb" type="checkbox" />
+            <span>我已知晓注销账号不可恢复，确认继续</span>
+          </label>
+          <div class="notice" id="accDeleteNotice"></div>
+          <button class="btn btn-danger btn-sm" type="submit">☠ 永久注销我的账号</button>
         </form>
 
         <div class="modal-footer-split">
@@ -2523,6 +2614,7 @@
             <button class="seg-btn" data-admin-tab="site" type="button">🪪 主页名片</button>
             <button class="seg-btn" data-admin-tab="llm" type="button">🤖 云端大模型</button>
             <button class="seg-btn" data-admin-tab="lounge" type="button">🛡 聊天室风控</button>
+            <button class="seg-btn" data-admin-tab="analytics" type="button">📈 数据</button>
             <button class="seg-btn" data-admin-tab="backup" type="button">🛡 运维与备份</button>
           </div>
         </div>
@@ -2696,6 +2788,49 @@
               <span class="gb-time" id="admGamesStorageInfo">正在统计游戏文件总量…</span>
             </div>
             <div id="admBackupsList" class="cockpit-list"></div>
+          </div>
+        </div>
+
+        <!-- Tab 6: 站长数据看板（30天 PV/UV、板块与内容 Top 10、前端错误追踪） -->
+        <div id="adminTab-analytics" style="display:none;">
+          <div class="adm-analytics-head">
+            <div>
+              <h4 style="margin:0;">📈 自托管访问与异常看板（无 Cookie · 零 IP 落库）</h4>
+              <div class="gb-time">UV 仅在内存按日盐去重，数据库不存储任何访客 IP 或指纹。</div>
+            </div>
+            <button class="btn btn-sm btn-ghost" id="admAnalyticsRefreshBtn" type="button">↻ 刷新数据</button>
+          </div>
+          <div class="adm-analytics-kpis" id="admAnalyticsKpis"></div>
+          <div class="modal-section-box adm-chart-box">
+            <div class="card-head-row" style="margin-bottom:8px;">
+              <h4 style="margin:0;">近 30 天 PV / UV 趋势</h4>
+              <div class="adm-chart-legend">
+                <span class="adm-legend-item is-pv">● PV（访问量）</span>
+                <span class="adm-legend-item is-uv">● UV（独立访客）</span>
+              </div>
+            </div>
+            <div id="admAnalyticsChart" class="adm-svg-chart-wrap"></div>
+          </div>
+          <div class="adm-analytics-ranks">
+            <div class="modal-section-box" style="margin:0;">
+              <h4 style="margin:0 0 8px;">🧭 板块与详情排行（30天）</h4>
+              <div id="admTopRoutesList" class="adm-rank-list"></div>
+            </div>
+            <div class="modal-section-box" style="margin:0;">
+              <h4 style="margin:0 0 8px;">🕹 游戏游玩 Top 10</h4>
+              <div id="admTopGamesList" class="adm-rank-list"></div>
+            </div>
+            <div class="modal-section-box" style="margin:0;">
+              <h4 style="margin:0 0 8px;">🧬 作品浏览 Top 10</h4>
+              <div id="admTopWorksList" class="adm-rank-list"></div>
+            </div>
+          </div>
+          <div class="modal-section-box" style="margin-top:12px;">
+            <div class="card-head-row" style="margin-bottom:8px;">
+              <h4 style="margin:0;">🐞 前端错误 Top 10（可展开堆栈与标记已处理）</h4>
+              <span class="gb-time" id="admErrorsSummary">加载中…</span>
+            </div>
+            <div id="admClientErrorsList" class="adm-errors-list"></div>
           </div>
         </div>
 
