@@ -1,11 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config, DEFAULT_ADMIN_PASSWORD, ROOT_DIR } from './config.js';
 import { closeDb } from './db/index.js';
 import { initDatabase, verifyPassword } from './db/init.js';
 import { scheduleDailyBackup } from './db/backup.js';
 import { attachUser } from './middleware/auth.js';
+import {
+  computeAssetVersion,
+  createIndexHtmlSender,
+  createStaticCompressMiddleware,
+  resolvePublicCacheControl,
+} from './middleware/compress.js';
 import authRoutes from './routes/auth.js';
 import profileRoutes from './routes/profile.js';
 import slidesRoutes from './routes/slides.js';
@@ -21,120 +28,152 @@ import ossRoutes from './routes/oss.js';
 import loungeRoutes from './routes/lounge.js';
 import { syncBuiltinGames } from './utils/arcade.js';
 
-const db = initDatabase();
-const adminAccount = db
-  .prepare("SELECT username, password_hash FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1")
-  .get();
-if (adminAccount && verifyPassword(DEFAULT_ADMIN_PASSWORD, adminAccount.password_hash)) {
-  console.warn(
-    `\n[SECURITY WARNING] ⚠ 管理员账号 (${adminAccount.username}) 仍在使用默认密码 (${DEFAULT_ADMIN_PASSWORD})，存在高危安全风险！请立即登录后在个人账号中心修改密码。\n`
-  );
-}
-syncBuiltinGames(db);
-scheduleDailyBackup();
-scheduleWorksCleanup();
+export function createApp({
+  attachUserMiddleware = attachUser,
+  assetVersion: customAssetVersion,
+} = {}) {
+  const publicDir = path.join(ROOT_DIR, 'public');
+  const indexPath = path.join(publicDir, 'index.html');
+  const uploadsDir = path.join(ROOT_DIR, 'data', 'uploads');
+  fs.mkdirSync(uploadsDir, { recursive: true });
 
-const app = express();
-app.disable('x-powered-by');
-app.set('trust proxy', config.trustProxy);
+  const assetVersion = customAssetVersion || computeAssetVersion(ROOT_DIR, publicDir);
+  const sendVersionedIndexHtml = createIndexHtmlSender(indexPath, assetVersion);
 
-app.use(express.json({ limit: '8mb' }));
-app.use(attachUser);
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
+  app.locals.assetVersion = assetVersion;
 
-// 安全响应头与 CSP（遵循评审 5.3 P0 & P2）
-app.use((_req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
-  if (config.hstsEnabled) {
-    res.setHeader('Strict-Transport-Security', 'max-age=15552000');
-  }
-  res.setHeader(
-    'Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
-  );
-  next();
-});
+  app.use(express.json({ limit: '8mb' }));
 
-// 托管用户上传图片目录
-const uploadsDir = path.join(ROOT_DIR, 'data', 'uploads');
-fs.mkdirSync(uploadsDir, { recursive: true });
-app.use(
-  '/uploads',
-  (_req, res, next) => {
+  // 安全响应头与 CSP（遵循评审 5.3 P0 & P2）
+  app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (config.hstsEnabled) {
+      res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+    }
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    );
     next();
-  },
-  express.static(uploadsDir, { maxAge: '7d' })
-);
-
-// API 路由
-app.use('/api', healthRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/profile', profileRoutes);
-app.use('/api/slides', slidesRoutes);
-app.use('/api/todos', todosRoutes);
-app.use('/api/sparks', sparksRoutes);
-app.use('/api/chat', chatRoutes);
-app.use('/api/trpg', trpgRoutes);
-app.use('/api/guestbook', guestbookRoutes);
-app.use('/api/works', worksRoutes);
-app.use('/api/arcade', arcadeRoutes);
-app.use('/api/oss', ossRoutes);
-app.use('/api/lounge', loungeRoutes);
-
-// 隔离托管游戏厅静态资源（位于 express.static(publicDir) 之前，使用专属安全响应头）
-app.use('/play', arcadePlayRouter);
-
-// 作品分享 OG 元数据短链（meta refresh 跳转至 /#works/:id，零内联脚本）
-app.use('/w', worksOgRouter);
-
-// 带权限校验与 Range 支持的作品媒体输出
-app.use('/media/works', worksMediaRouter);
-app.use('/media', (_req, res) => {
-  res.status(404).end();
-});
-
-// 静态前端资源
-const publicDir = path.join(ROOT_DIR, 'public');
-app.use(express.static(publicDir, { extensions: ['html'] }));
-
-app.use('/api', (_req, res) => {
-  res.status(404).json({ error: 'API 接口不存在' });
-});
-
-app.get('*', (_req, res) => {
-  res.sendFile(path.join(publicDir, 'index.html'));
-});
-
-app.use((err, _req, res, _next) => {
-  console.error('[ServerError]', err);
-  if (err?.type === 'entity.too.large') {
-    return res.status(413).json({ error: '上传文件过大，请控制在 5 MB 以内' });
-  }
-  return res.status(500).json({ error: '服务器内部错误' });
-});
-
-const server = app.listen(config.port, config.host, () => {
-  console.log(
-    `[personal-site] running at http://${config.host}:${config.port} (DB: ${config.dbPath})`
-  );
-});
-server.keepAliveTimeout = 65000;
-server.headersTimeout = 66000;
-
-function shutdown(signal) {
-  console.log(`[personal-site] received ${signal}, shutting down...`);
-  server.close(() => {
-    closeDb();
-    process.exit(0);
   });
-  setTimeout(() => {
-    closeDb();
-    process.exit(1);
-  }, 5000).unref();
+
+  // 托管用户上传图片目录（静态资源，不经过 attachUser 鉴权与数据库查询）
+  app.use(
+    '/uploads',
+    (_req, res, next) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      next();
+    },
+    express.static(uploadsDir, { maxAge: '7d' })
+  );
+
+  // 仅在需要用户身份的路由挂载 attachUser（避免静态资源触发 HMAC 校验与 SQLite 查询）
+  app.use('/api', attachUserMiddleware);
+  app.use('/api', healthRoutes);
+  app.use('/api/auth', authRoutes);
+  app.use('/api/profile', profileRoutes);
+  app.use('/api/slides', slidesRoutes);
+  app.use('/api/todos', todosRoutes);
+  app.use('/api/sparks', sparksRoutes);
+  app.use('/api/chat', chatRoutes);
+  app.use('/api/trpg', trpgRoutes);
+  app.use('/api/guestbook', guestbookRoutes);
+  app.use('/api/works', worksRoutes);
+  app.use('/api/arcade', arcadeRoutes);
+  app.use('/api/oss', ossRoutes);
+  app.use('/api/lounge', loungeRoutes);
+
+  // 隔离托管游戏厅静态资源（位于 express.static(publicDir) 之前，使用专属安全响应头，不经过 attachUser）
+  app.use('/play', arcadePlayRouter);
+
+  // 作品分享 OG 元数据短链（meta refresh 跳转至 /#works/:id，零内联脚本）
+  app.use('/w', attachUserMiddleware, worksOgRouter);
+
+  // 带权限校验与 Range 支持的作品媒体输出
+  app.use('/media/works', attachUserMiddleware, worksMediaRouter);
+  app.use('/media', (_req, res) => {
+    res.status(404).end();
+  });
+
+  // 首页与 index.html：注入 ?v=ASSET_VERSION、no-cache + ETag + br/gzip，且不经过 attachUser
+  app.get(['/', '/index.html'], sendVersionedIndexHtml);
+
+  // 静态前端资源：先走零依赖文本压缩与缓存中间件，其余（图片/glb/字体/Range 等）交给 express.static
+  app.use(createStaticCompressMiddleware(publicDir));
+  app.use(
+    express.static(publicDir, {
+      index: false,
+      extensions: ['html'],
+      setHeaders: (res, filePath) => {
+        const relPosix = path.relative(publicDir, filePath).split(path.sep).join('/');
+        res.setHeader('Cache-Control', resolvePublicCacheControl(relPosix, res.req));
+      },
+    })
+  );
+
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API 接口不存在' });
+  });
+
+  // SPA 兜底：不依赖 req.user，直接返回带版本号与压缩的 index.html
+  app.get('*', sendVersionedIndexHtml);
+
+  app.use((err, _req, res, _next) => {
+    console.error('[ServerError]', err);
+    if (err?.type === 'entity.too.large') {
+      return res.status(413).json({ error: '上传文件过大，请控制在 5 MB 以内' });
+    }
+    return res.status(500).json({ error: '服务器内部错误' });
+  });
+
+  return app;
 }
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+const isMainEntry =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMainEntry) {
+  const db = initDatabase();
+  const adminAccount = db
+    .prepare("SELECT username, password_hash FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1")
+    .get();
+  if (adminAccount && verifyPassword(DEFAULT_ADMIN_PASSWORD, adminAccount.password_hash)) {
+    console.warn(
+      `\n[SECURITY WARNING] ⚠ 管理员账号 (${adminAccount.username}) 仍在使用默认密码 (${DEFAULT_ADMIN_PASSWORD})，存在高危安全风险！请立即登录后在个人账号中心修改密码。\n`
+    );
+  }
+  syncBuiltinGames(db);
+  scheduleDailyBackup();
+  scheduleWorksCleanup();
+
+  const app = createApp();
+  const server = app.listen(config.port, config.host, () => {
+    console.log(
+      `[personal-site] running at http://${config.host}:${config.port} (DB: ${config.dbPath}, assetVersion: ${app.locals.assetVersion})`
+    );
+  });
+  server.keepAliveTimeout = 65000;
+  server.headersTimeout = 66000;
+
+  function shutdown(signal) {
+    console.log(`[personal-site] received ${signal}, shutting down...`);
+    server.close(() => {
+      closeDb();
+      process.exit(0);
+    });
+    setTimeout(() => {
+      closeDb();
+      process.exit(1);
+    }, 5000).unref();
+  }
+
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+}

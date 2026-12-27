@@ -5,6 +5,7 @@ import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { ROOT_DIR } from '../config.js';
 import { requireAdmin, requireUser } from '../middleware/auth.js';
+import { COMPRESSIBLE_MIME_MAP, sendCompressedFile } from '../middleware/compress.js';
 import {
   checkIpRateLimit,
   clientFingerprint,
@@ -277,6 +278,15 @@ function servePlayFile(req, res, rawSubPath) {
   }
 
   applyPlayHeaders(res, target.isDraft, mime);
+  if (COMPRESSIBLE_MIME_MAP.has(ext) && !req.headers.range) {
+    const handled = sendCompressedFile(req, res, resolvedFile, {
+      contentType: mime,
+      preserveCacheControl: true,
+      mtimeMs: stat.mtimeMs,
+      extraTag: target.isDraft ? 'draft' : 'pub',
+    });
+    if (handled) return;
+  }
   return res.sendFile(resolvedFile, { dotfiles: 'deny', cacheControl: false });
 }
 

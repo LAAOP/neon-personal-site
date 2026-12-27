@@ -180,7 +180,7 @@ export class FlagshipShowcase {
         <div class="flagship-hero-backdrop" data-flagship-launch="${escapeHtml(item.slug)}">
           ${
             cover
-              ? `<img class="flagship-hero-img" src="${escapeHtml(cover)}" alt="${title}" decoding="async" />`
+              ? `<img class="flagship-hero-img" src="${escapeHtml(cover)}" alt="${title}" width="960" height="540" decoding="async" />`
               : '<div class="flagship-hero-fallback"><span>🕹</span></div>'
           }
           <div class="flagship-hero-vignette" aria-hidden="true"></div>
@@ -231,7 +231,7 @@ export class FlagshipShowcase {
                         data-flagship-pick="${idx}"
                         title="${escapeHtml(it.title)}"
                       >
-                        ${tc ? `<img src="${escapeHtml(tc)}" alt="" loading="lazy" decoding="async" />` : '<span>🕹</span>'}
+                        ${tc ? `<img src="${escapeHtml(tc)}" alt="" width="160" height="90" loading="lazy" decoding="async" />` : '<span>🕹</span>'}
                         <em>${escapeHtml(it.title)}</em>
                       </button>
                     `;
@@ -262,7 +262,7 @@ export class FlagshipShowcase {
                     return `
                       <article class="home-eco-work-card" data-discover-work="${Number(w.id)}" tabindex="0" role="button">
                         <div class="home-eco-work-media">
-                          ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(w.title)}" loading="lazy" decoding="async" />` : `<span>${km.icon}</span>`}
+                          ${cover ? `<img src="${escapeHtml(cover)}" alt="${escapeHtml(w.title)}" width="320" height="180" loading="lazy" decoding="async" />` : `<span>${km.icon}</span>`}
                           <span class="home-eco-kind-tag">${km.icon} ${km.label}</span>
                         </div>
                         <div class="home-eco-work-info">
@@ -295,7 +295,7 @@ export class FlagshipShowcase {
                         return `
                           <button class="home-trpg-preset-row" type="button" data-discover-nav="trpg">
                             <span class="home-trpg-preset-thumb">
-                              ${pc ? `<img src="${escapeHtml(pc)}" alt="" loading="lazy" decoding="async" />` : '🎲'}
+                              ${pc ? `<img src="${escapeHtml(pc)}" alt="" width="72" height="44" loading="lazy" decoding="async" />` : '🎲'}
                             </span>
                             <span class="home-trpg-preset-copy">
                               <strong>${escapeHtml(p.title)}</strong>

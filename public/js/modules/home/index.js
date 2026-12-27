@@ -98,6 +98,24 @@ function startTopHudLoop() {
   }
   const barEls = $$('#hudSpectrumBars .hud-spec-bar');
 
+  const updateClockNow = () => {
+    if (!clockHmsEl && !clockEl) return;
+    const now = new Date();
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const pad3 = (n) => String(n).padStart(3, '0');
+    const hms = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+    const ms = `.${pad3(now.getMilliseconds())}`;
+    if (clockHmsEl && clockMsEl) {
+      if (clockHmsEl.textContent !== hms) clockHmsEl.textContent = hms;
+      clockMsEl.textContent = ms;
+    } else if (clockEl) {
+      clockEl.textContent = `${hms}${ms}`;
+    }
+  };
+
+  // 脚本初始化时立即写入真实当前时间，杜绝先闪现 00:00:00.000
+  updateClockNow();
+
   let lastUiUpdate = 0;
   const loop = (ts) => {
     if (hudLoopPaused) {
@@ -108,19 +126,7 @@ function startTopHudLoop() {
     if (document.hidden || ts - lastUiUpdate < 42) return;
     lastUiUpdate = ts;
 
-    if (clockHmsEl || clockEl) {
-      const now = new Date();
-      const pad2 = (n) => String(n).padStart(2, '0');
-      const pad3 = (n) => String(n).padStart(3, '0');
-      const hms = `${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
-      const ms = `.${pad3(now.getMilliseconds())}`;
-      if (clockHmsEl && clockMsEl) {
-        if (clockHmsEl.textContent !== hms) clockHmsEl.textContent = hms;
-        clockMsEl.textContent = ms;
-      } else if (clockEl) {
-        clockEl.textContent = `${hms}${ms}`;
-      }
-    }
+    updateClockNow();
 
     if (barEls.length) {
       const levels = cyberAudio.sampleSpectrum(barEls.length, ts, overdriveActive);

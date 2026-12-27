@@ -30,6 +30,7 @@ export class CharacterHUD {
     this.siteSummary = null;
     this.memberData = null;
     this.liveStats = null;
+    this._serverLoaded = false;
 
     // 'member'（当前登录用户的专属卡）| 'host'（站长名片）| 'guest_pass'（游客随机通行证）
     this.viewPerspective = 'host';
@@ -129,6 +130,7 @@ export class CharacterHUD {
       this.viewPerspective = 'host';
     }
 
+    this._serverLoaded = true;
     this.activeTemplateId = this._resolveTemplateId();
     this.render();
     this.animateCounters(this.liveStats);
@@ -172,7 +174,7 @@ export class CharacterHUD {
     const accent = escapeHtml(persona.avatarColor || template.accent);
 
     if (this.viewPerspective === 'host' && this.cfg.avatarUrl) {
-      return `<img src="${escapeHtml(this.cfg.avatarUrl)}" alt="${escapeHtml(persona.callsign)}" class="holo-avatar-img" />`;
+      return `<img src="${escapeHtml(this.cfg.avatarUrl)}" alt="${escapeHtml(persona.callsign)}" class="holo-avatar-img" width="112" height="112" decoding="async" />`;
     }
 
     // 按模板不同渲染 8 种几何赛博徽记/头像框
@@ -684,14 +686,18 @@ export class CharacterHUD {
           </div>
         </div>
 
-        <!-- 4. 真实数据里程碑计数器 -->
+        <!-- 4. 真实数据里程碑计数器（数据返回前展示骨架条而非 0） -->
         <div class="milestone-grid" id="hudMilestoneGrid">
           ${persona.milestones
             .map(
               (m) => `
               <div class="milestone-cell">
                 <span class="milestone-label">${escapeHtml(m.label)}</span>
-                <strong class="milestone-num" data-ms-id="${escapeHtml(m.id)}" data-ms-target="${m.target}" data-ms-suffix="${escapeHtml(m.suffix)}">${m.target}${escapeHtml(m.suffix)}</strong>
+                <strong class="milestone-num ${this._serverLoaded ? '' : 'is-skeleton'}" data-ms-id="${escapeHtml(m.id)}" data-ms-target="${m.target}" data-ms-suffix="${escapeHtml(m.suffix)}">${
+                  this._serverLoaded
+                    ? `${m.target}${escapeHtml(m.suffix)}`
+                    : '<span class="skeleton-bar sk-ms-num" aria-label="加载中"></span>'
+                }</strong>
               </div>
             `
             )

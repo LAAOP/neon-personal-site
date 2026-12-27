@@ -1,6 +1,35 @@
 export const $ = (sel) => document.querySelector(sel);
 export const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
+/**
+ * 读取当前静态资源版本号（由服务端注入至 index.html 的 ?v= 或 <meta name="asset-version">）
+ */
+export function getAssetVersion() {
+  if (typeof document !== 'undefined') {
+    const meta = document.querySelector('meta[name="asset-version"]')?.getAttribute('content')?.trim();
+    if (meta) return meta;
+  }
+  try {
+    const v = new URL(import.meta.url).searchParams.get('v');
+    if (v) return v;
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
+/**
+ * 为动态 import 或静态资源补齐 ?v=ASSET_VERSION，使其命中一年 immutable 缓存
+ */
+export function assetUrl(specifier, baseUrl = import.meta.url) {
+  const url = new URL(specifier, baseUrl);
+  const ver = getAssetVersion();
+  if (ver && !url.searchParams.has('v')) {
+    url.searchParams.set('v', ver);
+  }
+  return url.href;
+}
+
 export function escapeHtml(str) {
   return String(str ?? '')
     .replaceAll('&', '&amp;')

@@ -21,7 +21,7 @@
 
         <div class="hud-telemetry-pill" title="节点在线状态与实时神经时钟">
           <span class="online-breath-dot" aria-hidden="true"></span>
-          <span class="hud-ms-clock" id="hudClock"><span id="hudClockHms">00:00:00</span><span class="hud-clock-ms" id="hudClockMs">.000</span></span>
+          <span class="hud-ms-clock" id="hudClock"><span id="hudClockHms">--:--:--</span><span class="hud-clock-ms" id="hudClockMs">.---</span></span>
         </div>
       </div>
 
@@ -172,6 +172,7 @@
               <button class="btn btn-sm btn-ghost" id="fxToggleBtn" type="button">3D空间背景：开启</button>
               <button class="btn btn-sm btn-ghost" id="lowNeonToggleBtn" type="button">低霓虹专注：关闭</button>
               <button class="btn btn-sm btn-ghost hud-sfx-panel-btn active" id="sfxToggleBtn" type="button" aria-pressed="true" title="开关全局科幻交互音效 (Web Audio SFX)">🔊 交互音效：开启</button>
+              <div class="hud-auto-low-hint" id="hudAutoLowSpecHint" style="display:none;">⚡ 已为当前设备开启低特效，可随时切换</div>
             </div>
             <hr class="dropdown-sep" />
             <div class="dropdown-kicker">AMBIENT SYNTH // 赛博背景音景</div>
@@ -368,19 +369,19 @@
           </div>
           <div class="home-at-stats-grid is-compact">
             <div class="stat-cell">
-              <strong id="statRooms">0</strong>
+              <strong id="statRooms" class="is-skeleton"><span class="skeleton-bar sk-stat-val" aria-label="加载中"></span></strong>
               <span>跑团战局</span>
             </div>
             <div class="stat-cell">
-              <strong id="statFocus">0m</strong>
+              <strong id="statFocus" class="is-skeleton"><span class="skeleton-bar sk-stat-val" aria-label="加载中"></span></strong>
               <span>累计专注</span>
             </div>
             <div class="stat-cell">
-              <strong id="statSparks">0</strong>
+              <strong id="statSparks" class="is-skeleton"><span class="skeleton-bar sk-stat-val" aria-label="加载中"></span></strong>
               <span>灵感节点</span>
             </div>
             <div class="stat-cell">
-              <strong id="statVisits">0</strong>
+              <strong id="statVisits" class="is-skeleton"><span class="skeleton-bar sk-stat-val" aria-label="加载中"></span></strong>
               <span>访问脉冲</span>
             </div>
           </div>
@@ -943,7 +944,7 @@
             <textarea id="sparkContent" rows="3" maxlength="3000" placeholder="记录此刻一闪而过的念头… 输入 #标签 自动归类，支持 Markdown 与 Ctrl+V 直接粘贴图片（Ctrl+Enter 快速发布）"></textarea>
 
             <div class="spark-img-preview-wrap" id="sparkImgPreviewWrap" style="display:none;">
-              <img id="sparkImgPreview" alt="待发布配图预览" />
+              <img id="sparkImgPreview" alt="待发布配图预览" width="320" height="180" loading="lazy" decoding="async" />
               <button class="btn btn-sm btn-danger" id="sparkImgRemoveBtn" type="button">移除配图</button>
             </div>
 
@@ -1175,7 +1176,7 @@
         <main class="trpg-col trpg-center-col">
           <div class="trpg-synopsis-bar trpg-scene-stage" id="trpgSceneStage">
             <button class="trpg-scene-thumb-btn" id="trpgSceneThumbBtn" type="button" style="display:none;" title="点击查看大图">
-              <img id="trpgSceneThumbImg" alt="当前场景预览图" />
+              <img id="trpgSceneThumbImg" alt="当前场景预览图" width="320" height="180" loading="lazy" decoding="async" />
             </button>
             <div class="trpg-scene-meta">
               <div class="trpg-scene-title-row" id="trpgSceneTitleRow" style="display:none;">
@@ -2126,7 +2127,7 @@
         </div>
       </div>
       <div class="oss-lightbox-stage">
-        <img id="ossLightboxImg" src="" alt="全屏截图" />
+        <img id="ossLightboxImg" src="" alt="全屏截图" width="1280" height="720" loading="lazy" decoding="async" />
       </div>
     </div>
   </div>
@@ -3081,7 +3082,7 @@
         <button class="modal-close-x" data-close-modal="trpgImageLightboxModal" type="button" aria-label="关闭预览">×</button>
       </div>
       <div class="lightbox-stage">
-        <img id="trpgLbImg" alt="跑团场景或线索大图" />
+        <img id="trpgLbImg" alt="跑团场景或线索大图" width="1280" height="720" loading="lazy" decoding="async" />
       </div>
     </div>
   </div>
@@ -3191,7 +3192,7 @@
       </div>
       <div class="lightbox-stage" id="lbStage">
         <button class="lb-nav-btn prev" id="lbPrevBtn" type="button" aria-label="上一张">◀</button>
-        <img id="lbImage" alt="精选摄影大图" />
+        <img id="lbImage" alt="精选摄影大图" width="1280" height="720" loading="lazy" decoding="async" />
         <button class="lb-nav-btn next" id="lbNextBtn" type="button" aria-label="下一张">▶</button>
       </div>
       <div class="lightbox-caption" id="lbSubtitle"></div>

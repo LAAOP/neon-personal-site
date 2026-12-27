@@ -29,7 +29,7 @@
 | 开源软件推荐 | `src/routes/oss.js`, `src/utils/oss.js`；`public/js/modules/oss.js`, `markdown.js` | `#oss` / `#oss/<slug>` 开源项目列表与详情、防 SSRF 的 GitHub 元数据一键抓取（锁定 `api.github.com`）、图片魔数清洗上传、指纹限赞、软删 `/api/undo` 与 `Ctrl+K` 联动 |
 | 赛博聊天室 | `src/routes/lounge.js`, `src/utils/loungeGuard.js`；`public/js/modules/lounge.js` | `#lounge` 仅限正式注册用户（`requireRegisteredUser`）、三频道原生 SSE 实时推送、纯文本与最多 3 条安全链接约束、敏感词 `NFKC`/去分隔符防绕过、多层防刷屏与站长风控审计 |
 
-历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 16A）。
+历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 16B）。
 
 ---
 
@@ -96,7 +96,7 @@ node scripts/verify-arcade-games.mjs
 node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs
 
 # 5. 开源软件推荐、赛博聊天室与核心模块全量回归测试
-node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs scripts/test-oss.mjs scripts/test-lounge.mjs
+node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs scripts/test-oss.mjs scripts/test-lounge.mjs
 # 开源兵器库 16 款精选项目一键幂等导入（测试务必用临时库）
 $env:DB_PATH="./data/ci-seed-oss.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-oss.mjs
 Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-seed-oss.db, ./data/ci-seed-oss.db-wal, ./data/ci-seed-oss.db-shm

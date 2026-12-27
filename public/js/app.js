@@ -2,6 +2,7 @@ import {
   $,
   $$,
   api,
+  assetUrl,
   closeModal,
   escapeHtml,
   openModal,
@@ -23,17 +24,7 @@ import {
 } from './modules/fx.js';
 import { initCyberPet, notifyRouteForPet } from './modules/pet/index.js';
 import { initNeuralHomepage, refreshNeuralHomepage } from './modules/home/index.js';
-import { initTodayCockpit, loadTodayCockpit } from './modules/today.js';
 import { initCommandPalette } from './modules/cmdk.js';
-import { initTodos, loadTodos } from './modules/todos.js';
-import { initSparks, loadSparks } from './modules/sparks.js';
-import { initChat, loadChat, queueChatSummonPrompt } from './modules/chat.js';
-import { enterRoomById, initTrpg, loadTrpgLobby } from './modules/trpg.js';
-import { initWorks, loadWorks, openWorksPublishDrawer } from './modules/works.js';
-import { initArcade, loadArcade, registerArcadeAdminHandler } from './modules/arcade.js';
-import { initArcadeStudio, openArcadeStudio } from './modules/arcade-studio.js';
-import { initOss, loadOss } from './modules/oss.js';
-import { initLounge, leaveLounge, loadLounge, loadLoungeModerationAdmin } from './modules/lounge.js';
 
 let currentUser = null;
 let adminMustChangePassword = false;
@@ -57,6 +48,252 @@ let carouselTick = null;
 const SLIDE_DURATION_MS = 6000;
 
 const getUser = () => currentUser;
+
+/* ==================== 0. 路由级动态懒加载、预取与骨架屏 ==================== */
+const LAZY_MODULE_SPECIFIERS = {
+  today: './modules/today.js',
+  todos: './modules/todos.js',
+  sparks: './modules/sparks.js',
+  chat: './modules/chat.js',
+  trpg: './modules/trpg.js',
+  works: './modules/works.js',
+  arcade: './modules/arcade.js',
+  'arcade-studio': './modules/arcade-studio.js',
+  oss: './modules/oss.js',
+  lounge: './modules/lounge.js',
+};
+
+const VIEW_MODULE_LABELS = {
+  today: '今日驾驶舱',
+  todos: '日常待办',
+  sparks: '灵感一闪',
+  chat: 'AI 助手',
+  trpg: '剧本杀跑团',
+  works: '成果展示',
+  arcade: '霓虹游戏厅',
+  oss: '开源推荐',
+  lounge: '赛博聊天室',
+};
+
+const lazyModulePromises = new Map();
+const loadedLazyModules = new Map();
+const initializedLazyModules = new Set();
+
+function loadLazyModuleRaw(name) {
+  const spec = LAZY_MODULE_SPECIFIERS[name];
+  if (!spec) {
+    return Promise.reject(new Error(`未知模块: ${name}`));
+  }
+  if (lazyModulePromises.has(name)) {
+    return lazyModulePromises.get(name);
+  }
+  const promise = import(assetUrl(spec, import.meta.url))
+    .then((mod) => {
+      loadedLazyModules.set(name, mod);
+      return mod;
+    })
+    .catch((err) => {
+      lazyModulePromises.delete(name);
+      throw err;
+    });
+  lazyModulePromises.set(name, promise);
+  return promise;
+}
+
+function prefetchRouteModule(name) {
+  if (!LAZY_MODULE_SPECIFIERS[name] || lazyModulePromises.has(name)) return;
+  loadLazyModuleRaw(name).catch(() => {});
+}
+
+function leaveLoungeIfLoaded() {
+  const loungeMod = loadedLazyModules.get('lounge');
+  if (loungeMod && initializedLazyModules.has('lounge')) {
+    loungeMod.leaveLounge();
+  }
+}
+
+const openWorkById = (workId) => switchView('works', { workId });
+const openOssBySlug = (slug) => (slug ? switchView('oss', { ossSlug: slug }) : switchView('oss'));
+const launchArcadeGame = (slug) =>
+  slug ? switchView('arcade', { arcadeSlug: slug }) : switchView('arcade');
+
+async function openWorksPublishDrawerLazy(draftOptions) {
+  const mod = await ensureModuleInitialized('works');
+  mod.openWorksPublishDrawer(draftOptions);
+}
+
+function openPublishWithDraft(draftOptions) {
+  switchView('works');
+  openWorksPublishDrawerLazy(draftOptions).catch((err) => {
+    showToast(err?.message || '成果发布模块加载失败', 'err');
+  });
+}
+
+async function openArcadeStudioLazy(opts) {
+  const mod = await ensureModuleInitialized('arcade-studio');
+  mod.openArcadeStudio(opts);
+}
+
+async function loadLoungeModerationAdminLazy() {
+  const mod = await ensureModuleInitialized('lounge');
+  await mod.loadLoungeModerationAdmin();
+}
+
+async function queueChatSummonPromptLazy(promptText) {
+  const mod = await ensureModuleInitialized('chat');
+  mod.queueChatSummonPrompt(promptText);
+}
+
+async function ensureModuleInitialized(name) {
+  const mod = await loadLazyModuleRaw(name);
+  if (initializedLazyModules.has(name)) return mod;
+  initializedLazyModules.add(name);
+
+  if (name === 'today') {
+    mod.initTodayCockpit(getUser, switchView, jumpToTrpgRoom);
+  } else if (name === 'works') {
+    mod.initWorks(getUser, {
+      switchView,
+      openAuthLoginModal,
+      jumpToTrpgRoom,
+      onLaunchGame: launchArcadeGame,
+    });
+  } else if (name === 'oss') {
+    mod.initOss(getUser);
+  } else if (name === 'lounge') {
+    mod.initLounge(getUser, {
+      openAuthLoginModal,
+      openAuthRegisterModal,
+      performLogout,
+    });
+  } else if (name === 'arcade') {
+    mod.initArcade(getUser, {
+      switchView,
+      openAuthLoginModal,
+      onGuestAuth: (guestUser) => {
+        currentUser = guestUser;
+        syncAuthUI();
+      },
+    });
+    mod.registerArcadeAdminHandler((opts) => {
+      openArcadeStudioLazy(opts).catch((err) => {
+        showToast(err?.message || '游戏仓库模块加载失败', 'err');
+      });
+    });
+  } else if (name === 'arcade-studio') {
+    mod.initArcadeStudio(getUser, {
+      onReloadArcade: () => {
+        const arcMod = loadedLazyModules.get('arcade');
+        if (arcMod && initializedLazyModules.has('arcade')) {
+          arcMod.loadArcade(getUser());
+        }
+      },
+      onOpenArcadeRoom: (code) => switchView('arcade', { arcadeRoomCode: code }),
+    });
+  } else if (name === 'todos') {
+    mod.initTodos(getUser, () => switchView('sparks'), launchArcadeGame);
+  } else if (name === 'sparks') {
+    mod.initSparks(getUser, () => switchView('todos'), {
+      onDevelopWork: openPublishWithDraft,
+      onOpenWork: openWorkById,
+    });
+  } else if (name === 'chat') {
+    mod.initChat(
+      getUser,
+      (roomId) => {
+        if (roomId) jumpToTrpgRoom(roomId);
+        else switchView('trpg');
+      },
+      openPublishWithDraft
+    );
+  } else if (name === 'trpg') {
+    mod.initTrpg(
+      getUser,
+      openAuthLoginModal,
+      (guestUser) => {
+        currentUser = guestUser;
+        syncAuthUI();
+      },
+      openPublishWithDraft
+    );
+  }
+  return mod;
+}
+
+function getOrCreateViewOverlay(view) {
+  const sec = $(`#view-${view}`);
+  if (!sec) return null;
+  let overlay = sec.querySelector(':scope > .route-lazy-overlay');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.className = 'route-lazy-overlay';
+    sec.prepend(overlay);
+  }
+  return overlay;
+}
+
+function showViewSkeleton(view) {
+  const sec = $(`#view-${view}`);
+  const overlay = getOrCreateViewOverlay(view);
+  if (!sec || !overlay) return;
+  const label = VIEW_MODULE_LABELS[view] || view;
+  sec.dataset.lazyState = 'loading';
+  overlay.innerHTML = `
+    <div class="container page-pad route-skeleton-wrap" role="status" aria-live="polite">
+      <div class="route-skeleton-head">
+        <span class="skeleton-bar sk-kicker"></span>
+        <span class="skeleton-bar sk-title"></span>
+        <span class="route-skeleton-hint">MODULE_SYNC // 正在载入「${escapeHtml(label)}」模块…</span>
+      </div>
+      <div class="route-skeleton-grid">
+        <div class="cyber-card route-skeleton-card">
+          <span class="skeleton-bar sk-line-lg"></span>
+          <span class="skeleton-bar sk-line-md"></span>
+          <span class="skeleton-bar sk-line-sm"></span>
+        </div>
+        <div class="cyber-card route-skeleton-card">
+          <span class="skeleton-bar sk-line-lg"></span>
+          <span class="skeleton-bar sk-line-md"></span>
+          <span class="skeleton-bar sk-line-sm"></span>
+        </div>
+        <div class="cyber-card route-skeleton-card">
+          <span class="skeleton-bar sk-line-lg"></span>
+          <span class="skeleton-bar sk-line-md"></span>
+          <span class="skeleton-bar sk-line-sm"></span>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function hideViewOverlay(view) {
+  const sec = $(`#view-${view}`);
+  if (!sec) return;
+  delete sec.dataset.lazyState;
+  sec.querySelector(':scope > .route-lazy-overlay')?.remove();
+}
+
+function showViewLoadError(view, err, retryFn) {
+  const sec = $(`#view-${view}`);
+  const overlay = getOrCreateViewOverlay(view);
+  if (!sec || !overlay) return;
+  const label = VIEW_MODULE_LABELS[view] || view;
+  const detail = escapeHtml(err?.message || '网络连接中断或模块响应超时');
+  sec.dataset.lazyState = 'error';
+  overlay.innerHTML = `
+    <div class="container page-pad route-skeleton-wrap" role="alert">
+      <div class="cyber-card route-lazy-error-card">
+        <span class="section-kicker">MODULE_ERROR // 加载中断</span>
+        <h3>「${escapeHtml(label)}」模块暂未就绪</h3>
+        <p class="route-lazy-error-detail">${detail}</p>
+        <button class="btn btn-ghost-accent route-lazy-retry-btn" type="button">↻ 模块加载失败 · 重试</button>
+      </div>
+    </div>
+  `;
+  overlay.querySelector('.route-lazy-retry-btn')?.addEventListener('click', () => {
+    retryFn();
+  });
+}
 
 // 可扩展分组导航注册表（新增模块只需在对应 group.items 追加条目，顶栏永不挤爆）
 const NAV_GROUPS = {
@@ -325,7 +562,7 @@ async function loadSlides() {
     .map(
       (s, i) => `
       <div class="hero-slide ${i === 0 ? 'active' : ''}">
-        <img src="${escapeHtml(s.image_url)}" alt="${escapeHtml(s.title)}" />
+        <img src="${escapeHtml(s.image_url)}" alt="${escapeHtml(s.title)}" width="1280" height="720" ${i === 0 ? '' : 'loading="lazy" '}decoding="async" />
       </div>
     `
     )
@@ -335,7 +572,7 @@ async function loadSlides() {
     .map(
       (s, i) => `
       <button class="hero-thumb ${i === 0 ? 'active' : ''}" data-slide-idx="${i}" type="button" title="${escapeHtml(s.title)}">
-        <img src="${escapeHtml(s.image_url)}" alt="${escapeHtml(s.title)}" />
+        <img src="${escapeHtml(s.image_url)}" alt="${escapeHtml(s.title)}" width="120" height="68" loading="lazy" decoding="async" />
       </button>
     `
     )
@@ -354,7 +591,7 @@ function renderAdminSlidesList() {
       (s, i) => `
       <div class="todo-item" style="align-items:center;padding:10px 12px;">
         <div style="display:flex;gap:10px;align-items:center;min-width:0;flex:1;" data-edit-slide="${s.id}" title="点击回填编辑">
-          <img src="${escapeHtml(s.image_url)}" alt="" style="width:64px;height:40px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;" />
+          <img src="${escapeHtml(s.image_url)}" alt="" width="64" height="40" loading="lazy" decoding="async" style="width:64px;height:40px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;" />
           <div style="min-width:0;">
             <strong style="font-size:0.88rem;">${escapeHtml(s.title)}</strong>
             <div class="gb-time">${escapeHtml(s.tag)} ${s.location ? `· ${escapeHtml(s.location)}` : ''}</div>
@@ -438,10 +675,16 @@ async function loadProfileAndStats(countVisit = false) {
   }
 
   if (stats) {
-    if ($('#statFocus')) $('#statFocus').textContent = `${stats.focusMinutes ?? 0}m`;
-    if ($('#statSparks')) $('#statSparks').textContent = stats.sparksCount ?? 0;
-    if ($('#statRooms')) $('#statRooms').textContent = stats.roomsCount ?? 0;
-    if ($('#statVisits')) $('#statVisits').textContent = stats.totalVisits ?? 0;
+    const setStat = (sel, text) => {
+      const el = $(sel);
+      if (!el) return;
+      el.classList.remove('is-skeleton');
+      el.textContent = text;
+    };
+    setStat('#statFocus', `${stats.focusMinutes ?? 0}m`);
+    setStat('#statSparks', String(stats.sparksCount ?? 0));
+    setStat('#statRooms', String(stats.roomsCount ?? 0));
+    setStat('#statVisits', String(stats.totalVisits ?? 0));
   }
 
   await refreshNeuralHomepage(stats);
@@ -603,7 +846,7 @@ function openAccountCenter({ focusPassword = false } = {}) {
 }
 
 async function performLogout() {
-  leaveLounge();
+  leaveLoungeIfLoaded();
   await api('/api/auth/logout', { method: 'POST' });
   currentUser = null;
   adminMustChangePassword = false;
@@ -657,36 +900,61 @@ function parseHashRoute(rawHash) {
   return { view: cleaned.split(/[/?]/)[0], workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: false };
 }
 
+async function runLazyView(view, loader) {
+  const needsSkeleton = !initializedLazyModules.has(view);
+  if (needsSkeleton) {
+    showViewSkeleton(view);
+  }
+  try {
+    const mod = await ensureModuleInitialized(view);
+    if (currentView !== view) {
+      hideViewOverlay(view);
+      return;
+    }
+    await loader(mod);
+    hideViewOverlay(view);
+  } catch (err) {
+    console.error(`[LazyRoute:${view}]`, err);
+    if (currentView === view) {
+      showViewLoadError(view, err, () => {
+        refreshCurrentView().catch((e) => console.error(e));
+      });
+    }
+  }
+}
+
 async function refreshCurrentView() {
   if (currentView === 'today') {
     if (!currentUser) return switchView('home');
-    await loadTodayCockpit(currentUser);
+    await runLazyView('today', (mod) => mod.loadTodayCockpit(currentUser));
   } else if (currentView === 'home') {
     await Promise.all([loadProfileAndStats(false), loadGuestbook()]);
   } else if (currentView === 'works') {
     const deepId = pendingWorkDeepLinkId;
     pendingWorkDeepLinkId = null;
-    await loadWorks(currentUser, { deepLinkId: deepId });
+    await runLazyView('works', (mod) => mod.loadWorks(currentUser, { deepLinkId: deepId }));
   } else if (currentView === 'arcade') {
     const deepSlug = pendingArcadeDeepLinkSlug;
     const deepRoom = pendingArcadeRoomCode;
     pendingArcadeDeepLinkSlug = null;
     pendingArcadeRoomCode = null;
-    await loadArcade(currentUser, { deepLinkSlug: deepSlug, deepLinkRoomCode: deepRoom });
+    await runLazyView('arcade', (mod) =>
+      mod.loadArcade(currentUser, { deepLinkSlug: deepSlug, deepLinkRoomCode: deepRoom })
+    );
   } else if (currentView === 'todos') {
-    await loadTodos(currentUser);
+    await runLazyView('todos', (mod) => mod.loadTodos(currentUser));
   } else if (currentView === 'chat') {
-    await loadChat(currentUser);
+    await runLazyView('chat', (mod) => mod.loadChat(currentUser));
   } else if (currentView === 'sparks') {
-    await loadSparks(currentUser);
+    await runLazyView('sparks', (mod) => mod.loadSparks(currentUser));
   } else if (currentView === 'trpg') {
-    await loadTrpgLobby();
+    await runLazyView('trpg', (mod) => mod.loadTrpgLobby());
   } else if (currentView === 'oss') {
     const deepSlug = pendingOssDeepLinkSlug;
     pendingOssDeepLinkSlug = null;
-    await loadOss(currentUser, { deepLinkSlug: deepSlug });
+    await runLazyView('oss', (mod) => mod.loadOss(currentUser, { deepLinkSlug: deepSlug }));
   } else if (currentView === 'lounge') {
-    await loadLounge(currentUser);
+    await runLazyView('lounge', (mod) => mod.loadLounge(currentUser));
   }
 }
 
@@ -695,7 +963,7 @@ export function switchView(view, options = {}) {
   let target = valid.includes(view) ? view : 'home';
   if (target === 'today' && !currentUser) target = 'home';
   if (currentView === 'lounge' && target !== 'lounge') {
-    leaveLounge();
+    leaveLoungeIfLoaded();
   }
   currentView = target;
 
@@ -739,7 +1007,7 @@ export function switchView(view, options = {}) {
 }
 
 export function jumpToTrpgRoom(roomId) {
-  if (currentView === 'lounge') leaveLounge();
+  if (currentView === 'lounge') leaveLoungeIfLoaded();
   currentView = 'trpg';
   closeAllDropdowns();
   closeMobileNavSheet();
@@ -749,7 +1017,13 @@ export function jumpToTrpgRoom(roomId) {
   syncNavActiveState('trpg');
   history.replaceState(null, '', '#trpg');
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  enterRoomById(roomId, getUser).catch(() => loadTrpgLobby());
+  runLazyView('trpg', async (mod) => {
+    try {
+      await mod.enterRoomById(roomId, getUser);
+    } catch {
+      await mod.loadTrpgLobby();
+    }
+  });
 }
 
 /* ==================== 5. 站长控制台 & 在线备份 & 测试连接 ==================== */
@@ -757,13 +1031,13 @@ async function openAdminWithTab(tab) {
   if (tab === 'works') {
     closeModal('adminModal');
     switchView('works');
-    openWorksPublishDrawer();
+    await openWorksPublishDrawerLazy();
     return;
   }
   if (tab === 'arcade') {
     closeModal('adminModal');
     switchView('arcade');
-    openArcadeStudio({ mode: 'create' });
+    await openArcadeStudioLazy({ mode: 'create' });
     return;
   }
   openModal('adminModal');
@@ -784,7 +1058,7 @@ async function openAdminWithTab(tab) {
       $('#llmImgKeyStatus').textContent = config.hasImgApiKey ? '● 已配置生图密钥' : '未配置（使用素材库）';
     }
   } else if (tab === 'lounge') {
-    await loadLoungeModerationAdmin();
+    await loadLoungeModerationAdminLazy();
   } else if (tab === 'backup') {
     await loadAdminTelemetry();
   }
@@ -869,6 +1143,24 @@ function bindGlobalEvents() {
     }
     if (e.target.classList.contains('modal-backdrop')) {
       e.target.classList.remove('open');
+    }
+  });
+
+  // 鼠标悬停或键盘聚焦导航项时预取对应路由模块（点击几乎零等待）
+  document.addEventListener(
+    'pointerenter',
+    (e) => {
+      const target = e.target?.closest?.('[data-nav]');
+      if (target?.dataset?.nav) {
+        prefetchRouteModule(target.dataset.nav);
+      }
+    },
+    true
+  );
+  document.addEventListener('focusin', (e) => {
+    const target = e.target?.closest?.('[data-nav]');
+    if (target?.dataset?.nav) {
+      prefetchRouteModule(target.dataset.nav);
     }
   });
 
@@ -1385,7 +1677,10 @@ function bindGlobalEvents() {
       if ($('#llmImgApiKey')) $('#llmImgApiKey').value = '';
       showToast('✅ 模型配置已加密保存', 'ok');
       await openAdminWithTab('llm');
-      if (currentView === 'chat') await loadChat(currentUser);
+      if (currentView === 'chat') {
+        const chatMod = await ensureModuleInitialized('chat');
+        await chatMod.loadChat(currentUser);
+      }
     } catch (err) {
       setNotice('#llmNotice', err.message, 'err');
     }
@@ -1423,15 +1718,6 @@ function bindGlobalEvents() {
 
 /* ==================== 7. 启动入口 ==================== */
 async function bootstrap() {
-  const openWorkById = (workId) => switchView('works', { workId });
-  const openOssBySlug = (slug) => (slug ? switchView('oss', { ossSlug: slug }) : switchView('oss'));
-  const launchArcadeGame = (slug) =>
-    slug ? switchView('arcade', { arcadeSlug: slug }) : switchView('arcade');
-  const openPublishWithDraft = (draftOptions) => {
-    switchView('works');
-    openWorksPublishDrawer(draftOptions);
-  };
-
   initCyberParticles();
   initNeuralHomepage({
     getUser,
@@ -1443,12 +1729,13 @@ async function bootstrap() {
     onOpenAccount: openAccountCenter,
     onCycleAmbient: cycleAmbientScene,
     onSummonChat: (promptText) => {
-      queueChatSummonPrompt(promptText);
       const url = new URL(window.location.href);
       url.searchParams.set('chatPrompt', promptText);
       url.hash = '#chat';
       history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
-      switchView('chat');
+      queueChatSummonPromptLazy(promptText)
+        .then(() => switchView('chat'))
+        .catch(() => switchView('chat'));
     },
   });
   initAmbientSynth();
@@ -1458,7 +1745,10 @@ async function bootstrap() {
     showToast,
     showUndoToast,
     switchView,
-    loadSparks,
+    loadSparks: async (...args) => {
+      const mod = await ensureModuleInitialized('sparks');
+      return mod.loadSparks(...args);
+    },
     isAmbientPlaying,
     getCurrentAmbientScene,
     sampleAmbientEnergy,
@@ -1489,7 +1779,6 @@ async function bootstrap() {
   bindGlobalEvents();
   initMobileTabBarPin();
 
-  initTodayCockpit(getUser, switchView, jumpToTrpgRoom);
   initCommandPalette(
     getUser,
     switchView,
@@ -1498,53 +1787,6 @@ async function bootstrap() {
     openWorkById,
     launchArcadeGame,
     openOssBySlug
-  );
-  initWorks(getUser, {
-    switchView,
-    openAuthLoginModal,
-    jumpToTrpgRoom,
-    onLaunchGame: launchArcadeGame,
-  });
-  initOss(getUser);
-  initLounge(getUser, {
-    openAuthLoginModal,
-    openAuthRegisterModal,
-    performLogout,
-  });
-  initArcade(getUser, {
-    switchView,
-    openAuthLoginModal,
-    onGuestAuth: (guestUser) => {
-      currentUser = guestUser;
-      syncAuthUI();
-    },
-  });
-  initArcadeStudio(getUser, {
-    onReloadArcade: () => loadArcade(getUser()),
-    onOpenArcadeRoom: (code) => switchView('arcade', { arcadeRoomCode: code }),
-  });
-  registerArcadeAdminHandler((opts) => openArcadeStudio(opts));
-  initTodos(getUser, () => switchView('sparks'), launchArcadeGame);
-  initSparks(getUser, () => switchView('todos'), {
-    onDevelopWork: openPublishWithDraft,
-    onOpenWork: openWorkById,
-  });
-  initChat(
-    getUser,
-    (roomId) => {
-      if (roomId) jumpToTrpgRoom(roomId);
-      else switchView('trpg');
-    },
-    openPublishWithDraft
-  );
-  initTrpg(
-    getUser,
-    openAuthLoginModal,
-    (guestUser) => {
-      currentUser = guestUser;
-      syncAuthUI();
-    },
-    openPublishWithDraft
   );
 
   const me = await api('/api/auth/me');

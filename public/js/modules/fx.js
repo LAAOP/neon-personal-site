@@ -6,7 +6,24 @@ const prefersReduced =
   typeof window !== 'undefined' &&
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-let lowNeonMode = localStorage.getItem('cyber_low_neon') === 'on';
+function detectLowSpecDevice() {
+  if (typeof navigator === 'undefined') return Boolean(prefersReduced);
+  const cores = Number(navigator.hardwareConcurrency || 0);
+  const mem = Number(navigator.deviceMemory || 0);
+  const saveData = Boolean(navigator.connection?.saveData);
+  return Boolean(
+    (cores > 0 && cores <= 4) ||
+      (mem > 0 && mem <= 4) ||
+      saveData ||
+      prefersReduced
+  );
+}
+
+const storedLowNeon = localStorage.getItem('cyber_low_neon');
+const storedFxPref = localStorage.getItem('cyber_fx');
+const userHasExplicitFxPref = storedLowNeon !== null || storedFxPref !== null;
+let autoLowSpecEnabled = !userHasExplicitFxPref && detectLowSpecDevice();
+let lowNeonMode = storedLowNeon !== null ? storedLowNeon === 'on' : autoLowSpecEnabled;
 let bgEngine = null;
 let modalPauseCount = 0;
 
@@ -125,6 +142,7 @@ function syncHudDots() {
   const audioDot = $('#hudDotAudio');
   const lowBtn = $('#lowNeonToggleBtn');
   const fxBtn = $('#fxToggleBtn');
+  const autoHint = $('#hudAutoLowSpecHint');
   const fxEnabled = bgEngine ? bgEngine.enabled : true;
 
   if (fxDot) fxDot.classList.toggle('on', fxEnabled && !lowNeonMode);
@@ -137,14 +155,27 @@ function syncHudDots() {
     lowBtn.textContent = lowNeonMode ? '低霓虹专注：已开启' : '低霓虹专注：关闭';
     lowBtn.classList.toggle('active', lowNeonMode);
   }
+  if (autoHint) {
+    autoHint.style.display = autoLowSpecEnabled && lowNeonMode ? 'block' : 'none';
+  }
   document.documentElement.dataset.fx = lowNeonMode ? 'low' : 'normal';
 }
 
-export function setLowNeonMode(on) {
+export function setLowNeonMode(on, { manual = true } = {}) {
   lowNeonMode = Boolean(on);
-  localStorage.setItem('cyber_low_neon', lowNeonMode ? 'on' : 'off');
-  if (bgEngine?.canvas) {
-    bgEngine.canvas.style.opacity = lowNeonMode || !bgEngine.enabled ? '0' : '1';
+  if (manual) {
+    autoLowSpecEnabled = false;
+    localStorage.setItem('cyber_low_neon', lowNeonMode ? 'on' : 'off');
+  }
+  if (bgEngine) {
+    if (lowNeonMode) {
+      bgEngine.setPaused(true);
+    } else if (modalPauseCount === 0 && bgEngine.enabled) {
+      bgEngine.setPaused(false);
+    }
+    if (bgEngine.canvas) {
+      bgEngine.canvas.style.opacity = lowNeonMode || !bgEngine.enabled ? '0' : '1';
+    }
   }
   syncHudDots();
 }
@@ -172,19 +203,25 @@ export function initCyberParticles() {
   if (bgEngine) bgEngine.destroy();
 
   bgEngine = new CyberBackground(canvas).mount();
-  if (prefersReduced && localStorage.getItem('cyber_fx') === null) {
-    bgEngine.setEnabled(false);
+  if ((prefersReduced || autoLowSpecEnabled) && localStorage.getItem('cyber_fx') === null) {
+    bgEngine.setPaused(true);
+    if (bgEngine.canvas) bgEngine.canvas.style.opacity = '0';
   }
   syncHudDots();
 
   $('#fxToggleBtn')?.addEventListener('click', () => {
+    autoLowSpecEnabled = false;
     const next = !bgEngine.enabled;
     bgEngine.setEnabled(next);
+    if (next && !lowNeonMode && modalPauseCount === 0) {
+      bgEngine.setPaused(false);
+      if (bgEngine.canvas) bgEngine.canvas.style.opacity = '1';
+    }
     syncHudDots();
   });
 
   $('#lowNeonToggleBtn')?.addEventListener('click', () => {
-    setLowNeonMode(!lowNeonMode);
+    setLowNeonMode(!lowNeonMode, { manual: true });
   });
 
   window.addEventListener(

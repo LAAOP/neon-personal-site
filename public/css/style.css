@@ -19725,3 +19725,175 @@ html[data-fx="low"] .works-vinyl-disc.spinning {
     transition: none;
   }
 }
+
+/* ==================== Sprint 16B：路由懒加载骨架屏、低配设备提示与首屏数值骨架 ==================== */
+.view-section[data-lazy-state] > :not(.route-lazy-overlay) {
+  display: none !important;
+}
+
+.route-lazy-overlay {
+  min-height: 52vh;
+  display: flex;
+  align-items: flex-start;
+}
+
+.route-skeleton-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.route-skeleton-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.route-skeleton-hint {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--fg-3);
+}
+
+.route-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.route-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 148px;
+}
+
+.route-lazy-error-card {
+  max-width: 520px;
+  margin: 28px auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  border-color: var(--c-danger);
+}
+
+.route-lazy-error-card h3 {
+  margin: 0;
+  color: var(--fg-1);
+}
+
+.route-lazy-error-detail {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--fg-2);
+  word-break: break-word;
+}
+
+.route-lazy-retry-btn {
+  min-height: 44px;
+  padding: 8px 18px;
+}
+
+@keyframes neonSkeletonPulse {
+  0%,
+  100% {
+    opacity: 0.42;
+  }
+  50% {
+    opacity: 0.88;
+  }
+}
+
+.skeleton-bar {
+  display: inline-block;
+  border-radius: 3px;
+  background: var(--bg-3);
+  background: linear-gradient(
+    90deg,
+    var(--bg-2) 0%,
+    color-mix(in srgb, var(--c-primary) 20%, var(--bg-3)) 50%,
+    var(--bg-2) 100%
+  );
+  animation: neonSkeletonPulse 1.35s ease-in-out infinite;
+}
+
+.skeleton-bar.sk-kicker {
+  width: 140px;
+  height: 12px;
+}
+
+.skeleton-bar.sk-title {
+  width: 240px;
+  height: 28px;
+}
+
+.skeleton-bar.sk-line-lg {
+  width: 78%;
+  height: 18px;
+}
+
+.skeleton-bar.sk-line-md {
+  width: 92%;
+  height: 14px;
+}
+
+.skeleton-bar.sk-line-sm {
+  width: 54%;
+  height: 14px;
+}
+
+.skeleton-bar.sk-stat-val {
+  width: 48px;
+  height: 1.15em;
+  vertical-align: middle;
+}
+
+.skeleton-bar.sk-ms-num {
+  width: 56px;
+  height: 1.1em;
+  vertical-align: middle;
+}
+
+.hud-auto-low-hint {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--c-primary) 8%, var(--bg-2));
+  color: var(--fg-2);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+/* 统一兜底媒体图片宽高比，降低图片加载 CLS */
+.flagship-hero-img,
+.arcade-hero-img,
+.works-spot-img,
+.works-cover-img {
+  aspect-ratio: 16 / 9;
+}
+
+.holo-avatar-img {
+  aspect-ratio: 1 / 1;
+}
+
+[data-fx="low"] .skeleton-bar {
+  animation: none;
+  opacity: 0.65;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-bar {
+    animation: none;
+    opacity: 0.65;
+  }
+}
+
+@media (max-width: 900px) {
+  .route-skeleton-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
