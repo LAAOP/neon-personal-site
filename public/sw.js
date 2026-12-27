@@ -15,7 +15,9 @@ const GAME_CACHE = 'neon-games-v1';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
-  `/css/style.css?v=${ASSET_VERSION}`,
+  `/css/base.css?v=${ASSET_VERSION}`,
+  `/css/modules/home.css?v=${ASSET_VERSION}`,
+  `/css/modules/pet.css?v=${ASSET_VERSION}`,
   `/js/app.js?v=${ASSET_VERSION}`,
   '/js/api.js',
   '/favicon.svg',
@@ -59,6 +61,7 @@ function isAppShellStaticAsset(pathname) {
   return (
     pathname.startsWith('/css/') ||
     pathname.startsWith('/js/') ||
+    pathname.startsWith('/views/') ||
     pathname.startsWith('/icons/') ||
     pathname.startsWith('/fonts/') ||
     pathname.startsWith('/images/') ||

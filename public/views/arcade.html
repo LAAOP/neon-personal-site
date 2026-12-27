@@ -1,0 +1,86 @@
+<div class="container page-pad">
+      <div class="section-head arcade-section-head">
+        <div>
+          <span class="section-kicker">NEON ARCADE // 霓虹游戏厅</span>
+          <h2>🕹 游戏厅</h2>
+        </div>
+        <div class="section-tools">
+          <span class="arcade-stats-mono" id="arcadeStatsText"></span>
+          <button class="btn btn-ghost btn-sm" id="arcadeJoinCodeBtn" type="button">🔑 房间码加入</button>
+          <button class="btn btn-ghost-accent btn-sm" id="arcadeCreateRoomBtn" type="button">🌐 开设联机房</button>
+          <button class="btn btn-ghost-accent btn-sm" id="arcadeAddGameBtn" type="button" style="display:none;">+ 接入新游戏</button>
+        </div>
+      </div>
+
+      <!-- 番茄钟专注期摸鱼提醒条（仅提醒、可关闭、不阻止游玩） -->
+      <div class="arcade-focus-warn-banner" id="arcadeFocusWarnBanner" style="display:none;" role="status">
+        <span>🍅 专注进行中，确定要摸鱼吗？</span>
+        <button class="arcade-err-close" id="arcadeFocusWarnCloseBtn" type="button" aria-label="关闭提醒">×</button>
+      </div>
+
+      <!-- 今日每日挑战卡片（确定性轮换 supportsDaily=true 机台，显示今日榜前 10 与我的排名） -->
+      <div class="arcade-daily-card" id="arcadeDailyCard" style="display:none;" aria-label="今日每日挑战"></div>
+
+      <!-- Steam 风格：精选推荐 · 最常玩大横幅舞台（Top 5 轮播） -->
+      <div class="arcade-featured-stage" id="arcadeFeaturedStage" style="display:none;" aria-label="最常玩精选推荐"></div>
+
+      <!-- 继续游玩横条（最近玩过的 4 款，无记录自动隐藏） -->
+      <div class="arcade-continue-wrap" id="arcadeContinueWrap" style="display:none;">
+        <div class="arcade-sub-kicker">CONTINUE // 继续游玩</div>
+        <div class="arcade-continue-strip" id="arcadeContinueStrip"></div>
+      </div>
+
+      <!-- 公开活跃联机房横条（无活跃房间自动整块隐藏） -->
+      <div class="arcade-live-rooms-wrap" id="arcadeLiveRoomsWrap" style="display:none;">
+        <div class="arcade-live-rooms-head">
+          <div class="arcade-sub-kicker">LIVE ROOMS // 正在等人的联机房</div>
+          <button class="btn btn-ghost btn-sm" id="arcadeRefreshRoomsBtn" type="button" aria-label="刷新联机房列表">↻ 刷新</button>
+        </div>
+        <div class="arcade-live-rooms-strip" id="arcadeLiveRoomsStrip"></div>
+      </div>
+
+      <!-- Steam 商店风：排序分栏 Tab + 紧凑筛选行 + 激活条件胶囊 -->
+      <div class="arcade-catalog-controls">
+        <div class="arcade-sort-tabs" id="arcadeSortTabs" role="tablist" aria-label="游戏排序方式">
+          <button class="arcade-sort-tab active" type="button" role="tab" aria-selected="true" data-arcade-sort="popular">🔥 最常玩</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-arcade-sort="multiplayer">🌐 联机对战</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-arcade-sort="latest">🆕 最新上线</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-arcade-sort="featured">⭐ 站长推荐</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-arcade-sort="name">🔤 名称排序</button>
+        </div>
+
+        <div class="arcade-filter-panel">
+          <div class="arcade-filter-group">
+            <span class="arcade-filter-label">分类</span>
+            <div class="arcade-genre-bar" id="arcadeGenreBar" role="tablist" aria-label="玩法分类筛选"></div>
+          </div>
+          <div class="arcade-filter-group arcade-hot-tags-row" id="arcadeHotTagsRow" style="display:none;">
+            <span class="arcade-filter-label">标签</span>
+            <div class="arcade-hot-tags-bar" id="arcadeHotTagsBar" aria-label="热门细分标签"></div>
+          </div>
+          <div class="arcade-filter-group">
+            <span class="arcade-filter-label">人数</span>
+            <div class="arcade-players-bar" id="arcadePlayersModeBar" role="tablist" aria-label="支持人数筛选">
+              <button class="chip-btn active" type="button" role="tab" aria-selected="true" data-arcade-players="all">全部人数</button>
+              <button class="chip-btn" type="button" role="tab" aria-selected="false" data-arcade-players="solo">单人</button>
+              <button class="chip-btn" type="button" role="tab" aria-selected="false" data-arcade-players="duel">双人对战</button>
+              <button class="chip-btn" type="button" role="tab" aria-selected="false" data-arcade-players="party">多人派对</button>
+            </div>
+          </div>
+          <div class="arcade-search-wrap">
+            <input id="arcadeSearchInput" type="search" maxlength="60" placeholder="🔍 搜中文名、英文名、标签、创建者…" aria-label="搜索游戏" />
+          </div>
+        </div>
+
+        <div class="arcade-active-filters" id="arcadeActiveFiltersBar" style="display:none;" aria-live="polite"></div>
+      </div>
+
+      <!-- Steam 商店双栏主体：左侧 66% 条目化列表 + 分页栏 | 右侧 34% 实时悬停预览面板 -->
+      <div class="arcade-steam-layout" id="arcadeSteamLayout">
+        <div class="arcade-list-col">
+          <div class="arcade-list-rows" id="arcadeGamesGrid" aria-live="polite"></div>
+          <div class="steam-pagination-bar" id="arcadePaginationBar" style="display:none;"></div>
+        </div>
+        <aside class="arcade-hover-preview cyber-card" id="arcadeHoverPreview" aria-label="游戏详情预览"></aside>
+      </div>
+    </div>

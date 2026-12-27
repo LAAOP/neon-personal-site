@@ -1,0 +1,46 @@
+<!-- ==================== 成果展示全屏检视舱 // INSPECTION BAY ==================== -->
+  <div class="modal-backdrop works-inspect-backdrop" id="worksInspectModal" role="dialog" aria-modal="true" aria-label="作品检视舱">
+    <div class="works-inspect-shell" id="worksInspectShell" data-kind="image">
+      <header class="works-inspect-topbar">
+        <div class="works-inspect-topbar-left">
+          <button class="btn btn-sm btn-ghost" id="worksInspectCloseBtn" type="button" aria-label="关闭检视舱 (Esc)">
+            ← 返回档案 (Esc)
+          </button>
+          <div class="works-inspect-stepper">
+            <button class="works-hud-chip" id="worksInspectPrevBtn" type="button" title="上一件作品 (←)">◀</button>
+            <span class="works-inspect-pos" id="worksInspectPosCounter">1 / 1</span>
+            <button class="works-hud-chip" id="worksInspectNextBtn" type="button" title="下一件作品 (→)">▶</button>
+          </div>
+        </div>
+
+        <div class="works-inspect-topbar-right">
+          <button class="works-hud-chip" id="worksInspectTogglePanelBtn" type="button" aria-pressed="true" title="折叠或展开右侧档案面板 (I)">
+            ◨ 折叠档案 (I)
+          </button>
+          <button class="works-hud-chip" id="worksInspectFsBtn" type="button" title="全屏检视 (F)">
+            ⛶ 全屏 (F)
+          </button>
+        </div>
+      </header>
+
+      <div class="works-inspect-main">
+        <section class="works-inspect-stage" id="worksInspectStage" aria-label="媒体检视舞台">
+          <div class="works-stage-crosshair works-stage-crosshair-tl" aria-hidden="true"></div>
+          <div class="works-stage-crosshair works-stage-crosshair-tr" aria-hidden="true"></div>
+          <div class="works-stage-crosshair works-stage-crosshair-bl" aria-hidden="true"></div>
+          <div class="works-stage-crosshair works-stage-crosshair-br" aria-hidden="true"></div>
+
+          <div class="works-inspect-stage-mount" id="worksInspectStageMount"></div>
+          <div class="works-stage-corner-code" id="worksInspectCornerCode">INSPECTING // ARCHIVE</div>
+        </section>
+
+        <aside class="works-inspect-panel" id="worksInspectPanel" aria-label="生成档案面板">
+          <button class="works-inspect-drawer-handle" id="worksInspectDrawerHandle" type="button" aria-label="展开或收起生成档案抽屉">
+            <span class="works-drawer-bar" aria-hidden="true"></span>
+            <span>GEN LOG // 生成档案</span>
+          </button>
+          <div class="works-inspect-panel-body" id="worksInspectPanelBody"></div>
+        </aside>
+      </div>
+    </div>
+  </div>

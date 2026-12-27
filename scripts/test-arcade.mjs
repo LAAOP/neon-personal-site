@@ -200,8 +200,15 @@ test('1. 恶意测试游戏 9 类危险操作：静态体检 + 隔离 CSP 响应
   // 1.3 验证前端全部游戏 iframe 仅配置 sandbox="allow-scripts allow-pointer-lock"，
   // 严格禁止 allow-same-origin（阻断 cookie/localStorage/parent.document）、allow-top-navigation（阻断 top.location）、
   // allow-popups（阻断 window.open）、allow-forms（阻断表单提交）
-  for (const rel of ['public/js/modules/arcade.js', 'public/js/modules/arcade-studio.js']) {
-    const src = fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
+  for (const rel of ['public/js/modules/arcade', 'public/js/modules/arcade-studio.js']) {
+    const abs = path.join(ROOT_DIR, rel);
+    const src = fs.statSync(abs).isDirectory()
+      ? fs
+          .readdirSync(abs)
+          .filter((f) => f.endsWith('.js'))
+          .map((f) => fs.readFileSync(path.join(abs, f), 'utf8'))
+          .join('\n')
+      : fs.readFileSync(abs, 'utf8');
     assert.match(src, /setAttribute\('sandbox',\s*'allow-scripts allow-pointer-lock'\)/);
     assert.ok(!src.includes('allow-same-origin'), `${rel} 不得包含 allow-same-origin`);
     assert.ok(!src.includes('allow-top-navigation'), `${rel} 不得包含 allow-top-navigation`);
@@ -430,7 +437,14 @@ test('4. 阶段 5 全站联动接口（本周霓虹榜、聊天 /status 摘要�
   assert.ok(telRes.data.gamesStorage.totalBytes > 0);
 
   // 4.4 性能静态回归：机台封面使用 loading="lazy"，打开游戏舱暂停粒子与 HUD rAF，退出完全释放
-  const arcadeJs = fs.readFileSync(path.join(ROOT_DIR, 'public/js/modules/arcade.js'), 'utf8');
+  const arcadeDir = path.join(ROOT_DIR, 'public/js/modules/arcade');
+  const arcadeJs = fs.existsSync(arcadeDir)
+    ? fs
+        .readdirSync(arcadeDir)
+        .filter((f) => f.endsWith('.js'))
+        .map((f) => fs.readFileSync(path.join(arcadeDir, f), 'utf8'))
+        .join('\n')
+    : fs.readFileSync(path.join(ROOT_DIR, 'public/js/modules/arcade.js'), 'utf8');
   assert.match(arcadeJs, /loading="lazy"/);
   assert.match(arcadeJs, /pauseParticlesForModal\(\)/);
   assert.match(arcadeJs, /pauseHomeHudLoop\(\)/);

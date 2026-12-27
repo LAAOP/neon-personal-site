@@ -655,12 +655,19 @@ test('安全回归：恶意 XSS 转义校验 & 非法 image_url / avatar_url 拦
     '场景图绝不允许写入 javascript: 协议'
   );
 
-  // 3. 验证前端 escapeHtml 逻辑与 trpg.js 对线索/日志/场景全量转义
+  // 3. 验证前端 escapeHtml 逻辑与 trpg 模块对线索/日志/场景全量转义
   const apiSource = fs.readFileSync(path.resolve('public/js/api.js'), 'utf8');
-  const trpgSource = fs.readFileSync(path.resolve('public/js/modules/trpg.js'), 'utf8');
+  const trpgDir = path.resolve('public/js/modules/trpg');
+  const trpgSource = fs.existsSync(trpgDir)
+    ? fs
+        .readdirSync(trpgDir)
+        .filter((f) => f.endsWith('.js'))
+        .map((f) => fs.readFileSync(path.join(trpgDir, f), 'utf8'))
+        .join('\n')
+    : fs.readFileSync(path.resolve('public/js/modules/trpg.js'), 'utf8');
   assert.ok(apiSource.includes('export function escapeHtml'), 'api.js 必须导出 escapeHtml');
-  assert.ok(trpgSource.includes('escapeHtml(cl.title)'), 'trpg.js 必须对线索标题做 escapeHtml');
-  assert.ok(trpgSource.includes('escapeHtml(l.content)'), 'trpg.js 必须对日志内容做 escapeHtml');
+  assert.ok(trpgSource.includes('escapeHtml(cl.title)'), 'trpg 模块必须对线索标题做 escapeHtml');
+  assert.ok(trpgSource.includes('escapeHtml(l.content)'), 'trpg 模块必须对日志内容做 escapeHtml');
 
   const escapeHtml = (str) =>
     String(str ?? '')

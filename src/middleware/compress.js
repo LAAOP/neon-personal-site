@@ -201,7 +201,7 @@ export function resolvePublicCacheControl(relPosixPath, req) {
   }
 
   const hasVersionQuery = Boolean(req?.query && typeof req.query.v === 'string' && req.query.v.trim() !== '');
-  if (hasVersionQuery && (ext === '.css' || ext === '.js' || ext === '.mjs')) {
+  if (hasVersionQuery && (ext === '.css' || ext === '.js' || ext === '.mjs' || (ext === '.html' && norm.startsWith('views/')))) {
     return 'public, max-age=31536000, immutable';
   }
 
@@ -374,7 +374,9 @@ export function createIndexHtmlSender(indexPath, assetVersion) {
     const rawHtml = fs.readFileSync(indexPath, 'utf8');
     const ver = encodeURIComponent(String(assetVersion || '1'));
     let html = rawHtml
-      .replace('href="/css/style.css"', `href="/css/style.css?v=${ver}"`)
+      .replace('href="/css/base.css"', `href="/css/base.css?v=${ver}"`)
+      .replace('href="/css/modules/home.css"', `href="/css/modules/home.css?v=${ver}"`)
+      .replace('href="/css/modules/pet.css"', `href="/css/modules/pet.css?v=${ver}"`)
       .replace('src="/js/app.js"', `src="/js/app.js?v=${ver}"`);
 
     if (!html.includes('name="asset-version"')) {

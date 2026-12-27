@@ -1,0 +1,420 @@
+<!-- ==================== 跑团相关弹窗（建房 / 角色卡 / 线索 / 投票） ==================== -->
+  <div class="modal-backdrop" id="createRoomModal" role="dialog" aria-modal="true" aria-label="创建新跑团战局">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>🎭 创建新剧本杀 / 跑团战局</h3>
+        <button class="modal-close-x" data-close-modal="createRoomModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="createRoomForm">
+          <div class="form-field">
+            <label for="rmTitle">剧本 / 模组名称</label>
+            <input id="rmTitle" type="text" maxlength="60" required placeholder="如：《深海潜艇第七夜》" />
+          </div>
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="rmType">规则体系</label>
+              <select id="rmType">
+                <option value="COC 7th 调查">COC 7th 调查</option>
+                <option value="赛博剧本杀">赛博剧本杀</option>
+                <option value="DND 5E 奇幻">DND 5E 奇幻</option>
+                <option value="本格推理还原本">本格推理还原本</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="rmMax">席位上限（2–16 人）</label>
+              <div class="stepper-wrap">
+                <button class="btn btn-sm btn-ghost" data-rm-max-step="-1" type="button">−</button>
+                <input id="rmMax" type="number" min="2" max="16" value="6" />
+                <button class="btn btn-sm btn-ghost" data-rm-max-step="1" type="button">+</button>
+              </div>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="rmActs">幕次流程（用逗号分隔，留空使用经典四幕结构）</label>
+            <input id="rmActs" type="text" maxlength="160" placeholder="第一幕：序章入场, 第二幕：搜证调查, 第三幕：圆桌推凶, 第四幕：真相复盘" />
+          </div>
+          <div class="form-field">
+            <label for="rmSynopsis">世界观与开场导言</label>
+            <textarea id="rmSynopsis" rows="3" maxlength="800" placeholder="交代故事背景、案发现场与玩家初始任务…"></textarea>
+          </div>
+          <label class="trpg-check-row" for="rmAiKpEnabled">
+            <input id="rmAiKpEnabled" type="checkbox" checked />
+            <span>🤖 启用 AI KP 主持本局（支持随时召唤推进剧情、下发线索与切换场景）</span>
+          </label>
+          <details class="trpg-collapsible-box" style="margin-bottom:12px;">
+            <summary>🔒 隐藏剧本大纲（可选，仅房主与 AI KP 可见）</summary>
+            <div class="trpg-collapsible-body">
+              <textarea id="rmAiKpOutline" rows="3" maxlength="4000" placeholder="填写幕后真相、关键反转、每幕核心线索投放节点…普通玩家接口绝不可见。"></textarea>
+            </div>
+          </details>
+          <div class="notice" id="createRoomNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">开启桌面并入座 KP</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="charModal" role="dialog" aria-modal="true" aria-label="编辑角色卡">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>🎭 角色卡与技能属性</h3>
+        <button class="modal-close-x" data-close-modal="charModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="charForm">
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="chName">角色姓名</label>
+              <input id="chName" type="text" maxlength="32" required />
+            </div>
+            <div class="form-field">
+              <label for="chRole">职业 / 身份</label>
+              <input id="chRole" type="text" maxlength="32" required placeholder="如：私家侦探 / 义体医生" />
+            </div>
+          </div>
+          <div class="form-row-4">
+            <div class="form-field">
+              <label for="chHp">当前 HP</label>
+              <input id="chHp" type="number" min="0" max="999" value="100" required />
+            </div>
+            <div class="form-field">
+              <label for="chHpMax">HP 上限</label>
+              <input id="chHpMax" type="number" min="1" max="999" value="100" required />
+            </div>
+            <div class="form-field">
+              <label for="chSan">当前 SAN</label>
+              <input id="chSan" type="number" min="0" max="999" value="80" required />
+            </div>
+            <div class="form-field">
+              <label for="chSanMax">SAN 上限</label>
+              <input id="chSanMax" type="number" min="1" max="999" value="80" required />
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="chSkills">COC 技能成功率（格式「技能名:数值」，逗号分隔，掷 d100 自动判定成功等级）</label>
+            <input id="chSkills" type="text" maxlength="300" value="侦查:65, 聆听:55, 说服:60, 潜行:50, 黑客:60" />
+          </div>
+          <div class="form-field">
+            <label for="chSecret">🔒 角色秘密底牌（仅你自己与主持人 KP 可见）</label>
+            <textarea id="chSecret" rows="2" maxlength="500" placeholder="隐藏动机、真实身份或不在场证明…"></textarea>
+          </div>
+          <div class="notice" id="charNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">保存角色卡</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="clueModal" role="dialog" aria-modal="true" aria-label="发布调查线索">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>🔎 分发线索与证据</h3>
+        <button class="modal-close-x" data-close-modal="clueModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="clueForm">
+          <div class="form-row-3">
+            <div class="form-field">
+              <label for="clCategory">线索类型</label>
+              <select id="clCategory">
+                <option value="物证">物证</option>
+                <option value="口供">口供</option>
+                <option value="监控">监控</option>
+                <option value="密档">密档</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="clTargetUser">可见对象</label>
+              <select id="clTargetUser">
+                <option value="">🌐 全员公开</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="clUnlockAct">解锁幕次（KP 预设）</label>
+              <select id="clUnlockAct">
+                <option value="1">第 1 幕即公开</option>
+                <option value="2">第 2 幕自动解锁</option>
+                <option value="3">第 3 幕自动解锁</option>
+                <option value="4">第 4 幕自动解锁</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="clTitle">线索名称</label>
+            <input id="clTitle" type="text" maxlength="60" required placeholder="如：破碎的义眼芯片" />
+          </div>
+          <div class="form-field">
+            <label for="clDetail">线索详情描述</label>
+            <textarea id="clDetail" rows="3" maxlength="1000" required placeholder="详细描述物证细节、时间线矛盾或加密信息…"></textarea>
+          </div>
+          <div class="form-field">
+            <label for="clImageFile">现场配图（选填，自动剥离 EXIF）</label>
+            <input id="clImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+          </div>
+          <div class="notice" id="clueNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">归档至线索板</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="pollModal" role="dialog" aria-modal="true" aria-label="发起桌面投票">
+    <div class="modal-panel sm">
+      <div class="modal-head">
+        <h3>🗳 发起桌面公投 / 指认</h3>
+        <button class="modal-close-x" data-close-modal="pollModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="pollForm">
+          <div class="form-field">
+            <label for="pollQuestion">投票议题</label>
+            <input id="pollQuestion" type="text" maxlength="80" required placeholder="如：本案真凶指认 / 下一步潜入哪座设施？" />
+          </div>
+          <div class="form-field">
+            <label for="pollOptions">候选项（每行一个选项，2–8 项）</label>
+            <textarea id="pollOptions" rows="4" required placeholder="嫌疑人 A：义体医生&#10;嫌疑人 B：安保主管&#10;嫌疑人 C：列车长"></textarea>
+          </div>
+          <div class="notice" id="pollNotice"></div>
+          <button class="btn btn-primary" type="submit" style="width:100%;">开启实时投票</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 召唤 AI KP 弹窗 -->
+  <div class="modal-backdrop" id="summonKpModal" role="dialog" aria-modal="true" aria-label="召唤 AI KP">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3>🎭 召唤 AI KP // NEURAL KEEPER</h3>
+        <button class="modal-close-x" data-close-modal="summonKpModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="summonKpForm">
+          <div class="form-field">
+            <label>快捷意图（点击填充，方便快速推进）</label>
+            <div class="trpg-intent-chips" id="summonIntentChips">
+              <button class="chip-btn" type="button" data-kp-intent="advance" data-kp-prompt="请根据目前局势推进下一段剧情，并留下行动钩子。">▶ 推进下一段剧情</button>
+              <button class="chip-btn" type="button" data-kp-intent="resolve" data-kp-prompt="请结算刚才的行动与检定结果，描写后果与局势变化。">🎲 结算刚刚的行动与检定</button>
+              <button class="chip-btn" type="button" data-kp-intent="clue" data-kp-prompt="我仔细搜查当前现场与可疑物品，请判定发现并下发对应线索。">🔎 搜查现场（请求下发线索）</button>
+              <button class="chip-btn" type="button" data-kp-intent="scene" data-kp-prompt="请切换并渲染新的场景画面与氛围描写。">🌆 切换场景画面与氛围</button>
+              <button class="chip-btn" type="button" data-kp-intent="cue_npc" data-kp-prompt="请安排一位合适的在场 NPC 登场接话并推动冲突。">🤖 安排一位 NPC 登场对话</button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label for="summonKpPrompt">对 KP 说的话 / 行动意图（可留空，留空则直接根据最新聊天记录推进）</label>
+            <textarea id="summonKpPrompt" rows="4" maxlength="1000" placeholder="例如：我借着手电光检查档案柜底部是否有暗格，同时留心门外动静…（Ctrl+Enter 直接发送）"></textarea>
+          </div>
+          <div class="form-field">
+            <label>可见范围</label>
+            <div class="segmented-ctrl full-seg" id="summonVisibilitySeg">
+              <button class="seg-btn active" type="button" data-kp-private="0">🌐 公开推进（全员可见）</button>
+              <button class="seg-btn" type="button" data-kp-private="1">🔒 私密向 KP 行动（仅自己与房主可见）</button>
+            </div>
+          </div>
+          <div class="notice" id="summonKpNotice"></div>
+          <button class="btn btn-primary" id="summonKpSubmitBtn" type="submit" style="width:100%;">⚡ 召唤 KP 推演</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 创建 / 编辑 AI NPC 弹窗 -->
+  <div class="modal-backdrop" id="npcModal" role="dialog" aria-modal="true" aria-label="创建或编辑 AI NPC">
+    <div class="modal-panel">
+      <div class="modal-head">
+        <h3 id="npcModalHeading">🤖 添加 AI NPC 角色</h3>
+        <button class="modal-close-x" data-close-modal="npcModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="npcForm">
+          <div class="form-row-2">
+            <div class="form-field">
+              <label for="npcName">NPC 姓名 *</label>
+              <input id="npcName" type="text" maxlength="24" required placeholder="如：白鸦" />
+            </div>
+            <div class="form-field">
+              <label for="npcRole">职业 / 身份</label>
+              <input id="npcRole" type="text" maxlength="32" placeholder="如：黑市情报贩 / 夜班保安" />
+            </div>
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-field">
+              <label>代表色卡</label>
+              <div class="swatch-row" id="npcColorSwatches">
+                <button type="button" class="swatch-btn active" data-npc-color="#b26bff" style="--sw:#b26bff;" aria-label="暗夜紫"></button>
+                <button type="button" class="swatch-btn" data-npc-color="#00f0ff" style="--sw:#00f0ff;" aria-label="赛博青"></button>
+                <button type="button" class="swatch-btn" data-npc-color="#ff2a6d" style="--sw:#ff2a6d;" aria-label="霓虹粉"></button>
+                <button type="button" class="swatch-btn" data-npc-color="#00ff9d" style="--sw:#00ff9d;" aria-label="矩阵绿"></button>
+                <button type="button" class="swatch-btn" data-npc-color="#fcee0a" style="--sw:#fcee0a;" aria-label="警示黄"></button>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="npcCooldown">自动接话冷却（秒，5–300）</label>
+              <input id="npcCooldown" type="number" min="5" max="300" value="15" />
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label>响应模式（防共振保护：同回合至多 1 名 NPC 自动接话）</label>
+            <div class="segmented-ctrl full-seg three-seg" id="npcModeSeg">
+              <button class="seg-btn active" type="button" data-npc-mode="mention">🎯 仅 @ 点名（推荐）</button>
+              <button class="seg-btn" type="button" data-npc-mode="auto">🟢 自动接人类话</button>
+              <button class="seg-btn" type="button" data-npc-mode="off">💤 暂离</button>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="npcKeywords">触发关键词 / 别名（逗号分隔，命中可提高响应权重）</label>
+            <input id="npcKeywords" type="text" maxlength="160" placeholder="如：情报, 黑市, 芯片, 吧台老板" />
+          </div>
+
+          <div class="form-field">
+            <label for="npcPersonality">性格与说话风格 / 口癖</label>
+            <textarea id="npcPersonality" rows="2" maxlength="400" placeholder="例如：言辞冷淡爱抛硬币，喜欢反问，绝不轻易说出底牌…"></textarea>
+          </div>
+
+          <div class="form-field">
+            <label for="npcPublicBio">公开印象（全员可见）</label>
+            <textarea id="npcPublicBio" rows="2" maxlength="300" placeholder="玩家第一眼看到的外貌、气质与已知背景…"></textarea>
+          </div>
+
+          <div class="form-field">
+            <label for="npcSecretInfo">🔒 秘密设定（仅房主、创建者与 AI 可见）</label>
+            <textarea id="npcSecretInfo" rows="2" maxlength="600" placeholder="真实立场、隐藏把柄、关键知情内容…普通玩家不可见"></textarea>
+          </div>
+
+          <div class="notice" id="npcNotice"></div>
+          <button class="btn btn-primary" id="npcSubmitBtn" type="submit" style="width:100%;">保存 NPC 档案</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 房主专用：AI KP 设定与房间图片素材库双 Tab 弹窗 -->
+  <div class="modal-backdrop" id="aiKpConfigModal" role="dialog" aria-modal="true" aria-label="AI KP 设定与房间素材库">
+    <div class="modal-panel lg">
+      <div class="modal-head">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+          <h3>⚙ AI KP 与素材库</h3>
+          <div class="segmented-ctrl" id="aiKpConfigTabs">
+            <button class="seg-btn active" type="button" data-kp-cfg-tab="settings">🎭 AI KP 设定</button>
+            <button class="seg-btn" type="button" data-kp-cfg-tab="assets">🖼 房间图片素材库</button>
+          </div>
+        </div>
+        <button class="modal-close-x" data-close-modal="aiKpConfigModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <!-- Tab 1: AI KP 设定 -->
+        <div id="kpCfgPane-settings">
+          <form id="aiKpSettingsForm" class="modal-section-box" style="margin:0;">
+            <div class="trpg-toggle-grid">
+              <label class="trpg-check-row" for="cfgAiKpEnabled">
+                <input id="cfgAiKpEnabled" type="checkbox" checked />
+                <span>启用 AI KP 主持</span>
+              </label>
+              <label class="trpg-check-row" for="cfgAiKpAllowAct">
+                <input id="cfgAiKpAllowAct" type="checkbox" />
+                <span>允许 AI KP 直接切换幕次（关闭则仅给确认按钮）</span>
+              </label>
+            </div>
+
+            <div class="form-field">
+              <label>响应模式</label>
+              <div class="segmented-ctrl full-seg" id="cfgAiKpModeSeg">
+                <button class="seg-btn active" type="button" data-cfg-kp-mode="manual">🎯 仅手动召唤 / @KP（推荐）</button>
+                <button class="seg-btn" type="button" data-cfg-kp-mode="hybrid">⚡ 智能辅助提醒</button>
+              </div>
+            </div>
+
+            <div class="form-field">
+              <label for="cfgAiKpPersona">KP 叙事风格（可点选预设芯片或自定义）</label>
+              <div class="trpg-intent-chips" id="cfgPersonaPresets" style="margin-bottom:8px;">
+                <button class="chip-btn" type="button" data-persona-preset="克苏鲁冷峻悬疑风：注重感官寒意、克制留白与理智压迫感">🦑 克苏鲁冷峻</button>
+                <button class="chip-btn" type="button" data-persona-preset="赛博霓虹悬疑风：雨夜义体、数据噪声、黑色电影冷硬派旁白">🌆 赛博霓虹悬疑</button>
+                <button class="chip-btn" type="button" data-persona-preset="轻松吐槽风：节奏明快带幽默旁白，关键时刻再切回紧张悬疑">😎 轻松吐槽</button>
+                <button class="chip-btn" type="button" data-persona-preset="规则怪谈风：冰冷纸条告示、违背规则的诡异违和感与细思极恐">📜 规则怪谈</button>
+              </div>
+              <input id="cfgAiKpPersona" type="text" maxlength="400" placeholder="描述你希望 AI KP 呈现的口吻与叙事节奏…" />
+            </div>
+
+            <div class="form-field">
+              <label for="cfgAiKpOutline">🔒 隐藏剧本真相大纲（仅你与 AI KP 可见，用来把控核心诡计与节奏）</label>
+              <textarea id="cfgAiKpOutline" rows="6" maxlength="4000" placeholder="写下真凶、动机、隐藏密室机制与每幕应当投放的关键线索…普通玩家绝不会看到此内容。"></textarea>
+            </div>
+
+            <div class="notice" id="aiKpSettingsNotice"></div>
+            <button class="btn btn-primary btn-sm" type="submit">保存 AI KP 设定</button>
+          </form>
+        </div>
+
+        <!-- Tab 2: 房间图片素材库 -->
+        <div id="kpCfgPane-assets" style="display:none;">
+          <form id="trpgAssetForm" class="modal-section-box" style="margin-bottom:14px;">
+            <h4 style="margin:0 0 8px;">上传本地图片或引入站内素材（AI KP 下发场景 / 线索时自动语义匹配）</h4>
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="assetKind">素材用途</label>
+                <select id="assetKind">
+                  <option value="scene">🌆 场景背景 (scene)</option>
+                  <option value="clue">🔎 线索配图 (clue)</option>
+                  <option value="portrait">🎭 人物立绘 (portrait)</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="assetTitle">素材标题 *</label>
+                <input id="assetTitle" type="text" maxlength="48" required placeholder="如：停电的地下档案室" />
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="assetDesc">给 AI KP 看的语义描述（帮助 AI 在合适时机精准选用）</label>
+              <input id="assetDesc" type="text" maxlength="200" placeholder="如：昏暗走廊尽头的铁门、散落档案纸张与闪烁红灯" />
+            </div>
+            <div class="form-row-2">
+              <div class="form-field">
+                <label for="assetFile">上传本地图片（自动去 EXIF）</label>
+                <input id="assetFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" />
+              </div>
+              <div class="form-field">
+                <label for="assetRefUrl">或已选站内图片路径</label>
+                <input id="assetRefUrl" type="text" maxlength="260" placeholder="/images/hero-1.jpg 或 /media/works/..." />
+              </div>
+            </div>
+
+            <div class="form-field">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+                <label style="margin:0;">一键引入站内图片（内置场景 + 成果展示图像）</label>
+                <button class="btn btn-sm btn-ghost" id="loadStationGalleryBtn" type="button">↻ 刷新站内图库</button>
+              </div>
+              <div class="trpg-station-picker" id="trpgStationImagePicker"></div>
+            </div>
+
+            <div class="notice" id="trpgAssetNotice"></div>
+            <button class="btn btn-primary btn-sm" type="submit">添加到房间素材库</button>
+          </form>
+
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <strong style="font-size:0.88rem;">当前房间已入库素材</strong>
+              <span class="gb-time" id="trpgAssetsCountText">共 0 张</span>
+            </div>
+            <div class="trpg-assets-grid" id="trpgAssetsGrid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 跑团场景 / 线索 / 日志图片轻量灯箱 -->
+  <div class="modal-backdrop" id="trpgImageLightboxModal" role="dialog" aria-modal="true" aria-label="跑团图片大图预览">
+    <div class="modal-panel lightbox-panel">
+      <div class="modal-head">
+        <strong id="trpgLbCaption">图片预览</strong>
+        <button class="modal-close-x" data-close-modal="trpgImageLightboxModal" type="button" aria-label="关闭预览">×</button>
+      </div>
+      <div class="lightbox-stage">
+        <img id="trpgLbImg" alt="跑团场景或线索大图" width="1280" height="720" loading="lazy" decoding="async" />
+      </div>
+    </div>
+  </div>

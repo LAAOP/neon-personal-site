@@ -23,6 +23,7 @@ jobs:
 
       - name: Syntax check all JS modules
         run: |
+          node --check public/sw.js
           for f in $(find src public/js public/games/_sdk -name '*.js'); do
             echo "Checking $f"
             node --check "$f"
@@ -36,6 +37,8 @@ jobs:
       - name: Run TRPG AI anti-resonance, curated script packs & security regression tests
         run: |
           node --test scripts/test-trpg-scripts.mjs scripts/test-trpg-ai-anti-resonance.mjs scripts/test-trpg-ai-regression.mjs
+          DB_PATH=./data/ci-seed-trpg.db SESSION_SECRET=ci-test-secret-0123456789abcdef node scripts/seed-trpg-scripts.mjs
+          rm -f ./data/ci-seed-trpg.db ./data/ci-seed-trpg.db-wal ./data/ci-seed-trpg.db-shm
 
       - name: Verify all built-in Arcade games (static lint, JS syntax, manifest & cover SVG)
         run: |
@@ -47,7 +50,7 @@ jobs:
 
       - name: Run Core Auth, Security Hardening, Perf, UI Polish, Ops Growth, PWA, Works, Todos/Sparks/Undo & Chat security & E2E regression tests
         run: |
-          node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs
+          node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-works-showcase.mjs scripts/test-chat.mjs
 
       - name: Verify OSS Seed 16 curated items & idempotency
         run: |

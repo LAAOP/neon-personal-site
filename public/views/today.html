@@ -1,0 +1,82 @@
+<div class="container page-pad">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">DAILY COCKPIT // 个人中枢</span>
+          <div class="cockpit-title-row">
+            <h1 id="todayGreeting">欢迎回来</h1>
+            <button class="live-status-pill open-live-status-trigger" type="button" title="站长点击可更新实时状态">
+              <span class="live-status-dot live-status-dot-target"></span>
+              <span class="live-status-text-target">⚡ 正在构建赛博空间</span>
+            </button>
+          </div>
+        </div>
+        <div class="section-tools">
+          <button class="btn btn-sm btn-ghost" data-nav="home" type="button">🏠 查看公开主页</button>
+        </div>
+      </div>
+
+      <div class="cockpit-kpi-grid">
+        <div class="cyber-card kpi-card" data-nav="todos" role="button" tabindex="0">
+          <span class="kpi-label">待推进任务</span>
+          <strong class="kpi-val" id="todayKpiActive">0</strong>
+        </div>
+        <div class="cyber-card kpi-card" data-nav="todos" role="button" tabindex="0">
+          <span class="kpi-label">逾期提醒</span>
+          <strong class="kpi-val kpi-danger" id="todayKpiOverdue">0</strong>
+        </div>
+        <div class="cyber-card kpi-card" data-nav="todos" role="button" tabindex="0">
+          <span class="kpi-label">累计专注时长</span>
+          <strong class="kpi-val" id="todayKpiFocus">0m</strong>
+        </div>
+        <div class="cyber-card kpi-card" data-nav="sparks" role="button" tabindex="0">
+          <span class="kpi-label">已沉淀灵感</span>
+          <strong class="kpi-val" id="todayKpiSparks">0</strong>
+        </div>
+        <div class="cyber-card kpi-card" data-nav="works" role="button" tabindex="0">
+          <span class="kpi-label">本周造物</span>
+          <strong class="kpi-val" id="todayKpiWorksWeek">0 件</strong>
+        </div>
+      </div>
+
+      <div class="cockpit-main-grid">
+        <div class="cyber-card">
+          <div class="card-head-row">
+            <h2>🎯 今日焦点与逾期队列</h2>
+            <button class="btn btn-sm btn-ghost" data-nav="todos" type="button">全部待办 →</button>
+          </div>
+          <form id="todayQuickTodoForm" class="inline-bar-form">
+            <input id="todayQuickTodoInput" type="text" maxlength="140" placeholder="输入今日任务，支持 #分类 !高 明天，回车即建…" />
+            <button class="btn btn-primary btn-sm" type="submit">+ 添加</button>
+          </form>
+          <div id="todayTodoList" class="cockpit-list"></div>
+        </div>
+
+        <div class="cockpit-side-stack">
+          <div class="cyber-card">
+            <div class="card-head-row">
+              <h2>⚡ 随手记灵感</h2>
+              <button class="btn btn-sm btn-ghost" data-nav="sparks" type="button">灵感库 →</button>
+            </div>
+            <form id="todayQuickSparkForm" class="inline-bar-form">
+              <input id="todayQuickSparkInput" type="text" maxlength="300" placeholder="闪过一个念头？支持 #标签 自动归类…" />
+              <button class="btn btn-ghost-accent btn-sm" type="submit">归档</button>
+            </form>
+            <div class="cockpit-random-spark">
+              <div class="card-head-row" style="margin-bottom:6px;">
+                <span class="section-kicker" style="margin:0;">RANDOM WALK // 旧灵感回顾</span>
+                <button class="icon-act-btn" id="todayShuffleSparkBtn" type="button" title="换一条灵感">🔀</button>
+              </div>
+              <div id="todayRandomSpark"></div>
+            </div>
+          </div>
+
+          <div class="cyber-card">
+            <div class="card-head-row">
+              <h2>🎲 活跃跑团战局</h2>
+              <button class="btn btn-sm btn-ghost" data-nav="trpg" type="button">跑团大厅 →</button>
+            </div>
+            <div id="todayActiveRooms" class="cockpit-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>

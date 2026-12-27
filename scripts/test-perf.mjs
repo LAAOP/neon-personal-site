@@ -112,11 +112,11 @@ test(
 
     try {
       await t.test('1. CSS / JS 支持 br 优先与 gzip 降级压缩且解压内容完全一致', async () => {
-        const rawCss = fs.readFileSync(path.join(PUBLIC_DIR, 'css', 'style.css'));
+        const rawCss = fs.readFileSync(path.join(PUBLIC_DIR, 'css', 'base.css'));
         const rawJs = fs.readFileSync(path.join(PUBLIC_DIR, 'js', 'app.js'));
 
         // br 优先
-        const cssBr = await rawHttpRequest(port, `/css/style.css?v=${assetVersion}`, {
+        const cssBr = await rawHttpRequest(port, `/css/base.css?v=${assetVersion}`, {
           headers: { 'Accept-Encoding': 'gzip, deflate, br' },
         });
         assert.equal(cssBr.status, 200);
@@ -127,7 +127,7 @@ test(
         assert.equal(zlib.brotliDecompressSync(cssBr.rawBuf).equals(rawCss), true);
 
         // gzip 降级
-        const cssGzip = await rawHttpRequest(port, `/css/style.css?v=${assetVersion}`, {
+        const cssGzip = await rawHttpRequest(port, `/css/base.css?v=${assetVersion}`, {
           headers: { 'Accept-Encoding': 'gzip' },
         });
         assert.equal(cssGzip.status, 200);
@@ -151,14 +151,14 @@ test(
       });
 
       await t.test('2. 携带 If-None-Match 命中 ETag 返回 304 Not Modified', async () => {
-        const first = await rawHttpRequest(port, `/css/style.css?v=${assetVersion}`, {
+        const first = await rawHttpRequest(port, `/css/base.css?v=${assetVersion}`, {
           headers: { 'Accept-Encoding': 'br' },
         });
         assert.equal(first.status, 200);
         const etag = first.headers.etag;
         assert.ok(etag, '响应必须包含 ETag');
 
-        const second = await rawHttpRequest(port, `/css/style.css?v=${assetVersion}`, {
+        const second = await rawHttpRequest(port, `/css/base.css?v=${assetVersion}`, {
           headers: { 'Accept-Encoding': 'br', 'If-None-Match': etag },
         });
         assert.equal(second.status, 304);
@@ -172,7 +172,8 @@ test(
         assert.equal(idx1.headers['cache-control'], 'no-cache');
         assert.equal(idx1.headers['content-encoding'], 'br');
         const idxHtml = zlib.brotliDecompressSync(idx1.rawBuf).toString('utf8');
-        assert.ok(idxHtml.includes(`/css/style.css?v=${assetVersion}`), 'index.html 应注入 CSS 版本号');
+        assert.ok(idxHtml.includes(`/css/base.css?v=${assetVersion}`), 'index.html 应注入 base CSS 版本号');
+        assert.ok(idxHtml.includes(`/css/modules/home.css?v=${assetVersion}`), 'index.html 应注入 home CSS 版本号');
         assert.ok(idxHtml.includes(`/js/app.js?v=${assetVersion}`), 'index.html 应注入 JS 版本号');
         assert.ok(idxHtml.includes(`name="asset-version"`), 'index.html 应注入 asset-version meta');
 
@@ -184,8 +185,8 @@ test(
       });
 
       await t.test('3. Range 请求不被压缩，且图片等二进制格式不被压缩', async () => {
-        const rawCss = fs.readFileSync(path.join(PUBLIC_DIR, 'css', 'style.css'));
-        const rangeRes = await rawHttpRequest(port, '/css/style.css', {
+        const rawCss = fs.readFileSync(path.join(PUBLIC_DIR, 'css', 'base.css'));
+        const rangeRes = await rawHttpRequest(port, '/css/base.css', {
           headers: { 'Accept-Encoding': 'br, gzip', Range: 'bytes=0-63' },
         });
         assert.equal(rangeRes.status, 206);
@@ -204,7 +205,8 @@ test(
 
       await t.test('4. 带版本号的资源及 /vendor/* /images/* /games/*/cover.svg 返回 immutable', async () => {
         const immutablePaths = [
-          `/css/style.css?v=${assetVersion}`,
+          `/css/base.css?v=${assetVersion}`,
+          `/css/modules/home.css?v=${assetVersion}`,
           `/js/app.js?v=${assetVersion}`,
           '/images/hero-1.jpg',
           '/games/neon-snake/cover.svg',
@@ -239,7 +241,8 @@ test(
         const staticUrls = [
           '/',
           '/index.html',
-          `/css/style.css?v=${assetVersion}`,
+          `/css/base.css?v=${assetVersion}`,
+          `/css/modules/home.css?v=${assetVersion}`,
           `/js/app.js?v=${assetVersion}`,
           '/images/hero-1.jpg',
           '/games/neon-snake/cover.svg',
@@ -330,7 +333,9 @@ test(
 
         const firstLoadUrls = [
           '/',
-          `/css/style.css?v=${assetVersion}`,
+          `/css/base.css?v=${assetVersion}`,
+          `/css/modules/home.css?v=${assetVersion}`,
+          `/css/modules/pet.css?v=${assetVersion}`,
           ...jsGraph.map((f) => (f === 'js/app.js' ? `/${f}?v=${assetVersion}` : `/${f}`)),
         ];
 

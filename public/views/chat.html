@@ -1,0 +1,80 @@
+<div class="container page-pad">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">NEURAL COPILOT // 站内数据感知助手</span>
+          <h1>🤖 AI 神经聊天助手</h1>
+        </div>
+        <div class="section-tools" id="chatHeaderTools" style="display:none;">
+          <span class="badge" id="chatEngineBadge">● CHECKING</span>
+          <div class="dropdown-wrap">
+            <button class="btn btn-sm btn-ghost" id="chatMoreMenuBtn" type="button" title="会话导出与清理">⋯ 会话操作</button>
+            <div class="cyber-dropdown" id="chatMoreDropdown">
+              <button class="dropdown-item" id="chatExportMdBtn" type="button">⬇ 导出当前对话 (.md)</button>
+              <hr class="dropdown-sep" />
+              <button class="dropdown-item danger" id="chatClearMsgsBtn" type="button">🗑 清空当前对话记录</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cyber-card auth-gate-card" id="chatGate" style="display:none;">
+        <h3>🔒 登录以建立专属 AI 神经会话</h3>
+        <p>登录后可保存多话题历史会话、切换专业人设（赛博管家 / 跑团 KP / 编程搭档 / 编剧教练），并让 AI 基于你的真实待办与灵感生成周报。</p>
+        <button class="btn btn-primary" data-open-auth="1" type="button">立即登录 / 注册</button>
+      </div>
+
+      <div class="chat-workbench" id="chatApp" style="display:none;">
+        <aside class="cyber-card chat-sidebar">
+          <div class="new-session-row">
+            <select id="newChatPersonaSelect" aria-label="选择新建会话人设">
+              <option value="cyber">🤖 赛博管家</option>
+              <option value="kp">🎭 跑团 KP</option>
+              <option value="coder">💻 编程搭档</option>
+              <option value="writer">✍️ 编剧教练</option>
+            </select>
+            <button class="btn btn-sm btn-ghost-accent" id="newChatSessionBtn" type="button">+ 新会话</button>
+          </div>
+          <input id="chatSessionSearch" type="search" placeholder="🔍 筛选历史会话…" aria-label="筛选会话" />
+          <div class="session-list" id="chatSessionList"></div>
+        </aside>
+
+        <div class="cyber-card chat-main">
+          <div class="chat-toolbar">
+            <div class="persona-bar" id="chatPersonaBar"></div>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button class="btn btn-sm btn-ghost" id="chatRenameBtn" type="button">✎ 重命名</button>
+              <button class="btn btn-sm btn-ghost" id="chatPromptToggleBtn" type="button">⚙ 提示词</button>
+            </div>
+          </div>
+
+          <div class="chat-prompt-drawer" id="chatPromptDrawer" style="display:none;">
+            <label for="chatSystemPromptInput" class="gb-time">自定义当前会话附加 System Prompt（留空则仅使用人设默认提示词）：</label>
+            <textarea id="chatSystemPromptInput" rows="3" maxlength="1000" placeholder="例如：请用硬核赛博朋克侦探口吻回答，并在每次建议末尾附带行动清单…"></textarea>
+            <div style="display:flex;justify-content:flex-end;">
+              <button class="btn btn-sm btn-ghost-accent" id="chatSavePromptBtn" type="button">保存提示词</button>
+            </div>
+          </div>
+
+          <div class="chat-messages" id="chatMessages"></div>
+
+          <div class="quick-cmd-strip" id="chatQuickCmdStrip">
+            <button class="quick-cmd" data-cmd="/review week" type="button">📊 /review week 周报</button>
+            <button class="quick-cmd" data-cmd="/status" type="button">📡 /status 站内态势</button>
+            <button class="quick-cmd" data-cmd="/todo 明天 整理作品集 #建站 !高" type="button">➕ /todo 速记</button>
+            <button class="quick-cmd" data-cmd="/newroom 雨夜霓虹失联案" type="button">🎭 /newroom AI开房</button>
+            <button class="quick-cmd" data-cmd="/roll 1d100" type="button">🎲 /roll 掷骰</button>
+          </div>
+
+          <div class="chat-composer-rel">
+            <div class="slash-suggest-menu" id="slashSuggestMenu" style="display:none;"></div>
+            <form class="chat-input-form" id="chatForm">
+              <textarea id="chatInput" rows="2" maxlength="4000" placeholder="输入消息或敲击 / 唤出快捷指令（Enter 发送，Shift+Enter 换行）…"></textarea>
+              <div class="chat-send-col">
+                <button class="btn btn-sm btn-danger" id="chatStopBtn" type="button" style="display:none;">⏹ 停止</button>
+                <button class="btn btn-primary" id="chatSendBtn" type="submit">发送</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>

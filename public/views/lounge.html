@@ -1,0 +1,76 @@
+<div class="container lounge-view-wrap">
+      <!-- 未登录 / 临时游客门禁视图 -->
+      <div class="lounge-gate-wrap" id="loungeGateBox"></div>
+
+      <!-- 正式注册用户一屏锁定双栏聊天桌面 -->
+      <div class="lounge-desk-shell" id="loungeDeskShell" style="display:none;">
+        <!-- 左栏（240px）：频道列表 + 在线正式成员 -->
+        <aside class="lounge-sidebar cyber-card" id="loungeSidebar" aria-label="聊天室频道与在线成员">
+          <div class="lounge-sidebar-head">
+            <div>
+              <span class="section-kicker" style="margin:0;">CYBER LOUNGE</span>
+              <h2 class="lounge-side-title">加密频道</h2>
+            </div>
+            <button class="icon-act-btn lounge-mob-close-btn" id="loungeSidebarCloseBtn" type="button" aria-label="收起侧栏">✕</button>
+          </div>
+
+          <div class="lounge-chan-list" id="loungeChannelList" role="tablist" aria-label="频道切换"></div>
+
+          <hr class="dropdown-sep" />
+
+          <div class="lounge-online-head">
+            <span class="section-kicker" style="margin:0;">ONLINE MEMBERS</span>
+            <span class="badge" id="loungeSideOnlineCount">0</span>
+          </div>
+          <div class="lounge-online-list" id="loungeOnlineList"></div>
+        </aside>
+
+        <!-- 右栏：频道顶栏 + 独立滚动消息流 + 驻底输入区 -->
+        <div class="lounge-main cyber-card">
+          <header class="lounge-main-head">
+            <div class="lounge-head-left">
+              <button class="btn btn-sm btn-ghost lounge-mob-drawer-btn" id="loungeMobDrawerBtn" type="button" aria-label="打开频道与在线成员">☰ 频道</button>
+              <div class="lounge-chan-meta">
+                <h2 id="loungeActiveChanName"># 综合广场</h2>
+                <span class="lounge-chan-desc" id="loungeActiveChanDesc">日常闲聊、站内动态与灵感交流</span>
+              </div>
+            </div>
+            <div class="lounge-head-right">
+              <span class="lounge-online-pill">
+                <span class="lounge-live-green" aria-hidden="true"></span>
+                <span id="loungeOnlineCount">0 人在线</span>
+              </span>
+              <span class="lounge-safety-badge" title="所有消息均在服务端经过敏感词与防刷屏校验">🛡 仅限文字与链接 · 敏感词与防刷屏保护已开启</span>
+            </div>
+          </header>
+
+          <div class="lounge-reconnect-bar" id="loungeReconnectBar" style="display:none;" role="status">
+            ⚠ 实时信号暂时中断，正在自动重连并补发遗漏消息…
+          </div>
+
+          <div class="lounge-load-older-wrap" id="loungeLoadOlderWrap" style="display:none;">
+            <button class="btn btn-sm btn-ghost" id="loungeLoadOlderBtn" type="button">↑ 加载更早历史消息</button>
+          </div>
+
+          <div class="lounge-messages" id="loungeMessageList" aria-live="polite"></div>
+
+          <footer class="lounge-composer-wrap">
+            <div class="lounge-status-banner" id="loungeStatusBanner" style="display:none;" role="alert"></div>
+            <div class="notice" id="loungeComposerNotice"></div>
+            <form id="loungeComposerForm" class="lounge-composer-form">
+              <textarea
+                id="loungeInput"
+                rows="2"
+                maxlength="500"
+                placeholder="输入纯文本或安全 http(s):// 链接…（Enter 发送，Shift+Enter 换行）"
+                aria-label="聊天室消息输入框"
+              ></textarea>
+              <div class="lounge-composer-bar">
+                <span class="lounge-char-count" id="loungeCharCount">0 / 500</span>
+                <button class="btn btn-primary btn-sm" id="loungeSendBtn" type="submit">发送</button>
+              </div>
+            </form>
+          </footer>
+        </div>
+      </div>
+    </div>

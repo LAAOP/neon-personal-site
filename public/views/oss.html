@@ -1,0 +1,57 @@
+<div class="container page-pad">
+      <div class="section-head">
+        <div>
+          <span class="section-kicker">OPEN SOURCE // 开源兵器库</span>
+          <h1>📦 开源软件推荐</h1>
+        </div>
+        <div class="section-tools">
+          <span class="oss-header-stats" id="ossHeaderStats">0 个精选项目 · 累计 ★ 0</span>
+          <button class="btn btn-primary btn-sm" id="ossAddProjectBtn" type="button" style="display:none;">+ 推荐项目</button>
+        </div>
+      </div>
+
+      <!-- Steam 风格：开源精选大横幅舞台（Top 5 轮播） -->
+      <div class="arcade-featured-stage oss-featured-stage" id="ossFeaturedStage" style="display:none;" aria-label="精选开源项目推荐"></div>
+
+      <!-- Steam 商店风：排序分栏 Tab + 动态分类/标签/语言/搜索筛选面板 -->
+      <div class="arcade-catalog-controls oss-catalog-controls">
+        <div class="arcade-sort-tabs" id="ossSortTabs" role="tablist" aria-label="开源项目排序方式">
+          <button class="arcade-sort-tab active" type="button" role="tab" aria-selected="true" data-oss-sort="featured">⭐ 站长精选</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-oss-sort="stars">★ Star 最高</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-oss-sort="popular">🔥 最受欢迎</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-oss-sort="latest">🆕 最新收录</button>
+          <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-oss-sort="name">🔤 名称排序</button>
+        </div>
+
+        <div class="arcade-filter-panel">
+          <div class="arcade-filter-group">
+            <span class="arcade-filter-label">分类</span>
+            <div class="oss-cat-chips" id="ossCategoryChips" role="tablist" aria-label="开源项目分类筛选"></div>
+          </div>
+          <div class="arcade-filter-group arcade-hot-tags-row" id="ossHotTagsRow" style="display:none;">
+            <span class="arcade-filter-label">标签</span>
+            <div class="arcade-hot-tags-bar" id="ossHotTagsBar" aria-label="热门开源标签"></div>
+          </div>
+          <div class="arcade-filter-group oss-lang-search-row">
+            <span class="arcade-filter-label">语言</span>
+            <select id="ossLangSelect" class="oss-inline-select" aria-label="按编程语言筛选">
+              <option value="">全部语言</option>
+            </select>
+            <div class="arcade-search-wrap oss-search-wrap">
+              <input id="ossSearchInput" type="search" maxlength="80" placeholder="🔍 搜索项目名、简介、#标签、语言、仓库…" aria-label="搜索开源项目" />
+            </div>
+          </div>
+        </div>
+
+        <div class="arcade-active-filters" id="ossActiveFiltersBar" style="display:none;" aria-live="polite"></div>
+      </div>
+
+      <!-- Steam 商店双栏主体：左侧 66% 条目化列表 + 分页栏 | 右侧 34% 实时悬停预览面板 -->
+      <div class="arcade-steam-layout oss-steam-layout" id="ossSteamLayout">
+        <div class="arcade-list-col">
+          <div class="arcade-list-rows oss-list-rows" id="ossProjectsGrid" aria-live="polite"></div>
+          <div class="steam-pagination-bar" id="ossPaginationBar" style="display:none;"></div>
+        </div>
+        <aside class="arcade-hover-preview oss-hover-preview cyber-card" id="ossHoverPreview" aria-label="开源项目详情预览"></aside>
+      </div>
+    </div>
