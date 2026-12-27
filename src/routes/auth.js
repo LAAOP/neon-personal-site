@@ -74,7 +74,7 @@ router.post('/register', (req, res) => {
     .run(username, nickname, hashPassword(password), '新接入的赛博旅人', color);
 
   const user = db
-    .prepare('SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, created_at FROM users WHERE id = ?')
+    .prepare('SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, COALESCE(profile_public, 1) AS profile_public, created_at FROM users WHERE id = ?')
     .get(info.lastInsertRowid);
 
   const token = createSessionToken(user);
@@ -101,7 +101,7 @@ router.post('/guest', (req, res) => {
     .run(username, nickname, hashPassword(randomPwd));
 
   const user = db
-    .prepare('SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, created_at FROM users WHERE id = ?')
+    .prepare('SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, COALESCE(profile_public, 1) AS profile_public, created_at FROM users WHERE id = ?')
     .get(info.lastInsertRowid);
 
   setSessionCookie(res, createSessionToken(user));
@@ -159,6 +159,7 @@ router.post('/login', (req, res) => {
     avatar_color: user.avatar_color,
     token_version: user.token_version || 1,
     is_guest: user.is_guest || 0,
+    profile_public: user.profile_public === undefined || user.profile_public === null ? 1 : Number(user.profile_public) ? 1 : 0,
     created_at: user.created_at,
   };
 
@@ -184,16 +185,25 @@ router.put('/me', requireUser, (req, res) => {
     return res.status(400).json({ error: '昵称必填且不超过 24 个字符' });
   }
   const color = ALLOWED_COLORS.includes(avatarColor) ? avatarColor : req.user.avatar_color;
+  const profilePublic =
+    req.body?.profile_public !== undefined
+      ? req.body.profile_public === false || Number(req.body.profile_public) === 0
+        ? 0
+        : 1
+      : Number(req.user.profile_public ?? 1)
+        ? 1
+        : 0;
 
   const db = getDb();
-  db.prepare('UPDATE users SET nickname = ?, bio = ?, avatar_color = ? WHERE id = ?').run(
+  db.prepare('UPDATE users SET nickname = ?, bio = ?, avatar_color = ?, profile_public = ? WHERE id = ?').run(
     nickname,
     bio,
     color,
+    profilePublic,
     req.user.id
   );
   const user = db
-    .prepare('SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, created_at FROM users WHERE id = ?')
+    .prepare('SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, COALESCE(profile_public, 1) AS profile_public, created_at FROM users WHERE id = ?')
     .get(req.user.id);
   return res.json({ user });
 });

@@ -47,6 +47,7 @@ let slugManuallyEdited = false;
 let slugCheckTimer = null;
 let isDirty = false;
 let controlsRows = [];
+let achievementsRows = [];
 
 // Tab 3 迷你试玩与开发者控制台状态
 let miniBridge = null;
@@ -128,6 +129,34 @@ function renderControlsEditor() {
         <input type="text" maxlength="24" placeholder="按键（如 ←→ / Space）" value="${escapeHtml(row.keys)}" data-ctrl-field="keys" />
         <input type="text" maxlength="60" placeholder="操作说明（如 移动挡板）" value="${escapeHtml(row.desc)}" data-ctrl-field="desc" />
         <button class="icon-act-btn danger" type="button" data-del-ctrl="${idx}" aria-label="删除行">×</button>
+      </div>
+    `
+    )
+    .join('');
+}
+
+function renderAchievementsEditor() {
+  const wrap = $('#stAchievementsEditor');
+  if (!wrap) return;
+  if (!achievementsRows.length) {
+    wrap.innerHTML = '<div class="gb-time">暂未配置成就白名单，点击右上角「+ 添加成就」声明可持久化成就。</div>';
+    return;
+  }
+  wrap.innerHTML = achievementsRows
+    .map(
+      (row, idx) => `
+      <div class="arcade-ach-edit-row" data-ach-idx="${idx}">
+        <div class="arcade-ach-edit-top">
+          <input type="text" maxlength="8" class="arcade-ach-icon-inp" placeholder="🏆" value="${escapeHtml(row.icon || '🏆')}" data-ach-field="icon" aria-label="成就图标" />
+          <input type="text" maxlength="40" class="arcade-ach-id-inp" placeholder="成就ID（如 first_win）" value="${escapeHtml(row.id || '')}" data-ach-field="id" aria-label="成就ID" />
+          <input type="text" maxlength="48" class="arcade-ach-title-inp" placeholder="成就标题" value="${escapeHtml(row.title || '')}" data-ach-field="title" aria-label="成就标题" />
+          <label class="arcade-ach-hidden-chk" title="隐藏成就：未解锁时显示为 ???">
+            <input type="checkbox" ${row.hidden ? 'checked' : ''} data-ach-field="hidden" />
+            <span>隐藏</span>
+          </label>
+          <button class="icon-act-btn danger" type="button" data-del-ach="${idx}" aria-label="删除成就">×</button>
+        </div>
+        <input type="text" maxlength="120" class="arcade-ach-desc-inp" placeholder="解锁条件描述（如 单局达到 100 分）" value="${escapeHtml(row.desc || '')}" data-ach-field="desc" aria-label="成就描述" />
       </div>
     `
     )
@@ -224,6 +253,15 @@ function collectMetaForm() {
   const controls = controlsRows
     .map((r) => ({ keys: String(r.keys || '').trim(), desc: String(r.desc || '').trim() }))
     .filter((r) => r.keys && r.desc);
+  const achievements = achievementsRows
+    .map((r) => ({
+      id: String(r.id || '').trim(),
+      title: String(r.title || '').trim(),
+      desc: String(r.desc || '').trim(),
+      icon: String(r.icon || '🏆').trim() || '🏆',
+      hidden: Boolean(r.hidden),
+    }))
+    .filter((r) => /^[a-z0-9_-]{1,40}$/i.test(r.id) && r.title);
 
   const isOnline = selectedMpMode === 'online' || selectedMpMode === 'both';
   const fixed_players = isOnline && Boolean($('#stFixedPlayers')?.checked) ? 1 : 0;
@@ -260,6 +298,7 @@ function collectMetaForm() {
     score_order,
     score_max,
     controls,
+    achievements,
     description_md,
   };
 }
@@ -632,6 +671,18 @@ function mountMiniPreview(verObj) {
       pushDevConsole('log', 'GAME_OVER', `收到结算请求: ${JSON.stringify(info || {})}`);
       showToast(`🧪 试玩触发 gameOver（分数 ${info?.score ?? 0}）`, 'ok');
     },
+    onAchievement: (evt) => {
+      if (evt?.guestHint) {
+        pushDevConsole('log', 'ACHIEVEMENT', `触发成就 ${evt.id}（未登录）`);
+        return;
+      }
+      const ach = evt?.achievement;
+      const status = evt?.already ? '已解锁过' : '首次解锁';
+      pushDevConsole('log', 'ACHIEVEMENT', `${status}: ${evt?.id || ''} ${ach?.title || ''}`);
+      if (evt?.unlocked && ach) {
+        showToast(`🏆 试玩解锁成就：${ach.title}`, 'ok');
+      }
+    },
     onError: (err) => {
       pushDevConsole('error', 'ERROR', err?.message || '未知脚本错误');
     },
@@ -731,6 +782,7 @@ function resetStudioForm() {
     { keys: 'Space', desc: '确认 / 动作' },
     { keys: 'Esc', desc: '暂停 / 继续' },
   ];
+  achievementsRows = [];
 
   $('#arcadeStudioHeading').textContent = '接入新游戏 // NEW CARTRIDGE';
   $('#stGameTitle').value = '';
@@ -771,6 +823,7 @@ function resetStudioForm() {
   updateCodeMetrics();
   syncMpStudioUi(false);
   renderControlsEditor();
+  renderAchievementsEditor();
   renderVersionsList();
   renderCoverPreview('');
   renderDevConsole();
@@ -800,6 +853,13 @@ export async function openArcadeStudio(opts = {}) {
       controlsRows = (detail.controls || g.controls || []).map((c) => ({
         keys: c.keys || '',
         desc: c.desc || '',
+      }));
+      achievementsRows = (g.achievements || []).map((a) => ({
+        id: a.id || '',
+        title: a.title || '',
+        desc: a.desc || '',
+        icon: a.icon || '🏆',
+        hidden: Boolean(a.hidden),
       }));
 
       $('#arcadeStudioHeading').textContent = `编辑机台 // ${g.title}`;
@@ -832,6 +892,7 @@ export async function openArcadeStudio(opts = {}) {
       updateSummaryCounter();
       syncMpStudioUi(false);
       renderControlsEditor();
+      renderAchievementsEditor();
       renderVersionsList();
       renderCoverPreview(g.cover_url || '');
       if (versionsList[0]?.lint) renderLintReport(versionsList[0].lint);
@@ -998,6 +1059,43 @@ export function initArcadeStudio(getUser, deps = {}) {
     if (!delBtn) return;
     controlsRows.splice(Number(delBtn.dataset.delCtrl), 1);
     renderControlsEditor();
+    setDirty(true);
+  });
+
+  // 成就白名单编辑器增删改
+  $('#stAddAchRowBtn')?.addEventListener('click', () => {
+    if (achievementsRows.length >= 32) return showToast('最多声明 32 项成就', 'err');
+    achievementsRows.push({ id: '', title: '', desc: '', icon: '🏆', hidden: false });
+    renderAchievementsEditor();
+    setDirty(true);
+  });
+
+  $('#stAchievementsEditor')?.addEventListener('input', (e) => {
+    const rowEl = e.target.closest('[data-ach-idx]');
+    const field = e.target.dataset.achField;
+    if (!rowEl || !field || field === 'hidden') return;
+    const idx = Number(rowEl.dataset.achIdx);
+    if (achievementsRows[idx]) {
+      achievementsRows[idx][field] = e.target.value;
+      setDirty(true);
+    }
+  });
+
+  $('#stAchievementsEditor')?.addEventListener('change', (e) => {
+    const rowEl = e.target.closest('[data-ach-idx]');
+    if (!rowEl || e.target.dataset.achField !== 'hidden') return;
+    const idx = Number(rowEl.dataset.achIdx);
+    if (achievementsRows[idx]) {
+      achievementsRows[idx].hidden = Boolean(e.target.checked);
+      setDirty(true);
+    }
+  });
+
+  $('#stAchievementsEditor')?.addEventListener('click', (e) => {
+    const delBtn = e.target.closest('[data-del-ach]');
+    if (!delBtn) return;
+    achievementsRows.splice(Number(delBtn.dataset.delAch), 1);
+    renderAchievementsEditor();
     setDirty(true);
   });
 

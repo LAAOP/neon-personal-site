@@ -90,10 +90,10 @@ node --test scripts/test-trpg-scripts.mjs scripts/test-trpg-ai-anti-resonance.mj
 $env:DB_PATH="./data/ci-seed-trpg.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-trpg-scripts.mjs
 Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-seed-trpg.db, ./data/ci-seed-trpg.db-wal, ./data/ci-seed-trpg.db-shm
 
-# 4. 游戏厅（单机 + 联机 + 全量内置游戏体检与 E2E）端到端回归测试
+# 4. 游戏厅（单机 + 联机 + 玩家体系 + 全量内置游戏体检与 E2E）端到端回归测试
 node scripts/verify-arcade-games.mjs
 # 新增或外部 Agent 交付的游戏请额外跑严格模式：node scripts/verify-arcade-games.mjs --strict <slug>
-node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs
+node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs scripts/test-player-system.mjs
 
 # 5. 开源软件推荐、赛博聊天室与核心模块全量回归测试
 node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs scripts/test-oss.mjs scripts/test-lounge.mjs

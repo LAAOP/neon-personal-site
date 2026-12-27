@@ -398,13 +398,13 @@ export class FlagshipShowcase {
           </div>
         </div>
 
-        <!-- 右栏：本周战神榜 + 聊天室速达 -->
+        <!-- 右栏：本周周赛榜 + 聊天室速达 -->
         <aside class="home-discover-side" data-pet-avoid="1">
           <div class="deck-card home-champions-card" data-pet-avoid="1">
             <div class="home-side-head">
               <div>
-                <span class="bento-code">HIGH_SCORE // 本周战神榜</span>
-                <h3>🏆 ${hl?.game ? escapeHtml(hl.game.title) : '等待首位破纪录者'}</h3>
+                <span class="bento-code">${hl?.isWeeklyChallenge ? `WEEKLY_CUP // 本周周赛榜 · ${escapeHtml(hl.week || '')}` : `WEEKLY_CUP // 本周周赛榜${hl?.week ? ` · ${escapeHtml(hl.week)}` : ''}`}</span>
+                <h3>🏆 ${hl?.game ? escapeHtml(hl.game.title) : '等待首位周赛选手'}</h3>
               </div>
               ${
                 hl?.game
@@ -423,8 +423,12 @@ export class FlagshipShowcase {
                         <div class="home-champ-row rank-${i + 1}">
                           <span class="home-champ-medal">${medals[i] || `#${i + 1}`}</span>
                           <div class="home-champ-user">
-                            <strong>${escapeHtml(row.nickname)}</strong>
-                            <small>${escapeHtml(formatRelativeTime(row.created_at))}</small>
+                            ${
+                              row.username
+                                ? `<button type="button" class="player-nick-link" data-player-profile="${escapeHtml(row.username)}" title="查看 ${escapeHtml(row.nickname)} 的玩家档案">${escapeHtml(row.nickname)}</button>`
+                                : `<strong>${escapeHtml(row.nickname)}</strong>`
+                            }
+                            <small>${row.days_played ? `本周参赛 ${Number(row.days_played)} 天` : escapeHtml(formatRelativeTime(row.created_at))}</small>
                           </div>
                           <div class="home-champ-score">
                             <strong>${Number(row.score).toLocaleString()}</strong>
@@ -436,7 +440,7 @@ export class FlagshipShowcase {
                       .join('')}
                   </div>
                 `
-                : '<p class="home-side-empty">本周榜单虚位以待，点击上方主打街机拿下首个高分纪录 🎮</p>'
+                : '<p class="home-side-empty">本周周赛榜虚位以待，前往游戏厅参与今日挑战即可上榜 🎮</p>'
             }
           </div>
 

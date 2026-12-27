@@ -26,6 +26,8 @@ import worksRoutes, { scheduleWorksCleanup, worksMediaRouter, worksOgRouter } fr
 import arcadeRoutes, { arcadePlayRouter } from './routes/arcade.js';
 import ossRoutes from './routes/oss.js';
 import loungeRoutes from './routes/lounge.js';
+import playersRoutes from './routes/players.js';
+import notificationsRoutes from './routes/notifications.js';
 import { syncBuiltinGames } from './utils/arcade.js';
 
 export function createApp({
@@ -88,6 +90,8 @@ export function createApp({
   app.use('/api/arcade', arcadeRoutes);
   app.use('/api/oss', ossRoutes);
   app.use('/api/lounge', loungeRoutes);
+  app.use('/api/players', playersRoutes);
+  app.use('/api/notifications', notificationsRoutes);
 
   // 隔离托管游戏厅静态资源（位于 express.static(publicDir) 之前，使用专属安全响应头，不经过 attachUser）
   app.use('/play', arcadePlayRouter);

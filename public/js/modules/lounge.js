@@ -195,12 +195,15 @@ function renderOnlineUsers() {
   listEl.innerHTML = state.onlineUsers
     .map(
       (u) => `
-      <button type="button" class="lounge-member-row" data-lounge-mention="${escapeHtml(u.nickname)}" title="点击 @${escapeHtml(u.nickname)}">
-        <span class="lounge-member-dot" style="background:${escapeHtml(u.avatar_color || '#00F3FF')};"></span>
-        <span class="lounge-member-name">${escapeHtml(u.nickname)}${u.id === meId ? ' (我)' : ''}</span>
-        ${u.role === 'admin' ? '<span class="role-pill">ADMIN</span>' : ''}
+      <div class="lounge-member-row">
+        <button type="button" class="lounge-member-main player-nick-link" data-player-profile="${escapeHtml(u.username)}" title="查看 ${escapeHtml(u.nickname)} 的玩家档案">
+          <span class="lounge-member-dot" style="background:${escapeHtml(u.avatar_color || '#00F3FF')};"></span>
+          <span class="lounge-member-name">${escapeHtml(u.nickname)}${u.id === meId ? ' (我)' : ''}</span>
+          ${u.role === 'admin' ? '<span class="role-pill">ADMIN</span>' : ''}
+        </button>
+        ${u.id !== meId ? `<button type="button" class="lounge-act-btn" data-lounge-mention="${escapeHtml(u.nickname)}" title="点击 @${escapeHtml(u.nickname)}">@</button>` : ''}
         <span class="lounge-live-green" aria-hidden="true"></span>
-      </button>
+      </div>
     `
     )
     .join('');
@@ -226,7 +229,11 @@ function buildMessageHtml(msg, me) {
       <div class="lounge-msg-avatar" style="background:${escapeHtml(msg.avatar_color || '#00F3FF')};" aria-hidden="true">${escapeHtml(initial)}</div>
       <div class="lounge-msg-main">
         <div class="lounge-msg-head">
-          <span class="lounge-msg-nick">${escapeHtml(msg.nickname)}</span>
+          ${
+            msg.username
+              ? `<button type="button" class="lounge-msg-nick player-nick-link" data-player-profile="${escapeHtml(msg.username)}" title="查看 ${escapeHtml(msg.nickname)} 的玩家档案">${escapeHtml(msg.nickname)}</button>`
+              : `<span class="lounge-msg-nick">${escapeHtml(msg.nickname)}</span>`
+          }
           ${msg.user_role === 'admin' ? '<span class="role-pill">ADMIN</span>' : ''}
           ${timeTagHtml(msg.created_at)}
           <div class="lounge-msg-actions">

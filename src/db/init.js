@@ -44,6 +44,7 @@ export function initDatabase() {
       role TEXT NOT NULL DEFAULT 'user',
       bio TEXT NOT NULL DEFAULT '',
       avatar_color TEXT NOT NULL DEFAULT '#00f0ff',
+      profile_public INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))
     );
 
@@ -299,6 +300,9 @@ export function initDatabase() {
   if (!userCols.includes('token_version')) {
     db.exec('ALTER TABLE users ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1;');
     db.exec('ALTER TABLE users ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0;');
+  }
+  if (!userCols.includes('profile_public')) {
+    db.exec('ALTER TABLE users ADD COLUMN profile_public INTEGER NOT NULL DEFAULT 1;');
   }
 
   const gbColsLatest = db.prepare('PRAGMA table_info(guestbook)').all().map((c) => c.name);
@@ -562,6 +566,7 @@ export function initDatabase() {
       play_count INTEGER NOT NULL DEFAULT 0,
       ai_credit TEXT NOT NULL DEFAULT 'Gemini',
       admin_edited INTEGER NOT NULL DEFAULT 0,
+      achievements_json TEXT NOT NULL DEFAULT '[]',
       created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
       deleted_at TEXT DEFAULT NULL
@@ -616,10 +621,41 @@ export function initDatabase() {
       FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE
     );
 
+    CREATE TABLE IF NOT EXISTS game_achievements (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      game_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      ach_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      desc TEXT NOT NULL DEFAULT '',
+      unlocked_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      UNIQUE(game_id, user_id, ach_id),
+      FOREIGN KEY (game_id) REFERENCES games(id) ON DELETE CASCADE,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
     CREATE INDEX IF NOT EXISTS idx_games_status_deleted ON games(status, deleted_at, sort_order);
     CREATE INDEX IF NOT EXISTS idx_games_genre ON games(genre, deleted_at);
     CREATE INDEX IF NOT EXISTS idx_game_scores_rank ON game_scores(game_id, mode, score);
     CREATE INDEX IF NOT EXISTS idx_game_versions_token ON game_versions(preview_token);
+    CREATE INDEX IF NOT EXISTS idx_game_achievements_user ON game_achievements(user_id, unlocked_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_game_achievements_game ON game_achievements(game_id, ach_id);
+
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      kind TEXT NOT NULL,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL DEFAULT '',
+      link TEXT NOT NULL DEFAULT '',
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      read_at TEXT DEFAULT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_notifications_user_read_id
+      ON notifications(user_id, read_at, id DESC);
   `);
 
   // 增量迁移兜底检查（遵循 PRAGMA table_info 模式）
@@ -640,6 +676,14 @@ export function initDatabase() {
   }
   if (!gameCols.includes('admin_edited')) {
     db.exec('ALTER TABLE games ADD COLUMN admin_edited INTEGER NOT NULL DEFAULT 0;');
+  }
+  // Sprint 18 阶段 1: 游戏可解锁成就白名单增量列
+  if (!gameCols.includes('achievements_json')) {
+    db.exec("ALTER TABLE games ADD COLUMN achievements_json TEXT NOT NULL DEFAULT '[]';");
+  }
+  // Sprint 18 阶段 3: 游戏每日挑战支持标记增量列
+  if (!gameCols.includes('supports_daily')) {
+    db.exec('ALTER TABLE games ADD COLUMN supports_daily INTEGER NOT NULL DEFAULT 0;');
   }
 
   // Sprint 13: 游戏厅 2–6 人联机开房系统增量迁移与房间三表
@@ -693,6 +737,8 @@ export function initDatabase() {
       'play_count',
       'ai_credit',
       'admin_edited',
+      'achievements_json',
+      'supports_daily',
       'created_at',
       'updated_at',
       'deleted_at',
@@ -736,6 +782,8 @@ export function initDatabase() {
           play_count INTEGER NOT NULL DEFAULT 0,
           ai_credit TEXT NOT NULL DEFAULT 'Gemini',
           admin_edited INTEGER NOT NULL DEFAULT 0,
+          achievements_json TEXT NOT NULL DEFAULT '[]',
+          supports_daily INTEGER NOT NULL DEFAULT 0,
           created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
           updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
           deleted_at TEXT DEFAULT NULL

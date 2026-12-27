@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { requireUser } from '../middleware/auth.js';
+import { notifyUser } from '../utils/notifications.js';
 
 const router = Router();
 
@@ -148,7 +149,15 @@ function loadRoomRow(db, code) {
 
 function loadRoomSeats(db, roomId) {
   return db
-    .prepare('SELECT * FROM arcade_room_seats WHERE room_id = ? ORDER BY seat_index ASC')
+    .prepare(
+      `SELECT s.*,
+              CASE WHEN u.id IS NOT NULL AND COALESCE(u.is_guest, 0) = 0 AND COALESCE(u.profile_public, 1) = 1
+                   THEN u.username ELSE NULL END AS profile_username
+       FROM arcade_room_seats s
+       LEFT JOIN users u ON u.id = s.user_id
+       WHERE s.room_id = ?
+       ORDER BY s.seat_index ASC`
+    )
     .all(roomId);
 }
 
@@ -176,6 +185,7 @@ function buildRoomPayloadForViewer(db, roomRow, viewerUserId = null, opts = {}) 
     return {
       seatIndex: Number(s.seat_index),
       userId: s.user_id === null ? null : Number(s.user_id),
+      username: isBot ? null : s.profile_username || null,
       nickname: s.nickname,
       avatarColor: s.avatar_color || '#00F3FF',
       isBot,
@@ -1025,7 +1035,7 @@ router.post('/:code/start', requireUser, (req, res) => {
          updated_at = datetime('now', '+8 hours')
      WHERE id = ?`
   ).run(nextRound, roomRow.id);
-  db.prepare('DELETE FROM arcade_room_events WHERE room_id = ?').run(roomRow.id);
+  db.prepare("DELETE FROM arcade_room_events WHERE room_id = ? AND event_type != 'match_finished'").run(roomRow.id);
 
   const updatedRoom = loadRoomRow(db, roomRow.code);
   // 单帧按查看者视角推送完整隔离后的 game_start（含 room 与 snapshot），避免再发 room_state 引发双发牌与清屏竞态
@@ -1064,7 +1074,7 @@ router.post('/:code/rematch', requireUser, (req, res) => {
          updated_at = datetime('now', '+8 hours')
      WHERE id = ?`
   ).run(nextRound, roomRow.id);
-  db.prepare('DELETE FROM arcade_room_events WHERE room_id = ?').run(roomRow.id);
+  db.prepare("DELETE FROM arcade_room_events WHERE room_id = ? AND event_type != 'match_finished'").run(roomRow.id);
 
   const updatedRoom = loadRoomRow(db, roomRow.code);
   // 单帧按查看者视角推送完整隔离后的 game_rematch，彻底消除异步竞态
@@ -1113,13 +1123,37 @@ router.post('/:code/finish', requireUser, (req, res) => {
     return res.status(413).json({ error: '结算数据超出 16 KB 限制' });
   }
 
+  const seats = loadRoomSeats(db, roomRow.id);
+  const participantUserIds = seats
+    .filter((s) => Number(s.is_bot) === 0 && s.user_id !== null)
+    .map((s) => Number(s.user_id));
+  const winnerUserIds = seats
+    .filter((s) => Number(s.is_bot) === 0 && s.user_id !== null && winnerSeats.includes(Number(s.seat_index)))
+    .map((s) => Number(s.user_id));
+
   db.prepare(
     `UPDATE arcade_rooms SET status = 'finished', updated_at = datetime('now', '+8 hours') WHERE id = ?`
   ).run(roomRow.id);
 
+  // 记录联机结算事件供玩家档案统计（每局仅记录一次，seq = 0 不影响游戏事件回放）
+  const roundNo = Number(roomRow.round_no || 0);
+  const alreadyRecorded = db
+    .prepare("SELECT 1 FROM arcade_room_events WHERE room_id = ? AND round_no = ? AND event_type = 'match_finished' LIMIT 1")
+    .get(roomRow.id, roundNo);
+  if (!alreadyRecorded) {
+    db.prepare(
+      `INSERT INTO arcade_room_events (room_id, seq, round_no, from_seat, target_seat, event_type, payload_json)
+       VALUES (?, 0, ?, -1, NULL, 'match_finished', ?)`
+    ).run(
+      roomRow.id,
+      roundNo,
+      JSON.stringify({ winnerSeats, winnerUserIds, participantUserIds, scores, summary })
+    );
+  }
+
   const result = {
     code: roomRow.code,
-    roundNo: Number(roomRow.round_no || 0),
+    roundNo,
     winnerSeats,
     scores,
     summary,
@@ -1130,6 +1164,46 @@ router.post('/:code/finish', requireUser, (req, res) => {
   const updatedRoom = loadRoomRow(db, roomRow.code);
   const payload = buildRoomPayloadForViewer(db, updatedRoom, req.user.id, { isAdmin: Boolean(req.admin) });
   return res.json({ ok: true, result, ...payload });
+});
+
+/* ==========================================================================
+   11.5 房主定向邀请站内玩家：POST /api/arcade/rooms/:code/invite
+   ========================================================================== */
+router.post('/:code/invite', requireUser, (req, res) => {
+  const db = getDb();
+  const roomRow = requireRoomAndHost(req, res, db);
+  if (!roomRow) return;
+
+  const targetUsername = String(req.body?.username || '').trim().toLowerCase();
+  if (!/^[a-z0-9_-]{2,32}$/.test(targetUsername)) {
+    return res.status(400).json({ error: '请输入有效的目标用户名' });
+  }
+  const targetUser = db
+    .prepare('SELECT id, username, nickname, is_guest FROM users WHERE lower(username) = ?')
+    .get(targetUsername);
+  if (!targetUser || Number(targetUser.is_guest || 0) === 1) {
+    return res.status(404).json({ error: '未找到该正式玩家' });
+  }
+  if (Number(targetUser.id) === Number(req.user.id)) {
+    return res.status(400).json({ error: '不能邀请自己' });
+  }
+
+  const gameRow = db.prepare('SELECT title FROM games WHERE id = ?').get(roomRow.game_id);
+  const gameTitle = gameRow?.title || roomRow.game_slug;
+
+  notifyUser(db, {
+    userId: targetUser.id,
+    kind: 'room_invite',
+    title: '🌐 收到联机房间邀请',
+    body: `${req.user.nickname} 邀请你加入《${gameTitle}》房间 ${roomRow.code}`,
+    link: `#arcade/room/${roomRow.code}`,
+    payload: { roomCode: roomRow.code, gameSlug: roomRow.game_slug },
+  });
+
+  return res.json({
+    ok: true,
+    invited: { username: targetUser.username, nickname: targetUser.nickname },
+  });
 });
 
 /* ==========================================================================
@@ -1203,7 +1277,7 @@ router.post('/:code/event', requireUser, (req, res) => {
 
   // 每房间仅保留最近 200 条事件，自动裁剪最旧记录
   if (nextSeq > MAX_EVENTS_PER_ROOM) {
-    db.prepare('DELETE FROM arcade_room_events WHERE room_id = ? AND seq <= ?').run(
+    db.prepare("DELETE FROM arcade_room_events WHERE room_id = ? AND seq <= ? AND event_type != 'match_finished'").run(
       roomRow.id,
       nextSeq - MAX_EVENTS_PER_ROOM
     );

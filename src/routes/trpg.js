@@ -6,6 +6,7 @@ import { getDb } from '../db/index.js';
 import { ROOT_DIR } from '../config.js';
 import { requireUser } from '../middleware/auth.js';
 import { validateAndSanitizeImageBuffer } from '../utils/security.js';
+import { notifyUser } from '../utils/notifications.js';
 import {
   abortRoomAi,
   generateNpcReply,
@@ -948,6 +949,50 @@ router.post('/rooms/:id/logs', requireUser, (req, res) => {
   const log = db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(info.lastInsertRowid);
   broadcastLog(roomId, log);
 
+  // 站内通知触发：密语（绝不泄露正文）或 KP 公开点名玩家
+  if (is_secret && target_user_id && Number(target_user_id) !== Number(req.user.id)) {
+    notifyUser(db, {
+      userId: target_user_id,
+      kind: 'trpg_whisper',
+      title: '🔒 跑团密语提醒',
+      body: '你收到了一条密语',
+      link: '#trpg',
+      payload: { roomId },
+    });
+  } else if (!is_secret && msg_type === 'kp') {
+    const mentions = Array.from(content.matchAll(/@([^\s@，。！？,.:;!?]{1,24})/g)).map((m) =>
+      m[1].trim().toLowerCase()
+    );
+    if (mentions.length > 0) {
+      const members = db
+        .prepare(
+          `SELECT DISTINCT c.user_id, c.char_name, u.nickname, u.username
+           FROM trpg_characters c
+           INNER JOIN users u ON u.id = c.user_id
+           WHERE c.room_id = ?`
+        )
+        .all(roomId);
+      const notified = new Set([Number(req.user.id)]);
+      for (const m of members) {
+        if (notified.has(Number(m.user_id))) continue;
+        const keys = [m.char_name, m.nickname, m.username]
+          .filter(Boolean)
+          .map((s) => String(s).trim().toLowerCase());
+        if (mentions.some((tok) => keys.includes(tok))) {
+          notified.add(Number(m.user_id));
+          notifyUser(db, {
+            userId: m.user_id,
+            kind: 'trpg_turn',
+            title: '🎲 跑团轮到你行动',
+            body: `KP 在房间《${room.title}》点名了你`,
+            link: '#trpg',
+            payload: { roomId },
+          });
+        }
+      }
+    }
+  }
+
   // 异步触发多 AI 防共振调度（绝不阻塞玩家发言 HTTP 响应；OOC 与密语会在入口被硬隔离拦截）
   const triggerUser = req.user;
   setImmediate(() => {
@@ -1127,6 +1172,17 @@ router.post('/rooms/:id/clues', requireUser, (req, res) => {
         )
         .run(roomId, req.user.id, `🔒 你收到了一份定向私密线索：【${title}】(${category})`, targetUserId);
       broadcastLog(roomId, db.prepare('SELECT * FROM trpg_logs WHERE id = ?').get(logInfo.lastInsertRowid));
+      // 站内通知：定向线索绝不泄露私密线索标题与正文
+      if (Number(targetUserId) !== Number(req.user.id)) {
+        notifyUser(db, {
+          userId: targetUserId,
+          kind: 'trpg_clue',
+          title: '🔎 跑团定向线索提醒',
+          body: '你在跑团房间中收到了一条私密线索',
+          link: '#trpg',
+          payload: { roomId },
+        });
+      }
     } else {
       const logInfo = db
         .prepare(

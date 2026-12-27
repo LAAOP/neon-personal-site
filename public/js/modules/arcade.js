@@ -113,6 +113,10 @@ let infoCollapsed = false;
 let gamepadHiddenByUser = false;
 let rotateHintDismissed = false;
 let activeLbRange = 'all';
+let activeSideTab = 'info';
+let activeAchievements = [];
+let dailyChallengeCache = null;
+let activeDailyContext = null; // { available: true, date, seed, week } | null
 let bootTimer = null;
 let bootProgress = 0;
 let scoreAnimRaf = null;
@@ -1041,6 +1045,78 @@ function resetAllFilters() {
   if ($('#arcadeSearchInput')) $('#arcadeSearchInput').value = '';
 }
 
+function renderDailyChallengeCard() {
+  const card = $('#arcadeDailyCard');
+  if (!card) return;
+  const ch = dailyChallengeCache;
+  if (!ch || !ch.game) {
+    card.style.display = 'none';
+    card.innerHTML = '';
+    return;
+  }
+
+  const g = ch.game;
+  const user = getUserFn();
+  const top10 = Array.isArray(ch.top10) ? ch.top10 : [];
+  const myBest = ch.myBest || null;
+  const medals = ['🥇', '🥈', '🥉'];
+
+  const myStatusHtml = myBest
+    ? `<span class="arcade-daily-my-pill">⭐ 我的今日排名 <strong>#${Number(myBest.rank)}</strong> · ${Number(myBest.score).toLocaleString()} ${escapeHtml(g.score_label || '分')}</span>`
+    : user
+      ? '<span class="arcade-daily-my-pill is-empty">今日尚未上榜 · 每天仅计最佳一次</span>'
+      : '<span class="arcade-daily-my-pill is-empty">今日同种子竞技 · 登录后记录个人周赛累计榜</span>';
+
+  const topHtml = top10.length
+    ? top10
+        .map((s, idx) => {
+          const isMine = user && Number(s.user_id) === Number(user.id);
+          const nickHtml = s.username
+            ? `<button type="button" class="arcade-lb-nick player-nick-link" data-player-profile="${escapeHtml(s.username)}" title="查看 ${escapeHtml(s.nickname)} 的玩家档案">${escapeHtml(s.nickname)}</button>`
+            : `<span class="arcade-lb-nick">${escapeHtml(s.nickname)}</span>`;
+          return `
+            <div class="arcade-daily-lb-row ${isMine ? 'is-me' : ''}">
+              <span class="arcade-lb-rank">${medals[idx] || `#${idx + 1}`}</span>
+              ${nickHtml}
+              <strong class="arcade-lb-score">${Number(s.score).toLocaleString()} <small>${escapeHtml(g.score_label || '分')}</small></strong>
+            </div>
+          `;
+        })
+        .join('')
+    : '<div class="gb-time">今日种子榜虚位以待，快来拿下首杀！</div>';
+
+  card.style.display = 'grid';
+  card.innerHTML = `
+    <div class="arcade-daily-left">
+      <div class="arcade-daily-kicker-row">
+        <span class="badge badge-highlight">⚡ 今日挑战 · ${escapeHtml(ch.date)}</span>
+        <span class="badge">周赛 ${escapeHtml(ch.week || '')}</span>
+        <span class="arcade-daily-seed-pill">SEED: ${escapeHtml(String(ch.seed || '').toUpperCase())}</span>
+      </div>
+      <div class="arcade-daily-game-row">
+        <div class="arcade-daily-thumb">
+          ${g.cover_url ? `<img src="${escapeHtml(g.cover_url)}" alt="${escapeHtml(g.title)}" width="160" height="90" decoding="async" />` : '<span>🕹</span>'}
+        </div>
+        <div class="arcade-daily-copy">
+          <h3>${escapeHtml(g.title)}</h3>
+          <p>${escapeHtml(g.summary || '全站玩家使用同一今日随机种子竞技，每人每天仅计最佳成绩并自动计入本周周赛榜！')}</p>
+          <div class="arcade-daily-actions">
+            <button class="btn btn-sm btn-ghost-accent" type="button" data-launch-daily="${escapeHtml(g.slug)}">⚡ 立即挑战今日种子</button>
+            ${myStatusHtml}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="arcade-daily-right">
+      <div class="arcade-daily-lb-head">
+        <strong>🏆 今日挑战前 10</strong>
+        <span class="gb-time">UTC+8 零点轮换</span>
+      </div>
+      <div class="arcade-daily-lb-list">${topHtml}</div>
+    </div>
+  `;
+}
+
 export async function loadArcade(_user, options = {}) {
   syncFocusWarnBanner();
   if (options.resetPage) currentPage = 1;
@@ -1078,18 +1154,21 @@ export async function loadArcade(_user, options = {}) {
     const reqs = [
       api('/api/arcade/games?sort=popular'),
       api('/api/arcade/rooms').catch(() => ({ rooms: [] })),
+      api('/api/arcade/daily-challenge').catch(() => ({ challenge: null })),
     ];
     if (needsSeparateFilterReq) {
       reqs.push(api(`/api/arcade/games?${qs.toString()}`));
     }
 
-    const [fullRes, roomsRes, filtRes] = await Promise.all(reqs);
+    const [fullRes, roomsRes, dailyRes, filtRes] = await Promise.all(reqs);
     clearTimeout(loadingHintTimer);
     allGamesCache = fullRes.games || [];
     liveRoomsCache = roomsRes.rooms || [];
+    dailyChallengeCache = dailyRes?.challenge || null;
     filteredGamesCache = needsSeparateFilterReq ? filtRes?.games || [] : allGamesCache;
     featuredGamesCache = computeFeaturedTop5(allGamesCache);
 
+    renderDailyChallengeCard();
     renderFeaturedStage(true);
     renderContinueStrip();
     renderLiveRoomsStrip();
@@ -1229,10 +1308,13 @@ function renderSidebarLeaderboard(scores = [], game) {
     .slice(0, 10)
     .map((s, idx) => {
       const isMine = user && Number(s.user_id) === Number(user.id);
+      const nickHtml = s.username
+        ? `<button type="button" class="arcade-lb-nick player-nick-link" data-player-profile="${escapeHtml(s.username)}" title="查看 ${escapeHtml(s.nickname)} 的玩家档案">${escapeHtml(s.nickname)}</button>`
+        : `<span class="arcade-lb-nick">${escapeHtml(s.nickname)}</span>`;
       return `
         <div class="arcade-lb-row ${isMine ? 'is-me' : ''}">
           <span class="arcade-lb-rank">#${idx + 1}</span>
-          <span class="arcade-lb-nick">${escapeHtml(s.nickname)}</span>
+          ${nickHtml}
           <strong class="arcade-lb-score">${Number(s.score)} <small>${escapeHtml(game?.score_label || '')}</small></strong>
         </div>
       `;
@@ -1270,6 +1352,134 @@ async function refreshPlayerLeaderboard(range = activeLbRange) {
   } catch {
     return [];
   }
+}
+
+function syncDailyModeUi() {
+  const pill = $('#arcadeDailyModePill');
+  const toggleBtn = $('#arcadeDailyToggleBtn');
+  const isDaily = Boolean(activeDailyContext?.available);
+  if (pill) {
+    if (isDaily) {
+      pill.textContent = `⚡ 今日挑战 · ${activeDailyContext.date} (${String(activeDailyContext.seed || '').toUpperCase()})`;
+      pill.style.display = 'inline-flex';
+    } else {
+      pill.style.display = 'none';
+    }
+  }
+  if (toggleBtn) {
+    const canDaily = Boolean(!isRoomMode && activeGame?.supports_daily);
+    toggleBtn.style.display = canDaily ? 'inline-flex' : 'none';
+    toggleBtn.textContent = isDaily ? '🕹 切回常规模式' : '⚡ 今日挑战';
+  }
+}
+
+function switchSidebarTab(tab = 'info') {
+  activeSideTab = tab === 'achievements' ? 'achievements' : 'info';
+  $$('#arcadeSideTabs [data-side-tab]').forEach((btn) => {
+    const isAct = btn.dataset.sideTab === activeSideTab;
+    btn.classList.toggle('active', isAct);
+    btn.setAttribute('aria-selected', String(isAct));
+  });
+  const infoPane = $('#arcadeSidePaneInfo');
+  const achPane = $('#arcadeSidePaneAch');
+  if (infoPane) infoPane.style.display = activeSideTab === 'info' ? '' : 'none';
+  if (achPane) achPane.style.display = activeSideTab === 'achievements' ? '' : 'none';
+}
+
+function renderSidebarAchievements(list = []) {
+  activeAchievements = Array.isArray(list) ? list : [];
+  const listEl = $('#arcadeAchList');
+  const progressText = $('#arcadeAchProgressText');
+  const progressFill = $('#arcadeAchProgressFill');
+  const tabCount = $('#arcadeAchTabCount');
+  const guestHint = $('#arcadeAchGuestHint');
+  const user = getUserFn();
+
+  const total = activeAchievements.length;
+  const unlockedCount = activeAchievements.filter((a) => a.unlocked).length;
+  const pct = total > 0 ? Math.round((unlockedCount / total) * 100) : 0;
+
+  if (progressText) progressText.textContent = `${unlockedCount} / ${total}`;
+  if (progressFill) progressFill.style.width = `${pct}%`;
+  if (tabCount) tabCount.textContent = `${unlockedCount}/${total}`;
+  if (guestHint) guestHint.style.display = !user && total > 0 ? 'flex' : 'none';
+
+  if (!listEl) return;
+  if (!total) {
+    listEl.innerHTML = '<div class="gb-time">本机台暂未配置成就清单。</div>';
+    return;
+  }
+
+  listEl.innerHTML = activeAchievements
+    .map((ach) => {
+      const unlocked = Boolean(ach.unlocked);
+      const isHiddenLocked = Boolean(ach.hidden) && !unlocked;
+      const rateVal = Number(ach.unlockRate || 0);
+      const rateText = rateVal > 0 ? `${rateVal.toFixed(rateVal < 10 ? 1 : 0)}%` : '0%';
+      const timeHtml = unlocked && ach.unlocked_at ? timeTagHtml(ach.unlocked_at) : '';
+      return `
+        <div class="arcade-ach-item ${unlocked ? 'is-unlocked' : 'is-locked'} ${isHiddenLocked ? 'is-hidden' : ''}">
+          <div class="arcade-ach-ico" aria-hidden="true">${escapeHtml(ach.icon || (isHiddenLocked ? '❓' : '🏆'))}</div>
+          <div class="arcade-ach-body">
+            <div class="arcade-ach-title-row">
+              <strong class="arcade-ach-title">${escapeHtml(ach.title || '成就')}</strong>
+              ${unlocked ? '<span class="badge badge-success">✓ 已解锁</span>' : isHiddenLocked ? '<span class="badge badge-private">隐藏</span>' : '<span class="badge">未解锁</span>'}
+            </div>
+            <div class="arcade-ach-desc">${escapeHtml(ach.desc || '')}</div>
+            <div class="arcade-ach-meta">
+              <span>全站解锁率 ${escapeHtml(rateText)}</span>
+              ${timeHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+async function loadGameAchievements(slug) {
+  const clean = String(slug || '').trim();
+  if (!clean) {
+    renderSidebarAchievements([]);
+    return [];
+  }
+  try {
+    const res = await api(`/api/arcade/games/${encodeURIComponent(clean)}/achievements`);
+    if (activeGame && activeGame.slug === clean) {
+      renderSidebarAchievements(res.achievements || []);
+    }
+    return res.achievements || [];
+  } catch {
+    if (activeGame && activeGame.slug === clean) {
+      renderSidebarAchievements([]);
+    }
+    return [];
+  }
+}
+
+function showAchievementUnlockBanner(ach) {
+  const stack = $('#arcadeAchBannerStack');
+  if (!stack || !ach) return;
+  const el = document.createElement('div');
+  el.className = 'arcade-ach-banner';
+  el.innerHTML = `
+    <div class="arcade-ach-banner-ico" aria-hidden="true">${escapeHtml(ach.icon || '🏆')}</div>
+    <div class="arcade-ach-banner-copy">
+      <div class="arcade-ach-banner-kicker">ACHIEVEMENT UNLOCKED // 成就解锁</div>
+      <strong class="arcade-ach-banner-title">${escapeHtml(ach.title || '新成就')}</strong>
+      ${ach.desc ? `<div class="arcade-ach-banner-desc">${escapeHtml(ach.desc)}</div>` : ''}
+    </div>
+  `;
+  stack.appendChild(el);
+  while (stack.children.length > 3) {
+    stack.firstElementChild?.remove();
+  }
+  requestAnimationFrame(() => el.classList.add('is-visible'));
+  setTimeout(() => {
+    el.classList.remove('is-visible');
+    el.classList.add('is-leaving');
+    setTimeout(() => el.remove(), 340);
+  }, 4200);
 }
 
 function animateScoreValue(targetScore) {
@@ -1310,10 +1520,13 @@ function renderGameOverTop5(scores = [], game) {
     .slice(0, 5)
     .map((s, idx) => {
       const isMine = user && Number(s.user_id) === Number(user.id);
+      const nickHtml = s.username
+        ? `<button type="button" class="arcade-lb-nick player-nick-link" data-player-profile="${escapeHtml(s.username)}" title="查看 ${escapeHtml(s.nickname)} 的玩家档案">${escapeHtml(s.nickname)}</button>`
+        : `<span class="arcade-lb-nick">${escapeHtml(s.nickname)}</span>`;
       return `
         <div class="arcade-lb-row ${isMine ? 'is-me' : ''}">
           <span class="arcade-lb-rank">#${idx + 1}</span>
-          <span class="arcade-lb-nick">${escapeHtml(s.nickname)}</span>
+          ${nickHtml}
           <strong class="arcade-lb-score">${Number(s.score)} <small>${escapeHtml(game?.score_label || '')}</small></strong>
         </div>
       `;
@@ -1325,9 +1538,10 @@ async function handleGameOverOverlay(info) {
   if (!playerOpen || !activeGame) return;
   isGameOver = true;
   isGamePaused = false;
+  const defaultMode = activeDailyContext?.available ? `daily:${activeDailyContext.date}` : 'default';
   lastGameOverInfo = {
     score: Math.max(0, Math.round(Number(info?.score) || 0)),
-    mode: String(info?.mode || 'default').slice(0, 24),
+    mode: String(info?.mode || defaultMode).slice(0, 24),
     durationMs: Math.max(0, Math.round(Number(info?.durationMs ?? info?.duration_ms ?? 0))),
     summary: String(info?.summary || '').slice(0, 140),
   };
@@ -1391,7 +1605,8 @@ async function handleGameOverOverlay(info) {
     }
   }
 
-  const topScores = await refreshPlayerLeaderboard('all');
+  const targetLb = activeDailyContext?.available ? 'daily' : 'all';
+  const topScores = await refreshPlayerLeaderboard(targetLb);
   renderGameOverTop5(topScores, activeGame);
 }
 
@@ -1471,6 +1686,8 @@ function teardownPlayer() {
   if (goOverlay) goOverlay.style.display = 'none';
   const errBar = $('#arcadeErrorBar');
   if (errBar) errBar.style.display = 'none';
+  const achStack = $('#arcadeAchBannerStack');
+  if (achStack) achStack.innerHTML = '';
 
   document.body.classList.remove('arcade-player-open');
 
@@ -1483,6 +1700,8 @@ function teardownPlayer() {
 
   activeGame = null;
   activeDetail = null;
+  activeDailyContext = null;
+  syncDailyModeUi();
   isGamePaused = false;
   isGameOver = false;
   isGameReady = false;
@@ -1554,6 +1773,8 @@ function mountGameIframe(playUrl, game, roomController = null) {
   if (goOverlay) goOverlay.style.display = 'none';
   const errBar = $('#arcadeErrorBar');
   if (errBar) errBar.style.display = 'none';
+  const achStack = $('#arcadeAchBannerStack');
+  if (achStack) achStack.innerHTML = '';
 
   startBootLoader();
 
@@ -1574,6 +1795,7 @@ function mountGameIframe(playUrl, game, roomController = null) {
     getMuted: () => isGameMuted,
     getVolume: () => 0.75,
     getGuestNickname: () => localStorage.getItem(GUEST_NICK_KEY) || '赛博访客',
+    getDaily: () => activeDailyContext,
     roomController,
     onReady: () => {
       isGameReady = true;
@@ -1584,6 +1806,17 @@ function mountGameIframe(playUrl, game, roomController = null) {
     },
     onGameOver: (info) => {
       handleGameOverOverlay(info);
+    },
+    onAchievement: (evt) => {
+      if (!evt) return;
+      if (evt.guestHint) {
+        showToast('🏆 达成成就！登录后成就将被永久记录', 'ok');
+        return;
+      }
+      if (evt.unlocked && !evt.already && evt.achievement) {
+        showAchievementUnlockBanner(evt.achievement);
+        if (activeGame?.slug) loadGameAchievements(activeGame.slug);
+      }
     },
     onError: (err) => {
       const bar = $('#arcadeErrorBar');
@@ -1645,9 +1878,26 @@ export async function openArcadeGame(slug, options = {}) {
 
   activeGame = game;
   activeDetail = detail;
+  activeDailyContext = null;
+  if (options.daily && game.supports_daily) {
+    try {
+      const dailyInfo = await api(`/api/arcade/games/${encodeURIComponent(game.slug)}/daily`);
+      if (dailyInfo?.date && dailyInfo?.seed) {
+        activeDailyContext = {
+          available: true,
+          date: dailyInfo.date,
+          seed: dailyInfo.seed,
+          week: dailyInfo.week || '',
+        };
+      }
+    } catch {
+      activeDailyContext = null;
+    }
+  }
   rotateHintDismissed = false;
   gamepadHiddenByUser = false;
-  activeLbRange = 'all';
+  activeLbRange = activeDailyContext?.available ? 'daily' : 'all';
+  syncDailyModeUi();
 
   // 更新深链 #arcade/<slug>
   const targetHash = `#arcade/${game.slug}`;
@@ -1665,9 +1915,15 @@ export async function openArcadeGame(slug, options = {}) {
   renderSidebarControls(detail.controls || game.controls || []);
   renderMyBestBox(detail.myBest, game);
   renderSidebarLeaderboard(detail.leaderboard || [], game);
+  switchSidebarTab('info');
+  renderSidebarAchievements([]);
+  loadGameAchievements(game.slug);
   $$('#arcadeLbRangeSeg [data-lb-range]').forEach((b) =>
-    b.classList.toggle('active', b.dataset.lbRange === 'all')
+    b.classList.toggle('active', b.dataset.lbRange === activeLbRange)
   );
+  if (activeLbRange === 'daily') {
+    refreshPlayerLeaderboard('daily');
+  }
 
   // 设置画布纵横比
   const frame = $('#arcadeCabinetFrame');
@@ -1870,10 +2126,13 @@ function renderMpSidebarSeats(room) {
       continue;
     }
     const isMe = room.mySeat === i;
+    const seatNameHtml = s.username
+      ? `<button type="button" class="arcade-mp-side-name player-nick-link" data-player-profile="${escapeHtml(s.username)}" title="查看玩家档案">${escapeHtml(s.nickname)}</button>`
+      : `<span class="arcade-mp-side-name">${escapeHtml(s.nickname)}</span>`;
     rows.push(`
       <div class="arcade-mp-side-seat ${isMe ? 'is-me' : ''}">
         <span class="arcade-seat-dot ${s.online ? 'online' : ''}" style="--seat-color:${escapeHtml(s.avatarColor || '#00F3FF')};"></span>
-        <span class="arcade-mp-side-name">${escapeHtml(s.nickname)}</span>
+        ${seatNameHtml}
         <span class="arcade-mp-side-tags">
           ${s.isHost ? '<span class="badge badge-primary">房主</span>' : ''}
           ${s.isBot ? '<span class="badge badge-private">BOT</span>' : ''}
@@ -1921,6 +2180,10 @@ function renderMpLobbyOverlay() {
   const addBotBtn = $('#arcadeMpAddBotBtn');
   const remBotBtn = $('#arcadeMpRemoveBotBtn');
   const startBtn = $('#arcadeMpStartBtn');
+  const inviteUserForm = $('#arcadeMpInviteUserForm');
+  if (inviteUserForm) {
+    inviteUserForm.style.display = room.isHost ? 'flex' : 'none';
+  }
 
   if (titleEl) titleEl.textContent = `${room.game?.title || room.gameSlug} · 房间 ${room.code}`;
   if (countEl) countEl.textContent = `${room.occupied} / ${room.maxPlayers}`;
@@ -1948,7 +2211,11 @@ function renderMpLobbyOverlay() {
         </div>
         <div class="arcade-seat-user">
           <span class="arcade-seat-avatar" style="background:${escapeHtml(s.avatarColor || '#00F3FF')};">${escapeHtml(initial)}</span>
-          <strong class="arcade-seat-nick">${escapeHtml(s.nickname)}</strong>
+          ${
+            s.username
+              ? `<button type="button" class="arcade-seat-nick player-nick-link" data-player-profile="${escapeHtml(s.username)}" title="查看玩家档案">${escapeHtml(s.nickname)}</button>`
+              : `<strong class="arcade-seat-nick">${escapeHtml(s.nickname)}</strong>`
+          }
         </div>
         <div class="arcade-seat-badges">
           ${s.isHost ? '<span class="badge badge-primary">房主</span>' : ''}
@@ -2325,6 +2592,9 @@ export async function openArcadeRoom(rawCode) {
   renderSidebarControls(detail.controls || activeGame.controls || []);
   renderMyBestBox(detail.myBest, activeGame);
   renderSidebarLeaderboard(detail.leaderboard || [], activeGame);
+  switchSidebarTab('info');
+  renderSidebarAchievements([]);
+  loadGameAchievements(activeGame.slug);
 
   const frame = $('#arcadeCabinetFrame');
   if (frame) {
@@ -2679,6 +2949,27 @@ export function initArcade(getUser, deps = {}) {
   $('#arcadeMpLobbyInviteBtn')?.addEventListener('click', () => {
     if (activeRoomCode) copyTextWithFallback(getRoomInviteUrl(activeRoomCode), '🔗 已复制邀请链接，发给朋友即可免注册入座！');
   });
+  $('#arcadeMpInviteUserForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeRoomCode) return;
+    const inp = $('#arcadeMpInviteUsername');
+    const btn = $('#arcadeMpInviteUserBtn');
+    const username = String(inp?.value || '').trim().toLowerCase();
+    if (!username) return;
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api(`/api/arcade/rooms/${encodeURIComponent(activeRoomCode)}/invite`, {
+        method: 'POST',
+        body: JSON.stringify({ username }),
+      });
+      if (inp) inp.value = '';
+      showToast(`📩 已向 ${res.invited?.nickname || username} 发送联机房间邀请！`, 'ok');
+    } catch (err) {
+      showToast(err.message || '邀请失败', 'err');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
   $('#arcadeMpLeaveBtn')?.addEventListener('click', () => closeArcadePlayer(false));
   $('#arcadeMpFinishLeaveBtn')?.addEventListener('click', () => leaveArcadeRoom(true));
 
@@ -2945,6 +3236,25 @@ export function initArcade(getUser, deps = {}) {
     }
   });
 
+  // 今日挑战卡片点击立即挑战
+  $('#arcadeDailyCard')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-launch-daily]');
+    if (btn) {
+      openArcadeGame(btn.dataset.launchDaily, { daily: true });
+    }
+  });
+
+  // 游戏舱顶部切换「今日挑战 / 常规模式」
+  $('#arcadeDailyToggleBtn')?.addEventListener('click', async () => {
+    if (!activeGame || isRoomMode) return;
+    const nextDaily = !activeDailyContext?.available;
+    await openArcadeGame(activeGame.slug, { daily: nextDaily });
+    showToast(
+      nextDaily ? '⚡ 已切换至今日挑战同种子模式，祝刷新周赛纪录！' : '🕹 已切回常规自由模式',
+      'ok'
+    );
+  });
+
   // 游戏舱顶部工具条
   $('#arcadeBackBtn')?.addEventListener('click', () => closeArcadePlayer(false));
   $('#arcadeBootBackBtn')?.addEventListener('click', () => closeArcadePlayer(true));
@@ -3030,6 +3340,15 @@ export function initArcade(getUser, deps = {}) {
   $('#arcadeLbRangeSeg')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-lb-range]');
     if (btn) refreshPlayerLeaderboard(btn.dataset.lbRange);
+  });
+
+  // 右侧侧栏「信息排行 / 成就」标签切换与未登录跳转
+  $('#arcadeSideTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-side-tab]');
+    if (btn) switchSidebarTab(btn.dataset.sideTab);
+  });
+  $('#arcadeAchLoginBtn')?.addEventListener('click', () => {
+    depsRef.openAuthLoginModal?.();
   });
 
   // 结算面板交互（访客交分、再来一局、复制战绩、返回大厅）

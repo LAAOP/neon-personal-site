@@ -233,18 +233,34 @@ function lineCells(dir){
   return out;
 }
 
+var runRng = Math.random;
+function makeSeededRng(hexSeed){
+  var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+  if(!h) h = 0x9e3779b9;
+  return function(){
+    h = (h + 0x6D2B79F5) >>> 0;
+    var t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function isDailyActive(){
+  return !!(NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed);
+}
+
 function addRandomTile(){
   var empties = [];
   for(var r=0;r<4;r++) for(var c=0;c<4;c++) if(!grid[r][c]) empties.push([r,c]);
   if(!empties.length) return;
-  var p = empties[(Math.random()*empties.length)|0];
-  var t = makeTile(Math.random() < 0.9 ? 2 : 4, p[0], p[1]);
+  var p = empties[(runRng()*empties.length)|0];
+  var t = makeTile(runRng() < 0.9 ? 2 : 4, p[0], p[1]);
   t.spawn = 1;
   grid[p[0]][p[1]] = t;
   snd('spawn');
 }
 
 function newGame(){
+  runRng = isDailyActive() ? makeSeededRng(NeonGame.daily.seed) : Math.random;
   grid = makeGrid();
   ghosts = [];
   particles = [];
@@ -378,8 +394,24 @@ function finishSlide(){
   afterMove();
 }
 
+var qAchSent = {};
+function unlockQAch(id, title, desc){
+  if(qAchSent[id]) return;
+  qAchSent[id] = true;
+  try{
+    if(NeonGame && NeonGame.achievement){
+      NeonGame.achievement(id, { title: title, desc: desc });
+    }
+  }catch(e){}
+}
+
 function afterMove(){
-  if(!won && maxTile() >= 2048){
+  var mt = maxTile();
+  if(mt >= 256) unlockQAch('q2048-tile-256', '量子跃迁', '合成 256 方块');
+  if(mt >= 1024) unlockQAch('q2048-tile-1024', '临近奇点', '合成 1024 方块');
+  if(combo >= 5) unlockQAch('q2048-combo-5', '连锁共振', '达成 5 次连续合成');
+  if(!won && mt >= 2048){
+    unlockQAch('q2048-tile-2048', '量子胜利', '成功合成 2048 方块');
     won = true;
     state = ST_VIC;
     snd('win');
@@ -400,8 +432,13 @@ function endGame(){
   phaseMode = false;
   snd('fail');
   var dur = Math.round(elapsed * 1000);
+  var dailyMode = isDailyActive();
+  var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'quantum-2048';
   try{
-    if(NeonGame.submitScore){
+    if(dailyMode && NeonGame.daily && NeonGame.daily.submit){
+      var rd = NeonGame.daily.submit(score, {maxTile:maxTile(), durationMs:dur});
+      if(rd && typeof rd.then === 'function') rd.then(function(){}, function(){});
+    } else if(NeonGame.submitScore){
       var r = NeonGame.submitScore(score, {mode:'quantum-2048', maxTile:maxTile(), durationMs:dur});
       if(r && typeof r.then === 'function') r.then(function(){}, function(){});
     }
@@ -410,8 +447,9 @@ function endGame(){
     if(NeonGame.gameOver){
       NeonGame.gameOver({
         score: score,
+        mode: scoreMode,
         durationMs: dur,
-        summary: '最高方块 ' + maxTile() + ' · 连击 ' + combo
+        summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + '最高方块 ' + maxTile() + ' · 连击 ' + combo
       });
     }
   }catch(e){}
@@ -475,6 +513,7 @@ function doCollapse(){
   }
   phaseMode = false; phaseSel = [];
   snd('skill');
+  unlockQAch('q2048-collapse', '坍缩清理者', '使用「坍缩清理」战术技能');
   if(!lowFx()) shakeT = 0.16;
   addRandomTile();
   if(!canMove()) endGame(); else saveState();
@@ -549,6 +588,10 @@ function restoreSave(d){
 
 async function startFromTitle(){
   resumeAudio();
+  if(isDailyActive()){
+    newGame();
+    return;
+  }
   var d = null;
   try{ d = await loadState(); }catch(e){ d = null; }
   if(d && validGrid(d.g) && d.g.some(function(row){ return row.some(function(v){ return v > 0; }); })){
@@ -712,15 +755,20 @@ function continueEndless(){
 function settleNow(){
   state = ST_OVER;
   var dur = Math.round(elapsed * 1000);
+  var dailyMode = isDailyActive();
+  var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'quantum-2048';
   try{
-    if(NeonGame.submitScore){
+    if(dailyMode && NeonGame.daily && NeonGame.daily.submit){
+      var rd = NeonGame.daily.submit(score, {maxTile:maxTile(), durationMs:dur});
+      if(rd && typeof rd.then === 'function') rd.then(function(){}, function(){});
+    } else if(NeonGame.submitScore){
       var r = NeonGame.submitScore(score, {mode:'quantum-2048', maxTile:maxTile(), durationMs:dur});
       if(r && typeof r.then === 'function') r.then(function(){}, function(){});
     }
   }catch(e){}
   try{
     if(NeonGame.gameOver){
-      NeonGame.gameOver({ score: score, durationMs: dur, summary: '最高方块 ' + maxTile() + ' · 量子胜利' });
+      NeonGame.gameOver({ score: score, mode: scoreMode, durationMs: dur, summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + '最高方块 ' + maxTile() + ' · 量子胜利' });
     }
   }catch(e){}
   saveState();

@@ -20329,3 +20329,1262 @@ html[data-fx="low"] .works-vinyl-disc.spinning {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   SPRINT 18 · 阶段 1：成就持久化侧栏、霓虹解锁横幅与工作室编辑器
+   ========================================================================== */
+.arcade-side-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--bg-0);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 10px;
+}
+
+.arcade-side-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--fg-2);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.arcade-side-tab:hover {
+  color: var(--fg-1);
+  background: var(--bg-2);
+}
+
+.arcade-side-tab.active {
+  background: var(--bg-2);
+  border-color: var(--border-strong);
+  color: var(--c-primary);
+}
+
+.arcade-side-tab-count {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--bg-0);
+  border: 1px solid var(--border-subtle);
+  color: var(--fg-2);
+}
+
+.arcade-side-tab.active .arcade-side-tab-count {
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}
+
+.arcade-side-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.arcade-ach-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-0);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.arcade-ach-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--c-primary), var(--c-accent));
+  transition: width 0.28s ease;
+}
+
+.arcade-ach-guest-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 5px;
+  border: 1px solid var(--c-highlight);
+  background: var(--bg-2);
+  color: var(--c-highlight);
+  font-size: 0.76rem;
+}
+
+.arcade-ach-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arcade-ach-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+}
+
+.arcade-ach-item.is-unlocked {
+  border-color: var(--border-strong);
+  background: var(--bg-2);
+}
+
+.arcade-ach-item.is-locked {
+  opacity: 0.78;
+}
+
+.arcade-ach-item.is-hidden .arcade-ach-title {
+  letter-spacing: 0.1em;
+  color: var(--c-private);
+}
+
+.arcade-ach-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-1);
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+
+.arcade-ach-item.is-unlocked .arcade-ach-ico {
+  border-color: var(--c-primary);
+  box-shadow: var(--glow-primary);
+}
+
+.arcade-ach-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.arcade-ach-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.arcade-ach-title {
+  font-size: 0.82rem;
+  color: var(--fg-1);
+  line-height: 1.3;
+}
+
+.arcade-ach-desc {
+  font-size: 0.74rem;
+  color: var(--fg-2);
+  line-height: 1.45;
+}
+
+.arcade-ach-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--fg-3);
+}
+
+/* 霓虹成就解锁浮层横幅 */
+.arcade-ach-banner-stack {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+  max-width: min(320px, calc(100% - 28px));
+}
+
+.arcade-ach-banner {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--c-primary);
+  background: var(--bg-1);
+  box-shadow: var(--glow-primary), 0 12px 28px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transform: translate3d(24px, -6px, 0) scale(0.96);
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.arcade-ach-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(0, 243, 255, 0.16) 50%, transparent 75%);
+  transform: translateX(-120%);
+  animation: arcadeAchSweep 1.15s ease 0.18s 1;
+}
+
+.arcade-ach-banner.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.arcade-ach-banner.is-leaving {
+  opacity: 0;
+  transform: translate3d(18px, -4px, 0) scale(0.96);
+}
+
+@keyframes arcadeAchSweep {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(130%);
+  }
+}
+
+.arcade-ach-banner-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 7px;
+  border: 1px solid var(--c-highlight);
+  background: var(--bg-2);
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.arcade-ach-banner-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.arcade-ach-banner-kicker {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.08em;
+  color: var(--c-primary);
+}
+
+.arcade-ach-banner-title {
+  font-size: 0.88rem;
+  color: var(--fg-1);
+}
+
+.arcade-ach-banner-desc {
+  font-size: 0.74rem;
+  color: var(--fg-2);
+  line-height: 1.35;
+}
+
+/* 工作室成就白名单编辑器 */
+.arcade-ach-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arcade-ach-edit-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+}
+
+.arcade-ach-edit-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.arcade-ach-icon-inp {
+  width: 48px !important;
+  text-align: center;
+}
+
+.arcade-ach-id-inp {
+  flex: 1 1 120px;
+  font-family: var(--font-mono);
+}
+
+.arcade-ach-title-inp {
+  flex: 1.2 1 140px;
+}
+
+.arcade-ach-hidden-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  color: var(--fg-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.arcade-ach-desc-inp {
+  width: 100%;
+}
+
+[data-fx="low"] .arcade-ach-item.is-unlocked .arcade-ach-ico,
+[data-fx="low"] .arcade-ach-banner {
+  box-shadow: none;
+}
+
+[data-fx="low"] .arcade-ach-banner::after,
+[data-fx="low"] .arcade-ach-banner {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arcade-ach-progress-fill,
+  .arcade-ach-banner,
+  .arcade-ach-banner::after {
+    transition: none;
+    animation: none;
+  }
+}
+
+@media (max-width: 768px) {
+  .arcade-side-tab {
+    min-height: 44px;
+  }
+}
+
+/* ==========================================================================
+   SPRINT 18 · 阶段 2：玩家档案页 (#u/<username>)、可点击昵称与账号隐私开关
+   ========================================================================== */
+.player-nick-link {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.14s ease;
+}
+
+.player-nick-link:hover,
+.player-nick-link:focus-visible {
+  color: var(--c-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.lounge-member-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 500;
+}
+
+.acc-privacy-row {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.acc-privacy-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  color: var(--fg-1);
+  font-size: 0.86rem;
+}
+
+.acc-profile-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.player-profile-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#playerProfileMount {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.player-empty-card {
+  padding: 36px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.player-empty-ico {
+  font-size: 2.2rem;
+}
+
+.player-empty-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.player-hero-card {
+  padding: 20px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.player-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  flex: 1;
+}
+
+.player-hero-avatar {
+  width: 68px;
+  height: 68px;
+  border-radius: 14px;
+  border: 2px solid var(--player-color, var(--c-primary));
+  background: var(--bg-2);
+  color: var(--player-color, var(--c-primary));
+  font-family: var(--font-display);
+  font-size: 1.85rem;
+  font-weight: 800;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: var(--glow-primary);
+}
+
+.player-hero-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.player-hero-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.player-hero-name-row h1 {
+  margin: 0;
+  font-size: 1.45rem;
+  color: var(--fg-1);
+}
+
+.player-username-tag {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--fg-3);
+}
+
+.player-hero-bio {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--fg-2);
+  line-height: 1.5;
+}
+
+.player-hero-dates {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--fg-3);
+}
+
+.player-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.player-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.player-kpi-card {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.player-kpi-val {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--c-primary);
+}
+
+.player-section-card {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.player-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.player-sec-head h2 {
+  margin: 2px 0 0;
+  font-size: 1.08rem;
+  color: var(--fg-1);
+}
+
+.player-badges-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.player-badge-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+}
+
+.player-badge-card.is-unlocked {
+  border-color: var(--border-strong);
+  background: var(--bg-2);
+}
+
+.player-badge-card.is-locked {
+  opacity: 0.72;
+}
+
+.player-badge-ico {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-1);
+  display: inline-grid;
+  place-items: center;
+  font-size: 1.2rem;
+  flex-shrink: 0;
+}
+
+.player-badge-card.is-unlocked .player-badge-ico {
+  border-color: var(--c-primary);
+  box-shadow: var(--glow-primary);
+}
+
+.player-badge-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.player-badge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.player-badge-head strong {
+  font-size: 0.88rem;
+  color: var(--fg-1);
+}
+
+.player-badge-prog {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--fg-3);
+}
+
+.player-badge-desc {
+  font-size: 0.76rem;
+  color: var(--fg-2);
+}
+
+.player-badge-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bg-1);
+  overflow: hidden;
+}
+
+.player-badge-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--c-primary), var(--c-accent));
+}
+
+.player-top-games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.player-top-game-card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+  overflow: hidden;
+  text-align: left;
+  color: var(--fg-1);
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+
+.player-top-game-card:hover {
+  border-color: var(--c-primary);
+  transform: translateY(-2px);
+}
+
+.player-top-game-thumb {
+  aspect-ratio: 16 / 9;
+  background: var(--bg-1);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.player-top-game-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.player-top-game-info {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.player-best-pill {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--c-highlight);
+}
+
+.player-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.player-scores-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.player-score-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+}
+
+.player-score-game {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.player-score-val {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  font-family: var(--font-mono);
+  color: var(--c-primary);
+}
+
+.player-score-val small {
+  color: var(--fg-3);
+  font-size: 0.72rem;
+}
+
+.player-ach-wall {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.player-ach-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+}
+
+.player-ach-game-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--fg-1);
+  font: inherit;
+  cursor: pointer;
+}
+
+.player-ach-game-link:hover strong {
+  color: var(--c-primary);
+}
+
+.player-ach-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.player-ach-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 5px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-2);
+}
+
+.player-ach-chip-ico {
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+
+.player-ach-chip-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.player-ach-chip-copy strong {
+  font-size: 0.82rem;
+  color: var(--fg-1);
+}
+
+.player-ach-chip-copy small {
+  font-size: 0.72rem;
+  color: var(--fg-2);
+}
+
+.player-ach-chip-time {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--fg-3);
+  flex-shrink: 0;
+}
+
+[data-fx="low"] .player-hero-avatar,
+[data-fx="low"] .player-badge-card.is-unlocked .player-badge-ico {
+  box-shadow: none;
+}
+
+[data-fx="low"] .player-top-game-card:hover {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-top-game-card,
+  .player-nick-link {
+    transition: none;
+  }
+  .player-top-game-card:hover {
+    transform: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .player-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .player-hero-card {
+    padding: 16px;
+  }
+  .player-hero-actions .btn,
+  .player-score-row .btn,
+  .acc-profile-actions .btn {
+    min-height: 44px;
+  }
+}
+
+/* ==========================================================================
+   SPRINT 18 · 阶段 3：游戏厅「今日挑战」卡片与每日种子模式
+   ========================================================================== */
+.arcade-daily-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.85fr);
+  gap: 16px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  border: 1px solid var(--c-highlight);
+  background: var(--bg-1);
+  box-shadow: var(--glow-primary);
+}
+
+.arcade-daily-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.arcade-daily-kicker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.arcade-daily-seed-pill {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-0);
+  color: var(--c-primary);
+}
+
+.arcade-daily-game-row {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  min-width: 0;
+}
+
+.arcade-daily-thumb {
+  width: 164px;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-0);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.arcade-daily-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.arcade-daily-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.arcade-daily-copy h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--fg-1);
+}
+
+.arcade-daily-copy p {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--fg-2);
+  line-height: 1.5;
+}
+
+.arcade-daily-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+.arcade-daily-my-pill {
+  font-size: 0.78rem;
+  color: var(--c-highlight);
+}
+
+.arcade-daily-my-pill.is-empty {
+  color: var(--fg-3);
+}
+
+.arcade-daily-right {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border-subtle);
+  min-width: 0;
+}
+
+.arcade-daily-lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arcade-daily-lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 185px;
+  overflow-y: auto;
+}
+
+.arcade-daily-lb-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--bg-0);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.8rem;
+}
+
+.arcade-daily-lb-row.is-me {
+  border-color: var(--c-primary);
+  background: var(--bg-2);
+}
+
+[data-fx="low"] .arcade-daily-card {
+  box-shadow: none;
+}
+
+@media (max-width: 960px) {
+  .arcade-daily-card {
+    grid-template-columns: 1fr;
+  }
+  .arcade-daily-right {
+    padding-left: 0;
+    padding-top: 12px;
+    border-left: none;
+    border-top: 1px solid var(--border-subtle);
+  }
+}
+
+@media (max-width: 600px) {
+  .arcade-daily-game-row {
+    flex-direction: column;
+  }
+  .arcade-daily-thumb {
+    width: 100%;
+  }
+}
+
+/* ==========================================================================
+   SPRINT 18 · 阶段 4：站内通知中心（顶栏红点、桌面下拉、移动端底部抽屉、房间邀请）
+   ========================================================================== */
+.auth-notif-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notif-bell-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--fg-1);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.notif-bell-btn:hover {
+  border-color: var(--c-primary);
+  background: var(--bg-1);
+}
+
+.notif-unread-badge,
+.notif-avatar-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--c-danger);
+  color: #ffffff;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 17px;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  border: 1px solid var(--bg-0);
+}
+
+.user-avatar-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.notif-avatar-dot {
+  top: -6px;
+  right: -6px;
+  min-width: 15px;
+  height: 15px;
+  line-height: 15px;
+  font-size: 0.6rem;
+}
+
+.notif-panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: none;
+  background: rgba(5, 5, 10, 0.45);
+}
+
+.notif-panel-backdrop.open {
+  display: block;
+}
+
+.notif-panel {
+  position: fixed;
+  top: calc(var(--header-h) + 8px);
+  right: 16px;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(540px, calc(100dvh - var(--header-h) - 28px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-1);
+  box-shadow: var(--glow-primary), 0 18px 40px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+.notif-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-2);
+}
+
+.notif-panel-head > div:first-child {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.notif-panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notif-panel-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.notif-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--fg-3);
+  font-size: 0.85rem;
+}
+
+.notif-item {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border: none;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--fg-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.notif-item:hover {
+  background: var(--bg-2);
+}
+
+.notif-item.is-unread {
+  background: var(--bg-0);
+}
+
+.notif-item-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+  background: transparent;
+}
+
+.notif-item-dot.active {
+  background: var(--c-danger);
+}
+
+.notif-item-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.notif-item-title {
+  font-size: 0.84rem;
+  color: var(--fg-1);
+}
+
+.notif-item-body {
+  font-size: 0.78rem;
+  color: var(--fg-2);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.notif-item-time {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--fg-3);
+}
+
+.arcade-mp-invite-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.arcade-mp-invite-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-fx="low"] .notif-panel {
+  box-shadow: none;
+}
+
+@media (max-width: 768px) {
+  .notif-bell-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* 移动端站内通知以底部抽屉弹出 */
+  .notif-panel {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-height: 76dvh;
+    border-radius: 14px 14px 0 0;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .notif-item {
+    min-height: 52px;
+  }
+}

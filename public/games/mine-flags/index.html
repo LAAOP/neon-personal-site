@@ -1064,6 +1064,10 @@ html, body {
       setTimeout(function () {
         if (!isMultiplayer && publicState && publicState.phase === 'finished') {
           safeCall(function () {
+            if (typeof NeonGame.submitScore === 'function') {
+              var p = NeonGame.submitScore(soloScore, { mode: 'default', durationMs: dur });
+              if (p && typeof p.catch === 'function') p.catch(function () {});
+            }
             NeonGame.gameOver({
               score: soloScore,
               mode: 'default',
@@ -1125,10 +1129,22 @@ html, body {
 
     if (publicState.phase === 'finished' && prevPhase !== 'finished' && publicState.result) {
       var iWon = !isSpectator() && publicState.result.winnerSeat === roomInfo.mySeat;
+      if (iWon) emitMineAch('mine-victory', '雷区主宰', '抢满 26 颗地雷赢得对局');
       setTimeout(function () { iWon ? SFX.win() : SFX.lose(); }, 350);
     }
 
     renderUi();
+  }
+
+  var mineAchSent = {};
+  function emitMineAch(id, title, desc) {
+    if (mineAchSent[id]) return;
+    mineAchSent[id] = true;
+    safeCall(function () {
+      if (hasSDK() && typeof NeonGame.achievement === 'function') {
+        NeonGame.achievement(id, { title: title, desc: desc });
+      }
+    });
   }
 
   /* =========================================================
@@ -1143,6 +1159,11 @@ html, body {
 
     if (act.kind === 'mine') {
       var combo = act.combo || 1;
+      if (!isSpectator() && act.seat === roomInfo.mySeat) {
+        emitMineAch('mine-first-flag', '首枚插旗', '成功挖中并插旗占领地雷');
+        if (combo >= 3) emitMineAch('mine-streak-3', '三连爆破', '单回合连续挖中 3 颗地雷');
+        if (combo >= 5) emitMineAch('mine-streak-5', '爆破大师', '单回合连续挖中 5 颗地雷');
+      }
       SFX.mineHit(combo);
       safeCall(function () { NeonGame.haptic(combo >= 2 ? 45 : 22); });
       ripples.push({ x: cx, y: cy, r: 6, maxR: combo >= 2 ? 46 : 30, alpha: 0.95, col: seatCol });
@@ -1181,6 +1202,9 @@ html, body {
       SFX.safeOpen(act.opened || 1);
       ripples.push({ x: cx, y: cy, r: 4, maxR: 24, alpha: 0.65, col: th.fg2 || '#9fb8cc' });
     } else if (act.kind === 'radar') {
+      if (!isSpectator() && act.seat === roomInfo.mySeat) {
+        emitMineAch('mine-radar', '声呐侦察', '使用 5×5 脉冲探测扫描雷区');
+      }
       SFX.radar();
       safeCall(function () { NeonGame.haptic(35); });
       activeRadarFx = { x: act.x, y: act.y, count: act.count, startMs: performance.now(), durMs: 5200 };

@@ -34,11 +34,12 @@ NeonGame.on('resume', () => {})    // 必须实现：恢复
 NeonGame.on('restart',() => {})    // 必须实现：重置到新的一局
 await NeonGame.save('main', data); const data = await NeonGame.load('main'); // 存档 / 读档，data ≤ 64KB，load 可能返回 null
 NeonGame.gameOver({ score, durationMs, summary: '一句话战报' }); // 一局结束时调用，宿主会自动提交分数并显示排行榜
-NeonGame.achievement('first_blood', { title: '首杀', desc: '第一次击败敌人' }); // 可选
+NeonGame.achievement('first_blood', { title: '首杀', desc: '第一次击败敌人' }); // 可选；持久化成就会按 manifest.achievements 白名单校验 id，标题与描述以白名单为准
 NeonGame.haptic(30);  // 可选，手机震动
 \`\`\`
 注意：
 - 分数必须是 **≥0 的整数**。计时类游戏可以用毫秒数作为分数（宿主排序设为升序）。
+- **成就声明规范**：如果游戏接入成就，请设计 3–6 个清晰可触发的成就，并确保调用 \`NeonGame.achievement(id, { title, desc })\` 时使用的 \`id\`（仅限字母/数字/下划线/连字符，1–40 位）与 \`manifest.achievements\` 白名单条目 \`{ id, title, desc, icon, hidden }\` 完全一致（可设 1 个 \`hidden: true\` 彩蛋成就）；同时用本地标志位避免同一局内重复高频上报同一成就。
 - 不要自己实现排行榜和昵称输入，宿主会处理。
 - \`CSS :root\` 中会注入 \`--ng-primary\`、\`--ng-accent\`、\`--ng-highlight\`、\`--ng-danger\`、\`--ng-success\`、\`--ng-private\`、\`--ng-bg0\`、\`--ng-bg1\`、\`--ng-fg1\`、\`--ng-fg2\`。Canvas 中绘制时从 \`NeonGame.settings.theme.xxx\` 取色，**不要把颜色写死**，保证切换到 OVERDRIVE 红黄主题时跟着变色。
 
@@ -144,6 +145,12 @@ export function buildNewGamePrompt(meta = {}) {
       : `分数越高越好（单位：${meta.score_label || '分数'}，降序排行${meta.score_max ? `，上限 ${meta.score_max}` : ''}）`;
   const isOnline = meta.multiplayer_mode === 'online' || meta.multiplayer_mode === 'both';
   const mpConstraint = formatMultiplayerConstraintText(meta);
+  const achText =
+    Array.isArray(meta.achievements) && meta.achievements.length
+      ? meta.achievements
+          .map((a) => `\`${a.id}\`（${a.icon || '🏆'} ${a.title}${a.hidden ? ' [隐藏]' : ''}：${a.desc || '达成条件'}）`)
+          .join('；')
+      : '请设计 3–6 个游戏内成就（含 1 个 hidden 彩蛋成就），在合适时机调用 `NeonGame.achievement(id, { title, desc })` 并在回复末尾附上对应的 `manifest.achievements` JSON 数组';
 
   return [
     '你是一名资深前端游戏开发工程师。请为我的个人网站「NEON 游戏厅」编写一款可直接在浏览器运行的高品质 HTML5 小游戏。',
@@ -160,6 +167,7 @@ export function buildNewGamePrompt(meta = {}) {
     `- **核心玩法与简介**：${meta.summary || meta.description_md || '（请在此补充你的核心玩法、目标与失败条件）'}`,
     `- **操作方式**：${controlsText}`,
     `- **计分规则**：${scoreRule}`,
+    `- **成就规划**：${achText}`,
     '- **难度曲线**：随得分或关卡逐步提升挑战，前 30 秒容易上手',
     '- **特色或彩蛋**：贴合赛博夜城氛围与双主题切换',
     '',
@@ -186,6 +194,7 @@ export function buildIterationPrompt({ game, versionRecord, htmlSource }) {
       score_order: game?.score_order || 'desc',
       score_max: Number(game?.score_max || 0),
       controls: game?.controls || [],
+      achievements: game?.achievements || [],
       version: versionRecord?.version || 1,
     },
     null,

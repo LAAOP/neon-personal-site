@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { ROOT_DIR } from '../config.js';
+import { config, ROOT_DIR } from '../config.js';
 
 export const BUILTIN_GAMES_DIR = path.join(ROOT_DIR, 'public', 'games');
 export const UPLOADED_GAMES_DIR = path.join(ROOT_DIR, 'data', 'games');
@@ -332,6 +332,88 @@ export function lintGameHtml(html, options = {}) {
   };
 }
 
+const ACH_ID_REGEX = /^[a-z0-9_-]{1,40}$/i;
+
+export function beijingDateString(nowMs = Date.now()) {
+  return new Date(nowMs + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+export function beijingIsoWeekString(dateStr = beijingDateString()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr || '').trim());
+  if (!m) return '';
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const dayNum = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil(((dt - yearStart) / 86400000 + 1) / 7);
+  return `${dt.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+export function isoWeekDateRange(weekStr) {
+  const m = /^(\d{4})-W(\d{2})$/.exec(String(weekStr || '').trim());
+  if (!m) return null;
+  const year = Number(m[1]);
+  const week = Number(m[2]);
+  if (week < 1 || week > 53) return null;
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const jan4Day = jan4.getUTCDay() || 7;
+  const week1Mon = new Date(jan4.getTime() - (jan4Day - 1) * 86400000);
+  const startMon = new Date(week1Mon.getTime() + (week - 1) * 7 * 86400000);
+  const dates = [];
+  for (let i = 0; i < 7; i += 1) {
+    dates.push(new Date(startMon.getTime() + i * 86400000).toISOString().slice(0, 10));
+  }
+  return dates;
+}
+
+export function computeDailySeed(slug, dateStr = beijingDateString(), secret = config.sessionSecret) {
+  const cleanSlug = String(slug || '').trim().toLowerCase();
+  const cleanDate = String(dateStr || '').trim();
+  return crypto
+    .createHmac('sha256', String(secret || ''))
+    .update(`${cleanSlug}${cleanDate}`)
+    .digest('hex')
+    .slice(0, 8);
+}
+
+export function pickDailyFeaturedGame(games = [], dateStr = beijingDateString()) {
+  if (!Array.isArray(games) || !games.length) return null;
+  const sorted = [...games].sort((a, b) => String(a.slug || '').localeCompare(String(b.slug || '')));
+  const dayMs = Date.parse(`${dateStr}T00:00:00Z`);
+  if (!Number.isFinite(dayMs)) return sorted[0];
+  const dayIndex = Math.floor(dayMs / 86400000);
+  return sorted[((dayIndex % sorted.length) + sorted.length) % sorted.length];
+}
+
+export function normalizeAchievements(raw) {
+  let arr = raw;
+  if (typeof raw === 'string') {
+    try {
+      arr = JSON.parse(raw);
+    } catch {
+      arr = [];
+    }
+  }
+  if (!Array.isArray(arr)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of arr) {
+    if (!item || typeof item !== 'object') continue;
+    const id = String(item.id || '').trim();
+    if (!ACH_ID_REGEX.test(id)) continue;
+    const key = id.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const title = String(item.title || id).trim().slice(0, 40) || id;
+    const desc = String(item.desc || '').trim().slice(0, 120);
+    const icon = String(item.icon || '🏆').trim().slice(0, 8) || '🏆';
+    const hidden = Boolean(item.hidden);
+    out.push({ id, title, desc, icon, hidden });
+    if (out.length >= 32) break;
+  }
+  return out;
+}
+
 /**
  * 启动时扫描 public/games/<slug>/manifest.json（跳过 _ 开头目录），自动 upsert 内置游戏
  */
@@ -388,9 +470,14 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
     const featured = manifest.featured ? 1 : 0;
     const sort_order = Number.parseInt(manifest.sort_order ?? 100, 10) || 100;
     const ai_credit = String(manifest.ai_credit || 'Gemini').trim().slice(0, 32) || 'Gemini';
+    const achievements_json = JSON.stringify(
+      normalizeAchievements(manifest.achievements ?? manifest.achievements_json)
+    );
+    const supports_daily =
+      manifest.supportsDaily === true || Number(manifest.supports_daily || 0) === 1 ? 1 : 0;
 
     const existing = db
-      .prepare('SELECT id, source, admin_edited, cover_url FROM games WHERE slug = ?')
+      .prepare('SELECT id, source, admin_edited, cover_url, achievements_json, supports_daily FROM games WHERE slug = ?')
       .get(slug);
     let gameId;
     if (!existing) {
@@ -401,8 +488,9 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
              supports_touch, players, multiplayer_mode, min_players, max_players,
              recommended_players, fixed_players, allow_bot_fill,
              score_label, score_order, score_max, cover_url,
-             entry_file, source, current_version, status, featured, sort_order, ai_credit, admin_edited
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'builtin', ?, ?, ?, ?, ?, 0)`
+             entry_file, source, current_version, status, featured, sort_order, ai_credit, admin_edited,
+             achievements_json, supports_daily
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'builtin', ?, ?, ?, ?, ?, 0, ?, ?)`
         )
         .run(
           slug,
@@ -431,21 +519,25 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
           status,
           featured,
           sort_order,
-          ai_credit
+          ai_credit,
+          achievements_json,
+          supports_daily
         );
       gameId = Number(info.lastInsertRowid);
       added += 1;
     } else if (existing.source === 'builtin') {
       if (Number(existing.admin_edited || 0) === 1) {
-        // 站长已手工修改过元数据：保留 title/subtitle_en/summary/tags/cover_url/ai_credit/featured/sort_order
-        // 仅同步底层入口文件与兜底缺失的空封面
+        // 站长已手工修改过元数据：保留站长编辑，仅同步底层入口文件与兜底缺失的空封面/空成就白名单
         const nextCover = existing.cover_url ? existing.cover_url : cover_url;
+        const hasExistingAch = normalizeAchievements(existing.achievements_json).length > 0;
+        const nextAchJson = hasExistingAch ? existing.achievements_json : achievements_json;
+        const nextSupportsDaily = Number(existing.supports_daily || 0) ? 1 : supports_daily;
         db.prepare(
           `UPDATE games
-           SET entry_file = ?, current_version = ?, cover_url = ?,
+           SET entry_file = ?, current_version = ?, cover_url = ?, achievements_json = ?, supports_daily = ?,
                updated_at = datetime('now', '+8 hours')
            WHERE id = ?`
-        ).run(entry_file, current_version, nextCover, existing.id);
+        ).run(entry_file, current_version, nextCover, nextAchJson, nextSupportsDaily, existing.id);
       } else {
         db.prepare(
           `UPDATE games
@@ -455,7 +547,7 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
                recommended_players = ?, fixed_players = ?, allow_bot_fill = ?,
                score_label = ?, score_order = ?,
                score_max = ?, cover_url = ?, entry_file = ?, current_version = ?, status = ?,
-               featured = ?, sort_order = ?, ai_credit = ?, deleted_at = NULL,
+               featured = ?, sort_order = ?, ai_credit = ?, achievements_json = ?, supports_daily = ?, deleted_at = NULL,
                updated_at = datetime('now', '+8 hours')
            WHERE id = ?`
         ).run(
@@ -485,6 +577,8 @@ export function syncBuiltinGames(db, gamesDir = BUILTIN_GAMES_DIR) {
           featured,
           sort_order,
           ai_credit,
+          achievements_json,
+          supports_daily,
           existing.id
         );
       }
