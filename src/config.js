@@ -41,18 +41,91 @@ const dbPath = path.isAbsolute(dbPathRaw)
   ? dbPathRaw
   : path.resolve(ROOT_DIR, dbPathRaw);
 
-const sessionSecret =
-  process.env.SESSION_SECRET && process.env.SESSION_SECRET !== 'change-me-to-a-long-random-secret'
-    ? process.env.SESSION_SECRET
-    : crypto.randomBytes(32).toString('hex');
+export const DEFAULT_ADMIN_PASSWORD = 'admin123456';
+const PLACEHOLDER_SESSION_SECRET = 'change-me-to-a-long-random-secret';
+
+export function parseTrustProxy(raw) {
+  if (raw === undefined || raw === null) return false;
+  const val = String(raw).trim();
+  if (!val) return false;
+  const lower = val.toLowerCase();
+  if (lower === 'false' || lower === '0' || lower === 'off' || lower === 'no') {
+    return false;
+  }
+  if (lower === 'true') return true;
+  if (/^\d+$/.test(val)) {
+    return Number.parseInt(val, 10);
+  }
+  if (val.includes(',')) {
+    const list = val
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (list.length === 0) return false;
+    return list.length === 1 ? list[0] : list;
+  }
+  return val;
+}
+
+export function resolveSessionSecret({
+  envSecret = process.env.SESSION_SECRET,
+  secretFilePath,
+} = {}) {
+  const trimmed = String(envSecret || '').trim();
+  if (trimmed && trimmed !== PLACEHOLDER_SESSION_SECRET) {
+    return { secret: trimmed, fromFile: false, secretFile: null };
+  }
+
+  const rawFile = secretFilePath || process.env.SESSION_SECRET_FILE || './data/.session-secret';
+  const targetFile = path.isAbsolute(rawFile)
+    ? rawFile
+    : path.resolve(ROOT_DIR, rawFile);
+
+  let persisted = '';
+  if (fs.existsSync(targetFile)) {
+    try {
+      const content = fs.readFileSync(targetFile, 'utf8').trim();
+      if (content.length >= 32) {
+        persisted = content;
+      }
+    } catch {
+      persisted = '';
+    }
+  }
+
+  if (!persisted) {
+    persisted = crypto.randomBytes(32).toString('hex');
+    fs.mkdirSync(path.dirname(targetFile), { recursive: true });
+    fs.writeFileSync(targetFile, `${persisted}\n`, { encoding: 'utf8', mode: 0o600 });
+    try {
+      fs.chmodSync(targetFile, 0o600);
+    } catch {
+      // Windows NTFS 可能忽略 POSIX mode，静默降级
+    }
+  }
+
+  console.warn(
+    `[Security] 未配置有效的 SESSION_SECRET，已使用持久化随机密钥 (${path.relative(ROOT_DIR, targetFile)})；建议在 .env 中显式配置 SESSION_SECRET`
+  );
+  return { secret: persisted, fromFile: true, secretFile: targetFile };
+}
+
+const { secret: sessionSecret, secretFile: sessionSecretFile } = resolveSessionSecret();
+const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
+const cookieSecure = /^(1|true)$/i.test(String(process.env.COOKIE_SECURE || '').trim());
+const hstsEnabled = /^(1|true)$/i.test(String(process.env.HSTS || '').trim());
 
 export const config = {
   host: process.env.HOST || '0.0.0.0',
   port,
   dbPath,
   sessionSecret,
+  sessionSecretFile,
+  trustProxy,
+  cookieSecure,
+  hstsEnabled,
   adminUser: process.env.ADMIN_USER || 'admin',
-  adminPassword: process.env.ADMIN_PASSWORD || 'admin123456',
+  adminPassword: process.env.ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD,
   cookieName: 'ps_session',
   sessionMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
 };

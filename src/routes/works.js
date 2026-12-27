@@ -10,6 +10,7 @@ import { requireAdmin } from '../middleware/auth.js';
 import {
   checkIpRateLimit,
   clientFingerprint,
+  getClientIp,
   inspectAndSanitizeUploadedWorkFile,
 } from '../utils/security.js';
 
@@ -1232,7 +1233,7 @@ router.post('/:id/like', (req, res) => {
     return res.status(400).json({ error: '无效的作品 ID' });
   }
 
-  const ip = req.ip || req.socket?.remoteAddress || '0.0.0.0';
+  const ip = getClientIp(req);
   const rate = checkIpRateLimit(likeIpRateMap, ip, 20, 60 * 1000);
   if (!rate.allowed) {
     return res

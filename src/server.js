@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { config, ROOT_DIR } from './config.js';
+import { config, DEFAULT_ADMIN_PASSWORD, ROOT_DIR } from './config.js';
 import { closeDb } from './db/index.js';
-import { initDatabase } from './db/init.js';
+import { initDatabase, verifyPassword } from './db/init.js';
 import { scheduleDailyBackup } from './db/backup.js';
 import { attachUser } from './middleware/auth.js';
 import authRoutes from './routes/auth.js';
@@ -22,13 +22,21 @@ import loungeRoutes from './routes/lounge.js';
 import { syncBuiltinGames } from './utils/arcade.js';
 
 const db = initDatabase();
+const adminAccount = db
+  .prepare("SELECT username, password_hash FROM users WHERE role = 'admin' ORDER BY id ASC LIMIT 1")
+  .get();
+if (adminAccount && verifyPassword(DEFAULT_ADMIN_PASSWORD, adminAccount.password_hash)) {
+  console.warn(
+    `\n[SECURITY WARNING] ⚠ 管理员账号 (${adminAccount.username}) 仍在使用默认密码 (${DEFAULT_ADMIN_PASSWORD})，存在高危安全风险！请立即登录后在个人账号中心修改密码。\n`
+  );
+}
 syncBuiltinGames(db);
 scheduleDailyBackup();
 scheduleWorksCleanup();
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
+app.set('trust proxy', config.trustProxy);
 
 app.use(express.json({ limit: '8mb' }));
 app.use(attachUser);
@@ -39,6 +47,9 @@ app.use((_req, res, next) => {
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (config.hstsEnabled) {
+    res.setHeader('Strict-Transport-Security', 'max-age=15552000');
+  }
   res.setHeader(
     'Content-Security-Policy',
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; worker-src 'self' blob:; connect-src 'self' blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"

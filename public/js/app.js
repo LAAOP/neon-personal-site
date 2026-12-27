@@ -36,6 +36,7 @@ import { initOss, loadOss } from './modules/oss.js';
 import { initLounge, leaveLounge, loadLounge, loadLoungeModerationAdmin } from './modules/lounge.js';
 
 let currentUser = null;
+let adminMustChangePassword = false;
 let currentView = 'home';
 let pendingWorkDeepLinkId = null;
 let pendingArcadeDeepLinkSlug = null;
@@ -455,6 +456,10 @@ async function loadGuestbook() {
     return;
   }
   const isAdmin = currentUser?.role === 'admin';
+  const pwdWarnBanner = $('#adminPwdWarnBanner');
+  if (pwdWarnBanner) {
+    pwdWarnBanner.style.display = isAdmin && adminMustChangePassword ? 'block' : 'none';
+  }
   list.innerHTML = messages
     .map(
       (m) => `
@@ -502,6 +507,10 @@ function syncAuthUI() {
   const slot = $('#authHeaderSlot');
   const gbNickField = $('#gbNickField');
   const isAdmin = currentUser?.role === 'admin';
+  const pwdWarnBanner = $('#adminPwdWarnBanner');
+  if (pwdWarnBanner) {
+    pwdWarnBanner.style.display = isAdmin && adminMustChangePassword ? 'block' : 'none';
+  }
 
   // 按角色控制轮播管理控件显隐（评审 2.3 & 3.1 #01：访客看不到管理型下拉框）
   $$('.admin-only-ctrl').forEach((el) => {
@@ -576,7 +585,7 @@ function syncAuthUI() {
   }
 }
 
-function openAccountCenter() {
+function openAccountCenter({ focusPassword = false } = {}) {
   if (!currentUser) return;
   $('#accNickname').value = currentUser.nickname;
   $('#accBio').value = currentUser.bio || '';
@@ -585,12 +594,19 @@ function openAccountCenter() {
     b.classList.toggle('active', b.dataset.colorVal === selectedAccColor)
   );
   openModal('accountModal');
+  if (focusPassword) {
+    requestAnimationFrame(() => {
+      $('#accountPwdForm')?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+      $('#accOldPwd')?.focus?.({ preventScroll: true });
+    });
+  }
 }
 
 async function performLogout() {
   leaveLounge();
   await api('/api/auth/logout', { method: 'POST' });
   currentUser = null;
+  adminMustChangePassword = false;
   closeModal('accountModal');
   syncAuthUI();
   switchView('home');
@@ -1120,14 +1136,16 @@ function bindGlobalEvents() {
     e.preventDefault();
     setNotice('#loginNotice', '验证神经凭证...');
     try {
-      const { user } = await api('/api/auth/login', {
+      const loginRes = await api('/api/auth/login', {
         method: 'POST',
         body: JSON.stringify({
           username: $('#loginUsername').value,
           password: $('#loginPassword').value,
         }),
       });
+      const { user } = loginRes;
       currentUser = user;
+      adminMustChangePassword = Boolean(loginRes.mustChangePassword);
       $('#loginPassword').value = '';
       setNotice('#loginNotice', '');
       closeModal('authModal');
@@ -1210,6 +1228,8 @@ function bindGlobalEvents() {
       $('#accNewPwd').value = '';
       $('#accConfirmPwd').value = '';
       setNotice('#accPwdNotice', '');
+      adminMustChangePassword = Boolean(res.mustChangePassword);
+      syncAuthUI();
       showToast(`✅ ${res.message}`, 'ok');
     } catch (err) {
       setNotice('#accPwdNotice', err.message, 'err');
@@ -1226,6 +1246,10 @@ function bindGlobalEvents() {
     a.click();
     URL.revokeObjectURL(url);
     showToast('✅ 已导出你的个人数据备份', 'ok');
+  });
+
+  $('#adminPwdWarnBtn')?.addEventListener('click', () => {
+    openAccountCenter({ focusPassword: true });
   });
 
   $('#logoutBtn').addEventListener('click', performLogout);
@@ -1525,6 +1549,7 @@ async function bootstrap() {
 
   const me = await api('/api/auth/me');
   currentUser = me.authenticated ? me.user : null;
+  adminMustChangePassword = Boolean(me.authenticated && me.mustChangePassword);
   syncAuthUI();
 
   await Promise.all([loadSlides(), loadProfileAndStats(true), loadGuestbook()]);

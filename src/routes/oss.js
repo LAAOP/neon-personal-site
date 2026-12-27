@@ -8,6 +8,7 @@ import { requireAdmin } from '../middleware/auth.js';
 import {
   checkIpRateLimit,
   clientFingerprint,
+  getClientIp,
   validateAndSanitizeImageBuffer,
 } from '../utils/security.js';
 import {
@@ -327,7 +328,7 @@ router.post('/upload-image', requireAdmin, (req, res) => {
 
 /* ==================== 3. 站长一键抓取 GitHub 元数据（严格防 SSRF） ==================== */
 router.post('/fetch-github', requireAdmin, async (req, res) => {
-  const ipKey = req.ip || req.socket?.remoteAddress || 'unknown';
+  const ipKey = getClientIp(req);
   const rate = checkIpRateLimit(fetchRateMap, ipKey, 20, 60 * 1000);
   if (!rate.allowed) {
     return res.status(429).json({ error: `抓取请求过于频繁，请 ${rate.waitSec} 秒后再试` });
@@ -462,7 +463,7 @@ router.post('/:id/like', (req, res) => {
     return res.status(400).json({ error: '无效的项目 ID' });
   }
 
-  const ipKey = req.ip || req.socket?.remoteAddress || 'unknown';
+  const ipKey = getClientIp(req);
   const rate = checkIpRateLimit(likeRateMap, ipKey, 40, 60 * 1000);
   if (!rate.allowed) {
     return res.status(429).json({ error: `操作太快，请 ${rate.waitSec} 秒后再试` });

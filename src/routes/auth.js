@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
+import { DEFAULT_ADMIN_PASSWORD } from '../config.js';
 import { getDb } from '../db/index.js';
 import { hashPassword, verifyPassword } from '../db/init.js';
 import {
@@ -11,16 +12,31 @@ import {
 } from '../middleware/auth.js';
 import {
   checkLoginRateLimit,
+  checkUserLoginLock,
   clearLoginFailures,
+  clearUserLoginFailures,
+  getClientIp,
   recordLoginFailure,
+  recordUserLoginFailure,
 } from '../utils/security.js';
 
 const router = Router();
 const ALLOWED_COLORS = ['#00f0ff', '#ff2a6d', '#fcee0a', '#b26bff', '#00ff9d', '#fb923c', '#ff007f', '#a855f7', '#22c55e'];
 
+function isAdminUsingDefaultPassword(db, user) {
+  if (!user || user.role !== 'admin') return false;
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(user.id);
+  if (!row?.password_hash) return false;
+  return verifyPassword(DEFAULT_ADMIN_PASSWORD, row.password_hash);
+}
+
 router.get('/me', (req, res) => {
   if (!req.user) {
     return res.json({ authenticated: false, user: null });
+  }
+  if (req.user.role === 'admin') {
+    const mustChangePassword = isAdminUsingDefaultPassword(getDb(), req.user);
+    return res.json({ authenticated: true, user: req.user, mustChangePassword });
   }
   return res.json({ authenticated: true, user: req.user });
 });
@@ -95,12 +111,25 @@ router.post('/guest', (req, res) => {
 router.post('/login', (req, res) => {
   const username = String(req.body?.username || '').trim().toLowerCase();
   const password = String(req.body?.password || '');
-  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const ip = getClientIp(req);
   const rateKey = `${ip}:${username}`;
+
+  const userLock = checkUserLoginLock(username);
+  if (!userLock.allowed) {
+    res.setHeader('Retry-After', String(userLock.waitSec));
+    return res.status(429).json({
+      error: `该账号登录失败次数过多，已暂时锁定，请 ${userLock.waitSec} 秒后再试`,
+      retryAfterSec: userLock.waitSec,
+    });
+  }
 
   const limit = checkLoginRateLimit(rateKey);
   if (!limit.allowed) {
-    return res.status(429).json({ error: `登录尝试过于频繁，请 ${limit.waitSec} 秒后再试` });
+    res.setHeader('Retry-After', String(limit.waitSec));
+    return res.status(429).json({
+      error: `登录尝试过于频繁，请 ${limit.waitSec} 秒后再试`,
+      retryAfterSec: limit.waitSec,
+    });
   }
 
   if (!username || !password) {
@@ -114,10 +143,12 @@ router.post('/login', (req, res) => {
 
   if (!user || !verifyPassword(password, user.password_hash)) {
     recordLoginFailure(rateKey);
+    recordUserLoginFailure(username);
     return res.status(401).json({ error: '用户名或密码错误' });
   }
 
   clearLoginFailures(rateKey);
+  clearUserLoginFailures(username);
 
   const safeUser = {
     id: user.id,
@@ -132,6 +163,10 @@ router.post('/login', (req, res) => {
   };
 
   setSessionCookie(res, createSessionToken(safeUser));
+  if (safeUser.role === 'admin') {
+    const mustChangePassword = verifyPassword(DEFAULT_ADMIN_PASSWORD, user.password_hash);
+    return res.json({ authenticated: true, user: safeUser, mustChangePassword });
+  }
   return res.json({ authenticated: true, user: safeUser });
 });
 
@@ -182,8 +217,9 @@ router.post('/password', requireUser, (req, res) => {
   }
 
   const nextTv = Number(user.token_version || 1) + 1;
+  const nextHash = hashPassword(newPassword);
   db.prepare('UPDATE users SET password_hash = ?, token_version = ? WHERE id = ?').run(
-    hashPassword(newPassword),
+    nextHash,
     nextTv,
     user.id
   );
@@ -198,7 +234,13 @@ router.post('/password', requireUser, (req, res) => {
       token_version: nextTv,
     })
   );
-  return res.json({ ok: true, message: '密码已更新，其他设备会话已自动注销' });
+  const mustChangePassword =
+    user.role === 'admin' ? verifyPassword(DEFAULT_ADMIN_PASSWORD, nextHash) : false;
+  return res.json({
+    ok: true,
+    mustChangePassword,
+    message: '密码已更新，其他设备会话已自动注销',
+  });
 });
 
 // 导出个人全部数据 JSON（数据主权）

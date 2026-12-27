@@ -116,15 +116,17 @@ export function requireAdmin(req, res, next) {
 
 export function setSessionCookie(res, token) {
   const maxAgeSec = Math.floor(config.sessionMaxAgeMs / 1000);
+  const secureFlag = config.cookieSecure ? '; Secure' : '';
   res.setHeader(
     'Set-Cookie',
-    `${config.cookieName}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSec}`
+    `${config.cookieName}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSec}${secureFlag}`
   );
 }
 
 export function clearSessionCookie(res) {
+  const secureFlag = config.cookieSecure ? '; Secure' : '';
   res.setHeader(
     'Set-Cookie',
-    `${config.cookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`
+    `${config.cookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secureFlag}`
   );
 }

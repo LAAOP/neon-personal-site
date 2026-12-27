@@ -19657,3 +19657,71 @@ html[data-fx="low"] .works-vinyl-disc.spinning {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ==================== Sprint 16A：管理员默认密码安全警示条 ==================== */
+.admin-pwd-warn-bar {
+  position: relative;
+  z-index: 45;
+  padding: 8px 0;
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.admin-pwd-warn-inner {
+  display: flex;
+  align-items: center;
+}
+
+.admin-pwd-warn-btn {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-radius: 4px;
+  border: 1px solid var(--c-danger);
+  background: var(--bg-1);
+  background: color-mix(in srgb, var(--c-danger) 12%, var(--bg-1));
+  color: var(--fg-1);
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.admin-pwd-warn-btn:hover,
+.admin-pwd-warn-btn:focus-visible {
+  background: color-mix(in srgb, var(--c-danger) 20%, var(--bg-1));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--c-danger) 35%, transparent);
+  outline: none;
+}
+
+.admin-pwd-warn-text {
+  color: var(--c-danger);
+  line-height: 1.4;
+}
+
+.admin-pwd-warn-cta {
+  color: var(--fg-1);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  padding: 3px 10px;
+  border-radius: 3px;
+  border: 1px solid var(--c-danger);
+  white-space: nowrap;
+}
+
+[data-fx="low"] .admin-pwd-warn-btn:hover,
+[data-fx="low"] .admin-pwd-warn-btn:focus-visible {
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-pwd-warn-btn {
+    transition: none;
+  }
+}

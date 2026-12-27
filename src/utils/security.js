@@ -632,8 +632,16 @@ export async function inspectAndSanitizeUploadedWorkFile(
   };
 }
 
+export function getClientIp(req) {
+  const raw = String(
+    req?.ip || req?.socket?.remoteAddress || req?.connection?.remoteAddress || ''
+  ).trim();
+  if (!raw) return 'unknown';
+  return raw.startsWith('::ffff:') ? raw.slice(7) : raw;
+}
+
 export function clientFingerprint(req) {
-  const ip = req.ip || req.socket?.remoteAddress || '0.0.0.0';
+  const ip = getClientIp(req);
   const ua = String(req.headers['user-agent'] || '').slice(0, 120);
   return crypto
     .createHmac('sha256', config.sessionSecret)
@@ -659,7 +667,7 @@ export function checkIpRateLimit(storeMap, ipKey, maxCount, windowMs) {
   return { allowed: true };
 }
 
-// 登录失败限速器
+// 登录失败限速器（IP + 用户名维度：5 分钟内失败 6 次）
 const loginAttempts = new Map();
 export function checkLoginRateLimit(key) {
   const rec = loginAttempts.get(key);
@@ -669,7 +677,7 @@ export function checkLoginRateLimit(key) {
     return { allowed: true };
   }
   if (rec.count >= 6) {
-    const waitSec = Math.ceil((rec.resetAt - Date.now()) / 1000);
+    const waitSec = Math.max(1, Math.ceil((rec.resetAt - Date.now()) / 1000));
     return { allowed: false, waitSec };
   }
   return { allowed: true };
@@ -688,6 +696,69 @@ export function recordLoginFailure(key) {
 
 export function clearLoginFailures(key) {
   loginAttempts.delete(key);
+}
+
+// 登录失败按用户名维度锁定（与 IP 无关：15 分钟内失败 10 次即锁 15 分钟）
+const USER_LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const USER_LOGIN_LOCK_MS = 15 * 60 * 1000;
+const USER_LOGIN_MAX_FAILURES = 10;
+const userLoginAttempts = new Map();
+
+function normalizeUsernameKey(username) {
+  return String(username || '').trim().toLowerCase();
+}
+
+export function checkUserLoginLock(username) {
+  const key = normalizeUsernameKey(username);
+  if (!key) return { allowed: true };
+  const now = Date.now();
+  const rec = userLoginAttempts.get(key);
+  if (!rec) return { allowed: true };
+
+  if (rec.lockedUntil) {
+    if (now < rec.lockedUntil) {
+      const waitSec = Math.max(1, Math.ceil((rec.lockedUntil - now) / 1000));
+      return { allowed: false, waitSec };
+    }
+    userLoginAttempts.delete(key);
+    return { allowed: true };
+  }
+
+  if (now > rec.windowResetAt) {
+    userLoginAttempts.delete(key);
+    return { allowed: true };
+  }
+  return { allowed: true };
+}
+
+export function recordUserLoginFailure(username) {
+  const key = normalizeUsernameKey(username);
+  if (!key) return { locked: false, count: 0, waitSec: 0 };
+  const now = Date.now();
+  let rec = userLoginAttempts.get(key);
+  if (!rec || now > rec.windowResetAt) {
+    rec = { count: 1, windowResetAt: now + USER_LOGIN_WINDOW_MS, lockedUntil: 0 };
+    userLoginAttempts.set(key, rec);
+  } else {
+    rec.count += 1;
+  }
+
+  if (rec.count >= USER_LOGIN_MAX_FAILURES) {
+    rec.lockedUntil = now + USER_LOGIN_LOCK_MS;
+    rec.windowResetAt = rec.lockedUntil;
+  }
+  if (userLoginAttempts.size > 2000) userLoginAttempts.clear();
+
+  return {
+    locked: Boolean(rec.lockedUntil && now < rec.lockedUntil),
+    count: rec.count,
+    waitSec: rec.lockedUntil ? Math.max(1, Math.ceil((rec.lockedUntil - now) / 1000)) : 0,
+  };
+}
+
+export function clearUserLoginFailures(username) {
+  const key = normalizeUsernameKey(username);
+  if (key) userLoginAttempts.delete(key);
 }
 
 // 普通用户每日云端 LLM 配额限制（保护站长 API 额度；支持按 scope 区分 chat / trpg）

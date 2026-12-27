@@ -29,7 +29,7 @@
 | 开源软件推荐 | `src/routes/oss.js`, `src/utils/oss.js`；`public/js/modules/oss.js`, `markdown.js` | `#oss` / `#oss/<slug>` 开源项目列表与详情、防 SSRF 的 GitHub 元数据一键抓取（锁定 `api.github.com`）、图片魔数清洗上传、指纹限赞、软删 `/api/undo` 与 `Ctrl+K` 联动 |
 | 赛博聊天室 | `src/routes/lounge.js`, `src/utils/loungeGuard.js`；`public/js/modules/lounge.js` | `#lounge` 仅限正式注册用户（`requireRegisteredUser`）、三频道原生 SSE 实时推送、纯文本与最多 3 条安全链接约束、敏感词 `NFKC`/去分隔符防绕过、多层防刷屏与站长风控审计 |
 
-历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 14）。
+历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 16A）。
 
 ---
 
@@ -50,7 +50,11 @@
    - 自动触发管线**只监听 `actor_kind === 'human'` 且非 `ooc`、非密语**的日志；任何 `ai_kp` / `ai_npc` / `system` 日志绝不再进入自动触发，且 KP 抛球链条硬编码 `MAX_CHAIN_DEPTH = 2`。
 5. **文件与上传安全**
    - 所有图片/媒体上传必须经真实文件头魔数白名单校验（拒绝 SVG / HTML / JS / 可执行文件），图片必须剥离 EXIF/GPS 及 PNG 元数据块；文件路径严禁拼接用户输入，防止路径穿越。
-   - 绝不提交 `.env`、`.env.deploy`、`data/` 下的数据库或上传文件、私钥文件。
+   - 绝不提交 `.env`、`.env.deploy`、`data/` 下的数据库/上传/`data/.session-secret` 密钥文件、`backups/` 或私钥文件。
+6. **反向代理与 HTTPS 安全配置（`src/config.js` / `docs/HTTPS_GUIDE.md`）**
+   - `TRUST_PROXY`：直接暴露 9000 端口且前面无反向代理时**必须为 `false`（或不设置）**，严禁盲目信任 `X-Forwarded-For`；接入本机 Caddy/Nginx 反代后设为 `loopback`（也可配置跳数数字或逗号分隔 IP/CIDR），并配合 `HOST=127.0.0.1`。
+   - `COOKIE_SECURE=1` 与 `HSTS=1`：仅在启用 HTTPS 反代后开启（会话 Cookie 追加 `Secure`，响应头追加 `Strict-Transport-Security: max-age=15552000`）。
+   - 取客户端 IP 一律统一调用 `getClientIp(req)`（`src/utils/security.js`），禁止手写 `req.ip || req.socket?.remoteAddress`。
 
 ---
 
@@ -92,7 +96,7 @@ node scripts/verify-arcade-games.mjs
 node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs
 
 # 5. 开源软件推荐、赛博聊天室与核心模块全量回归测试
-node --test scripts/test-auth.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs scripts/test-oss.mjs scripts/test-lounge.mjs
+node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs scripts/test-oss.mjs scripts/test-lounge.mjs
 # 开源兵器库 16 款精选项目一键幂等导入（测试务必用临时库）
 $env:DB_PATH="./data/ci-seed-oss.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-oss.mjs
 Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-seed-oss.db, ./data/ci-seed-oss.db-wal, ./data/ci-seed-oss.db-shm

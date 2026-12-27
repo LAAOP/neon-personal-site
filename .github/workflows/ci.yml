@@ -45,9 +45,9 @@ jobs:
         run: |
           node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs
 
-      - name: Run Core Auth, Works, Todos/Sparks/Undo & Chat security & E2E regression tests
+      - name: Run Core Auth, Security Hardening, Works, Todos/Sparks/Undo & Chat security & E2E regression tests
         run: |
-          node --test scripts/test-auth.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs
+          node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-chat.mjs
 
       - name: Verify OSS Seed 16 curated items & idempotency
         run: |

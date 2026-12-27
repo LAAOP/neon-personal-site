@@ -33,6 +33,31 @@
 - 系统每日自动在 `data/backups/` 生成 SQLite 一致性快照（`VACUUM INTO`，保留最近 7 份）与作品文件完整性清单 `works-manifest-*.json`（包含每个文件的相对路径、字节数与 `sha256`）。
 - **重要**：数据库备份**不包含** `data/works/`、`data/games/`（站长粘贴发布的各版本单文件游戏源码）与 `data/uploads/` 下的静态文件，请务必定期将这些目录与 `data/backups/` 同步至异地磁盘或对象存储。在站长控制台「🛡 运维与备份」Tab 中可实时查看 `data/works/` 与 `data/games/` 的总大小和文件数。
 
+### 一键异地拉取备份与 Windows 计划任务（推荐）
+
+项目提供 `scripts/pull-backup.ps1`（复用本地 `.env.deploy` 配置），通过 SSH/SCP 自动在远端触发一次一致性 SQLite 热备与作品清单生成、拉取到本机 `backups/<yyyy-MM-dd>/`、用 `robocopy` 镜像同步 `data/works` / `data/uploads` / `data/games` 至 `backups/_mirror/`，并自动只保留最近 14 天的日期快照：
+
+```powershell
+# 手动执行一次异地备份拉取
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\pull-backup.ps1
+```
+
+**注册为本机 Windows 计划任务（每天凌晨 03:30 自动拉取异地备份）**：
+
+```powershell
+$projectDir = (Resolve-Path .).Path
+$scriptPath = Join-Path $projectDir 'scripts\pull-backup.ps1'
+
+# 方式 A：使用 schtasks 一键创建每日定时任务
+schtasks /Create /TN "personal-site-daily-backup" /SC DAILY /ST 03:30 /F /TR "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`""
+
+# 方式 B：使用 PowerShell Register-ScheduledTask（支持唤醒/失败重试与工作目录设置）
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$scriptPath`"" -WorkingDirectory $projectDir
+$trigger = New-ScheduledTaskTrigger -Daily -At 3:30am
+$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+Register-ScheduledTask -TaskName 'personal-site-daily-backup' -Action $action -Trigger $trigger -Settings $settings -Force
+```
+
 ### Windows PowerShell 异地同步示例
 
 **方式一：使用系统内置 `robocopy` 镜像到异地磁盘 / SMB 共享盘**
@@ -69,10 +94,17 @@ rclone sync "C:\agents\work\personal-site\data\backups" "remote-backup:personal-
 - **监听端口**：`9000`
 - **计划任务**：`agent-personal-site`
 - **敏捷迭代看板**：见 [docs/SPRINT_BOARD.md](docs/SPRINT_BOARD.md)
-- **一键部署步骤**：
+- **HTTPS 反代接入指南**：见 [docs/HTTPS_GUIDE.md](docs/HTTPS_GUIDE.md)
+- **一键部署与回滚步骤**：
   1. 复制 `.env.deploy.example` 为 `.env.deploy` 并填写真实服务器 SSH 配置（`.env.deploy` 已被 `.gitignore` 忽略，不会进入 Git 仓库）。
-  2. 执行部署：
+  2. 执行部署（自动归档最近 5 份历史 release，健康检查 10×2s 失败自动回滚）：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy.ps1
+```
+
+  3. 手动一键回滚到最近一份历史 release：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\deploy.ps1 -Rollback
 ```

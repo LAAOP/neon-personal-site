@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { requireAdmin } from '../middleware/auth.js';
-import { clientFingerprint } from '../utils/security.js';
+import { clientFingerprint, getClientIp } from '../utils/security.js';
 
 const router = Router();
 const rateLimitMap = new Map();
@@ -34,7 +34,7 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: '请求异常' });
   }
 
-  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const ip = getClientIp(req);
   const lastAt = rateLimitMap.get(ip) || 0;
   if (!req.admin && Date.now() - lastAt < WINDOW_MS) {
     return res.status(429).json({ error: '信号发射过于频繁，请 12 秒后再试' });
