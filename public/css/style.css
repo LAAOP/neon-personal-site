@@ -21969,3 +21969,142 @@ html[data-fx="low"] .works-vinyl-disc.spinning {
 .acc-danger-zone h4 {
   color: var(--c-danger);
 }
+
+/* ==========================================================================
+   SPRINT 20 · PWA 离线横条、新版本刷新提示与离线灵感队列样式
+   ========================================================================== */
+.pwa-offline-banner {
+  position: relative;
+  z-index: 45;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--c-highlight);
+  color: var(--fg-1);
+  font-size: 0.84rem;
+}
+
+.pwa-offline-inner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.pwa-offline-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-highlight);
+  flex-shrink: 0;
+  box-shadow: 0 0 8px var(--c-highlight);
+}
+
+.pwa-update-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-1);
+  border: 1px solid var(--c-primary);
+  box-shadow: var(--glow-primary);
+  max-width: calc(100vw - 24px);
+}
+
+.pwa-update-refresh-btn {
+  border: none;
+  background: transparent;
+  color: var(--c-primary);
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 8px 10px;
+  min-height: 40px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pwa-update-refresh-btn:hover {
+  color: var(--fg-1);
+}
+
+.pwa-update-dismiss-btn {
+  border: none;
+  background: transparent;
+  color: var(--fg-3);
+  font-size: 1.1rem;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pwa-update-dismiss-btn:hover {
+  background: var(--bg-2);
+  color: var(--fg-1);
+}
+
+.spark-card-queued {
+  border-style: dashed;
+  border-color: var(--c-highlight);
+  background: var(--bg-1);
+}
+
+.spark-pending-badge {
+  border-color: var(--c-highlight);
+  color: var(--c-highlight);
+}
+
+.spark-pending-badge.is-failed {
+  border-color: var(--c-danger);
+  color: var(--c-danger);
+}
+
+.spark-queue-err {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--c-danger);
+}
+
+.mod02-pending-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--c-highlight);
+  color: var(--c-highlight);
+  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  vertical-align: middle;
+}
+
+.marquee-pill.is-pending {
+  border-style: dashed;
+  border-color: var(--c-highlight);
+  color: var(--c-highlight);
+}
+
+[data-fx="low"] .pwa-offline-dot,
+[data-fx="low"] .pwa-update-toast {
+  box-shadow: none;
+}
+
+@media (max-width: 768px) {
+  .pwa-update-toast {
+    bottom: calc(var(--mob-tab-h, 60px) + env(safe-area-inset-bottom) + 12px);
+  }
+  .pwa-update-refresh-btn,
+  .pwa-update-dismiss-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

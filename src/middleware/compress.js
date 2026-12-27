@@ -196,7 +196,7 @@ export function resolvePublicCacheControl(relPosixPath, req) {
   const norm = String(relPosixPath || '').replace(/^\/+/, '');
   const ext = path.posix.extname(norm).toLowerCase();
 
-  if (norm === 'index.html') {
+  if (norm === 'index.html' || norm === 'sw.js') {
     return 'no-cache';
   }
 
@@ -208,6 +208,7 @@ export function resolvePublicCacheControl(relPosixPath, req) {
   if (
     norm.startsWith('vendor/') ||
     norm.startsWith('images/') ||
+    norm.startsWith('icons/') ||
     /^games\/[^/]+\/cover\.svg$/i.test(norm)
   ) {
     return 'public, max-age=31536000, immutable';
@@ -344,8 +345,8 @@ export function createStaticCompressMiddleware(
     }
 
     const relPosix = relCheck.split(path.sep).join('/');
-    // index.html 由带版本号的专用入口负责返回，避免绕过版本号注入
-    if (relPosix === 'index.html') return next();
+    // index.html 与 sw.js 由带版本号的专用入口负责返回，避免绕过版本号注入与 SW 专属响应头
+    if (relPosix === 'index.html' || relPosix === 'sw.js') return next();
 
     const cacheControl = resolvePublicCacheControl(relPosix, req);
     const handled = sendCompressedFile(req, res, absPath, {
@@ -401,6 +402,49 @@ export function createIndexHtmlSender(indexPath, assetVersion) {
       if (!handled) {
         res.setHeader('Cache-Control', 'no-cache');
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.status(200).end(buf);
+      }
+    } catch (err) {
+      next?.(err);
+    }
+  };
+}
+
+/**
+ * 带 ASSET_VERSION 注入与专属响应头的 /sw.js 响应工厂
+ * 强制设置 Cache-Control: no-cache 与 Service-Worker-Allowed: /
+ */
+export function createSwSender(swPath, assetVersion) {
+  let cachedMtime = -1;
+  let cachedBuf = null;
+
+  function getTransformedSw() {
+    const stat = fs.statSync(swPath);
+    if (cachedBuf && stat.mtimeMs === cachedMtime) {
+      return { buf: cachedBuf, mtimeMs: cachedMtime };
+    }
+    const rawJs = fs.readFileSync(swPath, 'utf8');
+    const ver = encodeURIComponent(String(assetVersion || '1'));
+    const js = rawJs.replaceAll('__ASSET_VERSION__', ver);
+    cachedBuf = Buffer.from(js, 'utf8');
+    cachedMtime = stat.mtimeMs;
+    return { buf: cachedBuf, mtimeMs: cachedMtime };
+  }
+
+  return function sendVersionedSw(req, res, next) {
+    try {
+      const { buf, mtimeMs } = getTransformedSw();
+      res.setHeader('Service-Worker-Allowed', '/');
+      const handled = sendCompressedFile(req, res, swPath, {
+        contentType: 'application/javascript; charset=utf-8',
+        cacheControl: 'no-cache',
+        rawBuffer: buf,
+        mtimeMs,
+        extraTag: `sw-${assetVersion}`,
+      });
+      if (!handled) {
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
         res.status(200).end(buf);
       }
     } catch (err) {

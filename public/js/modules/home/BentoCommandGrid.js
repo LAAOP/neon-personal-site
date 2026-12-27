@@ -1,6 +1,7 @@
 import { api, escapeHtml, parseQuickTodoInput, showToast } from '../../api.js';
 import { HOMEPAGE_CONFIG } from '../../config/homepageConfig.js';
 import { cyberAudio } from './AudioEngine.js';
+import { listQueuedSparks, submitSparkWithOfflineFallback } from '../spark-offline-queue.js';
 
 const MOCK_TODOS_KEY = 'neon_deck_mock_todos_v2';
 const LOCAL_SPARKS_KEY = 'neon_deck_local_sparks_v2';
@@ -27,6 +28,13 @@ export class BentoCommandGrid {
     this.isLiveTodoSource = false;
     this.todoStats = { done: 0, total: 0 };
     this.sparkPool = [];
+    this.queuedSparks = [];
+    this._onQueueChanged = () => {
+      this._refreshQueuedSparksOnly().catch(() => {});
+    };
+    this._onSparksSynced = () => {
+      this.refreshData().catch(() => {});
+    };
   }
 
   mount() {
@@ -76,7 +84,7 @@ export class BentoCommandGrid {
           <header class="bento-pod-head">
             <div>
               <span class="bento-code">MOD_02 // SPARK_STREAM</span>
-              <h3>⚡ 灵感一闪舱</h3>
+              <h3>⚡ 灵感一闪舱 <span class="mod02-pending-badge" id="mod02PendingBadge" style="display:none;"></span></h3>
             </div>
             <button class="bento-jump-btn" data-nav="sparks" type="button" title="跃迁至灵感一闪微笔记">
               <span>ARCHIVE</span>
@@ -174,6 +182,8 @@ export class BentoCommandGrid {
 
     this._bindEvents();
     this._startSanFluctuation();
+    window.addEventListener('neon:spark-queue-changed', this._onQueueChanged);
+    window.addEventListener('neon:sparks-synced', this._onSparksSynced);
     return this;
   }
 
@@ -211,9 +221,28 @@ export class BentoCommandGrid {
     localStorage.setItem(LOCAL_SPARKS_KEY, JSON.stringify(list.slice(0, 20)));
   }
 
+  async _refreshQueuedSparksOnly() {
+    const user = this.getUser?.();
+    this.queuedSparks = user?.id ? await listQueuedSparks(user.id) : [];
+    this._renderMod02PendingBadge();
+    this._renderMod02Marquee();
+  }
+
+  _renderMod02PendingBadge() {
+    const badge = this.mountEl?.querySelector('#mod02PendingBadge');
+    if (!badge) return;
+    if (this.queuedSparks.length > 0) {
+      badge.textContent = `待同步 ${this.queuedSparks.length}`;
+      badge.style.display = 'inline-flex';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
   async refreshData() {
     if (!this.mountEl) return;
     const user = this.getUser?.();
+    this.queuedSparks = user?.id ? await listQueuedSparks(user.id) : [];
 
     // 1. 待办与灵感数据（登录优先读后端，未登录或空数据自动采用 localStorage + 赛博 Mock）
     if (user) {
@@ -257,6 +286,7 @@ export class BentoCommandGrid {
     }
 
     this._renderMod01();
+    this._renderMod02PendingBadge();
     this._renderMod02Marquee();
   }
 
@@ -331,16 +361,23 @@ export class BentoCommandGrid {
   _renderMod02Marquee() {
     const track = this.mountEl?.querySelector('#mod02MarqueeTrack');
     if (!track) return;
-    const list = this.sparkPool.length ? this.sparkPool : this.fallback.sparks;
+    const queuedTexts = (this.queuedSparks || []).map((q) => ({ text: q.content, pending: true }));
+    const baseTexts = (this.sparkPool.length ? this.sparkPool : this.fallback.sparks).map((t) => ({
+      text: t,
+      pending: false,
+    }));
+    const list = [...queuedTexts, ...baseTexts].slice(0, 12);
     // 双倍无缝拼接实现丝滑无限跑马灯
     const doubled = [...list, ...list];
     track.innerHTML = doubled
-      .map((text) => {
+      .map(({ text, pending }) => {
         const highlighted = escapeHtml(text).replace(
           /#([\p{L}\p{N}_/-]{1,20})/gu,
           '<em class="marquee-tag">#$1</em>'
         );
-        return `<span class="marquee-pill">⚡ ${highlighted}</span>`;
+        return pending
+          ? `<span class="marquee-pill is-pending">⏳ [待同步] ${highlighted}</span>`
+          : `<span class="marquee-pill">⚡ ${highlighted}</span>`;
       })
       .join('');
   }
@@ -402,7 +439,7 @@ export class BentoCommandGrid {
       }
     });
 
-    // MOD_02 极速录入新灵感（支持回车直存 + 闪烁反馈，免跳转）
+    // MOD_02 极速录入新灵感（支持回车直存 + 离线 IndexedDB 队列 + 闪烁反馈）
     const sparkForm = this.mountEl.querySelector('#mod02QuickSparkForm');
     sparkForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -412,15 +449,24 @@ export class BentoCommandGrid {
 
       const user = this.getUser?.();
       try {
+        let queuedOffline = false;
         if (user) {
-          await api('/api/sparks', {
-            method: 'POST',
-            body: JSON.stringify({ content, color: 'cyan' }),
+          const res = await submitSparkWithOfflineFallback({
+            user,
+            content,
+            color: 'cyan',
           });
+          queuedOffline = Boolean(res.queued);
+          if (queuedOffline) {
+            this.queuedSparks = await listQueuedSparks(user.id);
+          }
         }
-        const local = [content, ...this._loadLocalSparks()];
-        this._saveLocalSparks(local);
-        this.sparkPool = [content, ...this.sparkPool.filter((s) => s !== content)].slice(0, 10);
+        if (!queuedOffline) {
+          const local = [content, ...this._loadLocalSparks()];
+          this._saveLocalSparks(local);
+          this.sparkPool = [content, ...this.sparkPool.filter((s) => s !== content)].slice(0, 10);
+        }
+        this._renderMod02PendingBadge();
         this._renderMod02Marquee();
 
         input.value = '';
@@ -429,7 +475,14 @@ export class BentoCommandGrid {
         void pod?.offsetWidth;
         pod?.classList.add('pod-flash-ok');
         cyberAudio.playConfirmTick();
-        showToast(user ? '⚡ 灵感已同步至神经库' : '⚡ 灵感已写入本地神经缓存', 'ok');
+        showToast(
+          queuedOffline
+            ? '📴 离线模式：灵感已存入待同步队列，联网自动补交'
+            : user
+              ? '⚡ 灵感已同步至神经库'
+              : '⚡ 灵感已写入本地神经缓存',
+          'ok'
+        );
       } catch (err) {
         showToast(err.message, 'err');
       }
@@ -521,6 +574,8 @@ export class BentoCommandGrid {
       clearInterval(this.sanTimer);
       this.sanTimer = null;
     }
+    window.removeEventListener('neon:spark-queue-changed', this._onQueueChanged);
+    window.removeEventListener('neon:sparks-synced', this._onSparksSynced);
   }
 }
 

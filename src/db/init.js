@@ -328,6 +328,14 @@ export function initDatabase() {
   }
   db.exec('CREATE INDEX IF NOT EXISTS idx_sparks_public ON sparks(is_public, deleted_at, id DESC);');
 
+  // Sprint 20: 离线灵感队列幂等去重键 client_id（按用户维度部分唯一索引）
+  if (!sparkColsLatest.includes('client_id')) {
+    db.exec('ALTER TABLE sparks ADD COLUMN client_id TEXT DEFAULT NULL;');
+  }
+  db.exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_sparks_user_client_id ON sparks(user_id, client_id) WHERE client_id IS NOT NULL;'
+  );
+
   const chatSessColsLatest = db.prepare('PRAGMA table_info(chat_sessions)').all().map((c) => c.name);
   if (!chatSessColsLatest.includes('deleted_at')) {
     db.exec('ALTER TABLE chat_sessions ADD COLUMN deleted_at TEXT DEFAULT NULL;');

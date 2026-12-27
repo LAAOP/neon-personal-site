@@ -9,6 +9,12 @@ import {
   timeTagHtml,
 } from '../api.js';
 import { renderSparkMarkdown } from './markdown.js';
+import {
+  listQueuedSparks,
+  removeQueuedSpark,
+  submitSparkWithOfflineFallback,
+  syncOfflineSparks,
+} from './spark-offline-queue.js';
 
 let selectedColor = 'cyan';
 let activeTag = '';
@@ -18,6 +24,7 @@ let pinnedOnly = false;
 let pendingImageData = '';
 let editingSparkId = null;
 let cachedSparks = [];
+let queuedSparks = [];
 let initialized = false;
 let getUserRef = () => null;
 let onDevelopWorkFn = null;
@@ -115,13 +122,42 @@ function renderActiveFilters() {
 
 function renderSparksStream() {
   const grid = $('#sparksGrid');
-  if (!cachedSparks.length) {
+  if (!cachedSparks.length && !queuedSparks.length) {
     grid.innerHTML =
       '<div class="cyber-card"><p style="margin:0;color:var(--fg-2);">这一刻大脑在待机 💤 —— 在上方输入并按 Ctrl+Enter 记下现在的念头。</p></div>';
     return;
   }
 
-  grid.innerHTML = cachedSparks
+  const queuedHtml = queuedSparks
+    .map((q) => {
+      const colorMeta = SPARK_COLOR_MEANINGS[q.color] || SPARK_COLOR_MEANINGS.cyan;
+      const isFailed = q.status === 'failed';
+      return `
+        <article class="spark-card-rich spark-card-queued c-${escapeHtml(q.color || 'cyan')}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              ${timeTagHtml(q.created_at)}
+              <span class="badge">${colorMeta.label}</span>
+              <span class="badge spark-pending-badge ${isFailed ? 'is-failed' : ''}">
+                ${isFailed ? '⚠ 同步失败 · 待重试' : '⏳ 待同步'}
+              </span>
+            </div>
+            <div class="spark-hover-tools" style="opacity:1;">
+              <button class="btn btn-sm btn-ghost-accent" data-retry-queued-spark="${escapeHtml(q.client_id)}" type="button">↻ 立即同步</button>
+              <button class="icon-act-btn danger" data-remove-queued-spark="${escapeHtml(q.client_id)}" type="button" title="移除本地待同步项">🗑</button>
+            </div>
+          </div>
+          <div class="spark-md-body">${renderSparkMarkdown(q.content)}</div>
+          ${q.imageData ? `<div><img class="spark-attach-img" src="${escapeHtml(q.imageData)}" alt="待同步配图" /></div>` : ''}
+          ${isFailed && q.last_error ? `<div class="spark-queue-err">同步失败原因：${escapeHtml(q.last_error)}</div>` : ''}
+        </article>
+      `;
+    })
+    .join('');
+
+  grid.innerHTML =
+    queuedHtml +
+    cachedSparks
     .map((s) => {
       if (editingSparkId === s.id) {
         return `
@@ -260,19 +296,31 @@ export async function loadSparks(user) {
   if (activeColorFilter) params.set('color', activeColorFilter);
   if (pinnedOnly) params.set('pinned', '1');
 
-  const data = await api(`/api/sparks?${params.toString()}`);
-  cachedSparks = data.sparks || [];
+  queuedSparks = await listQueuedSparks(user.id);
 
-  const total = data.stats?.total ?? 0;
-  $('#sparkStatTotal').textContent = total;
-  $('#sparkStatDays').textContent = data.stats?.activeDays ?? 0;
-  $('#sparkStatTags').textContent = data.stats?.tagCount ?? 0;
+  try {
+    const data = await api(`/api/sparks?${params.toString()}`);
+    cachedSparks = data.sparks || [];
 
-  renderTagTree(data.tags, total, data.colorCounts);
-  renderHeatmap(data.heatmap);
-  renderActiveFilters();
-  renderSparksStream();
-  await loadDailyReview(total);
+    const total = data.stats?.total ?? 0;
+    $('#sparkStatTotal').textContent = total;
+    $('#sparkStatDays').textContent = data.stats?.activeDays ?? 0;
+    $('#sparkStatTags').textContent = data.stats?.tagCount ?? 0;
+
+    renderTagTree(data.tags, total, data.colorCounts);
+    renderHeatmap(data.heatmap);
+    renderActiveFilters();
+    renderSparksStream();
+    await loadDailyReview(total);
+  } catch (err) {
+    renderActiveFilters();
+    renderSparksStream();
+    if (navigator.onLine === false) {
+      showToast('📴 离线模式：当前显示本地待同步与已缓存灵感', 'ok');
+    } else {
+      showToast(err?.message || '加载灵感列表失败', 'err');
+    }
+  }
 }
 
 function setPendingImage(dataUrl) {
@@ -346,23 +394,42 @@ export function initSparks(getUser, onTodoCreated, deps = {}) {
   const submitSpark = async () => {
     const content = $('#sparkContent').value.trim();
     if (!content) return;
+    const user = getUser();
     try {
-      await api('/api/sparks', {
-        method: 'POST',
-        body: JSON.stringify({
-          content,
-          color: selectedColor,
-          imageData: pendingImageData,
-        }),
+      const res = await submitSparkWithOfflineFallback({
+        user,
+        content,
+        color: selectedColor,
+        imageData: pendingImageData,
       });
       $('#sparkContent').value = '';
       setPendingImage('');
-      showToast('⚡ 灵感已捕捉归档', 'ok');
-      await loadSparks(getUser());
+      if (res.queued) {
+        queuedSparks = await listQueuedSparks(user?.id);
+        renderSparksStream();
+        showToast('📴 离线模式：灵感已存入本地队列（待同步）', 'ok');
+      } else {
+        showToast('⚡ 灵感已捕捉归档', 'ok');
+        await loadSparks(user);
+      }
     } catch (err) {
       showToast(err.message, 'err');
     }
   };
+
+  window.addEventListener('neon:spark-queue-changed', async () => {
+    const u = getUser();
+    if (!u?.id) return;
+    queuedSparks = await listQueuedSparks(u.id);
+    if ($('#sparksGrid')) renderSparksStream();
+  });
+
+  window.addEventListener('neon:sparks-synced', () => {
+    const u = getUser();
+    if (u && $('#view-sparks')?.classList.contains('active')) {
+      loadSparks(u).catch(() => {});
+    }
+  });
 
   $('#sparkForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -458,6 +525,32 @@ export function initSparks(getUser, onTodoCreated, deps = {}) {
   });
 
   $('#sparksGrid').addEventListener('click', async (e) => {
+    const retryQueuedBtn = e.target.closest('[data-retry-queued-spark]');
+    if (retryQueuedBtn) {
+      const cid = retryQueuedBtn.dataset.retryQueuedSpark;
+      retryQueuedBtn.disabled = true;
+      const syncRes = await syncOfflineSparks(getUser, { clientId: cid });
+      queuedSparks = await listQueuedSparks(getUser()?.id);
+      if (syncRes.syncedCount > 0) {
+        showToast('✅ 待同步灵感已补交成功', 'ok');
+        await loadSparks(getUser());
+      } else {
+        renderSparksStream();
+        showToast(navigator.onLine ? '同步仍未成功，请稍后再试' : '当前仍处于离线状态', 'err');
+      }
+      return;
+    }
+
+    const removeQueuedBtn = e.target.closest('[data-remove-queued-spark]');
+    if (removeQueuedBtn) {
+      const cid = removeQueuedBtn.dataset.removeQueuedSpark;
+      await removeQueuedSpark(cid);
+      queuedSparks = await listQueuedSparks(getUser()?.id);
+      renderSparksStream();
+      showToast('已从本地待同步队列移除', 'ok');
+      return;
+    }
+
     const tagClick = e.target.closest('[data-click-hashtag]');
     if (tagClick) {
       activeTag = tagClick.dataset.clickHashtag;

@@ -11,6 +11,7 @@ import {
   computeAssetVersion,
   createIndexHtmlSender,
   createStaticCompressMiddleware,
+  createSwSender,
   resolvePublicCacheControl,
 } from './middleware/compress.js';
 import authRoutes from './routes/auth.js';
@@ -44,6 +45,8 @@ export function createApp({
 
   const assetVersion = customAssetVersion || computeAssetVersion(ROOT_DIR, publicDir);
   const sendVersionedIndexHtml = createIndexHtmlSender(indexPath, assetVersion);
+  const swPath = path.join(publicDir, 'sw.js');
+  const sendVersionedSw = createSwSender(swPath, assetVersion);
 
   const app = express();
   app.disable('x-powered-by');
@@ -116,6 +119,8 @@ export function createApp({
 
   // 首页与 index.html：注入 ?v=ASSET_VERSION、no-cache + ETag + br/gzip，且不经过 attachUser
   app.get(['/', '/index.html'], sendVersionedIndexHtml);
+  // Service Worker：注入 ASSET_VERSION、no-cache + Service-Worker-Allowed: /
+  app.get('/sw.js', sendVersionedSw);
 
   // 静态前端资源：先走零依赖文本压缩与缓存中间件，其余（图片/glb/字体/Range 等）交给 express.static
   app.use(createStaticCompressMiddleware(publicDir));

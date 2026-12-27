@@ -14,6 +14,8 @@
   <meta name="twitter:title" content="NEON // 个人赛博空间" />
   <meta name="twitter:description" content="AI 造物展厅、数字花园、霓虹游戏厅、开源推荐与 AI KP 跑团空间。" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="alternate" type="application/rss+xml" title="NEON // 个人赛博空间 RSS" href="/feed.xml" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
@@ -234,6 +236,14 @@
         <span class="admin-pwd-warn-text">⚠ 管理员仍在使用默认密码，请立即修改</span>
         <span class="admin-pwd-warn-cta">前往改密 →</span>
       </button>
+    </div>
+  </div>
+
+  <!-- PWA 离线状态横条（断网时显示，联网自动隐藏） -->
+  <div class="pwa-offline-banner" id="pwaOfflineBanner" role="status" aria-live="polite" style="display:none;">
+    <div class="container pwa-offline-inner">
+      <span class="pwa-offline-dot" aria-hidden="true"></span>
+      <span id="pwaOfflineText">离线模式 · 可继续浏览已缓存页面与已玩单机游戏，新灵感将暂存本地队列</span>
     </div>
   </div>
 
@@ -3477,6 +3487,47 @@
         <div class="notif-empty">📡 暂无站内通知</div>
       </div>
     </div>
+  </div>
+
+  <!-- 系统分享（Web Share Target /share）快速记灵感弹窗 -->
+  <div class="modal-backdrop" id="shareSparkModal" role="dialog" aria-modal="true" aria-label="系统分享 · 快速记灵感">
+    <div class="modal-panel sm">
+      <div class="modal-head">
+        <h3>⚡ 快速记灵感（来自系统分享）</h3>
+        <button class="modal-close-x" data-close-modal="shareSparkModal" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <form id="shareSparkForm">
+          <div class="form-field">
+            <label for="shareSparkContent">分享内容（可编辑，支持 #标签 与 Markdown）</label>
+            <textarea id="shareSparkContent" rows="6" maxlength="3000" required placeholder="输入或编辑分享过来的灵感内容…"></textarea>
+          </div>
+          <div class="form-field">
+            <label>灵感色标</label>
+            <div class="color-picker" id="shareSparkColorPicker">
+              <button type="button" class="color-dot c-cyan active" data-share-color="cyan" title="点子" aria-label="青色点子"></button>
+              <button type="button" class="color-dot c-magenta" data-share-color="magenta" title="剧本" aria-label="洋红剧本"></button>
+              <button type="button" class="color-dot c-yellow" data-share-color="yellow" title="阅读" aria-label="黄色阅读"></button>
+              <button type="button" class="color-dot c-purple" data-share-color="purple" title="随想" aria-label="紫色随想"></button>
+              <button type="button" class="color-dot c-green" data-share-color="green" title="代码" aria-label="绿色代码"></button>
+            </div>
+          </div>
+          <div class="notice" id="shareSparkNotice"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;">
+            <button class="btn btn-sm btn-ghost" id="shareSparkCancelBtn" type="button">取消</button>
+            <button class="btn btn-sm btn-primary" id="shareSparkSubmitBtn" type="submit">⚡ 保存灵感</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- PWA 新版本更新提示条（由用户主动点击刷新后触发 skipWaiting） -->
+  <div class="pwa-update-toast" id="pwaUpdateToast" role="status" aria-live="polite" style="display:none;">
+    <button class="pwa-update-refresh-btn" id="pwaUpdateRefreshBtn" type="button">
+      <span>⚡ NEON OS 有新版本 · 点击刷新</span>
+    </button>
+    <button class="pwa-update-dismiss-btn" id="pwaUpdateDismissBtn" type="button" aria-label="稍后再说">×</button>
   </div>
 
   <!-- 全局 Toast 容器（支持 5 秒撤销按钮） -->
