@@ -12,6 +12,7 @@
   var solo = w.parent === w, mem = {}, pend = {}, seq = 0;
   var evs = { settings: [], pause: [], resume: [], restart: [] };
   var revs = { state: [], start: [], event: [], rematch: [], closed: [] };
+  var D = { available: false, date: '', seed: '', submit: function (sc, o) { return (!D.available || !D.date || solo) ? Promise.resolve({ ok: false, available: false }) : w.NeonGame.submitScore(sc, Object.assign({}, o || {}, { mode: 'daily:' + D.date })); } };
   var mq = function (q) { return !!(w.matchMedia && w.matchMedia(q).matches); };
   var S = { muted: false, volume: 0.7, reducedMotion: mq('(prefers-reduced-motion: reduce)'), lowFx: false, theme: Object.assign({}, T), locale: 'zh-CN', touch: mq('(pointer: coarse)') || navigator.maxTouchPoints > 0, player: { nickname: '本地玩家', isGuest: true, loggedIn: false } };
 
@@ -40,6 +41,7 @@
     if (typeof d.locale === 'string') S.locale = d.locale;
     if (d.theme) { Object.assign(S.theme, d.theme); css(S.theme); }
     if (d.player) S.player = { nickname: '' + (d.player.nickname || '访客'), isGuest: !!d.player.isGuest, loggedIn: !!d.player.loggedIn };
+    if (d.daily && typeof d.daily === 'object') { D.available = !solo && !!d.daily.available && !!d.daily.date && !!d.daily.seed; D.date = D.available ? '' + d.daily.date : ''; D.seed = D.available ? '' + d.daily.seed : ''; }
     emit(evs, 'settings', S);
   }
   function applyRoomInfo(p) {
@@ -123,7 +125,7 @@
 
   /** @namespace NeonGame */
   w.NeonGame = {
-    version: 2, settings: S, isStandalone: solo, captureCover: captureCover, room: R,
+    version: 2, settings: S, isStandalone: solo, captureCover: captureCover, room: R, daily: D,
     ready: function (m) { css(S.theme); solo ? console.info('[NeonGame] ready', m || {}) : post('ready', m || {}); },
     on: function (e, cb) { if (!evs[e] || typeof cb !== 'function') return function () {}; evs[e].push(cb); return function () { var i = evs[e].indexOf(cb); if (i >= 0) evs[e].splice(i, 1); }; },
     submitScore: function (sc, o) { var p = { score: +sc, mode: (o && o.mode) || 'default', durationMs: +(o && o.durationMs) || 0 }; return solo ? (console.info('[NeonGame] score', p), Promise.resolve({ rank: 1, best: p.score, isNewBest: true })) : req('submitScore', p, 10000); },

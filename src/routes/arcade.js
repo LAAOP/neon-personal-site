@@ -11,6 +11,7 @@ import {
   clientFingerprint,
   validateAndSanitizeImageBuffer,
 } from '../utils/security.js';
+import { notifyUser } from '../utils/notifications.js';
 import {
   ALLOWED_PLAY_EXTENSIONS,
   BUILTIN_GAMES_DIR,
@@ -21,11 +22,17 @@ import {
   VALID_GENRES,
   VALID_SCORE_ORDERS,
   VALID_STATUSES,
+  beijingDateString,
+  beijingIsoWeekString,
+  computeDailySeed,
   escapeHtmlServer,
+  isoWeekDateRange,
   lintGameHtml,
+  normalizeAchievements,
   normalizeControls,
   normalizeMultiplayerMeta,
   normalizeTags,
+  pickDailyFeaturedGame,
   sanitizeEntryFile,
 } from '../utils/arcade.js';
 import arcadeRoomsRouter, { scheduleArcadeRoomCleanup } from './arcade-rooms.js';
@@ -38,6 +45,23 @@ const SLOT_REGEX = /^[a-zA-Z0-9_-]{1,32}$/;
 const LEADERBOARD_NOTICE = '娱乐榜单（前端计分，不做强防作弊）';
 
 const scoreRateMap = new Map();
+const achievementRateMap = new Map();
+
+function computeAchievementPlayerBase(db, gameRow) {
+  const distinctAchievers = db
+    .prepare('SELECT COUNT(DISTINCT user_id) AS c FROM game_achievements WHERE game_id = ?')
+    .get(gameRow.id)?.c || 0;
+  const distinctScorers = db
+    .prepare(
+      `SELECT COUNT(DISTINCT COALESCE('u:' || CAST(user_id AS TEXT), 'g:' || lower(trim(nickname)))) AS c
+       FROM game_scores WHERE game_id = ?`
+    )
+    .get(gameRow.id)?.c || 0;
+  const distinctPlays = db
+    .prepare('SELECT COUNT(DISTINCT fingerprint) AS c FROM game_plays WHERE game_id = ?')
+    .get(gameRow.id)?.c || 0;
+  return Math.max(1, distinctAchievers, distinctScorers, distinctPlays, Number(gameRow.play_count || 0));
+}
 
 /**
  * 按玩家身份（COALESCE(user_id, nickname)）去重排行榜：每人仅保留最佳一条（按 score_order 取高/低），再全局排序
@@ -69,10 +93,13 @@ function queryDeduplicatedScores(
          FROM game_scores
          WHERE ${where.join(' AND ')}
        )
-       SELECT id, user_id, nickname, score, mode, duration_ms, created_at
-       FROM ranked
-       WHERE rn = 1
-       ORDER BY score ${orderDir}, created_at ASC, id ASC
+       SELECT r.id, r.user_id, r.nickname, r.score, r.mode, r.duration_ms, r.created_at,
+              CASE WHEN u.id IS NOT NULL AND COALESCE(u.is_guest, 0) = 0 AND COALESCE(u.profile_public, 1) = 1
+                   THEN u.username ELSE NULL END AS username
+       FROM ranked r
+       LEFT JOIN users u ON u.id = r.user_id
+       WHERE r.rn = 1
+       ORDER BY r.score ${orderDir}, r.created_at ASC, r.id ASC
        LIMIT ?`
     )
     .all(...params, limit);
@@ -104,7 +131,81 @@ function computeDeduplicatedRank(db, { gameId, mode = 'default', scoreOrder = 'd
 }
 
 function beijingToday() {
-  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  return beijingDateString();
+}
+
+/**
+ * 周赛榜聚合查询：从同一周（ISO 周 YYYY-Www）的每日挑战成绩 (daily:YYYY-MM-DD) 聚合得出，无需重复提交
+ */
+function queryWeeklyChallengeScores(db, { gameId, weekStr, scoreOrder = 'desc', limit = 50 }) {
+  const dates = isoWeekDateRange(weekStr);
+  if (!dates || !dates.length) return [];
+  const dailyModes = dates.map((d) => `daily:${d}`);
+  const placeholders = dailyModes.map(() => '?').join(', ');
+  const isAsc = scoreOrder === 'asc';
+  const orderDir = isAsc ? 'ASC' : 'DESC';
+  const aggExpr = isAsc ? 'MIN(score)' : 'SUM(score)';
+
+  return db
+    .prepare(
+      `WITH per_day AS (
+         SELECT id, user_id, nickname, score, mode, duration_ms, created_at,
+                COALESCE('u:' || CAST(user_id AS TEXT), 'g:' || lower(trim(nickname))) AS player_key,
+                ROW_NUMBER() OVER (
+                  PARTITION BY COALESCE('u:' || CAST(user_id AS TEXT), 'g:' || lower(trim(nickname))), mode
+                  ORDER BY score ${orderDir}, created_at ASC, id ASC
+                ) AS rn
+         FROM game_scores
+         WHERE game_id = ? AND mode IN (${placeholders})
+       ),
+       weekly AS (
+         SELECT player_key,
+                MAX(user_id) AS user_id,
+                MAX(nickname) AS nickname,
+                ${aggExpr} AS score,
+                COUNT(*) AS days_played,
+                SUM(duration_ms) AS duration_ms,
+                MAX(created_at) AS created_at,
+                MIN(id) AS id
+         FROM per_day
+         WHERE rn = 1
+         GROUP BY player_key
+       )
+       SELECT w.id, w.user_id, w.nickname, w.score, w.days_played, w.duration_ms, w.created_at,
+              CASE WHEN u.id IS NOT NULL AND COALESCE(u.is_guest, 0) = 0 AND COALESCE(u.profile_public, 1) = 1
+                   THEN u.username ELSE NULL END AS username
+       FROM weekly w
+       LEFT JOIN users u ON u.id = w.user_id
+       ORDER BY w.score ${orderDir}, w.days_played DESC, w.created_at ASC, w.id ASC
+       LIMIT ?`
+    )
+    .all(gameId, ...dailyModes, limit);
+}
+
+function findMyDailyBest(db, { gameId, mode, scoreOrder, userId }) {
+  if (!userId) return null;
+  const orderDir = scoreOrder === 'asc' ? 'ASC' : 'DESC';
+  const myRow = db
+    .prepare(
+      `SELECT id, score, duration_ms, created_at
+       FROM game_scores
+       WHERE game_id = ? AND user_id = ? AND mode = ?
+       ORDER BY score ${orderDir}, created_at ASC, id ASC
+       LIMIT 1`
+    )
+    .get(gameId, userId, mode);
+  if (!myRow) return null;
+  return {
+    score: myRow.score,
+    rank: computeDeduplicatedRank(db, {
+      gameId,
+      mode,
+      scoreOrder,
+      score: myRow.score,
+      rowId: myRow.id,
+    }),
+    created_at: myRow.created_at,
+  };
 }
 
 function safeJsonParse(raw, fallback) {
@@ -120,6 +221,7 @@ function hydrateGame(row) {
   if (!row) return null;
   const tags = safeJsonParse(row.tags, []);
   const controls = safeJsonParse(row.controls_json, []);
+  const achievements = normalizeAchievements(safeJsonParse(row.achievements_json, []));
   const currentVer = Number(row.current_version || 0);
   const playUrl =
     currentVer > 0 && row.status === 'published' ? `/play/${row.slug}/v${currentVer}/` : '';
@@ -160,6 +262,8 @@ function hydrateGame(row) {
     ai_credit: creator,
     creator,
     admin_edited: Number(row.admin_edited || 0) === 1,
+    achievements,
+    supports_daily: Number(row.supports_daily || 0) === 1,
     playUrl,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -535,9 +639,146 @@ router.get('/games', (req, res) => {
   return res.json({ games, leaderboardNotice: LEADERBOARD_NOTICE });
 });
 
-// 本周最热门游戏前 3 名（供主页「HIGH SCORE // 本周霓虹榜」调用，仅公开已发布游戏；无本周成绩时返回 null）
+// 今日挑战全局轮换卡片（从 supports_daily=1 的已发布游戏中按 UTC+8 日期确定性轮换 1 款）
+router.get('/daily-challenge', (req, res) => {
+  const db = getDb();
+  const date = beijingToday();
+  const week = beijingIsoWeekString(date);
+  const dailyRows = db
+    .prepare(
+      `SELECT * FROM games
+       WHERE deleted_at IS NULL AND status = 'published' AND COALESCE(supports_daily, 0) = 1
+       ORDER BY slug ASC`
+    )
+    .all();
+
+  const chosen = pickDailyFeaturedGame(dailyRows, date);
+  if (!chosen) {
+    return res.json({ date, week, challenge: null, leaderboardNotice: LEADERBOARD_NOTICE });
+  }
+
+  const mode = `daily:${date}`;
+  const seed = computeDailySeed(chosen.slug, date);
+  const top10 = queryDeduplicatedScores(db, {
+    gameId: chosen.id,
+    mode,
+    scoreOrder: chosen.score_order,
+    limit: 10,
+  });
+  const myBest = findMyDailyBest(db, {
+    gameId: chosen.id,
+    mode,
+    scoreOrder: chosen.score_order,
+    userId: req.user?.id || null,
+  });
+
+  return res.json({
+    date,
+    week,
+    challenge: {
+      date,
+      week,
+      seed,
+      mode,
+      game: hydrateGame(chosen),
+      top10,
+      myBest,
+      totalDailyGames: dailyRows.length,
+    },
+    leaderboardNotice: LEADERBOARD_NOTICE,
+  });
+});
+
+// 单款游戏的每日挑战种子与今日榜：GET /api/arcade/games/:slug/daily
+router.get('/games/:slug/daily', (req, res) => {
+  const db = getDb();
+  const row = findGameBySlug(db, req.params.slug, Boolean(req.admin));
+  if (!row) {
+    return res.status(404).json({ error: '游戏不存在或尚未发布' });
+  }
+  const date = beijingToday();
+  const week = beijingIsoWeekString(date);
+  const seed = computeDailySeed(row.slug, date);
+  const mode = `daily:${date}`;
+  const top10 = queryDeduplicatedScores(db, {
+    gameId: row.id,
+    mode,
+    scoreOrder: row.score_order,
+    limit: 10,
+  });
+  const myBest = findMyDailyBest(db, {
+    gameId: row.id,
+    mode,
+    scoreOrder: row.score_order,
+    userId: req.user?.id || null,
+  });
+
+  return res.json({
+    date,
+    week,
+    seed,
+    mode,
+    slug: row.slug,
+    supportsDaily: Number(row.supports_daily || 0) === 1,
+    top10,
+    myBest,
+    leaderboardNotice: LEADERBOARD_NOTICE,
+  });
+});
+
+// 本周周赛榜（优先展示本周每日挑战聚合周榜 weekly:YYYY-Www；若本周尚无每日挑战成绩则回退到本周常规热门前 3 名）
 router.get('/weekly-highlight', (_req, res) => {
   const db = getDb();
+  const today = beijingToday();
+  const week = beijingIsoWeekString(today);
+  const weekDates = isoWeekDateRange(week) || [today];
+  const dailyModes = weekDates.map((d) => `daily:${d}`);
+  const modePlaceholders = dailyModes.map(() => '?').join(', ');
+
+  // 1. 优先查本周每日挑战最热门的游戏并按周聚合前 3 名
+  const hottestWeekly = db
+    .prepare(
+      `SELECT g.id, g.slug, g.title, g.genre, g.cover_url, g.score_label, g.score_order,
+              COUNT(s.id) AS weekly_entries
+       FROM games g
+       INNER JOIN game_scores s ON s.game_id = g.id AND s.mode IN (${modePlaceholders})
+       WHERE g.deleted_at IS NULL AND g.status = 'published'
+       GROUP BY g.id
+       ORDER BY weekly_entries DESC, g.play_count DESC, g.id ASC
+       LIMIT 1`
+    )
+    .get(...dailyModes);
+
+  if (hottestWeekly) {
+    const weeklyTop3 = queryWeeklyChallengeScores(db, {
+      gameId: hottestWeekly.id,
+      weekStr: week,
+      scoreOrder: hottestWeekly.score_order,
+      limit: 3,
+    });
+    if (weeklyTop3.length) {
+      return res.json({
+        highlight: {
+          isWeeklyChallenge: true,
+          week,
+          mode: `weekly:${week}`,
+          game: {
+            slug: hottestWeekly.slug,
+            title: hottestWeekly.title,
+            genre: hottestWeekly.genre,
+            cover_url: hottestWeekly.cover_url || '',
+            score_label: hottestWeekly.score_label || '分数',
+            score_order: hottestWeekly.score_order || 'desc',
+            weeklyEntries: Number(hottestWeekly.weekly_entries || 0),
+          },
+          top3: weeklyTop3,
+        },
+        leaderboardNotice: LEADERBOARD_NOTICE,
+      });
+    }
+  }
+
+  // 2. 若本周暂无每日挑战成绩，兼容回退到近 7 天常规热门榜单前 3 名
   const weekAgo = new Date(Date.now() + (8 - 7 * 24) * 3600 * 1000)
     .toISOString()
     .replace('T', ' ')
@@ -548,7 +789,7 @@ router.get('/weekly-highlight', (_req, res) => {
       `SELECT g.id, g.slug, g.title, g.genre, g.cover_url, g.score_label, g.score_order,
               COUNT(s.id) AS weekly_entries
        FROM games g
-       INNER JOIN game_scores s ON s.game_id = g.id AND s.created_at >= ?
+       INNER JOIN game_scores s ON s.game_id = g.id AND s.created_at >= ? AND s.mode = 'default'
        WHERE g.deleted_at IS NULL AND g.status = 'published'
        GROUP BY g.id
        ORDER BY weekly_entries DESC, g.play_count DESC, g.id ASC
@@ -557,22 +798,26 @@ router.get('/weekly-highlight', (_req, res) => {
     .get(weekAgo);
 
   if (!hottest) {
-    return res.json({ highlight: null, leaderboardNotice: LEADERBOARD_NOTICE });
+    return res.json({ highlight: null, week, leaderboardNotice: LEADERBOARD_NOTICE });
   }
 
   const top3 = queryDeduplicatedScores(db, {
     gameId: hottest.id,
+    mode: 'default',
     weekAgo,
     scoreOrder: hottest.score_order,
     limit: 3,
   });
 
   if (!top3.length) {
-    return res.json({ highlight: null, leaderboardNotice: LEADERBOARD_NOTICE });
+    return res.json({ highlight: null, week, leaderboardNotice: LEADERBOARD_NOTICE });
   }
 
   return res.json({
     highlight: {
+      isWeeklyChallenge: false,
+      week,
+      mode: 'default',
       game: {
         slug: hottest.slug,
         title: hottest.title,
@@ -739,9 +984,115 @@ router.post('/games/:slug/scores', (req, res) => {
   const safeDuration = Math.min(Math.round(durationMs), 24 * 3600 * 1000);
 
   const modeRaw = String(req.body?.mode || 'default').trim().slice(0, 24);
-  const mode = /^[a-zA-Z0-9_-]{1,24}$/.test(modeRaw) ? modeRaw : 'default';
+  if (modeRaw.startsWith('weekly:')) {
+    return res.status(400).json({ error: '周赛榜由每日挑战成绩自动聚合，无需重复提交' });
+  }
+
+  let mode = 'default';
+  let isDailyMode = false;
+  if (modeRaw.startsWith('daily:')) {
+    const dm = /^daily:(\d{4}-\d{2}-\d{2})$/.exec(modeRaw);
+    if (!dm) {
+      return res.status(400).json({ error: '每日挑战模式格式无效，应为 daily:YYYY-MM-DD' });
+    }
+    const today = beijingToday();
+    if (dm[1] !== today) {
+      return res.status(400).json({ error: `仅允许提交今日（${today}）的每日挑战成绩` });
+    }
+    mode = modeRaw;
+    isDailyMode = true;
+  } else if (/^[a-zA-Z0-9_-]{1,24}$/.test(modeRaw)) {
+    mode = modeRaw;
+  }
 
   const isAsc = row.score_order === 'asc';
+
+  // 若提交的是每日挑战成绩，先记录当前周赛榜首以便检测「周榜第一被超越」通知
+  const currentWeek = isDailyMode ? beijingIsoWeekString(mode.slice(6)) : '';
+  const prevWeeklyLeader = isDailyMode
+    ? queryWeeklyChallengeScores(db, {
+        gameId: row.id,
+        weekStr: currentWeek,
+        scoreOrder: isAsc ? 'asc' : 'desc',
+        limit: 1,
+      })[0] || null
+    : null;
+
+  const checkWeeklyOvertakeAndNotify = () => {
+    if (!isDailyMode || !prevWeeklyLeader?.user_id) return;
+    const nextLeader =
+      queryWeeklyChallengeScores(db, {
+        gameId: row.id,
+        weekStr: currentWeek,
+        scoreOrder: isAsc ? 'asc' : 'desc',
+        limit: 1,
+      })[0] || null;
+    if (
+      nextLeader &&
+      Number(nextLeader.user_id || 0) !== Number(prevWeeklyLeader.user_id) &&
+      Number(prevWeeklyLeader.user_id) !== Number(userId || 0)
+    ) {
+      notifyUser(db, {
+        userId: prevWeeklyLeader.user_id,
+        kind: 'weekly_overtaken',
+        title: '🏆 你的周赛榜首被超越！',
+        body: `${nickname} 在《${row.title}》(${currentWeek}) 夺得了周赛第一名`,
+        link: `#arcade/${row.slug}`,
+        payload: { slug: row.slug, week: currentWeek },
+      });
+    }
+  };
+
+  // 每日挑战模式：每人每天仅保留最佳一条成绩（更优则覆盖，否则保留原最佳）
+  if (isDailyMode) {
+    const existingDaily = userId
+      ? db
+          .prepare(
+            `SELECT * FROM game_scores
+             WHERE game_id = ? AND user_id = ? AND mode = ?
+             ORDER BY score ${isAsc ? 'ASC' : 'DESC'}, created_at ASC, id ASC
+             LIMIT 1`
+          )
+          .get(row.id, userId, mode)
+      : db
+          .prepare(
+            `SELECT * FROM game_scores
+             WHERE game_id = ? AND user_id IS NULL AND lower(trim(nickname)) = lower(trim(?)) AND mode = ?
+             ORDER BY score ${isAsc ? 'ASC' : 'DESC'}, created_at ASC, id ASC
+             LIMIT 1`
+          )
+          .get(row.id, nickname, mode);
+
+    if (existingDaily) {
+      const isBetter = isAsc ? score < Number(existingDaily.score) : score > Number(existingDaily.score);
+      let activeRow = existingDaily;
+      if (isBetter) {
+        db.prepare(
+          `UPDATE game_scores
+           SET score = ?, duration_ms = ?, nickname = ?, created_at = datetime('now', '+8 hours')
+           WHERE id = ?`
+        ).run(score, safeDuration, nickname, existingDaily.id);
+        activeRow = db.prepare('SELECT * FROM game_scores WHERE id = ?').get(existingDaily.id);
+        checkWeeklyOvertakeAndNotify();
+      }
+      const rank = computeDeduplicatedRank(db, {
+        gameId: row.id,
+        mode,
+        scoreOrder: isAsc ? 'asc' : 'desc',
+        score: Number(activeRow.score),
+        rowId: Number(activeRow.id),
+      });
+      return res.status(200).json({
+        score: activeRow,
+        rank,
+        isNewBest: isBetter,
+        personalBest: Number(activeRow.score),
+        mode,
+        leaderboardNotice: LEADERBOARD_NOTICE,
+      });
+    }
+  }
+
   const priorRow = userId
     ? db
         .prepare(
@@ -767,6 +1118,9 @@ router.post('/games/:slug/scores', (req, res) => {
 
   const insertedId = Number(info.lastInsertRowid);
   const inserted = db.prepare('SELECT * FROM game_scores WHERE id = ?').get(insertedId);
+  if (isDailyMode) {
+    checkWeeklyOvertakeAndNotify();
+  }
 
   const rank = computeDeduplicatedRank(db, {
     gameId: row.id,
@@ -784,11 +1138,12 @@ router.post('/games/:slug/scores', (req, res) => {
     rank,
     isNewBest,
     personalBest,
+    mode,
     leaderboardNotice: LEADERBOARD_NOTICE,
   });
 });
 
-// 排行榜查询（支持 mode 与 range=all|week）
+// 排行榜查询（支持 mode=default | daily:YYYY-MM-DD | weekly:YYYY-Www 与 range=all|week|daily|weekly）
 router.get('/games/:slug/scores', (req, res) => {
   const db = getDb();
   const row = findGameBySlug(db, req.params.slug, Boolean(req.admin));
@@ -796,9 +1151,40 @@ router.get('/games/:slug/scores', (req, res) => {
     return res.status(404).json({ error: '游戏不存在' });
   }
 
-  const modeRaw = String(req.query.mode || 'default').trim().slice(0, 24);
-  const mode = /^[a-zA-Z0-9_-]{1,24}$/.test(modeRaw) ? modeRaw : 'default';
-  const range = String(req.query.range || 'all').trim().toLowerCase() === 'week' ? 'week' : 'all';
+  const rangeRaw = String(req.query.range || 'all').trim().toLowerCase();
+  let modeRaw = String(req.query.mode || '').trim().slice(0, 24);
+  if (!modeRaw) {
+    if (rangeRaw === 'daily') modeRaw = `daily:${beijingToday()}`;
+    else if (rangeRaw === 'weekly') modeRaw = `weekly:${beijingIsoWeekString()}`;
+    else modeRaw = 'default';
+  }
+
+  // 周赛聚合榜（由同周每日挑战成绩聚合得出）
+  const weeklyMatch = /^weekly:(\d{4}-W\d{2})$/.exec(modeRaw);
+  if (weeklyMatch) {
+    const weekStr = weeklyMatch[1];
+    const scores = queryWeeklyChallengeScores(db, {
+      gameId: row.id,
+      weekStr,
+      scoreOrder: row.score_order,
+      limit: 50,
+    });
+    return res.json({
+      scores,
+      mode: modeRaw,
+      week: weekStr,
+      range: 'weekly',
+      scoreLabel: row.score_label || '分数',
+      scoreOrder: row.score_order === 'asc' ? 'asc' : 'desc',
+      leaderboardNotice: LEADERBOARD_NOTICE,
+    });
+  }
+
+  const mode =
+    /^daily:\d{4}-\d{2}-\d{2}$/.test(modeRaw) || /^[a-zA-Z0-9_-]{1,24}$/.test(modeRaw)
+      ? modeRaw
+      : 'default';
+  const range = rangeRaw === 'week' ? 'week' : mode.startsWith('daily:') ? 'daily' : 'all';
   const weekAgo =
     range === 'week'
       ? new Date(Date.now() + (8 - 7 * 24) * 3600 * 1000)
@@ -822,6 +1208,145 @@ router.get('/games/:slug/scores', (req, res) => {
     scoreLabel: row.score_label || '分数',
     scoreOrder: row.score_order === 'asc' ? 'asc' : 'desc',
     leaderboardNotice: LEADERBOARD_NOTICE,
+  });
+});
+
+// 游戏成就列表查询（公开；含当前用户是否已解锁与全站解锁率，未解锁隐藏成就脱敏为 ???）
+router.get('/games/:slug/achievements', (req, res) => {
+  const db = getDb();
+  const row = findGameBySlug(db, req.params.slug, Boolean(req.admin));
+  if (!row) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  const whitelist = normalizeAchievements(safeJsonParse(row.achievements_json, []));
+  const playerBase = computeAchievementPlayerBase(db, row);
+
+  const countRows = db
+    .prepare(
+      'SELECT ach_id, COUNT(*) AS cnt FROM game_achievements WHERE game_id = ? GROUP BY ach_id'
+    )
+    .all(row.id);
+  const countMap = new Map(countRows.map((r) => [r.ach_id, Number(r.cnt || 0)]));
+
+  const myMap = new Map();
+  if (req.user) {
+    const mine = db
+      .prepare('SELECT ach_id, unlocked_at FROM game_achievements WHERE game_id = ? AND user_id = ?')
+      .all(row.id, req.user.id);
+    for (const m of mine) {
+      myMap.set(m.ach_id, m.unlocked_at);
+    }
+  }
+
+  let unlockedCount = 0;
+  const achievements = whitelist.map((def) => {
+    const unlockedAt = myMap.get(def.id) || null;
+    const unlocked = Boolean(unlockedAt);
+    if (unlocked) unlockedCount += 1;
+    const cnt = countMap.get(def.id) || 0;
+    const unlockRate = Number(Math.min(100, (cnt / playerBase) * 100).toFixed(1));
+    const masked = def.hidden && !unlocked;
+    return {
+      id: def.id,
+      title: masked ? '???' : def.title,
+      desc: masked ? '隐藏成就，达成特定条件后揭晓' : def.desc,
+      icon: masked ? '❓' : def.icon,
+      hidden: def.hidden,
+      unlocked,
+      unlocked_at: unlockedAt,
+      unlockedUsers: cnt,
+      unlockRate,
+    };
+  });
+
+  return res.json({
+    gameSlug: row.slug,
+    total: achievements.length,
+    unlockedCount,
+    playerBase,
+    achievements,
+  });
+});
+
+// 成就持久化解锁（需要登录，游客账号也支持；严格白名单校验，完全忽略客户端标题/描述，10 次/分钟限流）
+router.post('/games/:slug/achievements', requireUser, (req, res) => {
+  const db = getDb();
+  const row = findGameBySlug(db, req.params.slug, Boolean(req.admin));
+  if (!row) {
+    return res.status(404).json({ error: '游戏不存在' });
+  }
+
+  const rate = checkIpRateLimit(
+    achievementRateMap,
+    `${req.user.id}:${row.id}`,
+    10,
+    60 * 1000
+  );
+  if (!rate.allowed) {
+    return res.status(429).json({
+      error: `成就上报过于频繁，请 ${rate.waitSec} 秒后再试`,
+      retryAfterSec: rate.waitSec,
+    });
+  }
+
+  const rawAchId = String(req.body?.ach_id ?? req.body?.id ?? '').trim();
+  if (!rawAchId) {
+    return res.status(400).json({ error: '缺少成就 ID' });
+  }
+
+  const whitelist = normalizeAchievements(safeJsonParse(row.achievements_json, []));
+  const def = whitelist.find((item) => item.id === rawAchId);
+  if (!def) {
+    return res.status(400).json({ error: '该成就不在游戏白名单中，已拒绝入库' });
+  }
+
+  const ins = db
+    .prepare(
+      `INSERT OR IGNORE INTO game_achievements (game_id, user_id, ach_id, title, desc)
+       VALUES (?, ?, ?, ?, ?)`
+    )
+    .run(row.id, req.user.id, def.id, def.title, def.desc);
+
+  const saved = db
+    .prepare(
+      'SELECT ach_id, title, desc, unlocked_at FROM game_achievements WHERE game_id = ? AND user_id = ? AND ach_id = ?'
+    )
+    .get(row.id, req.user.id, def.id);
+
+  const playerBase = computeAchievementPlayerBase(db, row);
+  const unlockCount =
+    db
+      .prepare('SELECT COUNT(*) AS c FROM game_achievements WHERE game_id = ? AND ach_id = ?')
+      .get(row.id, def.id)?.c || 1;
+  const unlockRate = Number(Math.min(100, (unlockCount / playerBase) * 100).toFixed(1));
+  const isFirstUnlock = ins.changes > 0;
+
+  if (isFirstUnlock && unlockRate < 5) {
+    notifyUser(db, {
+      userId: req.user.id,
+      kind: 'rare_achievement',
+      title: '✨ 解锁稀有成就！',
+      body: `你在《${row.title}》解锁了「${def.title}」（全站解锁率仅 ${unlockRate}%）`,
+      link: `#u/${req.user.username}`,
+      payload: { slug: row.slug, achId: def.id, unlockRate },
+    });
+  }
+
+  const already = ins.changes === 0;
+  return res.status(already ? 200 : 201).json({
+    ok: true,
+    already,
+    achievement: {
+      id: def.id,
+      title: def.title,
+      desc: def.desc,
+      icon: def.icon,
+      hidden: def.hidden,
+      unlocked: true,
+      unlocked_at: saved?.unlocked_at || '',
+      unlockRate,
+    },
   });
 });
 
@@ -977,6 +1502,9 @@ router.post('/games', requireAdmin, (req, res) => {
   const genre = VALID_GENRES.has(genreRaw) ? genreRaw : 'arcade';
   const tags = JSON.stringify(normalizeTags(req.body?.tags));
   const controls_json = JSON.stringify(normalizeControls(req.body?.controls ?? req.body?.controls_json));
+  const achievements_json = JSON.stringify(
+    normalizeAchievements(req.body?.achievements ?? req.body?.achievements_json)
+  );
   const aspectRaw = String(req.body?.aspect || '16:9').trim();
   const aspect = VALID_ASPECTS.has(aspectRaw) ? aspectRaw : '16:9';
   const supports_touch =
@@ -1002,8 +1530,9 @@ router.post('/games', requireAdmin, (req, res) => {
          supports_touch, players, multiplayer_mode, min_players, max_players,
          recommended_players, fixed_players, allow_bot_fill,
          score_label, score_order, score_max, cover_url,
-         source, current_version, status, featured, sort_order, ai_credit, admin_edited
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'uploaded', 0, 'draft', ?, ?, ?, 1)`
+         source, current_version, status, featured, sort_order, ai_credit, admin_edited,
+         achievements_json
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'uploaded', 0, 'draft', ?, ?, ?, 1, ?)`
     )
     .run(
       slug,
@@ -1029,7 +1558,8 @@ router.post('/games', requireAdmin, (req, res) => {
       cover_url,
       featured,
       sort_order,
-      ai_credit
+      ai_credit,
+      achievements_json
     );
 
   const created = db.prepare('SELECT * FROM games WHERE id = ?').get(info.lastInsertRowid);
@@ -1059,6 +1589,10 @@ router.put('/games/:slug', requireAdmin, (req, res) => {
     req.body?.controls !== undefined || req.body?.controls_json !== undefined
       ? JSON.stringify(normalizeControls(req.body.controls ?? req.body.controls_json))
       : existing.controls_json;
+  const achievements_json =
+    req.body?.achievements !== undefined || req.body?.achievements_json !== undefined
+      ? JSON.stringify(normalizeAchievements(req.body.achievements ?? req.body.achievements_json))
+      : existing.achievements_json || '[]';
   const aspectRaw = String(req.body?.aspect ?? existing.aspect).trim();
   const aspect = VALID_ASPECTS.has(aspectRaw) ? aspectRaw : existing.aspect;
   const supports_touch =
@@ -1102,6 +1636,7 @@ router.put('/games/:slug', requireAdmin, (req, res) => {
          recommended_players = ?, fixed_players = ?, allow_bot_fill = ?,
          score_label = ?, score_order = ?,
          score_max = ?, cover_url = ?, status = ?, featured = ?, sort_order = ?, ai_credit = ?,
+         achievements_json = ?,
          admin_edited = 1,
          updated_at = datetime('now', '+8 hours')
      WHERE id = ?`
@@ -1130,6 +1665,7 @@ router.put('/games/:slug', requireAdmin, (req, res) => {
     featured,
     sort_order,
     ai_credit,
+    achievements_json,
     existing.id
   );
 

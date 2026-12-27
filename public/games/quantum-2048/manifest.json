@@ -15,6 +15,7 @@
   "ai_credit": "WorkBuddy",
   "cover_url": "/games/quantum-2048/cover.svg",
   "multiplayer_mode": "solo",
+  "supportsDaily": true,
   "tags": ["数字合成", "益智解压", "赛博技能", "高分冲榜"],
   "controls": [
     { "keys": "方向键 / WASD / 滑动", "desc": "全盘滑动合成方块" },
@@ -23,5 +24,42 @@
     { "keys": "3", "desc": "坍缩清理（清除全场最小数字）" },
     { "keys": "R", "desc": "重新开始" },
     { "keys": "P / Esc", "desc": "暂停 / 继续" }
+  ],
+  "achievements": [
+    {
+      "id": "q2048-tile-256",
+      "title": "量子跃迁",
+      "desc": "合成 256 方块",
+      "icon": "🔷",
+      "hidden": false
+    },
+    {
+      "id": "q2048-tile-1024",
+      "title": "临近奇点",
+      "desc": "合成 1024 方块",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "q2048-tile-2048",
+      "title": "量子胜利",
+      "desc": "成功合成 2048 方块",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "q2048-collapse",
+      "title": "坍缩清理者",
+      "desc": "使用「坍缩清理」战术技能",
+      "icon": "🌀",
+      "hidden": false
+    },
+    {
+      "id": "q2048-combo-5",
+      "title": "连锁共振",
+      "desc": "达成 5 次连续合成",
+      "icon": "🌟",
+      "hidden": true
+    }
   ]
 }

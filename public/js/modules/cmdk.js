@@ -19,7 +19,8 @@ export function initCommandPalette(
   onPromptLogin,
   onOpenWork = null,
   onLaunchGame = null,
-  onOpenOss = null
+  onOpenOss = null,
+  onOpenPlayer = null
 ) {
   if (initialized) return;
   initialized = true;
@@ -68,6 +69,41 @@ export function initCommandPalette(
   const updateCandidates = async () => {
     const q = input.value.trim();
     const user = getUser();
+
+    if (q.startsWith('/u') || q.startsWith('/player')) {
+      const kw = q.replace(/^\/(?:player|u)\b/, '').trim();
+      const items = [];
+      try {
+        const res = await api(`/api/players?limit=8${kw ? `&q=${encodeURIComponent(kw)}` : ''}`);
+        for (const p of res.players || []) {
+          items.push({
+            icon: '👤',
+            kindKey: 'player',
+            kindTag: 'USER',
+            title: `${p.nickname} (@${p.username})`,
+            sub: p.bio || '点击查看玩家公开档案与成就墙',
+            run: () =>
+              onOpenPlayer
+                ? onOpenPlayer(p.username)
+                : onSwitchView('player', { playerUsername: p.username }),
+          });
+        }
+      } catch {
+        // ignore transient search errors
+      }
+      if (!items.length) {
+        items.push({
+          icon: '👤',
+          title: kw ? `未找到公开玩家「${kw}」` : '输入用户名或昵称搜索公开玩家',
+          sub: '仅检索已开启公开档案的正式玩家',
+          run: () => {},
+        });
+      }
+      cmdItems = items;
+      activeIdx = 0;
+      renderList();
+      return;
+    }
 
     if (q.startsWith('/play')) {
       const kw = q.slice(5).trim();
@@ -253,12 +289,26 @@ export function initCommandPalette(
 
     if (q.length >= 1) {
       try {
-        const [{ rooms }, worksRes, arcadeRes, ossRes] = await Promise.all([
+        const [{ rooms }, worksRes, arcadeRes, ossRes, playersRes] = await Promise.all([
           api('/api/trpg/rooms'),
           api(`/api/works?q=${encodeURIComponent(q)}&limit=6`).catch(() => ({ works: [] })),
           api(`/api/arcade/games?q=${encodeURIComponent(q)}`).catch(() => ({ games: [] })),
           api(`/api/oss?q=${encodeURIComponent(q)}&limit=6`).catch(() => ({ projects: [] })),
+          api(`/api/players?q=${encodeURIComponent(q)}&limit=5`).catch(() => ({ players: [] })),
         ]);
+        for (const p of playersRes.players || []) {
+          pool.push({
+            icon: '👤',
+            kindKey: 'player',
+            kindTag: 'USER',
+            title: `玩家：${p.nickname} (@${p.username})`,
+            sub: p.bio || '查看玩家档案、战绩与成就墙',
+            run: () =>
+              onOpenPlayer
+                ? onOpenPlayer(p.username)
+                : onSwitchView('player', { playerUsername: p.username }),
+          });
+        }
         for (const p of ossRes.projects || []) {
           pool.push({
             icon: '📦',

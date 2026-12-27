@@ -69,7 +69,7 @@ export function attachUser(req, _res, next) {
     const db = getDb();
     const user = db
       .prepare(
-        'SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, created_at FROM users WHERE id = ?'
+        'SELECT id, username, nickname, role, bio, avatar_color, token_version, is_guest, COALESCE(profile_public, 1) AS profile_public, created_at FROM users WHERE id = ?'
       )
       .get(decoded.id);
     if (user && Number(user.token_version || 1) === Number(decoded.tv || 1)) {

@@ -1293,6 +1293,9 @@
         <button class="arcade-err-close" id="arcadeFocusWarnCloseBtn" type="button" aria-label="关闭提醒">×</button>
       </div>
 
+      <!-- 今日每日挑战卡片（确定性轮换 supportsDaily=true 机台，显示今日榜前 10 与我的排名） -->
+      <div class="arcade-daily-card" id="arcadeDailyCard" style="display:none;" aria-label="今日每日挑战"></div>
+
       <!-- Steam 风格：精选推荐 · 最常玩大横幅舞台（Top 5 轮播） -->
       <div class="arcade-featured-stage" id="arcadeFeaturedStage" style="display:none;" aria-label="最常玩精选推荐"></div>
 
@@ -1499,16 +1502,25 @@
     </div>
   </section>
 
+  <!-- ==================== 视图 10：玩家档案页 (#u/<username>) ==================== -->
+  <section class="view-section" id="view-player">
+    <div class="container page-pad player-profile-wrap">
+      <div id="playerProfileMount"></div>
+    </div>
+  </section>
+
   <!-- 全屏游戏舱 Player（置于 body 顶层，避免被 .view-section z-index 层叠上下文限制） -->
   <div class="arcade-player" id="arcadePlayer" role="dialog" aria-modal="true" aria-label="霓虹游戏舱" style="display:none;">
       <header class="arcade-player-bar">
         <div class="arcade-player-left">
           <button class="btn btn-sm btn-ghost" id="arcadeBackBtn" type="button">← 返回大厅</button>
           <span class="badge badge-primary" id="arcadePlayerBadge">CAB</span>
+          <span class="badge badge-highlight" id="arcadeDailyModePill" style="display:none;">⚡ 今日挑战</span>
           <strong class="arcade-player-title" id="arcadePlayerTitle">加载中…</strong>
           <button class="arcade-room-code-pill" id="arcadeMpCodePill" type="button" style="display:none;" title="点击复制房间码">ROOM: ------</button>
         </div>
         <div class="arcade-player-controls">
+          <button class="btn btn-sm btn-ghost-accent" id="arcadeDailyToggleBtn" type="button" style="display:none;" title="切换常规模式与今日种子挑战">⚡ 今日挑战</button>
           <button class="btn btn-sm btn-ghost-accent" id="arcadeMpInviteBtn" type="button" style="display:none;" title="复制邀请朋友链接">🔗 邀请朋友</button>
           <button class="btn btn-sm btn-ghost" id="arcadeMpLeaveBtn" type="button" style="display:none;" title="离开联机房间">🚪 离开房间</button>
           <button class="btn btn-sm btn-ghost" id="arcadePauseBtn" type="button" title="暂停 / 继续 (Esc)">⏸ 暂停</button>
@@ -1611,6 +1623,10 @@
                 </div>
                 <div class="arcade-mp-seats-grid" id="arcadeMpSeatsGrid"></div>
                 <div class="arcade-mp-lobby-hint" id="arcadeMpStartHint"></div>
+                <form class="arcade-mp-invite-form" id="arcadeMpInviteUserForm" style="display:none;">
+                  <input id="arcadeMpInviteUsername" type="text" maxlength="32" placeholder="输入站内玩家用户名直接发送邀请通知…" required />
+                  <button class="btn btn-sm btn-ghost-accent" id="arcadeMpInviteUserBtn" type="submit">📩 发送邀请</button>
+                </form>
                 <div class="arcade-mp-lobby-actions" id="arcadeMpLobbyActions">
                   <button class="btn btn-sm btn-ghost-accent" id="arcadeMpReadyBtn" type="button" style="display:none;">✓ 准备</button>
                   <button class="btn btn-sm btn-ghost" id="arcadeMpAddBotBtn" type="button" style="display:none;">🤖 + Bot 补位</button>
@@ -1637,6 +1653,9 @@
             </div>
           </div>
 
+          <!-- 成就解锁霓虹横幅容器 -->
+          <div class="arcade-ach-banner-stack" id="arcadeAchBannerStack" aria-live="polite" aria-atomic="true"></div>
+
           <!-- 虚拟手柄覆盖层（仅触屏且 supports_touch=1 显示，支持多点触控，可手动隐藏） -->
           <div class="arcade-vpad" id="arcadeVirtualGamepad" style="display:none;" aria-label="虚拟游戏手柄">
             <button class="arcade-vpad-pause" type="button" data-vkey="Escape" aria-label="暂停">⏸</button>
@@ -1654,42 +1673,71 @@
         </div>
 
         <!-- 右侧可折叠信息栏（宽 300px） -->
-        <aside class="arcade-sidebar" id="arcadeSidebar" aria-label="机台详情与排行榜">
-          <div class="arcade-side-section" id="arcadeMpSeatsSideCard" style="display:none;">
-            <div class="arcade-side-head">
-              <strong>🌐 当前座位与在线状态</strong>
-              <span class="badge badge-primary" id="arcadeMpSideRound">第 1 局</span>
-            </div>
-            <div class="arcade-mp-side-seats" id="arcadeMpSideSeatsList"></div>
+        <aside class="arcade-sidebar" id="arcadeSidebar" aria-label="机台详情、排行榜与成就">
+          <div class="arcade-side-tabs" id="arcadeSideTabs" role="tablist" aria-label="游戏舱侧栏标签">
+            <button class="arcade-side-tab active" type="button" role="tab" aria-selected="true" data-side-tab="info">📟 信息排行</button>
+            <button class="arcade-side-tab" type="button" role="tab" aria-selected="false" data-side-tab="achievements">
+              <span>🏆 成就</span>
+              <span class="arcade-side-tab-count" id="arcadeAchTabCount">0/0</span>
+            </button>
           </div>
 
-          <div class="arcade-side-section">
-            <div class="arcade-side-head">
-              <strong>⌨ 操作说明</strong>
-              <span class="badge" id="arcadeSideVersion">v1</span>
-            </div>
-            <div class="arcade-controls-list" id="arcadeControlsList"></div>
-          </div>
-
-          <div class="arcade-side-section">
-            <div class="arcade-side-head">
-              <strong>🏆 排行榜</strong>
-              <div class="segmented-ctrl" id="arcadeLbRangeSeg">
-                <button class="seg-btn active" type="button" data-lb-range="all">全部</button>
-                <button class="seg-btn" type="button" data-lb-range="week">本周</button>
+          <div class="arcade-side-pane" id="arcadeSidePaneInfo">
+            <div class="arcade-side-section" id="arcadeMpSeatsSideCard" style="display:none;">
+              <div class="arcade-side-head">
+                <strong>🌐 当前座位与在线状态</strong>
+                <span class="badge badge-primary" id="arcadeMpSideRound">第 1 局</span>
               </div>
+              <div class="arcade-mp-side-seats" id="arcadeMpSideSeatsList"></div>
             </div>
-            <div class="arcade-my-best-box" id="arcadeMyBestBox"></div>
-            <div class="arcade-lb-list" id="arcadeLbList"></div>
-            <div class="arcade-lb-disclaimer">※ 前端计算的娱乐榜单，不做强防作弊</div>
+
+            <div class="arcade-side-section">
+              <div class="arcade-side-head">
+                <strong>⌨ 操作说明</strong>
+                <span class="badge" id="arcadeSideVersion">v1</span>
+              </div>
+              <div class="arcade-controls-list" id="arcadeControlsList"></div>
+            </div>
+
+            <div class="arcade-side-section">
+              <div class="arcade-side-head">
+                <strong>🏆 排行榜</strong>
+                <div class="segmented-ctrl" id="arcadeLbRangeSeg">
+                  <button class="seg-btn active" type="button" data-lb-range="all">全部</button>
+                  <button class="seg-btn" type="button" data-lb-range="week">本周</button>
+                  <button class="seg-btn" type="button" data-lb-range="daily">今日</button>
+                  <button class="seg-btn" type="button" data-lb-range="weekly">周赛</button>
+                </div>
+              </div>
+              <div class="arcade-my-best-box" id="arcadeMyBestBox"></div>
+              <div class="arcade-lb-list" id="arcadeLbList"></div>
+              <div class="arcade-lb-disclaimer">※ 前端计算的娱乐榜单，不做强防作弊</div>
+            </div>
+
+            <div class="arcade-side-section">
+              <div class="arcade-side-head">
+                <strong>📟 机台档案</strong>
+                <span id="arcadeSideUpdated"></span>
+              </div>
+              <p class="arcade-side-desc" id="arcadeSideDesc"></p>
+            </div>
           </div>
 
-          <div class="arcade-side-section">
-            <div class="arcade-side-head">
-              <strong>📟 机台档案</strong>
-              <span id="arcadeSideUpdated"></span>
+          <div class="arcade-side-pane" id="arcadeSidePaneAch" style="display:none;">
+            <div class="arcade-side-section">
+              <div class="arcade-side-head">
+                <strong>🏆 成就进度</strong>
+                <span class="badge badge-primary" id="arcadeAchProgressText">0 / 0</span>
+              </div>
+              <div class="arcade-ach-progress-track" aria-hidden="true">
+                <div class="arcade-ach-progress-fill" id="arcadeAchProgressFill" style="width:0%;"></div>
+              </div>
+              <div class="arcade-ach-guest-hint" id="arcadeAchGuestHint" style="display:none;">
+                <span>🔐 登录后成就将被永久记录</span>
+                <button class="btn btn-sm btn-ghost-accent" id="arcadeAchLoginBtn" type="button">登录 / 注册</button>
+              </div>
+              <div class="arcade-ach-list" id="arcadeAchList"></div>
             </div>
-            <p class="arcade-side-desc" id="arcadeSideDesc"></p>
           </div>
         </aside>
       </div>
@@ -1898,6 +1946,15 @@
                 <button class="btn btn-sm btn-ghost" id="stAddCtrlRowBtn" type="button">+ 添加按键</button>
               </div>
               <div class="arcade-ctrl-editor" id="stControlsEditor"></div>
+            </div>
+
+            <div class="arcade-studio-card">
+              <div class="arcade-side-head">
+                <strong>🏆 成就白名单（manifest.achievements）</strong>
+                <button class="btn btn-sm btn-ghost" id="stAddAchRowBtn" type="button">+ 添加成就</button>
+              </div>
+              <div class="gb-time" style="margin-bottom:8px;">服务端只接受白名单内的成就 ID，并以这里的标题和描述为准，忽略客户端传入文案。</div>
+              <div class="arcade-ach-editor" id="stAchievementsEditor"></div>
             </div>
 
             <div class="form-field">
@@ -2411,8 +2468,18 @@
             <label for="accBio">个人签名</label>
             <textarea id="accBio" rows="2" maxlength="200" placeholder="一句话介绍你自己…"></textarea>
           </div>
+          <div class="form-field acc-privacy-row">
+            <label class="acc-privacy-toggle">
+              <input id="accProfilePublic" type="checkbox" checked />
+              <span>公开我的玩家档案（允许他人访问 <code>#u/用户名</code>）</span>
+            </label>
+            <small class="gb-time" id="accProfilePrivacyHint">关闭后他人访问你的档案将返回 404，仅你自己可见。</small>
+          </div>
           <div class="notice" id="accProfileNotice"></div>
-          <button class="btn btn-primary btn-sm" type="submit">保存个人资料</button>
+          <div class="acc-profile-actions">
+            <button class="btn btn-primary btn-sm" type="submit">保存个人资料</button>
+            <button class="btn btn-ghost btn-sm" id="accOpenMyProfileBtn" type="button">👤 查看我的档案页 →</button>
+          </div>
         </form>
 
         <form id="accountPwdForm" class="modal-section-box">
@@ -3254,6 +3321,25 @@
           <div class="notice" id="statusNotice"></div>
           <button class="btn btn-primary" type="submit" style="width:100%;">广播实时状态</button>
         </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- 站内通知中心（桌面顶栏下拉面板 / 移动端底部抽屉） -->
+  <div class="notif-panel-backdrop" id="notifPanelBackdrop" role="dialog" aria-modal="true" aria-label="站内通知中心">
+    <div class="notif-panel" id="notifPanel">
+      <div class="notif-panel-head">
+        <div>
+          <strong>🔔 站内通知</strong>
+          <span class="gb-time" id="notifPanelUnreadCount">全部已读</span>
+        </div>
+        <div class="notif-panel-head-actions">
+          <button class="btn btn-sm btn-ghost" id="notifMarkAllReadBtn" type="button">全部已读</button>
+          <button class="modal-close-x" id="notifPanelCloseBtn" type="button" aria-label="关闭通知面板">×</button>
+        </div>
+      </div>
+      <div class="notif-panel-list" id="notifPanelList">
+        <div class="notif-empty">📡 暂无站内通知</div>
       </div>
     </div>
   </div>

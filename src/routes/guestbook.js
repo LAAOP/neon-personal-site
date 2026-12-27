@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { clientFingerprint, getClientIp } from '../utils/security.js';
+import { notifyUser } from '../utils/notifications.js';
 
 const router = Router();
 const rateLimitMap = new Map();
@@ -126,14 +127,28 @@ router.put('/:id/reply', requireAdmin, (req, res) => {
   const id = Number(req.params.id);
   const replyText = String(req.body?.reply_text || '').trim().slice(0, 400);
   const db = getDb();
-  const info = db
-    .prepare(
-      `UPDATE guestbook
-       SET reply_text = ?, reply_at = CASE WHEN ? = '' THEN '' ELSE datetime('now', '+8 hours') END
-       WHERE id = ? AND deleted_at IS NULL`
-    )
-    .run(replyText, replyText, id);
-  if (!info.changes) return res.status(404).json({ error: '留言不存在' });
+  const targetEntry = db
+    .prepare('SELECT id, user_id, nickname FROM guestbook WHERE id = ? AND deleted_at IS NULL')
+    .get(id);
+  if (!targetEntry) return res.status(404).json({ error: '留言不存在' });
+
+  db.prepare(
+    `UPDATE guestbook
+     SET reply_text = ?, reply_at = CASE WHEN ? = '' THEN '' ELSE datetime('now', '+8 hours') END
+     WHERE id = ? AND deleted_at IS NULL`
+  ).run(replyText, replyText, id);
+
+  if (replyText && targetEntry.user_id && Number(targetEntry.user_id) !== Number(req.user.id)) {
+    notifyUser(db, {
+      userId: targetEntry.user_id,
+      kind: 'guestbook_reply',
+      title: '💬 站长回复了你的留言',
+      body: replyText.slice(0, 100),
+      link: '#home',
+      payload: { guestbookId: id },
+    });
+  }
+
   return res.json({ ok: true, reply_text: replyText });
 });
 

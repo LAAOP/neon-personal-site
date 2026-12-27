@@ -25,6 +25,14 @@ import {
 import { initCyberPet, notifyRouteForPet } from './modules/pet/index.js';
 import { initNeuralHomepage, refreshNeuralHomepage } from './modules/home/index.js';
 import { initCommandPalette } from './modules/cmdk.js';
+import {
+  closeNotificationPanel,
+  connectNotifications,
+  disconnectNotifications,
+  initNotifications,
+  refreshNotificationBadgesDom,
+  toggleNotificationPanel,
+} from './modules/notifications.js';
 
 let currentUser = null;
 let adminMustChangePassword = false;
@@ -33,6 +41,7 @@ let pendingWorkDeepLinkId = null;
 let pendingArcadeDeepLinkSlug = null;
 let pendingArcadeRoomCode = null;
 let pendingOssDeepLinkSlug = null;
+let pendingPlayerUsername = '';
 let currentProfile = null;
 let selectedMood = '👋 路过';
 let selectedAccColor = '#00f0ff';
@@ -61,6 +70,7 @@ const LAZY_MODULE_SPECIFIERS = {
   'arcade-studio': './modules/arcade-studio.js',
   oss: './modules/oss.js',
   lounge: './modules/lounge.js',
+  player: './modules/player.js',
 };
 
 const VIEW_MODULE_LABELS = {
@@ -73,6 +83,7 @@ const VIEW_MODULE_LABELS = {
   arcade: '霓虹游戏厅',
   oss: '开源推荐',
   lounge: '赛博聊天室',
+  player: '玩家档案',
 };
 
 const lazyModulePromises = new Map();
@@ -116,6 +127,15 @@ const openWorkById = (workId) => switchView('works', { workId });
 const openOssBySlug = (slug) => (slug ? switchView('oss', { ossSlug: slug }) : switchView('oss'));
 const launchArcadeGame = (slug) =>
   slug ? switchView('arcade', { arcadeSlug: slug }) : switchView('arcade');
+const openPlayerProfile = (username) => {
+  const clean = String(username || '').trim().toLowerCase();
+  if (!clean) return;
+  const arcMod = loadedLazyModules.get('arcade');
+  if (arcMod && initializedLazyModules.has('arcade')) {
+    arcMod.closeArcadePlayer?.(true);
+  }
+  switchView('player', { playerUsername: clean });
+};
 
 async function openWorksPublishDrawerLazy(draftOptions) {
   const mod = await ensureModuleInitialized('works');
@@ -165,6 +185,11 @@ async function ensureModuleInitialized(name) {
       openAuthLoginModal,
       openAuthRegisterModal,
       performLogout,
+    });
+  } else if (name === 'player') {
+    mod.initPlayerProfile(getUser, {
+      onLaunchGame: launchArcadeGame,
+      onOpenAccount: openAccountCenter,
     });
   } else if (name === 'arcade') {
     mod.initArcade(getUser, {
@@ -848,26 +873,49 @@ function syncAuthUI() {
   if (currentUser) {
     const initial = (currentUser.nickname || currentUser.username).slice(0, 1).toUpperCase();
     slot.innerHTML = `
-      <div class="dropdown-wrap">
-        <button class="user-chip" id="userMenuTrigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="userDropdownMenu">
-          <span class="user-avatar-dot" style="background:${escapeHtml(currentUser.avatar_color || '#00f0ff')};">${escapeHtml(initial)}</span>
-          <span class="user-chip-name">${escapeHtml(currentUser.nickname)}</span>
-          ${isAdmin ? '<span class="role-pill">ADMIN</span>' : ''}
-          <span style="font-size:0.7rem;opacity:0.7;">▾</span>
+      <div class="auth-notif-group">
+        <button class="notif-bell-btn" id="notifTriggerBtn" type="button" aria-label="打开站内通知" aria-haspopup="dialog" aria-expanded="false" title="站内通知">
+          <span aria-hidden="true">🔔</span>
+          <span class="notif-unread-badge" data-notif-badge style="display:none;"></span>
         </button>
-        <div class="cyber-dropdown" id="userDropdownMenu">
-          <button type="button" class="dropdown-item" data-nav="today">🧭 今日驾驶舱</button>
-          <button type="button" class="dropdown-item" data-nav="home">🏠 公开个人主页</button>
-          <button type="button" class="dropdown-item" id="menuAccountBtn">👤 个人账号中心</button>
-          ${isAdmin ? '<button type="button" class="dropdown-item" id="menuAdminConsoleBtn">⚙ 站长控制台 & 备份</button>' : ''}
-          <hr class="dropdown-sep" />
-          <button type="button" class="dropdown-item danger" id="menuLogoutBtn">⏻ 退出登录</button>
+        <div class="dropdown-wrap">
+          <button class="user-chip" id="userMenuTrigger" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="userDropdownMenu">
+            <span class="user-avatar-wrap">
+              <span class="user-avatar-dot" style="background:${escapeHtml(currentUser.avatar_color || '#00f0ff')};">${escapeHtml(initial)}</span>
+              <span class="notif-avatar-dot" data-notif-badge style="display:none;"></span>
+            </span>
+            <span class="user-chip-name">${escapeHtml(currentUser.nickname)}</span>
+            ${isAdmin ? '<span class="role-pill">ADMIN</span>' : ''}
+            <span style="font-size:0.7rem;opacity:0.7;">▾</span>
+          </button>
+          <div class="cyber-dropdown" id="userDropdownMenu">
+            <button type="button" class="dropdown-item" id="menuNotificationsBtn">🔔 站内通知</button>
+            <button type="button" class="dropdown-item" data-nav="today">🧭 今日驾驶舱</button>
+            <button type="button" class="dropdown-item" data-nav="home">🏠 公开个人主页</button>
+            <button type="button" class="dropdown-item" data-player-profile="${escapeHtml(currentUser.username)}">🏅 我的玩家档案</button>
+            <button type="button" class="dropdown-item" id="menuAccountBtn">👤 个人账号中心</button>
+            ${isAdmin ? '<button type="button" class="dropdown-item" id="menuAdminConsoleBtn">⚙ 站长控制台 & 备份</button>' : ''}
+            <hr class="dropdown-sep" />
+            <button type="button" class="dropdown-item danger" id="menuLogoutBtn">⏻ 退出登录</button>
+          </div>
         </div>
       </div>
     `;
 
+    $('#notifTriggerBtn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeAllDropdowns();
+      toggleNotificationPanel();
+    });
+
+    $('#menuNotificationsBtn')?.addEventListener('click', () => {
+      closeAllDropdowns();
+      toggleNotificationPanel();
+    });
+
     $('#userMenuTrigger').addEventListener('click', (e) => {
       e.stopPropagation();
+      closeNotificationPanel();
       const menu = $('#userDropdownMenu');
       const willOpen = !menu?.classList.contains('open');
       closeAllDropdowns();
@@ -893,10 +941,13 @@ function syncAuthUI() {
     });
 
     gbNickField.style.display = 'none';
+    refreshNotificationBadgesDom();
+    connectNotifications();
   } else {
     slot.innerHTML = '<button class="btn btn-primary btn-sm" id="openAuthBtn" type="button">登录 / 注册</button>';
     $('#openAuthBtn').addEventListener('click', openAuthLoginModal);
     gbNickField.style.display = 'flex';
+    disconnectNotifications();
   }
 }
 
@@ -908,6 +959,18 @@ function openAccountCenter({ focusPassword = false } = {}) {
   $$('#accColorSwatches .swatch-btn').forEach((b) =>
     b.classList.toggle('active', b.dataset.colorVal === selectedAccColor)
   );
+  const pubCb = $('#accProfilePublic');
+  const pubHint = $('#accProfilePrivacyHint');
+  const isGuest = Number(currentUser.is_guest || 0) === 1;
+  if (pubCb) {
+    pubCb.checked = !isGuest && Number(currentUser.profile_public ?? 1) !== 0;
+    pubCb.disabled = isGuest;
+  }
+  if (pubHint) {
+    pubHint.textContent = isGuest
+      ? '当前为临时游客账号，玩家档案默认仅你自己可见。'
+      : '关闭后他人访问你的档案将返回 404，仅你自己可见。';
+  }
   openModal('accountModal');
   if (focusPassword) {
     requestAnimationFrame(() => {
@@ -931,21 +994,33 @@ async function performLogout() {
 function parseHashRoute(rawHash) {
   const cleaned = String(rawHash || '').replace(/^#/, '');
   if (!cleaned) {
-    return { view: '', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: false };
+    return { view: '', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, playerUsername: '', keepHash: false };
+  }
+  const playerMatch = /^u\/([a-z0-9_-]{2,32})(?:$|[/?])/i.exec(cleaned);
+  if (playerMatch) {
+    return {
+      view: 'player',
+      workId: null,
+      arcadeSlug: null,
+      arcadeRoomCode: null,
+      ossSlug: null,
+      playerUsername: playerMatch[1].toLowerCase(),
+      keepHash: true,
+    };
   }
   const worksDetailMatch = /^works\/(\d+)(?:$|[/?])/.exec(cleaned);
   if (worksDetailMatch) {
-    return { view: 'works', workId: Number(worksDetailMatch[1]), arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: true };
+    return { view: 'works', workId: Number(worksDetailMatch[1]), arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, playerUsername: '', keepHash: true };
   }
   if (cleaned.startsWith('works?')) {
-    return { view: 'works', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: true };
+    return { view: 'works', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, playerUsername: '', keepHash: true };
   }
   const ossDetailMatch = /^oss\/([a-z0-9-]{2,60})(?:$|[/?])/i.exec(cleaned);
   if (ossDetailMatch) {
-    return { view: 'oss', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: ossDetailMatch[1].toLowerCase(), keepHash: true };
+    return { view: 'oss', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: ossDetailMatch[1].toLowerCase(), playerUsername: '', keepHash: true };
   }
   if (cleaned.startsWith('oss?')) {
-    return { view: 'oss', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: true };
+    return { view: 'oss', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, playerUsername: '', keepHash: true };
   }
   const arcadeRoomMatch = /^arcade\/room\/([a-z0-9]{6})(?:$|[/?])/i.exec(cleaned);
   if (arcadeRoomMatch) {
@@ -955,6 +1030,7 @@ function parseHashRoute(rawHash) {
       arcadeSlug: null,
       arcadeRoomCode: arcadeRoomMatch[1].toUpperCase(),
       ossSlug: null,
+      playerUsername: '',
       keepHash: true,
     };
   }
@@ -966,10 +1042,11 @@ function parseHashRoute(rawHash) {
       arcadeSlug: arcadeMatch[1].toLowerCase(),
       arcadeRoomCode: null,
       ossSlug: null,
+      playerUsername: '',
       keepHash: true,
     };
   }
-  return { view: cleaned.split(/[/?]/)[0], workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, keepHash: false };
+  return { view: cleaned.split(/[/?]/)[0], workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, playerUsername: '', keepHash: false };
 }
 
 async function runLazyView(view, loader) {
@@ -1027,11 +1104,14 @@ async function refreshCurrentView() {
     await runLazyView('oss', (mod) => mod.loadOss(currentUser, { deepLinkSlug: deepSlug }));
   } else if (currentView === 'lounge') {
     await runLazyView('lounge', (mod) => mod.loadLounge(currentUser));
+  } else if (currentView === 'player') {
+    const uname = pendingPlayerUsername || currentUser?.username || '';
+    await runLazyView('player', (mod) => mod.loadPlayerProfile(uname));
   }
 }
 
 export function switchView(view, options = {}) {
-  const valid = ['today', 'home', 'works', 'oss', 'todos', 'chat', 'sparks', 'trpg', 'arcade', 'lounge'];
+  const valid = ['today', 'home', 'works', 'oss', 'todos', 'chat', 'sparks', 'trpg', 'arcade', 'lounge', 'player'];
   let target = valid.includes(view) ? view : 'home';
   if (target === 'today' && !currentUser) target = 'home';
   if (currentView === 'lounge' && target !== 'lounge') {
@@ -1051,6 +1131,9 @@ export function switchView(view, options = {}) {
   if (options.ossSlug) {
     pendingOssDeepLinkSlug = String(options.ossSlug).toLowerCase();
   }
+  if (options.playerUsername !== undefined) {
+    pendingPlayerUsername = String(options.playerUsername || '').trim().toLowerCase();
+  }
 
   closeAllDropdowns();
   closeMobileNavSheet();
@@ -1061,15 +1144,17 @@ export function switchView(view, options = {}) {
 
   if (!options.keepHash) {
     const targetHash =
-      currentView === 'works' && pendingWorkDeepLinkId
-        ? `#works/${pendingWorkDeepLinkId}`
-        : currentView === 'oss' && pendingOssDeepLinkSlug
-          ? `#oss/${pendingOssDeepLinkSlug}`
-          : currentView === 'arcade' && pendingArcadeRoomCode
-            ? `#arcade/room/${pendingArcadeRoomCode}`
-            : currentView === 'arcade' && pendingArcadeDeepLinkSlug
-              ? `#arcade/${pendingArcadeDeepLinkSlug}`
-              : `#${currentView}`;
+      currentView === 'player' && pendingPlayerUsername
+        ? `#u/${encodeURIComponent(pendingPlayerUsername)}`
+        : currentView === 'works' && pendingWorkDeepLinkId
+          ? `#works/${pendingWorkDeepLinkId}`
+          : currentView === 'oss' && pendingOssDeepLinkSlug
+            ? `#oss/${pendingOssDeepLinkSlug}`
+            : currentView === 'arcade' && pendingArcadeRoomCode
+              ? `#arcade/room/${pendingArcadeRoomCode}`
+              : currentView === 'arcade' && pendingArcadeDeepLinkSlug
+                ? `#arcade/${pendingArcadeDeepLinkSlug}`
+                : `#${currentView}`;
     if (window.location.hash !== targetHash) {
       history.replaceState(null, '', `${window.location.pathname}${window.location.search}${targetHash}`);
     }
@@ -1187,6 +1272,16 @@ function bindGlobalEvents() {
     const mobGroupBtn = e.target.closest('[data-mobile-group]');
     if (mobGroupBtn) {
       openMobileNavSheet(mobGroupBtn.dataset.mobileGroup);
+      return;
+    }
+
+    const playerLink = e.target.closest('[data-player-profile]');
+    if (playerLink) {
+      e.preventDefault();
+      e.stopPropagation();
+      closeAllDropdowns();
+      closeMobileNavSheet();
+      openPlayerProfile(playerLink.dataset.playerProfile);
       return;
     }
 
@@ -1580,15 +1675,25 @@ function bindGlobalEvents() {
           nickname: $('#accNickname').value,
           bio: $('#accBio').value,
           avatar_color: selectedAccColor,
+          profile_public: Boolean($('#accProfilePublic')?.checked),
         }),
       });
       currentUser = user;
       syncAuthUI();
       showToast('✅ 个人资料已更新', 'ok');
       refreshNeuralHomepage().catch(() => {});
+      if (currentView === 'player' && pendingPlayerUsername === user.username) {
+        refreshCurrentView().catch(() => {});
+      }
     } catch (err) {
       setNotice('#accProfileNotice', err.message, 'err');
     }
+  });
+
+  $('#accOpenMyProfileBtn')?.addEventListener('click', () => {
+    if (!currentUser?.username) return;
+    closeModal('accountModal');
+    openPlayerProfile(currentUser.username);
   });
 
   $('#accountPwdForm').addEventListener('submit', async (e) => {
@@ -1876,8 +1981,33 @@ async function bootstrap() {
     openAuthLoginModal,
     openWorkById,
     launchArcadeGame,
-    openOssBySlug
+    openOssBySlug,
+    openPlayerProfile
   );
+  initNotifications(getUser, {
+    onNavigateLink: (item) => {
+      if (item?.payload?.roomId && (item.link === '#trpg' || item.kind?.startsWith('trpg_'))) {
+        jumpToTrpgRoom(Number(item.payload.roomId));
+        return;
+      }
+      const link = String(item?.link || '').trim();
+      if (!link) return;
+      if (link.startsWith('#')) {
+        const parsed = parseHashRoute(link);
+        if (parsed.view === 'player' && parsed.playerUsername) {
+          openPlayerProfile(parsed.playerUsername);
+        } else if (parsed.view) {
+          switchView(parsed.view, {
+            workId: parsed.workId,
+            ossSlug: parsed.ossSlug,
+            arcadeSlug: parsed.arcadeSlug,
+            arcadeRoomCode: parsed.arcadeRoomCode,
+            playerUsername: parsed.playerUsername,
+          });
+        }
+      }
+    },
+  });
 
   const me = await api('/api/auth/me');
   currentUser = me.authenticated ? me.user : null;
@@ -1902,7 +2032,9 @@ async function bootstrap() {
   window.addEventListener('hashchange', () => {
     const parsed = parseHashRoute(window.location.hash);
     if (!parsed.view) return;
-    if (parsed.view === 'works' && parsed.workId) {
+    if (parsed.view === 'player' && parsed.playerUsername) {
+      switchView('player', { playerUsername: parsed.playerUsername, keepHash: true });
+    } else if (parsed.view === 'works' && parsed.workId) {
       switchView('works', { workId: parsed.workId, keepHash: true });
     } else if (parsed.view === 'oss' && parsed.ossSlug) {
       switchView('oss', { ossSlug: parsed.ossSlug, keepHash: true });
@@ -1922,6 +2054,7 @@ async function bootstrap() {
       ossSlug: parsedInit.ossSlug,
       arcadeSlug: parsedInit.arcadeSlug,
       arcadeRoomCode: parsedInit.arcadeRoomCode,
+      playerUsername: parsedInit.playerUsername,
       keepHash: parsedInit.keepHash,
     });
   } else {

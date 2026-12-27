@@ -37,5 +37,43 @@
   "sort_order": 10,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON SNAKE",
-  "cover_url": "/games/neon-snake/cover.svg"
+  "cover_url": "/games/neon-snake/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "snake-first-bite",
+      "title": "首次充能",
+      "desc": "吞食第一颗能量果实",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "snake-bonus",
+      "title": "黄金数据块",
+      "desc": "吞食一颗高分黄金果实",
+      "icon": "💎",
+      "hidden": false
+    },
+    {
+      "id": "snake-100",
+      "title": "霓虹猎手",
+      "desc": "单局突破 100 分",
+      "icon": "🐍",
+      "hidden": false
+    },
+    {
+      "id": "snake-250",
+      "title": "极速过载",
+      "desc": "单局突破 250 分",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "snake-length-20",
+      "title": "数据巨蟒",
+      "desc": "单局蛇身长度达到 20 节",
+      "icon": "🌌",
+      "hidden": true
+    }
+  ]
 }

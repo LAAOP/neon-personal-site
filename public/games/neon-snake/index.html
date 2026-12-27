@@ -53,8 +53,24 @@
       var bestScore = 0;
       var runStartMs = 0;
       var elapsedPlayMs = 0;
-      var achUnlocked = false;
+      var unlockedAchs = {};
       var shakeTimer = 0;
+      var runRng = Math.random;
+
+      function makeSeededRng(hexSeed) {
+        var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+        if (!h) h = 0x9e3779b9;
+        return function () {
+          h = (h + 0x6D2B79F5) >>> 0;
+          var t = Math.imul(h ^ (h >>> 15), 1 | h);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function isDailyActive() {
+        return !!(NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed);
+      }
       var overlayAlpha = 1;
       var lastOverlayState = 'title';
 
@@ -129,7 +145,7 @@
           }
         }
         if (!free.length) return;
-        var pick = free[Math.floor(Math.random() * free.length)];
+        var pick = free[Math.floor(runRng() * free.length)];
         food = { x: pick.x, y: pick.y, bonus: score > 0 && score % 50 === 0 };
       }
 
@@ -143,13 +159,22 @@
         }
       }
 
+      function triggerAch(id, title, desc) {
+        if (unlockedAchs[id]) return;
+        unlockedAchs[id] = true;
+        try {
+          NeonGame.achievement(id, { title: title, desc: desc });
+        } catch (e) {}
+      }
+
       function startRun() {
         snake = [{ x: 10, y: 9 }, { x: 9, y: 9 }, { x: 8, y: 9 }, { x: 7, y: 9 }];
         dir = { x: 1, y: 0 };
         dirQueue = [];
         particles = [];
         score = 0;
-        achUnlocked = false;
+        unlockedAchs = {};
+        runRng = isDailyActive() ? makeSeededRng(NeonGame.daily.seed) : Math.random;
         shakeTimer = 0;
         acc = 0;
         elapsedPlayMs = 0;
@@ -200,11 +225,19 @@
           bestScore = score;
           NeonGame.save('best', { bestScore: bestScore }).catch(function () {});
         }
+        var runDurMs = Math.round(elapsedPlayMs);
+        var dailyMode = isDailyActive();
+        var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
+        if (dailyMode && typeof NeonGame.daily.submit === 'function') {
+          NeonGame.daily.submit(score, { durationMs: runDurMs }).catch(function () {});
+        } else if (typeof NeonGame.submitScore === 'function') {
+          NeonGame.submitScore(score, { mode: 'default', durationMs: runDurMs }).catch(function () {});
+        }
         NeonGame.gameOver({
           score: score,
-          mode: 'default',
-          durationMs: Math.round(elapsedPlayMs),
-          summary: '蛇身长度 ' + snake.length + (isBest ? ' · 刷新本地最高纪录！' : '')
+          mode: scoreMode,
+          durationMs: runDurMs,
+          summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + '蛇身长度 ' + snake.length + (isBest ? ' · 刷新本地最高纪录！' : '')
         });
       }
 
@@ -233,9 +266,18 @@
           sfxEat(food.bonus);
           NeonGame.haptic(20);
           spawnBurst(head.x, head.y, food.bonus ? NeonGame.settings.theme.highlight : NeonGame.settings.theme.accent);
-          if (!achUnlocked && score >= 100) {
-            achUnlocked = true;
-            NeonGame.achievement('snake-100', { title: '霓虹猎手', desc: '单局突破 100 分' });
+          triggerAch('snake-first-bite', '首次充能', '吞食第一颗能量果实');
+          if (food.bonus) {
+            triggerAch('snake-bonus', '黄金数据块', '吞食一颗高分黄金果实');
+          }
+          if (score >= 100) {
+            triggerAch('snake-100', '霓虹猎手', '单局突破 100 分');
+          }
+          if (score >= 250) {
+            triggerAch('snake-250', '极速过载', '单局突破 250 分');
+          }
+          if (snake.length >= 20) {
+            triggerAch('snake-length-20', '数据巨蟒', '单局蛇身长度达到 20 节');
           }
           spawnFood();
         } else {

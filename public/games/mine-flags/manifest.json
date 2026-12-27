@@ -39,5 +39,42 @@
   "sort_order": 55,
   "ai_credit": "Gemini",
   "subtitle_en": "MINE FLAGS",
-  "cover_url": "/games/mine-flags/cover.svg"
+  "cover_url": "/games/mine-flags/cover.svg",
+  "achievements": [
+    {
+      "id": "mine-first-flag",
+      "title": "首枚插旗",
+      "desc": "成功挖中并插旗占领地雷",
+      "icon": "🚩",
+      "hidden": false
+    },
+    {
+      "id": "mine-streak-3",
+      "title": "三连爆破",
+      "desc": "单回合连续挖中 3 颗地雷",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "mine-radar",
+      "title": "声呐侦察",
+      "desc": "使用 5×5 脉冲探测扫描雷区",
+      "icon": "📡",
+      "hidden": false
+    },
+    {
+      "id": "mine-victory",
+      "title": "雷区主宰",
+      "desc": "抢满 26 颗地雷赢得对局",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "mine-streak-5",
+      "title": "爆破大师",
+      "desc": "单回合连续挖中 5 颗地雷",
+      "icon": "💥",
+      "hidden": true
+    }
+  ]
 }

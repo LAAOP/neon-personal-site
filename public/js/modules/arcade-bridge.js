@@ -125,6 +125,7 @@ export function createGameBridge(iframe, options = {}) {
     getMuted = () => false,
     getVolume = () => 0.7,
     getGuestNickname = () => localStorage.getItem('neon_arcade_guest_nick') || '赛博访客',
+    getDaily = () => null,
     onReady = null,
     onGameOver = null,
     onError = null,
@@ -141,6 +142,9 @@ export function createGameBridge(iframe, options = {}) {
   let reqSeq = 0;
   let rateTimestamps = [];
   const pending = new Map();
+  const unlockedAchIds = new Set();
+  const pendingAchIds = new Set();
+  const guestNotifiedAchIds = new Set();
 
   function buildSettings(overrides = {}) {
     const user = getUser?.() || null;
@@ -170,6 +174,16 @@ export function createGameBridge(iframe, options = {}) {
           loggedIn: false,
         };
 
+    const rawDaily = overrides.daily !== undefined ? overrides.daily : getDaily?.();
+    const daily =
+      rawDaily && typeof rawDaily === 'object' && rawDaily.available && rawDaily.date && rawDaily.seed
+        ? {
+            available: true,
+            date: String(rawDaily.date).slice(0, 10),
+            seed: String(rawDaily.seed).slice(0, 16),
+          }
+        : { available: false, date: '', seed: '' };
+
     return {
       muted,
       volume,
@@ -179,6 +193,7 @@ export function createGameBridge(iframe, options = {}) {
       locale: 'zh-CN',
       touch,
       player,
+      daily,
     };
   }
 
@@ -456,6 +471,47 @@ export function createGameBridge(iframe, options = {}) {
     }
   }
 
+  async function handleAchievement(payload) {
+    const achId = String(payload?.id || '').trim().slice(0, 40);
+    if (!achId || !slug) return;
+
+    const user = getUser?.() || null;
+    if (!user) {
+      if (guestNotifiedAchIds.has(achId)) return;
+      guestNotifiedAchIds.add(achId);
+      if (typeof onAchievement === 'function') {
+        onAchievement({ id: achId, guestHint: true, unlocked: false, already: false });
+      } else {
+        showToast('🏆 达成成就！登录后成就将被永久记录', 'ok');
+      }
+      return;
+    }
+
+    if (unlockedAchIds.has(achId) || pendingAchIds.has(achId)) return;
+    pendingAchIds.add(achId);
+    try {
+      const res = await api(`/api/arcade/games/${encodeURIComponent(slug)}/achievements`, {
+        method: 'POST',
+        body: JSON.stringify({ ach_id: achId }),
+      });
+      if (destroyed) return;
+      if (res && res.ok) {
+        unlockedAchIds.add(achId);
+        const ach = res.achievement || null;
+        const already = Boolean(res.already);
+        if (typeof onAchievement === 'function') {
+          onAchievement({ id: achId, unlocked: !already, already, achievement: ach });
+        } else if (!already && ach) {
+          showToast(`🏆 成就解锁：${ach.title}${ach.desc ? ` — ${ach.desc}` : ''}`, 'ok');
+        }
+      }
+    } catch (err) {
+      onLog?.([`成就上报未记录 (${achId}): ${err?.message || '未知错误'}`]);
+    } finally {
+      pendingAchIds.delete(achId);
+    }
+  }
+
   function onMessage(ev) {
     if (destroyed) return;
     // 核心安全校验：仅接受当前 iframe.contentWindow 发来的消息，不校验 opaque origin
@@ -535,13 +591,7 @@ export function createGameBridge(iframe, options = {}) {
         handleLoad(msg.id, payload);
         break;
       case 'achievement': {
-        const title = String(payload.title || payload.id || '新成就').slice(0, 48);
-        const desc = String(payload.desc || '').slice(0, 100);
-        if (typeof onAchievement === 'function') {
-          onAchievement({ id: String(payload.id || ''), title, desc });
-        } else {
-          showToast(`🏆 成就解锁：${title}${desc ? ` — ${desc}` : ''}`, 'ok');
-        }
+        handleAchievement(payload);
         break;
       }
       case 'haptic': {

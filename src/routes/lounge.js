@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDb } from '../db/index.js';
 import { requireAdmin, requireRegisteredUser } from '../middleware/auth.js';
+import { notifyUser } from '../utils/notifications.js';
 import {
   DEFAULT_BLOCKED_WORDS,
   LOUNGE_CHANNELS,
@@ -311,6 +312,36 @@ router.post('/messages', (req, res) => {
   const row = db.prepare('SELECT * FROM lounge_messages WHERE id = ?').get(info.lastInsertRowid);
   const message = formatMessage(row);
   broadcastEvent('message', { message }, message.id);
+
+  // 触发站内通知：解析 @昵称 / @用户名（每条消息最多通知 5 人，排除本人）
+  const mentionMatches = Array.from(cleaned.content.matchAll(/@([^\s@，。！？,.:;!?]{1,24})/g)).map(
+    (m) => m[1].trim()
+  );
+  if (mentionMatches.length > 0) {
+    const notifiedIds = new Set([Number(req.user.id)]);
+    const findUserStmt = db.prepare(
+      `SELECT id FROM users
+       WHERE COALESCE(is_guest, 0) = 0 AND (lower(nickname) = lower(?) OR lower(username) = lower(?))
+       LIMIT 1`
+    );
+    let count = 0;
+    for (const token of mentionMatches) {
+      if (count >= 5) break;
+      const target = findUserStmt.get(token, token);
+      if (target && !notifiedIds.has(Number(target.id))) {
+        notifiedIds.add(Number(target.id));
+        count += 1;
+        notifyUser(db, {
+          userId: target.id,
+          kind: 'lounge_mention',
+          title: '💬 聊天室有人 @ 了你',
+          body: `${req.user.nickname} 在 #${channel} 提及了你：${cleaned.content.slice(0, 72)}`,
+          link: '#lounge',
+          payload: { channel, messageId: message.id },
+        });
+      }
+    }
+  }
 
   return res.status(201).json({ message });
 });
