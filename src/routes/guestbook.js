@@ -7,8 +7,17 @@ const router = Router();
 const rateLimitMap = new Map();
 const WINDOW_MS = 12 * 1000;
 const ALLOWED_MOODS = new Set(['🔥 超酷', '👋 路过', '💡 建议', '🤝 交友', '🎮 开黑']);
+const PINNED_NOTE_KEY = 'guestbook_pinned_note';
+const DEFAULT_PINNED_NOTE =
+  '欢迎接入赛博信号板！无论是打个招呼、分享灵感、交流技术，还是约一局跑团/联机小游戏，都欢迎在这里留下你的足迹。';
 
-// 永不下发 email 字段（评审 5.3 P1）
+function getPinnedNote(db) {
+  const row = db.prepare('SELECT value FROM site_settings WHERE key = ?').get(PINNED_NOTE_KEY);
+  if (!row) return DEFAULT_PINNED_NOTE;
+  return String(row.value || '');
+}
+
+// 永不下发 email 字段（评审 5.3 P1），附带站长置顶寄语
 router.get('/', (req, res) => {
   const db = getDb();
   const fp = clientFingerprint(req);
@@ -25,7 +34,18 @@ router.get('/', (req, res) => {
        ORDER BY g.id DESC LIMIT ?`
     )
     .all(fp, limit);
-  return res.json({ messages });
+  return res.json({ messages, pinnedNote: getPinnedNote(db) });
+});
+
+// 站长编辑留言板置顶寄语（复用 site_settings）
+router.put('/pinned-note', requireAdmin, (req, res) => {
+  const note = String(req.body?.pinnedNote ?? '').trim().slice(0, 300);
+  const db = getDb();
+  db.prepare('INSERT OR REPLACE INTO site_settings (key, value) VALUES (?, ?)').run(
+    PINNED_NOTE_KEY,
+    note
+  );
+  return res.json({ ok: true, pinnedNote: note });
 });
 
 router.post('/', (req, res) => {

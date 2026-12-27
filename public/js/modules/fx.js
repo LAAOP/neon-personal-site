@@ -35,6 +35,9 @@ let activeNodes = [];
 let currentScene = 'rain';
 let isPlaying = false;
 let vizRaf = null;
+let vizResizeObserver = null;
+let vizLogicalW = 360;
+let vizLogicalH = 42;
 let duckedForMedia = false;
 let wasPlayingBeforeDuck = false;
 let duckFadeTimer = null;
@@ -345,6 +348,27 @@ function buildScene(scene) {
   }
 }
 
+function syncAmbientCanvasDpr(canvas) {
+  if (!canvas) return { w: 360, h: 42 };
+  const rect = canvas.getBoundingClientRect();
+  const cssW = Math.max(180, Math.round(rect.width || canvas.clientWidth || 360));
+  const cssH = Math.max(36, Math.round(rect.height || canvas.clientHeight || 42));
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const targetW = Math.round(cssW * dpr);
+  const targetH = Math.round(cssH * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  vizLogicalW = cssW;
+  vizLogicalH = cssH;
+  return { w: cssW, h: cssH };
+}
+
 function drawIdleWaveform(ctx, w, h) {
   ctx.clearRect(0, 0, w, h);
   ctx.strokeStyle = 'rgba(0, 243, 255, 0.38)';
@@ -356,17 +380,18 @@ function drawIdleWaveform(ctx, w, h) {
     else ctx.lineTo(x, y);
   }
   ctx.stroke();
-  ctx.fillStyle = '#7d93b2';
-  ctx.font = '10px Consolas, monospace';
-  ctx.fillText('STANDBY // 点击启动音景', 10, 13);
+  ctx.fillStyle = '#9fb8cc';
+  ctx.font = '11px "JetBrains Mono", Consolas, monospace';
+  ctx.textBaseline = 'top';
+  ctx.fillText('STANDBY // 点击启动音景', 10, 6);
 }
 
 function drawSpectrum() {
   const canvas = $('#ambientVizCanvas');
   if (!canvas) return;
+  const { w, h } = syncAmbientCanvasDpr(canvas);
   const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
+  if (!ctx) return;
 
   if (!isPlaying || !analyser) {
     drawIdleWaveform(ctx, w, h);
@@ -375,8 +400,8 @@ function drawSpectrum() {
   }
 
   ctx.clearRect(0, 0, w, h);
-  const bars = 26;
-  const barW = Math.floor((w - (bars - 1) * 3) / bars);
+  const bars = Math.max(18, Math.min(36, Math.floor(w / 14)));
+  const barW = Math.max(3, Math.floor((w - (bars - 1) * 3) / bars));
   const data = new Uint8Array(analyser.frequencyBinCount);
   analyser.getByteFrequencyData(data);
   const step = Math.max(1, Math.floor(data.length / bars));
@@ -495,4 +520,14 @@ export function initAmbientSynth() {
 
   syncUI();
   drawSpectrum();
+
+  const vizCanvas = $('#ambientVizCanvas');
+  if (vizCanvas && typeof ResizeObserver !== 'undefined') {
+    vizResizeObserver?.disconnect();
+    vizResizeObserver = new ResizeObserver(() => {
+      syncAmbientCanvasDpr(vizCanvas);
+      if (!isPlaying) drawSpectrum();
+    });
+    vizResizeObserver.observe(vizCanvas);
+  }
 }

@@ -19897,3 +19897,435 @@ html[data-fx="low"] .works-vinyl-disc.spinning {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ==================== Sprint 17：UI/UX 全站精细打磨（语义变量全兼容） ==================== */
+
+/* 1. 桌宠避让平滑位移动效、缩边半透明小头像、隐藏 24 小时与移动端 40px 圆标 */
+.cyber-pet-root.is-hidden-24h {
+  display: none !important;
+}
+
+.cyber-pet-actor.is-avoid-gliding {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cyber-pet-root.is-edge-minimized .cyber-pet-actor {
+  display: none !important;
+}
+
+.cyber-pet-root.is-edge-minimized .cyber-pet-dock-pill {
+  display: inline-flex;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  right: 10px;
+  bottom: 14px;
+  opacity: 0.52;
+  transition: opacity 0.18s ease, transform 0.18s ease, border-color 0.18s ease;
+}
+
+.cyber-pet-root.is-edge-minimized .cyber-pet-dock-pill:hover,
+.cyber-pet-root.is-edge-minimized .cyber-pet-dock-pill:focus-visible {
+  opacity: 0.96;
+  transform: scale(1.06);
+}
+
+.cyber-pet-root.is-edge-minimized .cyber-pet-dock-label {
+  display: none;
+}
+
+.cyber-pet-dock-pill {
+  position: fixed;
+}
+
+.cyber-pet-dock-pill::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* 2. 首页主打街机：角标挪至右上角、左右箭头居中外沿、正文留出两侧安全内距防重叠 */
+.flagship-stage-counter {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.flagship-hero-backdrop .arcade-hero-nav {
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+}
+
+.flagship-hero-backdrop .arcade-hero-nav.prev {
+  left: 8px;
+}
+
+.flagship-hero-backdrop .arcade-hero-nav.next {
+  right: 8px;
+}
+
+.flagship-hero-overlay {
+  padding: 24px 56px;
+  max-width: 78%;
+}
+
+/* 3. 氛围音景画布 CSS 尺寸与 DPR 像素解耦，杜绝拉伸 */
+.ambient-viz-canvas {
+  width: 100%;
+  height: 42px;
+  display: block;
+}
+
+/* 4. 留言板站长置顶寄语卡片 */
+.gb-pinned-card {
+  margin-bottom: 14px;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 45%, var(--border));
+  background: color-mix(in srgb, var(--c-primary) 8%, var(--bg-1));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gb-pinned-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.gb-pinned-tag {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--c-primary);
+}
+
+.gb-pinned-body {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--fg-1);
+}
+
+.gb-pinned-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.gb-pinned-editor textarea {
+  width: 100%;
+  min-height: 64px;
+}
+
+.gb-pinned-editor-acts {
+  display: flex;
+  gap: 8px;
+}
+
+/* 5. 横向滚动带（首页模板栏 / 作品热门标签栏 / 剧目片单）：隐藏原生滚动条 + 左右渐隐遮罩 */
+.char-template-strip,
+.works-tags-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%);
+}
+
+.char-template-strip::-webkit-scrollbar,
+.works-tags-strip::-webkit-scrollbar,
+.trpg-poster-shelf::-webkit-scrollbar {
+  display: none;
+}
+
+/* 6. 作品集 #works：6 件精选自适应 3x2、缩略图占位底色+淡入、工具徽章不截断、每页不折行 */
+.works-spotlight-rail[data-count="6"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.works-spotlight-rail[data-count="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.works-spotlight-rail[data-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.works-spotlight-rail[data-count="3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@keyframes worksMediaFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.works-cover-img,
+.works-spot-img {
+  background: var(--bg-2);
+  animation: worksMediaFadeIn 0.28s ease-out;
+}
+
+.works-tool-chip {
+  white-space: normal;
+  word-break: break-word;
+  overflow: visible;
+  text-overflow: unset;
+  max-width: none;
+  line-height: 1.3;
+}
+
+.works-pagesize-wrap {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.works-pagesize-wrap span,
+.works-pagesize-wrap label,
+.works-pagesize-wrap select {
+  white-space: nowrap;
+}
+
+/* 7. 开源推荐 #oss：限制语言下拉框宽度并截断选项文字，保障搜索框与下拉单行共处 */
+.oss-toolbar-row,
+.oss-lang-search-row {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.oss-lang-search-row .oss-inline-select {
+  width: auto !important;
+  min-width: 120px;
+  max-width: 168px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oss-search-wrap,
+.oss-lang-search-row .oss-search-wrap {
+  flex: 1 1 240px;
+  min-width: 180px;
+  max-width: none;
+}
+
+.oss-selects-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.oss-selects-wrap select {
+  min-width: 112px;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 8. 跑团 #trpg：1024px 保持左海报右档案双栏、5 张海报保持 5 列不出现 3+2 */
+@media (max-width: 1100px) and (min-width: 921px) {
+  .trpg-cinema-stage {
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  }
+
+  .trpg-cinema-screen {
+    min-height: 360px;
+    aspect-ratio: auto;
+  }
+
+  .trpg-cinema-dossier {
+    border-left: 1px solid var(--border);
+    border-top: none;
+  }
+
+  .trpg-poster-shelf {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (max-width: 920px) and (min-width: 769px) {
+  .trpg-poster-shelf {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+/* 9. 游戏舱舞台按游戏比例最大化填充可用区域（显著减少 1440x900 上下留白） */
+.arcade-player-body {
+  grid-template-columns: minmax(0, 1fr) 268px;
+}
+
+.arcade-stage-shell {
+  padding: 10px 12px;
+  container-type: size;
+}
+
+.arcade-cabinet-frame[data-aspect="16:9"] {
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  height: min(100cqh, calc(100cqw * 9 / 16));
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.arcade-cabinet-frame[data-aspect="4:3"] {
+  width: min(100cqw, calc(100cqh * 4 / 3));
+  height: min(100cqh, calc(100cqw * 3 / 4));
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.arcade-cabinet-frame[data-aspect="1:1"] {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.arcade-cabinet-frame[data-aspect="9:16"] {
+  width: min(100cqw, calc(100cqh * 9 / 16));
+  height: min(100cqh, calc(100cqw * 16 / 9));
+  max-width: 100%;
+  max-height: 100%;
+}
+
+@media (max-width: 960px) {
+  .works-spotlight-rail[data-count="6"],
+  .works-spotlight-rail[data-count="5"],
+  .works-spotlight-rail[data-count="4"],
+  .works-spotlight-rail[data-count="3"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .oss-toolbar-row,
+  .oss-lang-search-row {
+    flex-wrap: wrap;
+  }
+
+  .oss-lang-search-row .oss-inline-select {
+    max-width: 100%;
+    flex: 1 1 140px;
+  }
+}
+
+/* 10. 移动端 <= 768px (390x844)：底栏防遮挡页脚、桌宠 40px 圆形小标、小按钮 >= 44px 伪元素扩区 */
+@media (max-width: 768px) {
+  .view-section {
+    padding-bottom: calc(var(--mob-tab-h) + env(safe-area-inset-bottom, 0px) + 12px);
+  }
+
+  .cyber-footer {
+    padding-bottom: calc(var(--mob-tab-h) + env(safe-area-inset-bottom, 0px) + 18px);
+  }
+
+  .cyber-pet-dock-pill,
+  .cyber-pet-root.is-edge-minimized .cyber-pet-dock-pill {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+    right: 12px;
+    bottom: calc(var(--mob-tab-h) + env(safe-area-inset-bottom, 0px) + 12px);
+  }
+
+  .cyber-pet-dock-label {
+    display: none;
+  }
+
+  .flagship-hero-overlay {
+    padding: 18px 42px;
+    max-width: 100%;
+  }
+
+  .trpg-poster-shelf {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 12px), transparent 100%);
+  }
+
+  .works-spotlight-rail[data-count="6"],
+  .works-spotlight-rail[data-count="5"],
+  .works-spotlight-rail[data-count="4"],
+  .works-spotlight-rail[data-count="3"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .oss-selects-wrap {
+    width: 100%;
+  }
+
+  .oss-selects-wrap select {
+    max-width: none;
+    flex: 1 1 0;
+  }
+
+  /* 视觉尺寸保持紧凑，通过透明伪元素扩大可点击热区 >= 44px */
+  .view-section .chip-btn,
+  .view-section .btn-sm,
+  .view-section .flagship-tab-btn,
+  .view-section .bento-jump-btn,
+  .view-section .like-btn,
+  .view-section .icon-act-btn,
+  .view-section .arcade-tag-chip,
+  .view-section .works-tag-chip,
+  .view-section .char-tpl-chip,
+  .cyber-footer a {
+    position: relative;
+  }
+
+  .view-section .chip-btn::after,
+  .view-section .btn-sm::after,
+  .view-section .flagship-tab-btn::after,
+  .view-section .bento-jump-btn::after,
+  .view-section .like-btn::after,
+  .view-section .icon-act-btn::after,
+  .view-section .arcade-tag-chip::after,
+  .view-section .works-tag-chip::after,
+  .view-section .char-tpl-chip::after,
+  .cyber-footer a::after {
+    content: '';
+    position: absolute;
+    left: -2px;
+    right: -2px;
+    top: 50%;
+    transform: translateY(-50%);
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+[data-fx="low"] .cyber-pet-actor.is-avoid-gliding,
+[data-fx="low"] .works-cover-img,
+[data-fx="low"] .works-spot-img {
+  transition: none;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cyber-pet-actor.is-avoid-gliding,
+  .works-cover-img,
+  .works-spot-img {
+    transition: none;
+    animation: none;
+  }
+}

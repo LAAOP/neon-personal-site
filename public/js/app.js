@@ -691,21 +691,60 @@ async function loadProfileAndStats(countVisit = false) {
 }
 
 async function loadGuestbook() {
-  const { messages } = await api('/api/guestbook');
+  const { messages = [], pinnedNote = '' } = await api('/api/guestbook');
   const list = $('#guestbookList');
-  if (!messages.length) {
-    list.innerHTML =
-      '<div class="cyber-card"><p style="margin:0;color:var(--fg-2);">📡 信号板目前很安静 —— 留下第一条足迹、打个招呼或约一局跑团吧！</p></div>';
-    return;
-  }
+  if (!list) return;
   const isAdmin = currentUser?.role === 'admin';
   const pwdWarnBanner = $('#adminPwdWarnBanner');
   if (pwdWarnBanner) {
     pwdWarnBanner.style.display = isAdmin && adminMustChangePassword ? 'block' : 'none';
   }
-  list.innerHTML = messages
-    .map(
-      (m) => `
+
+  const pinnedCardHtml =
+    pinnedNote || isAdmin
+      ? `
+      <div class="gb-pinned-card">
+        <div class="gb-pinned-head">
+          <span class="gb-pinned-tag">📌 站长置顶寄语</span>
+          ${isAdmin ? '<button class="btn btn-sm btn-ghost" id="editGbPinnedNoteBtn" type="button">✎ 编辑寄语</button>' : ''}
+        </div>
+        <p class="gb-pinned-body">${
+          pinnedNote ? escapeHtml(pinnedNote) : '暂无置顶寄语，点击右上角即可编辑展示给所有访客。'
+        }</p>
+        ${
+          isAdmin
+            ? `
+            <form class="gb-pinned-editor" id="gbPinnedNoteForm" style="display:none;">
+              <textarea id="gbPinnedNoteInput" rows="2" maxlength="300" placeholder="输入站长置顶寄语（留空保存可隐藏）…">${escapeHtml(pinnedNote)}</textarea>
+              <div class="gb-pinned-editor-acts">
+                <button class="btn btn-sm btn-ghost-accent" type="submit">保存寄语</button>
+                <button class="btn btn-sm btn-ghost" id="cancelGbPinnedNoteBtn" type="button">取消</button>
+              </div>
+            </form>
+          `
+            : ''
+        }
+      </div>
+    `
+      : '';
+
+  if (!messages.length) {
+    list.innerHTML = `
+      ${pinnedCardHtml}
+      <div class="cyber-card gb-empty-card">
+        <p style="margin:0 0 10px;color:var(--fg-2);">📡 信号板目前很安静 —— 留下第一条信号，打个招呼、聊聊技术或约一局跑团吧！</p>
+        <button class="btn btn-sm btn-ghost-accent" id="gbFocusFirstMsgBtn" type="button">✍ 留下第一条信号</button>
+      </div>
+    `;
+    bindGuestbookPinnedEvents(list);
+    return;
+  }
+
+  list.innerHTML =
+    pinnedCardHtml +
+    messages
+      .map(
+        (m) => `
       <div class="gb-item">
         <div class="gb-item-head">
           <span class="gb-author">
@@ -725,8 +764,41 @@ async function loadGuestbook() {
         ${m.reply_text ? `<div class="gb-reply-box"><strong>站长回复：</strong>${escapeHtml(m.reply_text)}</div>` : ''}
       </div>
     `
-    )
-    .join('');
+      )
+      .join('');
+  bindGuestbookPinnedEvents(list);
+}
+
+function bindGuestbookPinnedEvents(list) {
+  list.querySelector('#gbFocusFirstMsgBtn')?.addEventListener('click', () => {
+    $('#gbMessage')?.focus?.();
+  });
+  const editBtn = list.querySelector('#editGbPinnedNoteBtn');
+  const form = list.querySelector('#gbPinnedNoteForm');
+  const cancelBtn = list.querySelector('#cancelGbPinnedNoteBtn');
+  editBtn?.addEventListener('click', () => {
+    if (!form) return;
+    const opening = form.style.display === 'none';
+    form.style.display = opening ? 'flex' : 'none';
+    if (opening) form.querySelector('#gbPinnedNoteInput')?.focus?.();
+  });
+  cancelBtn?.addEventListener('click', () => {
+    if (form) form.style.display = 'none';
+  });
+  form?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const val = form.querySelector('#gbPinnedNoteInput')?.value || '';
+    try {
+      await api('/api/guestbook/pinned-note', {
+        method: 'PUT',
+        body: JSON.stringify({ pinnedNote: val }),
+      });
+      showToast('✅ 站长置顶寄语已更新', 'ok');
+      await loadGuestbook();
+    } catch (err) {
+      showToast(err.message || '保存寄语失败', 'err');
+    }
+  });
 }
 
 /* ==================== 4. 两层空间导航与用户下拉菜单（评审 2.1 & 2.2） ==================== */
@@ -1145,6 +1217,24 @@ function bindGlobalEvents() {
       e.target.classList.remove('open');
     }
   });
+
+  // 横向滚动容器（模板栏、热门标签栏、剧目海报带）支持鼠标滚轮横向滚动
+  document.addEventListener(
+    'wheel',
+    (e) => {
+      const strip = e.target?.closest?.('.char-template-strip, .works-tags-strip, .trpg-poster-shelf');
+      if (!strip || strip.scrollWidth <= strip.clientWidth + 2) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && e.deltaY !== 0) {
+        const atStart = strip.scrollLeft <= 0 && e.deltaY < 0;
+        const atEnd = strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 1 && e.deltaY > 0;
+        if (!atStart && !atEnd) {
+          e.preventDefault();
+          strip.scrollLeft += e.deltaY;
+        }
+      }
+    },
+    { passive: false }
+  );
 
   // 鼠标悬停或键盘聚焦导航项时预取对应路由模块（点击几乎零等待）
   document.addEventListener(

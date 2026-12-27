@@ -88,7 +88,7 @@ export class BentoCommandGrid {
             <div class="spark-marquee-track" id="mod02MarqueeTrack"></div>
           </div>
 
-          <form class="bento-inline-form" id="mod02QuickSparkForm">
+          <form class="bento-inline-form" id="mod02QuickSparkForm" data-pet-avoid="1">
             <input
               id="mod02QuickSparkInput"
               type="text"

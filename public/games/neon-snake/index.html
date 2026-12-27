@@ -55,6 +55,8 @@
       var elapsedPlayMs = 0;
       var achUnlocked = false;
       var shakeTimer = 0;
+      var overlayAlpha = 1;
+      var lastOverlayState = 'title';
 
       // 固定时间步长累加器
       var lastTs = 0;
@@ -243,6 +245,12 @@
 
       function update(dt) {
         if (shakeTimer > 0) shakeTimer = Math.max(0, shakeTimer - dt);
+        if (state === 'playing') {
+          overlayAlpha = Math.max(0, overlayAlpha - dt * 4.5);
+        } else {
+          lastOverlayState = state;
+          overlayAlpha = Math.min(1, overlayAlpha + dt * 5.5);
+        }
         for (var i = particles.length - 1; i >= 0; i--) {
           var p = particles[i];
           p.x += p.vx * dt;
@@ -316,24 +324,39 @@
         ctx.fillStyle = t.fg2 || '#9fb8cc';
         ctx.fillText('BEST ' + Math.max(bestScore, score), LOGIC_W - 12, 20);
 
-        // 状态遮罩（标题 / 暂停 / 结算）
-        if (state !== 'playing') {
-          ctx.fillStyle = 'rgba(5, 5, 10, 0.72)';
+        // 居中半透明遮罩卡片（开始后平滑淡出，不与开局蛇身视觉重叠）
+        if (overlayAlpha > 0.01) {
+          var ovState = state === 'playing' ? lastOverlayState : state;
+          ctx.save();
+          ctx.globalAlpha = overlayAlpha;
+          ctx.fillStyle = 'rgba(5, 5, 10, 0.62)';
           ctx.fillRect(0, 0, LOGIC_W, LOGIC_H);
+
+          var cardW = 430;
+          var cardH = 128;
+          var cardX = (LOGIC_W - cardW) / 2;
+          var cardY = (LOGIC_H - cardH) / 2;
+          ctx.fillStyle = 'rgba(11, 16, 30, 0.88)';
+          ctx.fillRect(cardX, cardY, cardW, cardH);
+          ctx.strokeStyle = ovState === 'gameover' ? (t.danger || '#FF003C') : (t.primary || '#00F3FF');
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cardX + 0.5, cardY + 0.5, cardW - 1, cardH - 1);
+
           ctx.textAlign = 'center';
-          ctx.fillStyle = state === 'gameover' ? (t.danger || '#FF003C') : (t.primary || '#00F3FF');
-          ctx.font = 'bold 28px ' + (t.fontDisplay || 'monospace');
-          var titleText = state === 'title' ? 'NEON SNAKE' : state === 'paused' ? 'SYSTEM PAUSED' : 'SIGNAL LOST';
-          ctx.fillText(titleText, LOGIC_W / 2, LOGIC_H / 2 - 22);
+          ctx.fillStyle = ovState === 'gameover' ? (t.danger || '#FF003C') : (t.primary || '#00F3FF');
+          ctx.font = 'bold 26px ' + (t.fontDisplay || 'monospace');
+          var titleText = ovState === 'title' ? 'NEON SNAKE' : ovState === 'paused' ? 'SYSTEM PAUSED' : 'SIGNAL LOST';
+          ctx.fillText(titleText, LOGIC_W / 2, cardY + 50);
 
           ctx.fillStyle = t.fg1 || '#E2F1F8';
-          ctx.font = '14px ' + (t.fontMono || 'monospace');
-          var sub = state === 'title'
+          ctx.font = '13px ' + (t.fontMono || 'monospace');
+          var sub = ovState === 'title'
             ? '按 Space / Enter 或滑动屏幕开始 · 最高分 ' + bestScore
-            : state === 'paused'
+            : ovState === 'paused'
               ? '按 Esc / Space 继续游戏'
               : '最终得分 ' + score + ' · 按 Space / Enter 再来一局';
-          ctx.fillText(sub, LOGIC_W / 2, LOGIC_H / 2 + 16);
+          ctx.fillText(sub, LOGIC_W / 2, cardY + 88);
+          ctx.restore();
         }
 
         ctx.restore();
@@ -392,8 +415,8 @@
       window.addEventListener('resize', resizeCanvas);
       resizeCanvas();
 
-      // 初始化蛇身用于标题背景渲染
-      snake = [{ x: 16, y: 9 }, { x: 15, y: 9 }, { x: 14, y: 9 }, { x: 13, y: 9 }];
+      // 初始化蛇身于下半区避开居中开局遮罩卡片
+      snake = [{ x: 16, y: 14 }, { x: 15, y: 14 }, { x: 14, y: 14 }, { x: 13, y: 14 }];
       spawnFood();
 
       NeonGame.load('best').then(function (saved) {

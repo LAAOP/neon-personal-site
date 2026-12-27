@@ -363,7 +363,7 @@ function renderLobbyCards() {
                   ${avatars ? `<div class="avatar-stack">${avatars}</div>` : ''}
                   <span class="gb-time">KP: ${escapeHtml(r.creator_name)}${r.last_active_at ? ` · ${timeTagHtml(r.last_active_at)}` : ''}</span>
                 </div>
-                <div class="trpg-live-card-actions" data-stop-enter="1">
+                <div class="trpg-live-card-actions" data-stop-enter="1" data-pet-avoid="1">
                   <button class="btn btn-sm btn-ghost" data-copy-invite="${r.id}" type="button" title="复制邀请链接给朋友">🔗 邀请</button>
                   <button class="btn btn-sm btn-ghost-accent" data-enter-room="${r.id}" type="button">${r.joined_by_me ? '回到桌面 →' : '入座 / 旁观 →'}</button>
                 </div>

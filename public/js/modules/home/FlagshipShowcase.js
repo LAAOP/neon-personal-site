@@ -102,7 +102,7 @@ export class FlagshipShowcase {
   async refresh() {
     const [gamesRes, worksRes, ossRes, roomsRes, presetsRes, hlRes] = await Promise.allSettled([
       api('/api/arcade/games?sort=featured&limit=10'),
-      api('/api/works?sort=featured&limit=4'),
+      api('/api/works?sort=featured&limit=12'),
       api('/api/oss?limit=4'),
       api('/api/trpg/rooms'),
       api('/api/trpg/presets'),
@@ -113,7 +113,14 @@ export class FlagshipShowcase {
       this.games = (gamesRes.value?.games || []).filter((g) => !g.status || g.status === 'published');
     }
     if (worksRes.status === 'fulfilled') {
-      this.works = worksRes.value?.works || [];
+      // 视觉类作品（图像 / 3D / 视频）优先展示，音频与剧本作为补位
+      const visualRank = { image: 0, model: 1, video: 2, audio: 3, script: 4 };
+      const rawWorks = worksRes.value?.works || [];
+      this.works = [...rawWorks].sort((a, b) => {
+        const ra = visualRank[a.kind] ?? 5;
+        const rb = visualRank[b.kind] ?? 5;
+        return ra - rb;
+      });
     }
     if (ossRes.status === 'fulfilled') {
       this.ossItems = ossRes.value?.projects || ossRes.value?.items || [];
@@ -198,9 +205,12 @@ export class FlagshipShowcase {
               : ''
           }
 
+          <div class="flagship-stage-counter" aria-label="当前主打街机序号">
+            <span class="flagship-pill is-hot">🕹 主打街机 ${this.heroIndex + 1}/${list.length}</span>
+          </div>
+
           <div class="flagship-hero-overlay">
             <div class="flagship-pills-row">
-              <span class="flagship-pill is-hot">🕹 主打街机 ${this.heroIndex + 1}/${list.length}</span>
               <span class="flagship-pill">${escapeHtml(formatMultiplayerPill(item))}</span>
               <span class="flagship-pill">${escapeHtml(GENRE_CN[item.genre] || item.genre || '街机')}</span>
               ${item.play_count ? `<span class="flagship-pill is-muted">🔥 ${Number(item.play_count)} 局</span>` : ''}
@@ -389,8 +399,8 @@ export class FlagshipShowcase {
         </div>
 
         <!-- 右栏：本周战神榜 + 聊天室速达 -->
-        <aside class="home-discover-side">
-          <div class="deck-card home-champions-card">
+        <aside class="home-discover-side" data-pet-avoid="1">
+          <div class="deck-card home-champions-card" data-pet-avoid="1">
             <div class="home-side-head">
               <div>
                 <span class="bento-code">HIGH_SCORE // 本周战神榜</span>

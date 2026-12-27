@@ -39,6 +39,70 @@ const LEADERBOARD_NOTICE = '娱乐榜单（前端计分，不做强防作弊）'
 
 const scoreRateMap = new Map();
 
+/**
+ * 按玩家身份（COALESCE(user_id, nickname)）去重排行榜：每人仅保留最佳一条（按 score_order 取高/低），再全局排序
+ */
+function queryDeduplicatedScores(
+  db,
+  { gameId, mode = null, weekAgo = null, scoreOrder = 'desc', limit = 10 }
+) {
+  const orderDir = scoreOrder === 'asc' ? 'ASC' : 'DESC';
+  const where = ['game_id = ?'];
+  const params = [gameId];
+  if (mode) {
+    where.push('mode = ?');
+    params.push(mode);
+  }
+  if (weekAgo) {
+    where.push('created_at >= ?');
+    params.push(weekAgo);
+  }
+
+  return db
+    .prepare(
+      `WITH ranked AS (
+         SELECT id, user_id, nickname, score, mode, duration_ms, created_at,
+                ROW_NUMBER() OVER (
+                  PARTITION BY COALESCE('u:' || CAST(user_id AS TEXT), 'g:' || lower(trim(nickname)))
+                  ORDER BY score ${orderDir}, created_at ASC, id ASC
+                ) AS rn
+         FROM game_scores
+         WHERE ${where.join(' AND ')}
+       )
+       SELECT id, user_id, nickname, score, mode, duration_ms, created_at
+       FROM ranked
+       WHERE rn = 1
+       ORDER BY score ${orderDir}, created_at ASC, id ASC
+       LIMIT ?`
+    )
+    .all(...params, limit);
+}
+
+/**
+ * 基于按玩家去重后的最佳成绩表，计算指定分数/ID 在同模式下的全局名次
+ */
+function computeDeduplicatedRank(db, { gameId, mode = 'default', scoreOrder = 'desc', score, rowId }) {
+  const orderDir = scoreOrder === 'asc' ? 'ASC' : 'DESC';
+  const cmp = scoreOrder === 'asc' ? '<' : '>';
+  const better = db
+    .prepare(
+      `WITH ranked AS (
+         SELECT id, score,
+                ROW_NUMBER() OVER (
+                  PARTITION BY COALESCE('u:' || CAST(user_id AS TEXT), 'g:' || lower(trim(nickname)))
+                  ORDER BY score ${orderDir}, created_at ASC, id ASC
+                ) AS rn
+         FROM game_scores
+         WHERE game_id = ? AND mode = ?
+       )
+       SELECT COUNT(*) AS c
+       FROM ranked
+       WHERE rn = 1 AND (score ${cmp} ? OR (score = ? AND id < ?))`
+    )
+    .get(gameId, mode, score, score, rowId).c;
+  return better + 1;
+}
+
 function beijingToday() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -496,16 +560,12 @@ router.get('/weekly-highlight', (_req, res) => {
     return res.json({ highlight: null, leaderboardNotice: LEADERBOARD_NOTICE });
   }
 
-  const orderDir = hottest.score_order === 'asc' ? 'ASC' : 'DESC';
-  const top3 = db
-    .prepare(
-      `SELECT id, nickname, score, mode, duration_ms, created_at
-       FROM game_scores
-       WHERE game_id = ? AND created_at >= ?
-       ORDER BY score ${orderDir}, created_at ASC
-       LIMIT 3`
-    )
-    .all(hottest.id, weekAgo);
+  const top3 = queryDeduplicatedScores(db, {
+    gameId: hottest.id,
+    weekAgo,
+    scoreOrder: hottest.score_order,
+    limit: 3,
+  });
 
   if (!top3.length) {
     return res.json({ highlight: null, leaderboardNotice: LEADERBOARD_NOTICE });
@@ -540,15 +600,12 @@ router.get('/games/:slug', (req, res) => {
   const game = hydrateGame(row);
   const orderDir = game.score_order === 'asc' ? 'ASC' : 'DESC';
 
-  const leaderboard = db
-    .prepare(
-      `SELECT id, user_id, nickname, score, mode, duration_ms, created_at
-       FROM game_scores
-       WHERE game_id = ? AND mode = 'default'
-       ORDER BY score ${orderDir}, created_at ASC
-       LIMIT 10`
-    )
-    .all(row.id);
+  const leaderboard = queryDeduplicatedScores(db, {
+    gameId: row.id,
+    mode: 'default',
+    scoreOrder: game.score_order,
+    limit: 10,
+  });
 
   let myBest = null;
   if (req.user) {
@@ -557,21 +614,20 @@ router.get('/games/:slug', (req, res) => {
         `SELECT id, score, duration_ms, created_at
          FROM game_scores
          WHERE game_id = ? AND user_id = ? AND mode = 'default'
-         ORDER BY score ${orderDir}, created_at ASC
+         ORDER BY score ${orderDir}, created_at ASC, id ASC
          LIMIT 1`
       )
       .get(row.id, req.user.id);
     if (myRow) {
-      const cmp = game.score_order === 'asc' ? '<' : '>';
-      const better = db
-        .prepare(
-          `SELECT COUNT(*) AS c FROM game_scores
-           WHERE game_id = ? AND mode = 'default' AND (score ${cmp} ? OR (score = ? AND id < ?))`
-        )
-        .get(row.id, myRow.score, myRow.score, myRow.id).c;
       myBest = {
         score: myRow.score,
-        rank: better + 1,
+        rank: computeDeduplicatedRank(db, {
+          gameId: row.id,
+          mode: 'default',
+          scoreOrder: game.score_order,
+          score: myRow.score,
+          rowId: myRow.id,
+        }),
         created_at: myRow.created_at,
       };
     }
@@ -712,15 +768,13 @@ router.post('/games/:slug/scores', (req, res) => {
   const insertedId = Number(info.lastInsertRowid);
   const inserted = db.prepare('SELECT * FROM game_scores WHERE id = ?').get(insertedId);
 
-  const cmp = isAsc ? '<' : '>';
-  const betterCount = db
-    .prepare(
-      `SELECT COUNT(*) AS c FROM game_scores
-       WHERE game_id = ? AND mode = ? AND (score ${cmp} ? OR (score = ? AND id < ?))`
-    )
-    .get(row.id, mode, score, score, insertedId).c;
-
-  const rank = betterCount + 1;
+  const rank = computeDeduplicatedRank(db, {
+    gameId: row.id,
+    mode,
+    scoreOrder: isAsc ? 'asc' : 'desc',
+    score,
+    rowId: insertedId,
+  });
   const isNewBest =
     priorBest === null || (isAsc ? score < priorBest : score > priorBest);
   const personalBest = isNewBest ? score : priorBest;
@@ -745,23 +799,21 @@ router.get('/games/:slug/scores', (req, res) => {
   const modeRaw = String(req.query.mode || 'default').trim().slice(0, 24);
   const mode = /^[a-zA-Z0-9_-]{1,24}$/.test(modeRaw) ? modeRaw : 'default';
   const range = String(req.query.range || 'all').trim().toLowerCase() === 'week' ? 'week' : 'all';
-  const orderDir = row.score_order === 'asc' ? 'ASC' : 'DESC';
+  const weekAgo =
+    range === 'week'
+      ? new Date(Date.now() + (8 - 7 * 24) * 3600 * 1000)
+          .toISOString()
+          .replace('T', ' ')
+          .slice(0, 19)
+      : null;
 
-  const where = ['game_id = ?', 'mode = ?'];
-  const params = [row.id, mode];
-  if (range === 'week') {
-    where.push("created_at >= datetime('now', '+8 hours', '-7 days')");
-  }
-
-  const scores = db
-    .prepare(
-      `SELECT id, user_id, nickname, score, mode, duration_ms, created_at
-       FROM game_scores
-       WHERE ${where.join(' AND ')}
-       ORDER BY score ${orderDir}, created_at ASC
-       LIMIT 50`
-    )
-    .all(...params);
+  const scores = queryDeduplicatedScores(db, {
+    gameId: row.id,
+    mode,
+    weekAgo,
+    scoreOrder: row.score_order,
+    limit: 50,
+  });
 
   return res.json({
     scores,

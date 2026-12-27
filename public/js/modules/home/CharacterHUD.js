@@ -677,7 +677,7 @@ export class CharacterHUD {
 
         <div class="radar-stage-wrap">
           ${this._buildRadarSvg(dims)}
-          <div class="radar-quip-box" id="radarQuipBox">
+          <div class="radar-quip-box" id="radarQuipBox" data-pet-avoid="1">
             <div class="radar-quip-head">
               <strong id="radarActiveName">${escapeHtml(activeDim.label)}</strong>
               <span class="radar-score-pill" id="radarActiveScore">${activeDim.value} / 100</span>
@@ -687,7 +687,7 @@ export class CharacterHUD {
         </div>
 
         <!-- 4. 真实数据里程碑计数器（数据返回前展示骨架条而非 0） -->
-        <div class="milestone-grid" id="hudMilestoneGrid">
+        <div class="milestone-grid" id="hudMilestoneGrid" data-pet-avoid="1">
           ${persona.milestones
             .map(
               (m) => `

@@ -498,6 +498,7 @@ function renderSpotlight(restartTimer = true) {
 
   if (state.spotlightItems.length > 1) {
     rail.style.display = 'grid';
+    rail.dataset.count = String(state.spotlightItems.length);
     rail.innerHTML = state.spotlightItems
       .map((item, idx) => {
         const active = idx === state.spotlightIndex;
@@ -706,7 +707,7 @@ function renderImageWorkCard(work, seqNum) {
           </div>
           <div class="works-img-caption-meta">
             <div class="works-card-meta-left">
-              ${work.ai_tool ? `<span class="works-tool-chip">${escapeHtml(work.ai_tool)}</span>` : ''}
+              ${work.ai_tool ? `<span class="works-tool-chip" title="${escapeHtml(work.ai_tool)}">${escapeHtml(work.ai_tool)}</span>` : ''}
               ${work.is_ai_generated ? '<span class="works-ai-badge">AI</span>' : ''}
               ${timeTagHtml(work.created_at)}
             </div>
@@ -764,7 +765,7 @@ function renderVideoWorkCard(work, seqNum) {
         ${work.summary ? `<p class="works-card-brief">${escapeHtml(work.summary)}</p>` : ''}
         <div class="works-card-meta-row">
           <div class="works-card-meta-left">
-            ${work.ai_tool ? `<span class="works-tool-chip">${escapeHtml(work.ai_tool)}</span>` : ''}
+            ${work.ai_tool ? `<span class="works-tool-chip" title="${escapeHtml(work.ai_tool)}">${escapeHtml(work.ai_tool)}</span>` : ''}
             <span class="works-mini-stat">👁 ${Number(work.views || 0)}</span>
             ${timeTagHtml(work.created_at)}
           </div>
@@ -817,7 +818,7 @@ function renderModelWorkCard(work, seqNum) {
         ${work.summary ? `<p class="works-card-brief">${escapeHtml(work.summary)}</p>` : ''}
         <div class="works-card-meta-row">
           <div class="works-card-meta-left">
-            ${work.ai_tool ? `<span class="works-tool-chip">${escapeHtml(work.ai_tool)}</span>` : ''}
+            ${work.ai_tool ? `<span class="works-tool-chip" title="${escapeHtml(work.ai_tool)}">${escapeHtml(work.ai_tool)}</span>` : ''}
             ${work.is_ai_generated ? '<span class="works-ai-badge">AI 3D</span>' : ''}
             ${timeTagHtml(work.created_at)}
           </div>
@@ -869,7 +870,7 @@ function renderAudioWorkCard(work, seqNum) {
               ${buildVisibilityBadge(work)}
             </div>
             <div class="works-card-meta-left">
-              ${work.ai_tool ? `<span class="works-tool-chip">${escapeHtml(work.ai_tool)}</span>` : ''}
+              ${work.ai_tool ? `<span class="works-tool-chip" title="${escapeHtml(work.ai_tool)}">${escapeHtml(work.ai_tool)}</span>` : ''}
               ${dur ? `<span class="works-corner-meta">⏱ ${escapeHtml(dur)}</span>` : ''}
               ${tagsHtml}
             </div>
@@ -954,7 +955,7 @@ function renderScriptWorkCard(work, seqNum) {
           ${tagsHtml ? `<div class="works-folio-tags">${tagsHtml}</div>` : ''}
           <div class="works-card-meta-row">
             <div class="works-card-meta-left">
-              ${work.ai_tool ? `<span class="works-tool-chip">${escapeHtml(work.ai_tool)}</span>` : ''}
+              ${work.ai_tool ? `<span class="works-tool-chip" title="${escapeHtml(work.ai_tool)}">${escapeHtml(work.ai_tool)}</span>` : ''}
               ${words > 0 ? `<span class="works-mini-stat">${words} 字</span>` : ''}
               ${timeTagHtml(work.created_at)}
             </div>

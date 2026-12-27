@@ -1,20 +1,21 @@
 /**
- * NEON-NEKO // 可扩展赛博黑猫桌宠主引擎
+ * NEON-NEKO // 可扩展赛博黑猫桌宠主引擎（Sprint 17 避让与沉浸态升级）
  *
  * 特性：
- * - 插件化动作注册表、右键命令注册表、皮肤注册表（window.CyberPet）
- * - 待机多状态自主轮换（巡逻/洗脸/伸懒腰/打盹/扫描/敲代码/蹦迪/追激光/歪头）
- * - 鼠标眼球追踪、摸头呼噜检测、连点晕眩彩蛋、全屏自由拖拽（含速度倾斜与边界回弹）
- * - 自适应方向赛博右键菜单（动作点播 + 音乐/骰子/随机灵感/留言板联动 + 配色与收起）
- * - 自动避让全屏游戏（.arcade-player）与作品抽屉、尊重 [data-fx="low"] 与省电休眠
+ * - 智能元素避让引擎（≤4 次/秒节流，自动检测 [data-pet-avoid] 与所有交互控件并移至最近空白边缘）
+ * - 模态框 / 作品检视舱 / 游戏舱 / 跑团桌面 / 聊天室自动缩回屏幕边缘变为半透明小头像，关闭后恢复
+ * - 移动端（≤768px）默认最小化为右下角、底部 Tab 栏上方的 40px 圆形小标，点击展开
+ * - 首次访问的访客默认「安静模式」（不主动冒气泡，仅悬停或主动互动时说话）
+ * - 右键菜单支持「隐藏 24 小时」（持久化到 localStorage）与三类身份（访客 / 成员 / 站长）文案
  */
 
 import { escapeHtml } from '../../api.js';
 import {
   BUILTIN_ACTIONS,
   BUILTIN_SKINS,
-  ROUTE_GREETINGS,
   createBuiltinCommands,
+  pickRouteGreeting,
+  resolvePetAudience,
 } from './registry.js';
 import { buildCyberCatSvg } from './svg.js';
 
@@ -22,6 +23,8 @@ const STORAGE_KEY = 'neon_cyber_pet_v1';
 const PET_W = 108;
 const PET_H = 102;
 const MARGIN = 14;
+const AVOID_THROTTLE_MS = 260; // ≤ 4 次/秒
+const AVOID_SELECTOR = '[data-pet-avoid], button, a, input, [role="button"]';
 
 let instance = null;
 
@@ -66,14 +69,25 @@ function getViewportSafeBounds() {
   const h = Math.round(PET_H * scale);
   const bottomPad = isMobile ? 76 : MARGIN;
   return {
+    vw,
+    vh,
     minX: MARGIN,
     maxX: Math.max(MARGIN, vw - w - MARGIN),
-    minY: 64,
-    maxY: Math.max(64, vh - h - bottomPad),
+    minY: 72,
+    maxY: Math.max(72, vh - h - bottomPad),
     w,
     h,
     isMobile,
   };
+}
+
+function rectsIntersectArea(a, b, pad = 6) {
+  const x1 = Math.max(a.left, b.left - pad);
+  const y1 = Math.max(a.top, b.top - pad);
+  const x2 = Math.min(a.right, b.right + pad);
+  const y2 = Math.min(a.bottom, b.bottom + pad);
+  if (x2 <= x1 || y2 <= y1) return 0;
+  return (x2 - x1) * (y2 - y1);
 }
 
 class CyberPetEngine {
@@ -91,11 +105,27 @@ class CyberPetEngine {
     const bounds = getViewportSafeBounds();
     this.x = typeof saved.x === 'number' ? clamp(saved.x, bounds.minX, bounds.maxX) : bounds.maxX - 18;
     this.y = typeof saved.y === 'number' ? clamp(saved.y, bounds.minY, bounds.maxY) : bounds.maxY - 6;
-    this.facing = saved.facing === -1 ? -1 : 1; // 1 朝右，-1 朝左
+    this.facing = saved.facing === -1 ? -1 : 1;
     this.skinId = this.skins.has(saved.skinId) ? saved.skinId : 'theme';
     this.muted = Boolean(saved.muted);
-    this.docked = Boolean(saved.docked);
 
+    // 移动端默认最小化为 40px 小圆标（点击才展开）
+    if (bounds.isMobile) {
+      this.docked = saved.mobileDocked !== undefined ? Boolean(saved.mobileDocked) : true;
+    } else {
+      this.docked = Boolean(saved.docked);
+    }
+
+    // 首次访问的访客默认安静模式（不主动冒气泡，悬停或点击互动才说话）
+    const isGuestNow = resolvePetAudience(deps.getUser?.()) === 'guest';
+    this.quietMode =
+      typeof saved.quietMode === 'boolean' ? saved.quietMode : isGuestNow;
+
+    // 隐藏 24 小时偏好
+    this.hiddenUntil = Number(saved.hiddenUntil || 0);
+    this.hiddenForNow = this.hiddenUntil > Date.now();
+
+    this.currentView = 'home';
     this.currentActionId = 'idle';
     this.actionEndTimer = null;
     this.idleSchedulerTimer = null;
@@ -103,7 +133,10 @@ class CyberPetEngine {
     this.bubbleTimer = null;
     this.patrolRaf = null;
     this.audioBeatRaf = null;
+    this.avoidTimer = null;
+    this.lastAvoidCheckAt = 0;
     this.lastRouteGreetAt = 0;
+    this.lastHoverGreetAt = 0;
     this.lastInteractAt = Date.now();
     this.clickStreak = 0;
     this.clickResetTimer = null;
@@ -121,9 +154,10 @@ class CyberPetEngine {
     this.petStrokeLastX = 0;
     this.petStrokeLastAt = 0;
     this.menuOpen = false;
-    this.suppressedByOverlay = false;
+    this.edgeMinimized = false;
 
     this.root = null;
+    this.actor = null;
     this.stage = null;
     this.bubble = null;
     this.particlesEl = null;
@@ -135,6 +169,7 @@ class CyberPetEngine {
   mount() {
     this.createDom();
     this.applySkin();
+    this.applyHiddenState();
     this.applyPosition();
     this.applyDockedUI();
     this.bindEvents();
@@ -143,12 +178,21 @@ class CyberPetEngine {
     this.startOverlayObserver();
     this.startAudioBeatLoop();
 
-    if (!this.docked && !this.muted) {
+    // 初次落地后执行一次避让检查（错开首屏内容渲染）
+    setTimeout(() => {
+      if (!this.docked && !this.hiddenForNow && !this.edgeMinimized) {
+        this.avoidObstacles({ force: true });
+      }
+    }, 850);
+
+    // 仅在非安静模式且未折叠/未隐藏时主动打招呼
+    if (!this.docked && !this.muted && !this.quietMode && !this.hiddenForNow) {
       setTimeout(() => {
-        if (!this.docked && !this.suppressedByOverlay) {
-          this.say('喵～ 赛博黑猫 UNIT-09 已上线！戳我、拎我或右键解锁更多动作 ✨', 4600);
+        if (!this.docked && !this.edgeMinimized && !this.quietMode && !this.hiddenForNow) {
+          const line = pickRouteGreeting(this.currentView, this.deps.getUser?.());
+          this.say(line || '喵～ 赛博黑猫 UNIT-09 已上线！戳我或右键解锁动作 ✨', 4200);
         }
-      }, 1500);
+      }, 1600);
     }
 
     return this;
@@ -169,9 +213,9 @@ class CyberPetEngine {
         </div>
       </div>
 
-      <button class="cyber-pet-dock-pill" id="cyberPetDockPill" type="button" title="唤出赛博黑猫">
+      <button class="cyber-pet-dock-pill" id="cyberPetDockPill" type="button" aria-label="唤出赛博黑猫" title="点击展开赛博黑猫">
         <span class="cyber-pet-dock-ears" aria-hidden="true">🐱</span>
-        <span>NEKO</span>
+        <span class="cyber-pet-dock-label">NEKO</span>
       </button>
 
       <div class="cyber-pet-menu" id="cyberPetMenu" role="menu" aria-label="赛博黑猫动作与快捷菜单"></div>
@@ -187,7 +231,7 @@ class CyberPetEngine {
     this.dockBtn = root.querySelector('#cyberPetDockPill');
   }
 
-  /* ==================== 公开扩展接口（供外部插件/未来功能调用） ==================== */
+  /* ==================== 公开扩展接口 ==================== */
   registerAction(id, config) {
     if (!id || !config) return this;
     this.actions.set(id, {
@@ -262,22 +306,64 @@ class CyberPetEngine {
     return this.muted;
   }
 
+  isQuietMode() {
+    return this.quietMode;
+  }
+
+  toggleQuietMode() {
+    this.quietMode = !this.quietMode;
+    saveState({ quietMode: this.quietMode });
+    if (this.quietMode) this.hideBubble();
+    return this.quietMode;
+  }
+
+  hideForHours(hours = 24) {
+    const ms = Math.max(1, Number(hours) || 24) * 3600 * 1000;
+    this.hiddenUntil = Date.now() + ms;
+    this.hiddenForNow = true;
+    saveState({ hiddenUntil: this.hiddenUntil });
+    this.closeMenu();
+    this.stopPatrol();
+    this.hideBubble();
+    this.applyHiddenState();
+  }
+
+  show() {
+    this.hiddenUntil = 0;
+    this.hiddenForNow = false;
+    saveState({ hiddenUntil: 0 });
+    this.applyHiddenState();
+    this.applyDockedUI();
+    this.avoidObstacles({ force: true });
+  }
+
+  applyHiddenState() {
+    if (!this.root) return;
+    this.root.classList.toggle('is-hidden-24h', this.hiddenForNow);
+  }
+
   setDocked(docked) {
     this.docked = Boolean(docked);
-    saveState({ docked: this.docked });
+    const bounds = getViewportSafeBounds();
+    if (bounds.isMobile) {
+      saveState({ mobileDocked: this.docked });
+    } else {
+      saveState({ docked: this.docked });
+    }
     this.closeMenu();
     this.applyDockedUI();
     if (this.docked) {
       this.stopPatrol();
       this.hideBubble();
     } else {
+      this.avoidObstacles({ force: true });
       this.playAction('jump', { silentLine: true, durationMs: 1400 });
-      this.say('喵！我回来继续陪你啦 ✨', 2800);
+      this.say('喵！我回来继续陪你啦 ✨', 2800, { force: true });
       this.scheduleNextIdleAction(9000);
     }
   }
 
-  /* ==================== 样式与位置更新 ==================== */
+  /* ==================== 样式、位置与自动避让引擎 ==================== */
   applySkin() {
     const skin = this.getCurrentSkin();
     if (!this.root) return;
@@ -286,11 +372,12 @@ class CyberPetEngine {
     this.root.style.setProperty('--pet-collar', skin.collar);
   }
 
-  applyPosition() {
+  applyPosition({ animate = false } = {}) {
     if (!this.actor) return;
     const bounds = getViewportSafeBounds();
     this.x = clamp(this.x, bounds.minX, bounds.maxX);
     this.y = clamp(this.y, bounds.minY, bounds.maxY);
+    this.actor.classList.toggle('is-avoid-gliding', Boolean(animate) && !prefersLowFx());
     this.actor.style.transform = `translate3d(${Math.round(this.x)}px, ${Math.round(this.y)}px, 0)`;
     this.stage?.classList.toggle('is-flipped', this.facing === -1);
   }
@@ -298,14 +385,124 @@ class CyberPetEngine {
   applyDockedUI() {
     if (!this.root) return;
     this.root.classList.toggle('is-docked', this.docked);
+    this.root.classList.toggle('is-edge-minimized', this.edgeMinimized && !this.docked);
+  }
+
+  collectObstacleRects() {
+    const nodes = document.querySelectorAll(AVOID_SELECTOR);
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 720;
+    const rects = [];
+
+    for (let i = 0; i < nodes.length; i += 1) {
+      const el = nodes[i];
+      if (this.root && this.root.contains(el)) continue;
+      if (el.offsetParent === null && getComputedStyle(el).position !== 'fixed') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      if (r.bottom < 0 || r.top > vh || r.right < 0 || r.left > vw) continue;
+      // 跳过占据几乎整屏的容器（防止误把整页当作障碍导致无处可躲）
+      if (r.width > vw * 0.85 && r.height > vh * 0.72) continue;
+      rects.push(r);
+    }
+    return rects;
+  }
+
+  computeOverlapScore(cx, cy, w, h, obstacleRects) {
+    const box = { left: cx, top: cy, right: cx + w, bottom: cy + h };
+    let score = 0;
+    for (let i = 0; i < obstacleRects.length; i += 1) {
+      score += rectsIntersectArea(box, obstacleRects[i], 6);
+    }
+    return score;
+  }
+
+  avoidObstacles({ force = false, animate = true } = {}) {
+    if (this.hiddenForNow || this.docked || this.dragging || this.menuOpen || this.edgeMinimized) {
+      return false;
+    }
+    const now = Date.now();
+    if (!force && now - this.lastAvoidCheckAt < AVOID_THROTTLE_MS) {
+      return false;
+    }
+    this.lastAvoidCheckAt = now;
+
+    const b = getViewportSafeBounds();
+    const obstacles = this.collectObstacleRects();
+    if (!obstacles.length) return false;
+
+    const currentOverlap = this.computeOverlapScore(this.x, this.y, b.w, b.h, obstacles);
+    if (currentOverlap <= 0) return false;
+
+    // 沿左右边缘与四角采样候选停靠位（优先零遮挡，其次最小遮挡，再其次距当前最近）
+    const ySteps = [
+      b.maxY,
+      b.maxY - 96,
+      b.maxY - 192,
+      Math.round((b.minY + b.maxY) * 0.5),
+      b.minY + 120,
+      b.minY + 12,
+    ].map((v) => clamp(v, b.minY, b.maxY));
+
+    const candidates = [];
+    for (const cy of ySteps) {
+      candidates.push({ x: b.maxX, y: cy });
+      candidates.push({ x: b.minX, y: cy });
+    }
+    // 补充底部左右偏移位
+    candidates.push(
+      { x: clamp(b.maxX - 110, b.minX, b.maxX), y: b.maxY },
+      { x: clamp(b.minX + 110, b.minX, b.maxX), y: b.maxY },
+      { x: clamp(Math.round(b.vw * 0.5 - b.w / 2), b.minX, b.maxX), y: b.maxY }
+    );
+
+    let best = null;
+    for (const c of candidates) {
+      const ov = this.computeOverlapScore(c.x, c.y, b.w, b.h, obstacles);
+      const dist = Math.hypot(c.x - this.x, c.y - this.y);
+      if (
+        !best ||
+        ov < best.ov - 1 ||
+        (Math.abs(ov - best.ov) <= 1 && dist < best.dist)
+      ) {
+        best = { x: c.x, y: c.y, ov, dist };
+      }
+    }
+
+    if (best && best.ov < currentOverlap) {
+      this.x = best.x;
+      this.y = best.y;
+      this.facing = this.x < b.vw * 0.5 ? 1 : -1;
+      this.applyPosition({ animate });
+      return true;
+    }
+    return false;
+  }
+
+  scheduleThrottledAvoid() {
+    if (this.avoidTimer) return;
+    this.avoidTimer = setTimeout(() => {
+      this.avoidTimer = null;
+      this.avoidObstacles({ force: false, animate: true });
+    }, AVOID_THROTTLE_MS);
   }
 
   /* ==================== 气泡与粒子特效 ==================== */
-  say(text, durationMs = 3400) {
-    if (!this.bubble || this.muted || this.docked || this.suppressedByOverlay || !text) return;
+  say(text, durationMs = 3400, { force = false } = {}) {
+    if (
+      !this.bubble ||
+      this.muted ||
+      this.docked ||
+      this.hiddenForNow ||
+      this.edgeMinimized ||
+      !text
+    ) {
+      return;
+    }
+    if (this.quietMode && !force) return;
+
     clearTimeout(this.bubbleTimer);
     this.bubble.textContent = String(text);
-    // 贴近顶部时把气泡改为显示在下方，靠近左侧则右对齐防出屏
     const bounds = getViewportSafeBounds();
     this.bubble.classList.toggle('bubble-below', this.y < 115);
     this.bubble.classList.toggle('bubble-align-left', this.x < 160);
@@ -348,14 +545,17 @@ class CyberPetEngine {
     return {
       engine: this,
       playAction: (id, opts) => this.playAction(id, opts),
-      say: (text, ms) => this.say(text, ms),
+      say: (text, ms, opts) => this.say(text, ms, opts),
       spawnParticles: (type) => this.spawnParticles(type),
       getCurrentSkin: () => this.getCurrentSkin(),
       cycleSkin: () => this.cycleSkin(),
       setSkin: (id) => this.setSkin(id),
       isMuted: () => this.isMuted(),
       toggleMute: () => this.toggleMute(),
+      isQuietMode: () => this.isQuietMode(),
+      toggleQuietMode: () => this.toggleQuietMode(),
       setDocked: (d) => this.setDocked(d),
+      hideForHours: (h) => this.hideForHours(h),
     };
   }
 
@@ -386,7 +586,9 @@ class CyberPetEngine {
 
     if (!options.silentLine && action.lines?.length && !this.dragging) {
       const line = action.lines[Math.floor(Math.random() * action.lines.length)];
-      this.say(line, Math.min(4200, Math.max(2600, action.durationMs || 3200)));
+      this.say(line, Math.min(4200, Math.max(2600, action.durationMs || 3200)), {
+        force: Boolean(options.userInitiated),
+      });
     }
 
     if (typeof action.onStart === 'function') {
@@ -397,7 +599,7 @@ class CyberPetEngine {
       }
     }
 
-    if (action.id === 'patrol' && !prefersLowFx()) {
+    if (action.id === 'patrol' && !prefersLowFx() && !this.edgeMinimized) {
       this.startPatrol();
     }
 
@@ -406,6 +608,7 @@ class CyberPetEngine {
       this.actionEndTimer = setTimeout(() => {
         if (this.currentActionId === action.id && !this.dragging) {
           this.playAction('idle', { silentLine: true });
+          this.avoidObstacles({ force: false, animate: true });
           this.scheduleNextIdleAction();
         }
       }, dur);
@@ -415,21 +618,29 @@ class CyberPetEngine {
   startPatrol() {
     this.stopPatrol();
     const bounds = getViewportSafeBounds();
-    // 巡逻时朝更宽阔的方向迈步
     if (this.x <= bounds.minX + 36) this.facing = 1;
     else if (this.x >= bounds.maxX - 36) this.facing = -1;
     else this.facing = Math.random() < 0.5 ? -1 : 1;
 
     let lastTs = performance.now();
+    let lastCheck = 0;
     const step = (now) => {
-      if (this.currentActionId !== 'patrol' || this.dragging || this.docked || document.hidden || this.menuOpen) {
+      if (
+        this.currentActionId !== 'patrol' ||
+        this.dragging ||
+        this.docked ||
+        this.hiddenForNow ||
+        this.edgeMinimized ||
+        document.hidden ||
+        this.menuOpen
+      ) {
         this.patrolRaf = null;
         return;
       }
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
       const b = getViewportSafeBounds();
-      this.x += this.facing * 44 * dt;
+      this.x += this.facing * 40 * dt;
       if (this.x <= b.minX) {
         this.x = b.minX;
         this.facing = 1;
@@ -437,7 +648,19 @@ class CyberPetEngine {
         this.x = b.maxX;
         this.facing = -1;
       }
-      this.applyPosition();
+      this.applyPosition({ animate: false });
+
+      // 巡逻途中按 ≤4 次/秒节流检测障碍，若撞上按钮或 [data-pet-avoid] 立即停步避让
+      if (now - lastCheck >= AVOID_THROTTLE_MS) {
+        lastCheck = now;
+        const moved = this.avoidObstacles({ force: false, animate: true });
+        if (moved) {
+          this.stopPatrol();
+          this.playAction('idle', { silentLine: true });
+          return;
+        }
+      }
+
       this.patrolRaf = requestAnimationFrame(step);
     };
     this.patrolRaf = requestAnimationFrame(step);
@@ -456,9 +679,10 @@ class CyberPetEngine {
     this.idleSchedulerTimer = setTimeout(() => {
       if (
         this.docked ||
+        this.hiddenForNow ||
         this.dragging ||
         this.menuOpen ||
-        this.suppressedByOverlay ||
+        this.edgeMinimized ||
         document.hidden ||
         this.currentActionId !== 'idle'
       ) {
@@ -466,14 +690,12 @@ class CyberPetEngine {
         return;
       }
 
-      // 长时间无互动（> 60 秒）大概率趴下打盹
       const idleFor = Date.now() - this.lastInteractAt;
       if (idleFor > 60000 && Math.random() < 0.45) {
         this.playAction('sleep');
         return;
       }
 
-      // 站点音景正在播放时，提高赛博蹦迪权重
       const musicOn = Boolean(this.deps.isAmbientPlaying?.());
       const pool = [];
       for (const act of this.actions.values()) {
@@ -496,6 +718,8 @@ class CyberPetEngine {
         if (
           this.stage &&
           !this.docked &&
+          !this.hiddenForNow &&
+          !this.edgeMinimized &&
           !document.hidden &&
           this.currentActionId === 'idle' &&
           !prefersLowFx()
@@ -515,6 +739,8 @@ class CyberPetEngine {
       if (
         ts - lastTick > 90 &&
         !this.docked &&
+        !this.hiddenForNow &&
+        !this.edgeMinimized &&
         !document.hidden &&
         !prefersLowFx() &&
         this.deps.isAmbientPlaying?.()
@@ -604,7 +830,6 @@ class CyberPetEngine {
     this.menuOpen = true;
     this.stopPatrol();
 
-    // 测量后自动防裁切定位
     const rect = this.menuEl.getBoundingClientRect();
     const vw = window.innerWidth || 1280;
     const vh = window.innerHeight || 720;
@@ -626,9 +851,21 @@ class CyberPetEngine {
 
   /* ==================== 交互事件绑定 ==================== */
   bindEvents() {
+    // 0. 悬停说话（安静模式下也支持悬停响应当前路由三类身份文案）
+    this.actor.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse' || this.dragging || this.menuOpen || this.edgeMinimized) return;
+      const now = Date.now();
+      if (now - this.lastHoverGreetAt < 6000) return;
+      this.lastHoverGreetAt = now;
+      const line = pickRouteGreeting(this.currentView, this.deps.getUser?.());
+      if (line) {
+        this.say(line, 3400, { force: true });
+      }
+    });
+
     // 1. 拖拽 + 单击 + 连击晕眩
     this.actor.addEventListener('pointerdown', (e) => {
-      if (e.button === 2) return; // 右键留给 contextmenu
+      if (e.button === 2) return;
       this.closeMenu();
       this.lastInteractAt = Date.now();
       this.dragging = true;
@@ -648,7 +885,7 @@ class CyberPetEngine {
         if (!this.dragMoved && Math.hypot(dx, dy) > 6) {
           this.dragMoved = true;
           this.actor.classList.add('is-dragging');
-          this.playAction('drag');
+          this.playAction('drag', { userInitiated: true });
         }
         if (this.dragMoved) {
           const vx = e.clientX - this.dragPrevX;
@@ -657,12 +894,12 @@ class CyberPetEngine {
           this.stage?.style.setProperty('--pet-drag-tilt', `${tilt.toFixed(1)}deg`);
           this.x = this.dragOriginX + dx;
           this.y = this.dragOriginY + dy;
-          this.applyPosition();
+          this.applyPosition({ animate: false });
         }
         return;
       }
 
-      // 非拖拽时：摸头呼噜检测（指针在猫头部区域快速左右来回滑动 3 次）
+      // 非拖拽时：摸头呼噜检测
       if (e.pointerType === 'mouse' && this.currentActionId !== 'purr' && this.currentActionId !== 'dizzy') {
         const rect = this.actor.getBoundingClientRect();
         const relY = e.clientY - rect.top;
@@ -680,7 +917,7 @@ class CyberPetEngine {
               if (this.petStrokeCount >= 3) {
                 this.petStrokeCount = 0;
                 this.lastInteractAt = now;
-                this.playAction('purr');
+                this.playAction('purr', { userInitiated: true });
               }
             }
             this.petStrokeDir = dir;
@@ -699,26 +936,24 @@ class CyberPetEngine {
       this.stage?.style.setProperty('--pet-drag-tilt', '0deg');
 
       if (this.dragMoved) {
-        // 靠边缘轻微吸附 + 持久化位置
         const b = getViewportSafeBounds();
         if (this.x < b.minX + 26) this.x = b.minX;
         else if (this.x > b.maxX - 26) this.x = b.maxX;
         if (this.y > b.maxY - 26) this.y = b.maxY;
-        this.applyPosition();
+        this.applyPosition({ animate: true });
+        this.avoidObstacles({ force: true, animate: true });
         saveState({ x: Math.round(this.x), y: Math.round(this.y), facing: this.facing });
         this.playAction('jump', { silentLine: true, durationMs: 1100 });
-        this.say('安全着陆！这个观景位视野不错喵 🐾', 2600);
+        this.say('安全着陆！这个观景位视野不错喵 🐾', 2600, { force: true });
         return;
       }
 
-      // 普通单击互动 + 快速连击晕眩彩蛋
       this.handleTapInteraction();
     };
 
     this.actor.addEventListener('pointerup', finishPointer);
     this.actor.addEventListener('pointercancel', finishPointer);
 
-    // 键盘回车/空格交互，Shift+F10 打开右键菜单
     this.actor.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -730,7 +965,7 @@ class CyberPetEngine {
       }
     });
 
-    // 2. 右键自定义动作与站内联动菜单
+    // 2. 右键菜单
     this.actor.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -738,7 +973,7 @@ class CyberPetEngine {
       this.openMenu(e.clientX, e.clientY);
     });
 
-    // 3. 右键菜单点击分发
+    // 3. 菜单点击分发
     this.menuEl.addEventListener('click', async (e) => {
       if (e.target.closest('[data-pet-menu-close]')) {
         this.closeMenu();
@@ -749,7 +984,7 @@ class CyberPetEngine {
         const id = actBtn.dataset.petAction;
         this.closeMenu();
         this.lastInteractAt = Date.now();
-        this.playAction(id);
+        this.playAction(id, { userInitiated: true });
         return;
       }
       const cmdBtn = e.target.closest('[data-pet-cmd]');
@@ -767,10 +1002,17 @@ class CyberPetEngine {
       }
     });
 
-    // 4. 边缘收起胶囊点击唤出
-    this.dockBtn.addEventListener('click', () => this.setDocked(false));
+    // 4. 边缘收起胶囊 / 移动端 40px 圆标 / 缩边小头像点击唤出
+    this.dockBtn.addEventListener('click', () => {
+      if (this.edgeMinimized && !this.docked) {
+        // 沉浸态小头像被点击时展示右键菜单便于使用快捷联动
+        const rect = this.dockBtn.getBoundingClientRect();
+        this.openMenu(rect.left, rect.top);
+        return;
+      }
+      this.setDocked(false);
+    });
 
-    // 5. 全局点击关闭菜单 / Esc 关闭菜单
     document.addEventListener('pointerdown', (e) => {
       if (this.menuOpen && !e.target.closest('#cyberPetMenu')) {
         this.closeMenu();
@@ -780,7 +1022,7 @@ class CyberPetEngine {
       if (e.key === 'Escape' && this.menuOpen) this.closeMenu();
     });
 
-    // 6. 眼球追踪鼠标（节流，低特效/隐藏时跳过）
+    // 5. 眼球追踪鼠标
     let eyeRaf = 0;
     document.addEventListener(
       'pointermove',
@@ -789,8 +1031,9 @@ class CyberPetEngine {
           eyeRaf ||
           e.pointerType !== 'mouse' ||
           this.docked ||
+          this.hiddenForNow ||
           this.dragging ||
-          this.suppressedByOverlay ||
+          this.edgeMinimized ||
           prefersLowFx() ||
           this.currentActionId !== 'idle'
         ) {
@@ -812,10 +1055,25 @@ class CyberPetEngine {
       { passive: true }
     );
 
-    // 7. 窗口缩放时自动防出屏
+    // 6. 页面滚动与缩放时按节流自动避让遮挡元素
+    window.addEventListener(
+      'scroll',
+      () => {
+        this.scheduleThrottledAvoid();
+      },
+      { passive: true }
+    );
+
     window.addEventListener('resize', () => {
       this.closeMenu();
-      this.applyPosition();
+      const b = getViewportSafeBounds();
+      const saved = loadSavedState();
+      if (b.isMobile && saved.mobileDocked === undefined) {
+        this.docked = true;
+      }
+      this.applyDockedUI();
+      this.applyPosition({ animate: false });
+      this.scheduleThrottledAvoid();
     });
   }
 
@@ -827,59 +1085,85 @@ class CyberPetEngine {
       this.clickStreak = 0;
     }, 1500);
 
-    // 连点 5 次触发晕眩彩蛋
     if (this.clickStreak >= 5) {
       this.clickStreak = 0;
-      this.playAction('dizzy');
+      this.playAction('dizzy', { userInitiated: true });
       return;
     }
 
-    // 睡觉中被戳醒
     if (this.currentActionId === 'sleep') {
       this.playAction('stretch', { silentLine: true, durationMs: 2400 });
-      this.say('唔… 被你戳醒啦，伸个懒腰继续营业 🐾', 3000);
+      this.say('唔… 被你戳醒啦，伸个懒腰继续营业 🐾', 3000, { force: true });
       return;
     }
 
-    // 单击在开心弹跳 / 扫描 / 追激光 / 歪头之间带点惊喜变化
     const tapPool = ['jump', 'jump', 'jump', 'curious', 'scan', 'laser'];
     const picked = tapPool[Math.floor(Math.random() * tapPool.length)];
-    this.playAction(picked);
+    this.playAction(picked, { userInitiated: true });
   }
 
-  /* ==================== 全屏浮层避让监听 ==================== */
-  startOverlayObserver() {
-    const check = () => {
-      const blocked = Boolean(
-        document.querySelector('.arcade-player.open, .arcade-studio-backdrop.open, .works-drawer-backdrop.open')
+  /* ==================== 模态框 / 检视舱 / 游戏舱 / 跑团桌面 / 聊天室缩边监听 ==================== */
+  checkEdgeMinimized() {
+    const trpgRoomEl = document.getElementById('trpgRoomView');
+    const inTrpgDesktop = Boolean(
+      this.currentView === 'trpg' &&
+        trpgRoomEl &&
+        getComputedStyle(trpgRoomEl).display !== 'none'
+    );
+    const inLounge = this.currentView === 'lounge';
+    const inArcadePlayer =
+      document.body.classList.contains('arcade-player-open') ||
+      Boolean(
+        document.getElementById('arcadePlayer') &&
+          getComputedStyle(document.getElementById('arcadePlayer')).display !== 'none'
       );
-      if (blocked !== this.suppressedByOverlay) {
-        this.suppressedByOverlay = blocked;
-        this.root?.classList.toggle('is-suppressed', blocked);
-        if (blocked) {
-          this.closeMenu();
-          this.stopPatrol();
-        }
+    const hasOpenOverlay = Boolean(
+      document.querySelector(
+        '.modal-backdrop.open, .works-inspect-backdrop.open, .works-drawer-backdrop.open, .arcade-player.open, .arcade-studio-backdrop.open, .cmdk-backdrop.open, .oss-drawer-backdrop.open, .oss-detail-backdrop.open'
+      )
+    );
+
+    const shouldMinimize = hasOpenOverlay || inArcadePlayer || inTrpgDesktop || inLounge;
+    if (shouldMinimize !== this.edgeMinimized) {
+      this.edgeMinimized = shouldMinimize;
+      this.applyDockedUI();
+      if (shouldMinimize) {
+        this.closeMenu();
+        this.stopPatrol();
+        this.hideBubble();
+      } else {
+        this.scheduleThrottledAvoid();
       }
-    };
+    }
+  }
+
+  startOverlayObserver() {
+    const check = () => this.checkEdgeMinimized();
     this.overlayObserver = new MutationObserver(check);
     this.overlayObserver.observe(document.body, {
       subtree: true,
       attributes: true,
-      attributeFilter: ['class'],
+      attributeFilter: ['class', 'style'],
     });
     check();
   }
 
   notifyRoute(view) {
-    if (this.docked || this.suppressedByOverlay || this.muted) return;
+    this.currentView = view || 'home';
+    this.checkEdgeMinimized();
+
+    // 切页后错开首屏内容渲染执行一次避让检查
+    setTimeout(() => this.avoidObstacles({ force: true, animate: true }), 420);
+
+    if (this.docked || this.hiddenForNow || this.edgeMinimized || this.muted || this.quietMode) {
+      return;
+    }
     const now = Date.now();
     if (now - this.lastRouteGreetAt < 18000) return;
-    const lines = ROUTE_GREETINGS[view];
-    if (!lines?.length) return;
+    const msg = pickRouteGreeting(this.currentView, this.deps.getUser?.());
+    if (!msg) return;
     this.lastRouteGreetAt = now;
-    const msg = lines[Math.floor(Math.random() * lines.length)];
-    this.say(msg, 3200);
+    this.say(msg, 3400);
   }
 }
 
@@ -887,15 +1171,17 @@ export function initCyberPet(deps) {
   if (instance) return instance;
   instance = new CyberPetEngine(deps).mount();
 
-  // 挂载全局可扩展 API，便于后期快速新增动作、右键指令与皮肤
   window.CyberPet = {
     registerAction: (id, config) => instance.registerAction(id, config),
     registerCommand: (id, config) => instance.registerCommand(id, config),
     registerSkin: (id, config) => instance.registerSkin(id, config),
     playAction: (id, opts) => instance.playAction(id, opts),
-    say: (text, ms) => instance.say(text, ms),
+    say: (text, ms, opts) => instance.say(text, ms, opts),
     setSkin: (id) => instance.setSkin(id),
     setDocked: (d) => instance.setDocked(d),
+    show: () => instance.show(),
+    hideForHours: (h) => instance.hideForHours(h),
+    avoidNow: () => instance.avoidObstacles({ force: true, animate: true }),
     listActions: () => [...instance.actions.keys()],
     listCommands: () => [...instance.commands.keys()],
     listSkins: () => [...instance.skins.keys()],

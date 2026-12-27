@@ -454,7 +454,7 @@ function renderGenreBar() {
   if (hasOverflow) {
     const hiddenCount = activeCatalog.length - MAX_VISIBLE_GENRES;
     parts.push(`
-      <button class="chip-btn arcade-more-toggle-chip" type="button" data-toggle-more-genres="1" aria-expanded="${showAllGenres}">
+      <button class="chip-btn arcade-more-toggle-chip" type="button" data-toggle-more-genres="1" data-pet-avoid="1" aria-expanded="${showAllGenres}">
         <span>${showAllGenres ? '收起分类 ▲' : `更多分类 +${hiddenCount} ▾`}</span>
       </button>
     `);
@@ -548,7 +548,7 @@ function renderPaginationBar() {
   const pagesHtml =
     totalPages > 1
       ? `
-        <div class="steam-page-btns" role="navigation" aria-label="游戏列表分页">
+        <div class="steam-page-btns" role="navigation" aria-label="游戏列表分页" data-pet-avoid="1">
           <button class="btn btn-sm btn-ghost steam-page-btn" type="button" data-arcade-page="${currentPage - 1}" ${currentPage <= 1 ? 'disabled' : ''} aria-label="上一页">‹ 上一页</button>
           ${nums
             .map((n) =>
@@ -1063,6 +1063,17 @@ export async function loadArcade(_user, options = {}) {
       activeSort !== 'popular'
   );
 
+  let loadingHintTimer = null;
+  const statsEl = $('#arcadeStatsText');
+  if (statsEl && !allGamesCache.length) {
+    // 超过 300ms 未返回才展示加载文案，避免极速接口下文字闪现
+    loadingHintTimer = setTimeout(() => {
+      if (statsEl && !allGamesCache.length) {
+        statsEl.textContent = '正在扫描机台信号…';
+      }
+    }, 300);
+  }
+
   try {
     const reqs = [
       api('/api/arcade/games?sort=popular'),
@@ -1073,6 +1084,7 @@ export async function loadArcade(_user, options = {}) {
     }
 
     const [fullRes, roomsRes, filtRes] = await Promise.all(reqs);
+    clearTimeout(loadingHintTimer);
     allGamesCache = fullRes.games || [];
     liveRoomsCache = roomsRes.rooms || [];
     filteredGamesCache = needsSeparateFilterReq ? filtRes?.games || [] : allGamesCache;
@@ -1094,6 +1106,7 @@ export async function loadArcade(_user, options = {}) {
       await openArcadeGame(options.deepLinkSlug);
     }
   } catch (err) {
+    clearTimeout(loadingHintTimer);
     showToast(err.message || '加载游戏厅失败', 'err');
   }
 }

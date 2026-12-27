@@ -210,9 +210,9 @@ export function mountModelViewer(stageEl, work) {
         <div class="works-model-loading-text" data-model-status>正在加载 3D 网格数据…</div>
       </div>
 
-      <div class="works-model-stats" data-model-stats style="display:none;"></div>
+      <div class="works-model-stats" data-model-stats data-pet-avoid="1" style="display:none;"></div>
 
-      <div class="works-model-toolbar" data-model-toolbar>
+      <div class="works-model-toolbar" data-model-toolbar data-pet-avoid="1">
         <div class="works-model-modes" role="group" aria-label="渲染模式">
           <button class="works-hud-chip active" data-mmode="solid" type="button">实体</button>
           <button class="works-hud-chip" data-mmode="wireframe" type="button">线框</button>
