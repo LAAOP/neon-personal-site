@@ -862,6 +862,9 @@ export function initDatabase() {
       is_private INTEGER NOT NULL DEFAULT 0,
       status TEXT NOT NULL DEFAULT 'waiting' CHECK(status IN ('waiting','playing','finished')),
       round_no INTEGER NOT NULL DEFAULT 0,
+      target_rounds INTEGER NOT NULL DEFAULT 0,
+      shuffle_seats INTEGER NOT NULL DEFAULT 0,
+      series_scores_json TEXT NOT NULL DEFAULT '{}',
       public_state_json TEXT NOT NULL DEFAULT '',
       private_states_json TEXT NOT NULL DEFAULT '{}',
       state_version INTEGER NOT NULL DEFAULT 0,
@@ -907,6 +910,18 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_arcade_rooms_slug
       ON arcade_rooms(game_slug, status);
   `);
+
+  const arcadeRoomCols = db.prepare('PRAGMA table_info(arcade_rooms)').all().map((c) => c.name);
+  const arcadeRoomIncrementalCols = [
+    ['target_rounds', 'INTEGER NOT NULL DEFAULT 0'],
+    ['shuffle_seats', 'INTEGER NOT NULL DEFAULT 0'],
+    ['series_scores_json', "TEXT NOT NULL DEFAULT '{}'"],
+  ];
+  for (const [col, def] of arcadeRoomIncrementalCols) {
+    if (!arcadeRoomCols.includes(col)) {
+      db.exec(`ALTER TABLE arcade_rooms ADD COLUMN ${col} ${def};`);
+    }
+  }
 
   // Sprint 14: 开源软件推荐 (OPEN SOURCE RADAR) 数据表、索引与增量列校验
   db.exec(`

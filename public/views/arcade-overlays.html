@@ -7,9 +7,11 @@
           <span class="badge badge-highlight" id="arcadeDailyModePill" style="display:none;">⚡ 今日挑战</span>
           <strong class="arcade-player-title" id="arcadePlayerTitle">加载中…</strong>
           <button class="arcade-room-code-pill" id="arcadeMpCodePill" type="button" style="display:none;" title="点击复制房间码">ROOM: ------</button>
+          <span class="badge badge-highlight arcade-mp-round-pill" id="arcadeMpRoundPill" style="display:none;">第 1 局</span>
         </div>
         <div class="arcade-player-controls">
           <button class="btn btn-sm btn-ghost-accent" id="arcadeDailyToggleBtn" type="button" style="display:none;" title="切换常规模式与今日种子挑战">⚡ 今日挑战</button>
+          <button class="btn btn-sm btn-ghost-accent" id="arcadeMpQuickRematchBtn" type="button" style="display:none;" title="房主快捷开启下一局">⚡ 下一局</button>
           <button class="btn btn-sm btn-ghost-accent" id="arcadeMpInviteBtn" type="button" style="display:none;" title="复制邀请朋友链接">🔗 邀请朋友</button>
           <button class="btn btn-sm btn-ghost" id="arcadeMpLeaveBtn" type="button" style="display:none;" title="离开联机房间">🚪 离开房间</button>
           <button class="btn btn-sm btn-ghost" id="arcadePauseBtn" type="button" title="暂停 / 继续 (Esc)">⏸ 暂停</button>
@@ -130,12 +132,21 @@
             <div class="arcade-mp-overlay" id="arcadeMpFinishOverlay" style="display:none;">
               <div class="arcade-gameover-card arcade-mp-finish-card">
                 <div class="arcade-go-kicker">MATCH COMPLETE // 联机战局结算</div>
+                <div class="arcade-mp-finish-round-pill" id="arcadeMpFinishRoundPill" style="display:none;">第 1 局</div>
+                <div class="arcade-mp-champion-banner" id="arcadeMpFinishChampion" style="display:none;"></div>
                 <div class="arcade-mp-finish-winners" id="arcadeMpFinishWinners">本局结束</div>
                 <p class="arcade-go-summary" id="arcadeMpFinishSummary"></p>
                 <div class="arcade-mp-finish-scores" id="arcadeMpFinishScores"></div>
+                <div class="arcade-mp-series-wrap" id="arcadeMpFinishSeriesWrap" style="display:none;">
+                  <div class="arcade-mp-series-head">
+                    <span>🏆 跨局累计战绩</span>
+                    <span class="gb-time" id="arcadeMpFinishSeriesProgress"></span>
+                  </div>
+                  <div class="arcade-mp-finish-scores" id="arcadeMpFinishSeriesList"></div>
+                </div>
                 <div class="gb-time" id="arcadeMpFinishWaitText" style="display:none;text-align:center;">⏳ 等待房主开启下一局…</div>
                 <div class="arcade-go-actions">
-                  <button class="btn btn-primary btn-sm" id="arcadeMpRematchBtn" type="button" style="display:none;">🔄 再来一局</button>
+                  <button class="btn btn-primary btn-sm" id="arcadeMpRematchBtn" type="button" style="display:none;">⚡ 快速开始下一局</button>
                   <button class="btn btn-ghost btn-sm" id="arcadeMpFinishLeaveBtn" type="button">← 返回大厅</button>
                 </div>
               </div>
@@ -626,7 +637,20 @@
           <select id="crGameSelect" required></select>
         </div>
         <div class="form-field" id="crPlayersSection"></div>
+        <div class="form-field" id="crRoundsSection">
+          <label>对局局数（系列赛积分）</label>
+          <div class="arcade-player-chips" id="crRoundChips">
+            <button class="arcade-player-chip active" type="button" data-cr-rounds="0"><strong>自由连玩</strong></button>
+            <button class="arcade-player-chip" type="button" data-cr-rounds="3"><strong>3 局</strong><span class="arcade-rec-tag">系列赛</span></button>
+            <button class="arcade-player-chip" type="button" data-cr-rounds="5"><strong>5 局</strong></button>
+            <button class="arcade-player-chip" type="button" data-cr-rounds="7"><strong>7 局</strong></button>
+          </div>
+        </div>
         <div class="arcade-cr-options">
+          <label class="trpg-check-row" for="crShuffleSeats" style="margin:0;">
+            <input id="crShuffleSeats" type="checkbox" checked />
+            <span>🎲 开局与每局随机分配座位与先手（打破房主固定首位）</span>
+          </label>
           <label class="trpg-check-row" for="crIsPrivate" style="margin:0;">
             <input id="crIsPrivate" type="checkbox" />
             <span>🔒 仅凭房间码 / 邀请链接进入（不在公开大厅显示）</span>

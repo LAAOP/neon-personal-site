@@ -1323,6 +1323,11 @@ html, body {
 
     var seats = (roomInfo.seats || []).map(function (s) { return Number(s.seat); }).sort(function (a, b) { return a - b; });
     if (seats.length < 2) seats = [0, 1];
+    // 随机打乱作画顺位，避免房主或 1 号位每局固定最先作画
+    for (var di = seats.length - 1; di > 0; di--) {
+      var dj = Math.floor(Math.random() * (di + 1));
+      var dtmp = seats[di]; seats[di] = seats[dj]; seats[dj] = dtmp;
+    }
 
     var scores = {};
     for (var i = 0; i < seats.length; i++) scores[seats[i]] = 0;

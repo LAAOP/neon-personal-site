@@ -2010,6 +2010,55 @@ body.arcade-player-open .cyber-footer {
   text-align: center;
 }
 
+.arcade-mp-round-pill {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+}
+
+.arcade-mp-finish-round-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--c-primary);
+  background: color-mix(in srgb, var(--c-primary) 14%, var(--bg-1));
+  border: 1px solid color-mix(in srgb, var(--c-primary) 55%, var(--border));
+}
+
+.arcade-mp-champion-banner {
+  padding: 9px 12px;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 0.92rem;
+  color: var(--c-highlight);
+  background: color-mix(in srgb, var(--c-highlight) 16%, var(--bg-1));
+  border: 1px solid var(--c-highlight);
+}
+
+.arcade-mp-series-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding-top: 8px;
+  margin-top: 2px;
+  border-top: 1px dashed var(--border);
+}
+
+.arcade-mp-series-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--fg-2);
+}
+
 .arcade-mp-finish-scores {
   display: flex;
   flex-direction: column;

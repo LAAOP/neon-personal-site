@@ -19,7 +19,12 @@ const EVENT_RATE_WINDOW_MS = 1000;
 const SSE_HEARTBEAT_MS = 20_000;
 const OFFLINE_GRACE_MS = 4_000;
 const HOST_TRANSFER_MS = 60_000;
-const STALE_ROOM_CLEANUP_INTERVAL_MS = 30 * 60 * 1000;
+const EMPTY_WAITING_CLOSE_MS = Math.max(200, Number(process.env.ARCADE_EMPTY_WAITING_MS || 15_000));
+const EMPTY_PLAYING_CLOSE_MS = Math.max(200, Number(process.env.ARCADE_EMPTY_PLAYING_MS || 45_000));
+const PUBLIC_ROOM_GRACE_MS = Math.max(0, Number(process.env.ARCADE_PUBLIC_GRACE_MS || 15_000));
+const STALE_ROOM_CLEANUP_INTERVAL_MS = 2 * 60 * 1000;
+const STALE_EMPTY_MINUTES = 3;
+const MAX_TARGET_ROUNDS = 20;
 const BOT_COLORS = ['#00F3FF', '#FF2A6D', '#FCEE0A', '#B26BFF', '#00FF9D', '#FB923C'];
 
 // Map<roomCode, Set<{ res, userId, seatIndex, isAdmin }>>
@@ -28,6 +33,12 @@ const roomStreams = new Map();
 const offlineGraceTimers = new Map();
 // Map<roomCode, NodeJS.Timeout> — waiting 状态下房主持续离线 60 秒后自动顺延
 const hostTransferTimers = new Map();
+// Map<roomCode, NodeJS.Timeout> — 全员离线空房短宽限自动关房计时器
+const emptyRoomTimers = new Map();
+// Map<roomCode, Set<number>> — playing 状态下主动点击离开房间的真人 userId
+const leftPlayingUsers = new Map();
+// Set<roomCode> — 记录曾经建立过 SSE 连接的房间，用于精准识别“人走空”的旧房
+const everConnectedRooms = new Set();
 // Map<`${roomCode}:${seatIndex}`, number[]> — 联机事件按座位滑动窗口限流（15 条/秒）
 const seatEventTimestamps = new Map();
 
@@ -98,8 +109,19 @@ function clearHostTransferTimer(roomCode) {
   }
 }
 
+function cancelEmptyRoomCleanup(roomCode) {
+  const timer = emptyRoomTimers.get(roomCode);
+  if (timer) {
+    clearTimeout(timer);
+    emptyRoomTimers.delete(roomCode);
+  }
+}
+
 function clearAllRoomTimers(roomCode) {
   clearHostTransferTimer(roomCode);
+  cancelEmptyRoomCleanup(roomCode);
+  leftPlayingUsers.delete(roomCode);
+  everConnectedRooms.delete(roomCode);
   const prefix = `${roomCode}:`;
   for (const [key, timer] of offlineGraceTimers.entries()) {
     if (key.startsWith(prefix)) {
@@ -112,6 +134,212 @@ function clearAllRoomTimers(roomCode) {
       seatEventTimestamps.delete(key);
     }
   }
+}
+
+function parseSqlDatetimeMs(sqlDateStr) {
+  const raw = String(sqlDateStr || '').trim();
+  if (!raw) return 0;
+  const iso = raw.includes('T') ? raw : `${raw.replace(' ', 'T')}+08:00`;
+  const ts = Date.parse(iso);
+  return Number.isFinite(ts) ? ts : 0;
+}
+
+function isRoomPubliclyVisible(roomRow, onlineCount) {
+  if (onlineCount > 0) return true;
+  if (everConnectedRooms.has(roomRow.code)) return false;
+  const createdMs = parseSqlDatetimeMs(roomRow.created_at);
+  if (!createdMs) return false;
+  return Date.now() - createdMs <= PUBLIC_ROOM_GRACE_MS;
+}
+
+function scheduleEmptyRoomCleanupIfNeeded(roomCode) {
+  if (getRoomStreamCount(roomCode) > 0) return;
+  cancelEmptyRoomCleanup(roomCode);
+  let delayMs = EMPTY_PLAYING_CLOSE_MS;
+  try {
+    const db = getDb();
+    const row = loadRoomRow(db, roomCode);
+    if (!row) return;
+    delayMs = row.status === 'waiting' ? EMPTY_WAITING_CLOSE_MS : EMPTY_PLAYING_CLOSE_MS;
+  } catch {
+    // ignore
+  }
+  const timer = setTimeout(() => {
+    emptyRoomTimers.delete(roomCode);
+    try {
+      if (getRoomStreamCount(roomCode) > 0) return;
+      const db = getDb();
+      const row = loadRoomRow(db, roomCode);
+      if (!row) return;
+      const seats = loadRoomSeats(db, row.id);
+      if (getRoomOnlineHumanCount(roomCode, seats) > 0) return;
+      db.prepare('DELETE FROM arcade_rooms WHERE id = ?').run(row.id);
+      clearAllRoomTimers(roomCode);
+    } catch (err) {
+      console.error(`[arcade-rooms] empty room auto-close error (${roomCode}):`, err?.message || err);
+    }
+  }, delayMs);
+  timer.unref?.();
+  emptyRoomTimers.set(roomCode, timer);
+}
+
+function cleanupHostDeadRooms(db, hostUserId) {
+  if (!hostUserId) return;
+  const oldRooms = db
+    .prepare('SELECT id, code, status, created_at FROM arcade_rooms WHERE host_user_id = ?')
+    .all(hostUserId);
+  const now = Date.now();
+  for (const r of oldRooms) {
+    // 若旧房仍有任意活跃 SSE 连接（例如别人还在房内），绝不误删
+    if (getRoomStreamCount(r.code) > 0) continue;
+    const ageMs = now - parseSqlDatetimeMs(r.created_at);
+    const shouldClean =
+      everConnectedRooms.has(r.code) ||
+      leftPlayingUsers.has(r.code) ||
+      r.status !== 'waiting' ||
+      ageMs > PUBLIC_ROOM_GRACE_MS;
+    if (shouldClean) {
+      db.prepare('DELETE FROM arcade_rooms WHERE id = ?').run(r.id);
+      clearAllRoomTimers(r.code);
+    }
+  }
+}
+
+function getSeriesPlayerKey(seatRow) {
+  if (Number(seatRow.is_bot) === 1 || seatRow.user_id === null || seatRow.user_id === undefined) {
+    return `b:${String(seatRow.nickname || `BOT#${seatRow.seat_index}`)}`;
+  }
+  return `u:${Number(seatRow.user_id)}`;
+}
+
+function buildSeriesScoresList(roomRow, seatsRaw) {
+  const rawMap = safeJsonParse(roomRow.series_scores_json, {});
+  const map = rawMap && typeof rawMap === 'object' && !Array.isArray(rawMap) ? rawMap : {};
+  const seatByKey = new Map();
+  for (const s of seatsRaw) {
+    seatByKey.set(getSeriesPlayerKey(s), s);
+  }
+
+  const merged = new Map();
+  for (const [k, entry] of Object.entries(map)) {
+    if (!entry || typeof entry !== 'object') continue;
+    const liveSeat = seatByKey.get(k);
+    merged.set(k, {
+      key: k,
+      isBot: Boolean(entry.isBot),
+      nickname: liveSeat?.nickname || String(entry.nickname || '玩家'),
+      avatarColor: liveSeat?.avatar_color || String(entry.avatarColor || '#00F3FF'),
+      wins: Number(entry.wins || 0),
+      score: Number(entry.score || 0),
+      rounds: Number(entry.rounds || 0),
+      currentSeat: liveSeat ? Number(liveSeat.seat_index) : -1,
+    });
+  }
+  for (const s of seatsRaw) {
+    const k = getSeriesPlayerKey(s);
+    if (!merged.has(k)) {
+      merged.set(k, {
+        key: k,
+        isBot: Number(s.is_bot) === 1,
+        nickname: s.nickname,
+        avatarColor: s.avatar_color || '#00F3FF',
+        wins: 0,
+        score: 0,
+        rounds: 0,
+        currentSeat: Number(s.seat_index),
+      });
+    }
+  }
+
+  return Array.from(merged.values()).sort((a, b) => {
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    if (b.score !== a.score) return b.score - a.score;
+    return a.currentSeat - b.currentSeat;
+  });
+}
+
+function computeSeriesChampions(seriesList) {
+  if (!Array.isArray(seriesList) || !seriesList.length) return [];
+  const top = seriesList[0];
+  if (top.wins <= 0 && top.score <= 0) return [];
+  return seriesList
+    .filter((p) => p.wins === top.wins && p.score === top.score)
+    .map((p) => ({
+      key: p.key,
+      nickname: p.nickname,
+      wins: p.wins,
+      score: p.score,
+      currentSeat: p.currentSeat,
+    }));
+}
+
+function syncAllRoomStreamsSeats(db, roomRow) {
+  const subs = roomStreams.get(roomRow.code);
+  if (!subs || !subs.size) return;
+  const seats = loadRoomSeats(db, roomRow.id);
+  const seatByUser = new Map();
+  for (const s of seats) {
+    if (Number(s.is_bot) === 0 && s.user_id !== null) {
+      seatByUser.set(Number(s.user_id), Number(s.seat_index));
+    }
+  }
+  for (const sub of subs) {
+    if (sub.userId && seatByUser.has(Number(sub.userId))) {
+      sub.seatIndex = seatByUser.get(Number(sub.userId));
+    } else {
+      sub.seatIndex = -1;
+    }
+  }
+}
+
+/**
+ * 加密随机打乱房间内已入座玩家的 seat_index（保持 host_user_id 不变，打破房主永远 0 号位/固定先手/固定当庄）
+ */
+function shuffleRoomSeats(db, roomRow, avoidSameFirstSeat = false) {
+  if (Number(roomRow.shuffle_seats) !== 1) return false;
+  const seats = loadRoomSeats(db, roomRow.id);
+  if (seats.length < 2) return false;
+
+  const origOrder = seats.map((s) => s.id);
+  const prevFirstId = seats.find((s) => Number(s.seat_index) === 0)?.id ?? null;
+
+  const shuffled = [...seats];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(i + 1);
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+
+  // 再来一局时若 0 号位仍恰好与上一局相同，将其与随机非 0 位互换，避免连续同一人先手/当庄
+  if (avoidSameFirstSeat && prevFirstId !== null && shuffled[0].id === prevFirstId && shuffled.length >= 2) {
+    const swapIdx = 1 + crypto.randomInt(shuffled.length - 1);
+    [shuffled[0], shuffled[swapIdx]] = [shuffled[swapIdx], shuffled[0]];
+  }
+
+  // 仅当顺序确实变化或需要写回时在事务中无冲突重排 seat_index
+  const changed = shuffled.some((s, idx) => s.id !== origOrder[idx]);
+  if (!changed && !avoidSameFirstSeat) return false;
+
+  const tempShiftStmt = db.prepare('UPDATE arcade_room_seats SET seat_index = seat_index + 100 WHERE room_id = ?');
+  const setIdxStmt = db.prepare('UPDATE arcade_room_seats SET seat_index = ? WHERE id = ?');
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    tempShiftStmt.run(roomRow.id);
+    for (let i = 0; i < shuffled.length; i += 1) {
+      setIdxStmt.run(i, shuffled[i].id);
+    }
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // ignore
+    }
+    throw err;
+  }
+
+  syncAllRoomStreamsSeats(db, roomRow);
+  return true;
 }
 
 function sendSse(res, event, data, id = null) {
@@ -216,6 +444,12 @@ function buildRoomPayloadForViewer(db, roomRow, viewerUserId = null, opts = {}) 
     }
   }
 
+  const targetRounds = Math.max(0, Number(roomRow.target_rounds || 0));
+  const roundNo = Number(roomRow.round_no || 0);
+  const seriesScores = buildSeriesScoresList(roomRow, seatsRaw);
+  const seriesFinished = Boolean(targetRounds > 0 && roundNo >= targetRounds && roomRow.status === 'finished');
+  const seriesChampions = seriesFinished ? computeSeriesChampions(seriesScores) : [];
+
   return {
     room: {
       id: roomRow.id,
@@ -230,7 +464,12 @@ function buildRoomPayloadForViewer(db, roomRow, viewerUserId = null, opts = {}) 
       allowBotFill: Number(roomRow.allow_bot_fill) === 1,
       isPrivate: Number(roomRow.is_private) === 1,
       status: roomRow.status,
-      roundNo: Number(roomRow.round_no || 0),
+      roundNo,
+      targetRounds,
+      shuffleSeats: Number(roomRow.shuffle_seats) === 1,
+      seriesFinished,
+      seriesScores,
+      seriesChampions,
       stateVersion: Number(roomRow.state_version || 0),
       lastEventSeq: Number(roomRow.last_event_seq || 0),
       mySeat,
@@ -457,17 +696,21 @@ router.get('/', (req, res) => {
 
   const seatStmt = db.prepare('SELECT * FROM arcade_room_seats WHERE room_id = ? ORDER BY seat_index ASC');
 
-  const rooms = rows.map((r) => {
+  const rooms = [];
+  for (const r of rows) {
     const seats = seatStmt.all(r.id);
+    const onlineCount = getRoomOnlineHumanCount(r.code, seats);
+    // 过滤已无人在线且超过建房初始宽限期的僵尸/空房间
+    if (!isRoomPubliclyVisible(r, onlineCount)) continue;
+
     const hostSeat = seats.find((s) => Number(s.is_bot) === 0 && Number(s.user_id) === Number(r.host_user_id));
     const occupied = seats.length;
     const maxPlayers = Number(r.max_players);
-    const onlineCount = getRoomOnlineHumanCount(r.code, seats);
     const mySeatObj = req.user
       ? seats.find((s) => Number(s.is_bot) === 0 && Number(s.user_id) === Number(req.user.id))
       : null;
 
-    return {
+    rooms.push({
       code: r.code,
       gameSlug: r.game_slug,
       gameTitle: r.game_title,
@@ -476,6 +719,8 @@ router.get('/', (req, res) => {
       gameAspect: r.game_aspect || '16:9',
       status: r.status,
       roundNo: Number(r.round_no || 0),
+      targetRounds: Math.max(0, Number(r.target_rounds || 0)),
+      shuffleSeats: Number(r.shuffle_seats) === 1,
       occupied,
       minPlayers: Number(r.min_players),
       maxPlayers,
@@ -487,8 +732,8 @@ router.get('/', (req, res) => {
       isMember: Boolean(mySeatObj),
       createdAt: r.created_at,
       updatedAt: r.updated_at,
-    };
-  });
+    });
+  }
 
   return res.json({ rooms });
 });
@@ -533,6 +778,15 @@ router.post('/', requireUser, (req, res) => {
   const isPrivate = req.body?.isPrivate ? 1 : 0;
   const allowBotFill =
     Number(game.allow_bot_fill) === 1 ? (req.body?.allowBotFill === false || Number(req.body?.allowBotFill) === 0 ? 0 : 1) : 0;
+  const rawTargetRounds = Number.parseInt(req.body?.targetRounds, 10);
+  const targetRounds =
+    Number.isFinite(rawTargetRounds) && rawTargetRounds > 0
+      ? Math.min(rawTargetRounds, MAX_TARGET_ROUNDS)
+      : 0;
+  const shuffleSeats = req.body?.shuffleSeats === true || Number(req.body?.shuffleSeats) === 1 ? 1 : 0;
+
+  // 开新房前自动清理当前房主名下已无人在线的旧僵尸房，防止首页残留
+  cleanupHostDeadRooms(db, req.user.id);
 
   let code;
   try {
@@ -548,10 +802,23 @@ router.post('/', requireUser, (req, res) => {
     .prepare(
       `INSERT INTO arcade_rooms (
          code, game_id, game_slug, host_user_id,
-         min_players, max_players, fixed_players, allow_bot_fill, is_private, status
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting')`
+         min_players, max_players, fixed_players, allow_bot_fill, is_private,
+         target_rounds, shuffle_seats, status
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting')`
     )
-    .run(code, game.id, game.slug, req.user.id, roomMin, roomMax, fixedPlayers, allowBotFill, isPrivate);
+    .run(
+      code,
+      game.id,
+      game.slug,
+      req.user.id,
+      roomMin,
+      roomMax,
+      fixedPlayers,
+      allowBotFill,
+      isPrivate,
+      targetRounds,
+      shuffleSeats
+    );
 
   const roomId = Number(info.lastInsertRowid);
   db.prepare(
@@ -590,6 +857,13 @@ router.get('/:code/stream', (req, res) => {
   res.setHeader('Connection', 'keep-alive');
   res.setHeader('X-Accel-Buffering', 'no');
   res.flushHeaders?.();
+
+  // 有人连入即取消全员离线自动清理计时器，并清除其主动离席标记
+  cancelEmptyRoomCleanup(code);
+  everConnectedRooms.add(code);
+  if (userId) {
+    leftPlayingUsers.get(code)?.delete(Number(userId));
+  }
 
   // 若用户在 4 秒掉线宽限期内重连，取消离线定时器，避免闪烁
   let reconnectedFromGrace = false;
@@ -675,6 +949,11 @@ router.get('/:code/stream', (req, res) => {
     if (set) {
       set.delete(sub);
       if (set.size === 0) roomStreams.delete(code);
+    }
+
+    // 房间内已无任何活跃 SSE 连接时，启动短宽限自动关房计时器（防刷新误删，杜绝僵尸房）
+    if (getRoomStreamCount(code) === 0) {
+      scheduleEmptyRoomCleanupIfNeeded(code);
     }
 
     if (!userId) return;
@@ -823,8 +1102,24 @@ router.post('/:code/leave', requireUser, (req, res) => {
     return res.json({ ok: true, left: false, roomClosed: false });
   }
 
-  // 进行中仅广播离席通知，不强行删座以便断线重连
+  // 进行中：记录主动离席；若房间内已无其他在线真人（或全部真人均已主动离开），直接关闭空房避免僵尸残留
   if (roomRow.status === 'playing') {
+    if (!leftPlayingUsers.has(code)) leftPlayingUsers.set(code, new Set());
+    leftPlayingUsers.get(code).add(Number(req.user.id));
+
+    const leftSet = leftPlayingUsers.get(code);
+    const otherHumans = seats.filter(
+      (s) => Number(s.is_bot) === 0 && s.user_id !== null && Number(s.user_id) !== Number(req.user.id)
+    );
+    const anyOtherOnline = otherHumans.some((s) => hasActiveSseConnection(code, s.user_id));
+    const allHumansLeft = otherHumans.every((s) => leftSet.has(Number(s.user_id)));
+
+    if (otherHumans.length === 0 || allHumansLeft || !anyOtherOnline) {
+      db.prepare('DELETE FROM arcade_rooms WHERE id = ?').run(roomRow.id);
+      closeRoomStreams(code, 'empty');
+      return res.json({ ok: true, left: true, keptSeat: false, roomClosed: true });
+    }
+
     db.prepare("UPDATE arcade_rooms SET updated_at = datetime('now', '+8 hours') WHERE id = ?").run(roomRow.id);
     broadcastSimpleEvent(code, 'player_left', {
       code,
@@ -1023,11 +1318,16 @@ router.post('/:code/start', requireUser, (req, res) => {
 
   const nextRound = Number(roomRow.round_no || 0) + 1;
   clearHostTransferTimer(roomRow.code);
+  leftPlayingUsers.delete(roomRow.code);
+
+  // 开启随机座位时，开局即加密随机打乱全体座位（打破房主永远 0 号位/先手/首当庄/首发言）
+  shuffleRoomSeats(db, roomRow, false);
 
   db.prepare(
     `UPDATE arcade_rooms
      SET status = 'playing',
          round_no = ?,
+         series_scores_json = '{}',
          public_state_json = '',
          private_states_json = '{}',
          state_version = 0,
@@ -1062,19 +1362,44 @@ router.post('/:code/rematch', requireUser, (req, res) => {
     return res.status(400).json({ error: '仅进行中或已结束的房间可发起再来一局' });
   }
 
-  const nextRound = Number(roomRow.round_no || 0) + 1;
-  db.prepare(
-    `UPDATE arcade_rooms
-     SET status = 'playing',
-         round_no = ?,
-         public_state_json = '',
-         private_states_json = '{}',
-         state_version = 0,
-         last_event_seq = 0,
-         updated_at = datetime('now', '+8 hours')
-     WHERE id = ?`
-  ).run(nextRound, roomRow.id);
-  db.prepare("DELETE FROM arcade_room_events WHERE room_id = ? AND event_type != 'match_finished'").run(roomRow.id);
+  const targetRounds = Math.max(0, Number(roomRow.target_rounds || 0));
+  const curRound = Number(roomRow.round_no || 0);
+  const seriesReset =
+    Boolean(req.body?.resetSeries) || (targetRounds > 0 && curRound >= targetRounds && roomRow.status === 'finished');
+  const nextRound = seriesReset ? 1 : curRound + 1;
+  leftPlayingUsers.delete(roomRow.code);
+
+  // 开启随机座位时，每局随机重排座位并避免同一人连续两局占 0 号位
+  shuffleRoomSeats(db, roomRow, true);
+
+  if (seriesReset) {
+    db.prepare(
+      `UPDATE arcade_rooms
+       SET status = 'playing',
+           round_no = ?,
+           series_scores_json = '{}',
+           public_state_json = '',
+           private_states_json = '{}',
+           state_version = 0,
+           last_event_seq = 0,
+           updated_at = datetime('now', '+8 hours')
+       WHERE id = ?`
+    ).run(nextRound, roomRow.id);
+    db.prepare('DELETE FROM arcade_room_events WHERE room_id = ?').run(roomRow.id);
+  } else {
+    db.prepare(
+      `UPDATE arcade_rooms
+       SET status = 'playing',
+           round_no = ?,
+           public_state_json = '',
+           private_states_json = '{}',
+           state_version = 0,
+           last_event_seq = 0,
+           updated_at = datetime('now', '+8 hours')
+       WHERE id = ?`
+    ).run(nextRound, roomRow.id);
+    db.prepare("DELETE FROM arcade_room_events WHERE room_id = ? AND event_type != 'match_finished'").run(roomRow.id);
+  }
 
   const updatedRoom = loadRoomRow(db, roomRow.code);
   // 单帧按查看者视角推送完整隔离后的 game_rematch，彻底消除异步竞态
@@ -1082,11 +1407,12 @@ router.post('/:code/rematch', requireUser, (req, res) => {
     reason: 'rematch',
     code: roomRow.code,
     roundNo: nextRound,
+    seriesReset,
     startedAt: updatedRoom.updated_at,
   });
 
   const payload = buildRoomPayloadForViewer(db, updatedRoom, req.user.id, { isAdmin: Boolean(req.admin) });
-  return res.json({ ok: true, ...payload });
+  return res.json({ ok: true, seriesReset, ...payload });
 });
 
 /* ==========================================================================
@@ -1131,16 +1457,38 @@ router.post('/:code/finish', requireUser, (req, res) => {
     .filter((s) => Number(s.is_bot) === 0 && s.user_id !== null && winnerSeats.includes(Number(s.seat_index)))
     .map((s) => Number(s.user_id));
 
-  db.prepare(
-    `UPDATE arcade_rooms SET status = 'finished', updated_at = datetime('now', '+8 hours') WHERE id = ?`
-  ).run(roomRow.id);
-
-  // 记录联机结算事件供玩家档案统计（每局仅记录一次，seq = 0 不影响游戏事件回放）
+  // 记录联机结算事件供玩家档案统计，并按稳定玩家键累加跨局系列赛胜场与总分（洗牌换座不丢分）
   const roundNo = Number(roomRow.round_no || 0);
+  const targetRounds = Math.max(0, Number(roomRow.target_rounds || 0));
   const alreadyRecorded = db
     .prepare("SELECT 1 FROM arcade_room_events WHERE room_id = ? AND round_no = ? AND event_type = 'match_finished' LIMIT 1")
     .get(roomRow.id, roundNo);
+
+  let nextSeriesJson = roomRow.series_scores_json || '{}';
   if (!alreadyRecorded) {
+    const rawSeries = safeJsonParse(nextSeriesJson, {});
+    const seriesMap = rawSeries && typeof rawSeries === 'object' && !Array.isArray(rawSeries) ? { ...rawSeries } : {};
+    const scoreObj = scores && typeof scores === 'object' && !Array.isArray(scores) ? scores : {};
+
+    for (const s of seats) {
+      const pKey = getSeriesPlayerKey(s);
+      const prev = seriesMap[pKey] && typeof seriesMap[pKey] === 'object' ? seriesMap[pKey] : {};
+      const seatIdx = Number(s.seat_index);
+      const rawRoundScore = Number(scoreObj[String(seatIdx)]);
+      const addScore = Number.isFinite(rawRoundScore) ? rawRoundScore : 0;
+      const won = winnerSeats.includes(seatIdx) ? 1 : 0;
+      seriesMap[pKey] = {
+        key: pKey,
+        isBot: Number(s.is_bot) === 1,
+        nickname: s.nickname,
+        avatarColor: s.avatar_color || '#00F3FF',
+        wins: Number(prev.wins || 0) + won,
+        score: Number(prev.score || 0) + addScore,
+        rounds: Number(prev.rounds || 0) + 1,
+      };
+    }
+    nextSeriesJson = JSON.stringify(seriesMap);
+
     db.prepare(
       `INSERT INTO arcade_room_events (room_id, seq, round_no, from_seat, target_seat, event_type, payload_json)
        VALUES (?, 0, ?, -1, NULL, 'match_finished', ?)`
@@ -1151,9 +1499,26 @@ router.post('/:code/finish', requireUser, (req, res) => {
     );
   }
 
+  db.prepare(
+    `UPDATE arcade_rooms
+     SET status = 'finished',
+         series_scores_json = ?,
+         updated_at = datetime('now', '+8 hours')
+     WHERE id = ?`
+  ).run(nextSeriesJson, roomRow.id);
+
+  const updatedRoom = loadRoomRow(db, roomRow.code);
+  const seriesScores = buildSeriesScoresList(updatedRoom, seats);
+  const seriesFinished = Boolean(targetRounds > 0 && roundNo >= targetRounds);
+  const seriesChampions = seriesFinished ? computeSeriesChampions(seriesScores) : [];
+
   const result = {
     code: roomRow.code,
     roundNo,
+    targetRounds,
+    seriesFinished,
+    seriesScores,
+    seriesChampions,
     winnerSeats,
     scores,
     summary,
@@ -1161,7 +1526,6 @@ router.post('/:code/finish', requireUser, (req, res) => {
   broadcastSimpleEvent(roomRow.code, 'match_finished', result);
   broadcastRoomState(db, roomRow.code, 'finish');
 
-  const updatedRoom = loadRoomRow(db, roomRow.code);
   const payload = buildRoomPayloadForViewer(db, updatedRoom, req.user.id, { isAdmin: Boolean(req.admin) });
   return res.json({ ok: true, result, ...payload });
 });
@@ -1381,7 +1745,7 @@ router.put('/:code/snapshot', requireUser, (req, res) => {
 });
 
 /* ==========================================================================
-   14. 死房自动清理（超 6 小时无更新且无人在线）
+   14. 空房 / 死房自动巡检清理（超 3 分钟无更新且无人在线）
    ========================================================================== */
 export function cleanupStaleArcadeRooms() {
   try {
@@ -1389,19 +1753,21 @@ export function cleanupStaleArcadeRooms() {
     const staleRows = db
       .prepare(
         `SELECT id, code FROM arcade_rooms
-         WHERE updated_at < datetime('now', '+8 hours', '-6 hours')`
+         WHERE updated_at < datetime('now', '+8 hours', '-${STALE_EMPTY_MINUTES} minutes')`
       )
       .all();
 
     let removed = 0;
     for (const row of staleRows) {
       if (getRoomStreamCount(row.code) > 0) continue;
+      const seats = loadRoomSeats(db, row.id);
+      if (getRoomOnlineHumanCount(row.code, seats) > 0) continue;
       db.prepare('DELETE FROM arcade_rooms WHERE id = ?').run(row.id);
       clearAllRoomTimers(row.code);
       removed += 1;
     }
     if (removed > 0) {
-      console.log(`[arcade-rooms] cleaned up ${removed} stale room(s)`);
+      console.log(`[arcade-rooms] cleaned up ${removed} stale empty room(s)`);
     }
     return removed;
   } catch (err) {

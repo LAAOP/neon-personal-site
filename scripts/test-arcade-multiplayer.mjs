@@ -746,3 +746,135 @@ test('5. 线上缺陷专项回归：MetaMask 扩展错误过滤、联机不锁�
     globalThis.localStorage = prevGlobals.localStorage;
   }
 });
+
+test('6. 空房自动清理、多局系列赛累计积分与每局随机座位洗牌', async () => {
+  // 6.1 playing 状态下全员离开自动关闭房间，不在公开列表残留
+  const rEmpty = await playerA.post('/api/arcade/rooms', { slug: FIXED2_SLUG });
+  assert.equal(rEmpty.status, 201);
+  const emptyCode = rEmpty.data.room.code;
+  await playerB.post(`/api/arcade/rooms/${emptyCode}/join`, {});
+  await playerB.post(`/api/arcade/rooms/${emptyCode}/ready`, { ready: true });
+  await playerA.post(`/api/arcade/rooms/${emptyCode}/start`, {});
+
+  const sA = await openSse(port, `/api/arcade/rooms/${emptyCode}/stream`, playerA.getCookie());
+  const sB = await openSse(port, `/api/arcade/rooms/${emptyCode}/stream`, playerB.getCookie());
+  await wait(80);
+
+  // 房主先离房（玩家B仍在线 -> 保留房间）；随后玩家B也离房（已无在线真人 -> 立即关闭）
+  const leave1 = await playerA.post(`/api/arcade/rooms/${emptyCode}/leave`, {});
+  assert.equal(leave1.status, 200);
+  assert.equal(leave1.data.roomClosed, false);
+  sA.close();
+  await wait(40);
+
+  const leave2 = await playerB.post(`/api/arcade/rooms/${emptyCode}/leave`, {});
+  assert.equal(leave2.status, 200);
+  assert.equal(leave2.data.roomClosed, true);
+  sB.close();
+
+  assert.equal((await playerA.get(`/api/arcade/rooms/${emptyCode}`)).status, 404);
+  const pubListAfterLeave = await spectator.get('/api/arcade/rooms');
+  assert.ok(!pubListAfterLeave.data.rooms.some((r) => r.code === emptyCode), '已关闭空房绝不应出现在公开大厅');
+
+  // 6.2 房主直接断开 SSE 后，公开列表立刻隐藏该无活人旧房，且再开新房时自动清理旧房
+  const rGhost = await playerA.post('/api/arcade/rooms', { slug: FIXED2_SLUG });
+  const ghostCode = rGhost.data.room.code;
+  const sGhost = await openSse(port, `/api/arcade/rooms/${ghostCode}/stream`, playerA.getCookie());
+  await wait(60);
+  sGhost.close();
+  await wait(60);
+
+  // 6.3 多局系列赛（2局）+ 随机洗牌座位（shuffleSeats: true）+ 跨换座积分累计 + 新系列赛重置
+  const rSeries = await playerA.post('/api/arcade/rooms', {
+    slug: FIXED2_SLUG,
+    targetRounds: 2,
+    shuffleSeats: true,
+  });
+  assert.equal(rSeries.status, 201);
+  assert.equal(rSeries.data.room.targetRounds, 2);
+  assert.equal(rSeries.data.room.shuffleSeats, true);
+  const seriesCode = rSeries.data.room.code;
+
+  // 开新房时已自动清理房主名下无人在线的旧房 ghostCode
+  assert.equal((await playerA.get(`/api/arcade/rooms/${ghostCode}`)).status, 404, '开新房应自动清理房主名下已断线的旧僵尸房');
+
+  await playerB.post(`/api/arcade/rooms/${seriesCode}/join`, {});
+  await playerB.post(`/api/arcade/rooms/${seriesCode}/ready`, { ready: true });
+
+  const sseSA = await openSse(port, `/api/arcade/rooms/${seriesCode}/stream`, playerA.getCookie());
+  const sseSB = await openSse(port, `/api/arcade/rooms/${seriesCode}/stream`, playerB.getCookie());
+  await wait(60);
+
+  try {
+    // 第 1 局开局（开启随机洗牌，房主权限始终属于 playerA）
+    const start1 = await playerA.post(`/api/arcade/rooms/${seriesCode}/start`, {});
+    assert.equal(start1.status, 200);
+    assert.equal(start1.data.room.isHost, true);
+    const hostSeatR1 = start1.data.room.mySeat;
+    const guestSeatR1 = hostSeatR1 === 0 ? 1 : 0;
+    const firstUserR1 = start1.data.room.seats.find((s) => s.seatIndex === 0)?.userId;
+
+    // 结算第 1 局：房主所在座位获胜
+    const fin1 = await playerA.post(`/api/arcade/rooms/${seriesCode}/finish`, {
+      winnerSeats: [hostSeatR1],
+      scores: { [String(hostSeatR1)]: 300, [String(guestSeatR1)]: 100 },
+      summary: '第1局结束',
+    });
+    assert.equal(fin1.status, 200);
+    assert.equal(fin1.data.result.roundNo, 1);
+    assert.equal(fin1.data.result.targetRounds, 2);
+    assert.equal(fin1.data.result.seriesFinished, false);
+    const hostSeries1 = fin1.data.result.seriesScores.find((p) => p.nickname === '房主A');
+    assert.equal(hostSeries1?.wins, 1);
+    assert.equal(hostSeries1?.score, 300);
+
+    // 第 2 局 rematch：随机洗牌且避免连续两局同一人占 0 号位
+    const rem2 = await playerA.post(`/api/arcade/rooms/${seriesCode}/rematch`, {});
+    assert.equal(rem2.status, 200);
+    assert.equal(rem2.data.seriesReset, false);
+    assert.equal(rem2.data.room.roundNo, 2);
+    assert.equal(rem2.data.room.isHost, true);
+    const firstUserR2 = rem2.data.room.seats.find((s) => s.seatIndex === 0)?.userId;
+    assert.notEqual(firstUserR2, firstUserR1, '开启随机座位时，第 2 局 0 号位应换人避免固定首位');
+
+    // 验证换座后定向私密事件依然严格按新座位隔离
+    const hostSeatR2 = rem2.data.room.mySeat;
+    const guestSeatR2 = hostSeatR2 === 0 ? 1 : 0;
+    const evPriv = await playerA.post(`/api/arcade/rooms/${seriesCode}/event`, {
+      type: 'secret_after_shuffle',
+      data: { card: 'ACE-SHUFFLED' },
+      targetSeat: guestSeatR2,
+    });
+    assert.equal(evPriv.status, 201);
+    assert.equal(evPriv.data.event.fromSeat, hostSeatR2);
+    await wait(120);
+    assert.ok(JSON.stringify(sseSB.events).includes('ACE-SHUFFLED'), '换座后玩家B应收到发给其新座位的私密事件');
+    assert.ok(!JSON.stringify(sseSA.events).includes('ACE-SHUFFLED'), '换座后房主A不应收到发给玩家B新座位的私密事件');
+
+    // 第 2 局结算：房主再胜 -> 触发系列赛收官并跨换座累计 2 胜 700 分
+    const fin2 = await playerA.post(`/api/arcade/rooms/${seriesCode}/finish`, {
+      winnerSeats: [hostSeatR2],
+      scores: { [String(hostSeatR2)]: 400, [String(guestSeatR2)]: 150 },
+      summary: '第2局收官',
+    });
+    assert.equal(fin2.status, 200);
+    assert.equal(fin2.data.result.seriesFinished, true);
+    assert.equal(fin2.data.result.seriesChampions.length, 1);
+    assert.equal(fin2.data.result.seriesChampions[0].nickname, '房主A');
+    const hostSeries2 = fin2.data.result.seriesScores.find((p) => p.nickname === '房主A');
+    assert.equal(hostSeries2?.wins, 2, '跨换座后仍应按玩家身份准确累计 2 胜');
+    assert.equal(hostSeries2?.score, 700, '跨换座后仍应按玩家身份准确累计 700 分');
+
+    // 收官后再点 rematch 自动重置开启新一轮系列赛（第 1 局，积分清零）
+    const remReset = await playerA.post(`/api/arcade/rooms/${seriesCode}/rematch`, {});
+    assert.equal(remReset.status, 200);
+    assert.equal(remReset.data.seriesReset, true);
+    assert.equal(remReset.data.room.roundNo, 1);
+    const resetHost = remReset.data.room.seriesScores.find((p) => p.nickname === '房主A');
+    assert.equal(resetHost?.wins, 0);
+    assert.equal(resetHost?.score, 0);
+  } finally {
+    sseSA.close();
+    sseSB.close();
+  }
+});

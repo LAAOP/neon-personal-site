@@ -1497,7 +1497,7 @@ html, body {
     }
     hostWall = wall;
 
-    var dealer = (rNo - 1) % 4;
+    var dealer = Math.floor(Math.random() * 4);
     hostHands = { 0: [], 1: [], 2: [], 3: [] };
     hostJustDrawn = { 0: -1, 1: -1, 2: -1, 3: -1 };
     for (var s = 0; s < 4; s++) {

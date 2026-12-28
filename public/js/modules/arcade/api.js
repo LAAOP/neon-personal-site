@@ -186,7 +186,7 @@ export async function loadGameAchievements(slug) {
 }
 
 export async function handleGameOverOverlay(info) {
-  if (!st.playerOpen || !st.activeGame) return;
+  if (!st.playerOpen || !st.activeGame || st.isRoomMode) return;
   st.isGameOver = true;
   st.isGamePaused = false;
   const defaultMode = st.activeDailyContext?.available ? `daily:${st.activeDailyContext.date}` : 'default';
@@ -278,6 +278,8 @@ export function teardownRoomConnection() {
 
   const hideIds = [
     '#arcadeMpCodePill',
+    '#arcadeMpRoundPill',
+    '#arcadeMpQuickRematchBtn',
     '#arcadeMpInviteBtn',
     '#arcadeMpLeaveBtn',
     '#arcadeMpGuestBar',
@@ -669,6 +671,11 @@ export async function openCreateRoomModal(preselectSlug = '') {
     renderCreateRoomDynamicPlayers(chosen);
   }
   if ($('#crIsPrivate')) $('#crIsPrivate').checked = false;
+  if ($('#crShuffleSeats')) $('#crShuffleSeats').checked = true;
+  st.createRoomTargetRounds = 0;
+  $$('#crRoundChips [data-cr-rounds]').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.crRounds) === 0);
+  });
   setNotice('#crNotice', '');
   openModal('arcadeCreateRoomModal');
 }
@@ -771,6 +778,9 @@ export function connectRoomStream(code) {
       if (finOv) finOv.style.display = 'none';
       st.activeBridge?.pushRoomStart(fresh);
       focusGameIframe();
+      const roundLabel = fresh.room?.targetRounds > 0 ? `第 1/${fresh.room.targetRounds} 局` : '第 1 局';
+      const shuffleTip = fresh.room?.shuffleSeats ? ' · 已随机分配座位与先手' : '';
+      showToast(`🚀 ${roundLabel}开始${shuffleTip}`, 'ok');
     } catch {
       // ignore
     }
@@ -799,7 +809,11 @@ export function connectRoomStream(code) {
       if (finOv) finOv.style.display = 'none';
       st.activeBridge?.pushRoomRematch(fresh);
       focusGameIframe();
-      showToast(`🔄 第 ${fresh.room?.roundNo || 1} 局已开启！`, 'ok');
+      const rNo = fresh.room?.roundNo || 1;
+      const tRounds = Number(fresh.room?.targetRounds || 0);
+      const rText = tRounds > 0 ? `第 ${rNo}/${tRounds} 局` : `第 ${rNo} 局`;
+      const shuffleTip = fresh.room?.shuffleSeats ? ' · 已重新随机座位与先手' : '';
+      showToast(parsed?.seriesReset ? `🔄 新系列赛已开启（${rText}）${shuffleTip}` : `⚡ ${rText}已开启${shuffleTip}`, 'ok');
     } catch {
       // ignore
     }
@@ -809,8 +823,29 @@ export function connectRoomStream(code) {
     if (!st.isRoomMode || st.activeRoomCode !== code) return;
     try {
       const result = JSON.parse(e.data);
-      if (st.activeRoomState?.room) st.activeRoomState.room.status = 'finished';
+      if (st.activeRoomState?.room) {
+        st.activeRoomState.room.status = 'finished';
+        if (Array.isArray(result.seriesScores)) st.activeRoomState.room.seriesScores = result.seriesScores;
+        if (typeof result.seriesFinished === 'boolean') st.activeRoomState.room.seriesFinished = result.seriesFinished;
+        if (Array.isArray(result.seriesChampions)) st.activeRoomState.room.seriesChampions = result.seriesChampions;
+      }
       renderMpFinishOverlay(result);
+      const room = st.activeRoomState?.room;
+      const bySeat = new Map((room?.seats || []).map((s) => [s.seatIndex, s]));
+      const winnerNames = (Array.isArray(result.winnerSeats) ? result.winnerSeats : []).map(
+        (s) => bySeat.get(Number(s))?.nickname || `Seat ${Number(s) + 1}`
+      );
+      if (result.seriesFinished && Array.isArray(result.seriesChampions) && result.seriesChampions.length) {
+        const champs = result.seriesChampions.map((c) => c.nickname).join(' / ');
+        showToast(`🏆 系列赛收官！总冠军：${champs}`, 'ok');
+      } else {
+        const rNo = Number(result.roundNo || room?.roundNo || 1);
+        const tR = Number(result.targetRounds || room?.targetRounds || 0);
+        const progress = tR > 0 ? `第 ${rNo}/${tR} 局` : `第 ${rNo} 局`;
+        const winTip = winnerNames.length ? `胜者：${winnerNames.join(' / ')}` : '平局收官';
+        const nextTip = room?.isHost ? ' · 点击「快速开始下一局」继续' : ' · 等待房主开启下一局';
+        showToast(`🏁 ${progress}结束（${winTip}）${nextTip}`, 'ok');
+      }
     } catch {
       // ignore
     }

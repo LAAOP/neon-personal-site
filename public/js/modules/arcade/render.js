@@ -468,6 +468,7 @@ export function renderLiveRoomsStrip() {
       const statusText = r.status === 'waiting' ? '等待开局' : '对局中';
       const statusCls = r.status === 'waiting' ? 'badge-success' : 'badge-highlight';
       const btnText = r.isMember ? '回到房间' : r.canJoin ? '加入' : '观战';
+      const roundsTag = Number(r.targetRounds || 0) > 0 ? ` · ${Number(r.targetRounds)}局赛` : '';
       return `
         <div class="arcade-live-room-card">
           <div class="arcade-live-room-top">
@@ -476,7 +477,7 @@ export function renderLiveRoomsStrip() {
           </div>
           <div class="arcade-live-room-meta">
             <span class="arcade-live-room-code">ROOM ${escapeHtml(r.code)}</span>
-            <span>👥 ${Number(r.occupied || 0)}/${Number(r.maxPlayers || 2)}</span>
+            <span>👥 ${Number(r.occupied || 0)}/${Number(r.maxPlayers || 2)}${roundsTag}</span>
             <span>房主: ${escapeHtml(r.hostNickname || '房主')}</span>
           </div>
           <button class="btn btn-sm ${r.canJoin || r.isMember ? 'btn-ghost-accent' : 'btn-ghost'}" type="button" data-join-live-room="${escapeHtml(r.code)}">${btnText}</button>
@@ -1236,15 +1237,58 @@ export function openJoinCodeModal() {
   setTimeout(() => $('#jcRoomCodeInput')?.focus(), 40);
 }
 
+export function syncMpTopBar(room) {
+  const roundPill = $('#arcadeMpRoundPill');
+  const quickBtn = $('#arcadeMpQuickRematchBtn');
+  if (!room || !st.isRoomMode) {
+    if (roundPill) roundPill.style.display = 'none';
+    if (quickBtn) quickBtn.style.display = 'none';
+    return;
+  }
+  const rNo = Number(room.roundNo || 0);
+  const tRounds = Number(room.targetRounds || 0);
+  if (roundPill) {
+    if (rNo > 0) {
+      roundPill.textContent = tRounds > 0 ? `第 ${rNo}/${tRounds} 局` : `第 ${rNo} 局`;
+      roundPill.style.display = 'inline-flex';
+    } else if (tRounds > 0) {
+      roundPill.textContent = `${tRounds} 局系列赛`;
+      roundPill.style.display = 'inline-flex';
+    } else {
+      roundPill.style.display = 'none';
+    }
+  }
+  if (quickBtn) {
+    const showQuick = Boolean(room.isHost && (room.status === 'playing' || room.status === 'finished'));
+    quickBtn.style.display = showQuick ? 'inline-flex' : 'none';
+    if (showQuick) {
+      const doneSeries = Boolean(room.seriesFinished || (tRounds > 0 && rNo >= tRounds && room.status === 'finished'));
+      quickBtn.textContent = doneSeries ? '🔄 新系列赛' : '⚡ 下一局';
+      quickBtn.title = doneSeries ? '重置积分并开始新一轮系列赛' : '快速开始下一局（无需退房重建）';
+    }
+  }
+}
+
 export function renderMpSidebarSeats(room) {
   const card = $('#arcadeMpSeatsSideCard');
   const list = $('#arcadeMpSideSeatsList');
   const roundBadge = $('#arcadeMpSideRound');
+  syncMpTopBar(room);
   if (!card || !list || !room) return;
 
   card.style.display = 'block';
+  const rNo = Number(room.roundNo || 0);
+  const tRounds = Number(room.targetRounds || 0);
   if (roundBadge) {
-    roundBadge.textContent = room.roundNo > 0 ? `第 ${room.roundNo} 局` : '等待中';
+    roundBadge.textContent =
+      rNo > 0 ? (tRounds > 0 ? `第 ${rNo}/${tRounds} 局` : `第 ${rNo} 局`) : tRounds > 0 ? `${tRounds} 局赛` : '等待中';
+  }
+
+  const winsBySeat = new Map();
+  for (const sEntry of Array.isArray(room.seriesScores) ? room.seriesScores : []) {
+    if (Number(sEntry.currentSeat) >= 0 && Number(sEntry.wins || 0) > 0) {
+      winsBySeat.set(Number(sEntry.currentSeat), Number(sEntry.wins));
+    }
   }
 
   const bySeat = new Map((room.seats || []).map((s) => [s.seatIndex, s]));
@@ -1261,6 +1305,7 @@ export function renderMpSidebarSeats(room) {
       continue;
     }
     const isMe = room.mySeat === i;
+    const wCnt = winsBySeat.get(i) || 0;
     const seatNameHtml = s.username
       ? `<button type="button" class="arcade-mp-side-name player-nick-link" data-player-profile="${escapeHtml(s.username)}" title="查看玩家档案">${escapeHtml(s.nickname)}</button>`
       : `<span class="arcade-mp-side-name">${escapeHtml(s.nickname)}</span>`;
@@ -1269,6 +1314,7 @@ export function renderMpSidebarSeats(room) {
         <span class="arcade-seat-dot ${s.online ? 'online' : ''}" style="--seat-color:${escapeHtml(s.avatarColor || '#00F3FF')};"></span>
         ${seatNameHtml}
         <span class="arcade-mp-side-tags">
+          ${wCnt > 0 ? `<span class="badge badge-highlight">🏆${wCnt}</span>` : ''}
           ${s.isHost ? '<span class="badge badge-primary">房主</span>' : ''}
           ${s.isBot ? '<span class="badge badge-private">BOT</span>' : ''}
           ${isMe ? '<span class="badge badge-success">我</span>' : ''}
@@ -1320,7 +1366,13 @@ export function renderMpLobbyOverlay() {
     inviteUserForm.style.display = room.isHost ? 'flex' : 'none';
   }
 
-  if (titleEl) titleEl.textContent = `${room.game?.title || room.gameSlug} · 房间 ${room.code}`;
+  if (titleEl) {
+    const metaTags = [];
+    if (Number(room.targetRounds || 0) > 0) metaTags.push(`${Number(room.targetRounds)} 局赛`);
+    if (room.shuffleSeats) metaTags.push('🎲 随机座位');
+    const suffix = metaTags.length ? ` · ${metaTags.join(' · ')}` : '';
+    titleEl.textContent = `${room.game?.title || room.gameSlug} · 房间 ${room.code}${suffix}`;
+  }
   if (countEl) countEl.textContent = `${room.occupied} / ${room.maxPlayers}`;
 
   const bySeat = new Map((room.seats || []).map((s) => [s.seatIndex, s]));
@@ -1425,22 +1477,62 @@ export function renderMpFinishOverlay(result) {
   if (!overlay || !st.activeRoomState?.room) return;
 
   const room = st.activeRoomState.room;
+  syncMpTopBar(room);
   const bySeat = new Map((room.seats || []).map((s) => [s.seatIndex, s]));
   const winners = Array.isArray(result?.winnerSeats) ? result.winnerSeats : [];
+  const rNo = Number(result?.roundNo || room.roundNo || 1);
+  const tRounds = Number(result?.targetRounds ?? room.targetRounds ?? 0);
+  const seriesFinished = Boolean(result?.seriesFinished ?? (tRounds > 0 && rNo >= tRounds));
+  const seriesScores = Array.isArray(result?.seriesScores)
+    ? result.seriesScores
+    : Array.isArray(room.seriesScores)
+      ? room.seriesScores
+      : [];
+  const seriesChampions = Array.isArray(result?.seriesChampions)
+    ? result.seriesChampions
+    : Array.isArray(room.seriesChampions)
+      ? room.seriesChampions
+      : [];
 
+  const roundPillEl = $('#arcadeMpFinishRoundPill');
+  const champEl = $('#arcadeMpFinishChampion');
   const winEl = $('#arcadeMpFinishWinners');
   const sumEl = $('#arcadeMpFinishSummary');
   const scoresEl = $('#arcadeMpFinishScores');
+  const seriesWrap = $('#arcadeMpFinishSeriesWrap');
+  const seriesProg = $('#arcadeMpFinishSeriesProgress');
+  const seriesList = $('#arcadeMpFinishSeriesList');
   const waitEl = $('#arcadeMpFinishWaitText');
   const rematchBtn = $('#arcadeMpRematchBtn');
   const leaveBtn = $('#arcadeMpFinishLeaveBtn');
 
+  if (roundPillEl) {
+    roundPillEl.style.display = 'inline-flex';
+    roundPillEl.textContent =
+      tRounds > 0
+        ? seriesFinished
+          ? `🏁 第 ${rNo} / ${tRounds} 局 · 系列赛收官`
+          : `⚡ 第 ${rNo} / ${tRounds} 局 · 本局结算`
+        : `⚡ 第 ${rNo} 局 · 本局结算`;
+  }
+
+  if (champEl) {
+    if (seriesFinished && seriesChampions.length) {
+      const champNames = seriesChampions.map((c) => escapeHtml(c.nickname)).join(' / ');
+      champEl.innerHTML = `👑 系列赛总冠军：<strong>${champNames}</strong>（${Number(seriesChampions[0].wins || 0)} 胜）`;
+      champEl.style.display = 'block';
+    } else {
+      champEl.style.display = 'none';
+      champEl.textContent = '';
+    }
+  }
+
   if (winEl) {
     if (!winners.length) {
-      winEl.textContent = '🤝 平局收官';
+      winEl.textContent = '🤝 本局平局收官';
     } else {
       const names = winners.map((s) => bySeat.get(Number(s))?.nickname || `Seat ${Number(s) + 1}`);
-      winEl.textContent = `🏆 胜者：${names.join(' / ')}`;
+      winEl.textContent = `🏆 本局胜者：${names.join(' / ')}`;
     }
   }
   if (sumEl) sumEl.textContent = result?.summary || '本局联机对战已结束';
@@ -1465,8 +1557,49 @@ export function renderMpFinishOverlay(result) {
     }
   }
 
-  if (rematchBtn) rematchBtn.style.display = room.isHost ? 'inline-flex' : 'none';
-  if (waitEl) waitEl.style.display = room.isHost ? 'none' : 'block';
+  if (seriesWrap && seriesList) {
+    const showSeries = seriesScores.length > 0 && (tRounds > 0 || rNo >= 2);
+    seriesWrap.style.display = showSeries ? 'flex' : 'none';
+    if (showSeries) {
+      if (seriesProg) {
+        seriesProg.textContent = tRounds > 0 ? `已完成 ${rNo} / ${tRounds} 局` : `已连玩 ${rNo} 局`;
+      }
+      const medals = ['🥇', '🥈', '🥉'];
+      seriesList.innerHTML = seriesScores
+        .map((p, idx) => {
+          const isMe = Number(p.currentSeat) === room.mySeat && room.mySeat >= 0;
+          return `
+            <div class="arcade-lb-row ${isMe ? 'is-me' : ''}">
+              <span class="arcade-lb-rank">${medals[idx] || `#${idx + 1}`}</span>
+              <span class="arcade-lb-nick">${escapeHtml(p.nickname)}${p.isBot ? ' [BOT]' : ''}</span>
+              <strong class="arcade-lb-score">${Number(p.wins || 0)} 胜 · ${Number(p.score || 0)} 分</strong>
+            </div>
+          `;
+        })
+        .join('');
+    }
+  }
+
+  if (rematchBtn) {
+    rematchBtn.style.display = room.isHost ? 'inline-flex' : 'none';
+    rematchBtn.disabled = false;
+    rematchBtn.dataset.resetSeries = seriesFinished ? '1' : '0';
+    if (seriesFinished) {
+      rematchBtn.textContent = `🔄 再开新系列赛（${tRounds} 局）`;
+    } else if (tRounds > 0) {
+      rematchBtn.textContent = `⚡ 快速开始下一局（第 ${rNo + 1}/${tRounds} 局）`;
+    } else {
+      rematchBtn.textContent = `⚡ 快速开始下一局（第 ${rNo + 1} 局）`;
+    }
+  }
+  if (waitEl) {
+    waitEl.style.display = room.isHost ? 'none' : 'block';
+    waitEl.textContent = seriesFinished
+      ? '🏆 本轮系列赛已收官，等待房主开启新系列赛…'
+      : tRounds > 0
+        ? `⏳ 第 ${rNo}/${tRounds} 局已结束，等待房主快速开启第 ${rNo + 1} 局…`
+        : '⏳ 本局已结束，等待房主快速开启下一局…';
+  }
   if (leaveBtn) leaveBtn.textContent = room.isHost ? '← 返回大厅' : '🚪 离开房间';
   overlay.style.display = 'flex';
 }

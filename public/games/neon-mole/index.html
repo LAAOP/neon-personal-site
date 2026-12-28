@@ -1311,6 +1311,12 @@ html, body {
       };
     });
 
+    var speakOrder = seatIds.slice();
+    for (var si = speakOrder.length - 1; si > 0; si--) {
+      var sj = Math.floor(Math.random() * (si + 1));
+      var stmp = speakOrder[si]; speakOrder[si] = speakOrder[sj]; speakOrder[sj] = stmp;
+    }
+
     publicState = {
       roundNo: rNo,
       stateSeq: hostStateSeq,
@@ -1319,9 +1325,9 @@ html, body {
       moleTotal: moleTotal,
       cat: hostWordPair.cat,
       players: players,
-      speakOrder: seatIds.slice(),
+      speakOrder: speakOrder,
       speakIdx: 0,
-      speakerSeat: seatIds[0],
+      speakerSeat: speakOrder[0],
       deadline: Date.now() + SPEAK_SECONDS * 1000,
       feed: [{
         type: 'sys',
@@ -1490,8 +1496,12 @@ html, body {
       return;
     }
 
-    // 进入下一轮描述
+    // 进入下一轮描述：随机打乱存活玩家发言顺序，避免每轮同一人先发言
     var nextOrder = alive.map(function (p) { return p.seat; });
+    for (var ni = nextOrder.length - 1; ni > 0; ni--) {
+      var nj = Math.floor(Math.random() * (ni + 1));
+      var ntmp = nextOrder[ni]; nextOrder[ni] = nextOrder[nj]; nextOrder[nj] = ntmp;
+    }
     publicState.round += 1;
     publicState.phase = 'speak';
     publicState.speakOrder = nextOrder;

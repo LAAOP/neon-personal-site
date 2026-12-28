@@ -299,6 +299,13 @@ export function initArcade(getUser, deps = {}) {
     $$('#crPlayerChips [data-cr-players]').forEach((b) => b.classList.toggle('active', b === chip));
   });
 
+  $('#crRoundsSection')?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-cr-rounds]');
+    if (!chip) return;
+    st.createRoomTargetRounds = Number.parseInt(chip.dataset.crRounds, 10) || 0;
+    $$('#crRoundChips [data-cr-rounds]').forEach((b) => b.classList.toggle('active', b === chip));
+  });
+
   $('#arcadeCreateRoomForm')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const slug = $('#crGameSelect')?.value || '';
@@ -312,6 +319,8 @@ export function initArcade(getUser, deps = {}) {
         body: JSON.stringify({
           slug,
           maxPlayers: st.createRoomSelectedPlayers,
+          targetRounds: st.createRoomTargetRounds,
+          shuffleSeats: Boolean($('#crShuffleSeats')?.checked),
           isPrivate: Boolean($('#crIsPrivate')?.checked),
           allowBotFill: Boolean($('#crAllowBotFill')?.checked),
         }),
@@ -473,20 +482,42 @@ export function initArcade(getUser, deps = {}) {
     }
   });
 
-  $('#arcadeMpRematchBtn')?.addEventListener('click', async () => {
+  const triggerMpRematch = async (resetSeries = false) => {
     if (!st.activeRoomCode) return;
+    const finBtn = $('#arcadeMpRematchBtn');
+    const topBtn = $('#arcadeMpQuickRematchBtn');
+    if (finBtn) finBtn.disabled = true;
+    if (topBtn) topBtn.disabled = true;
     try {
       const res = await api(`/api/arcade/rooms/${encodeURIComponent(st.activeRoomCode)}/rematch`, {
         method: 'POST',
-        body: '{}',
+        body: JSON.stringify(resetSeries ? { resetSeries: true } : {}),
       });
       st.activeRoomState = { room: res.room, snapshot: res.snapshot };
       const finOv = $('#arcadeMpFinishOverlay');
       if (finOv) finOv.style.display = 'none';
       renderMpLobbyOverlay();
     } catch (err) {
-      showToast(err.message || '发起再来一局失败', 'err');
+      showToast(err.message || '发起下一局失败', 'err');
+    } finally {
+      if (finBtn) finBtn.disabled = false;
+      if (topBtn) topBtn.disabled = false;
     }
+  };
+
+  $('#arcadeMpRematchBtn')?.addEventListener('click', () => {
+    const resetSeries = $('#arcadeMpRematchBtn')?.dataset.resetSeries === '1';
+    triggerMpRematch(resetSeries);
+  });
+
+  $('#arcadeMpQuickRematchBtn')?.addEventListener('click', () => {
+    const room = st.activeRoomState?.room;
+    if (!room || !room.isHost) return;
+    if (room.status === 'playing') {
+      if (!confirm('当前对局尚未结束，确定直接开启下一局？')) return;
+    }
+    const resetSeries = Boolean(room.seriesFinished || (room.targetRounds > 0 && room.roundNo >= room.targetRounds && room.status === 'finished'));
+    triggerMpRematch(resetSeries);
   });
 
   // 继续游玩条点击启动

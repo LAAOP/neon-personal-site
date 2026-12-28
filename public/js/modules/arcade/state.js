@@ -54,6 +54,7 @@ export const st = {
   activeSort: 'popular',
   searchTimer: null,
   createRoomSelectedPlayers: 2,
+  createRoomTargetRounds: 0,
   featuredIndex: 0,
   featuredTimer: null,
   featuredPaused: false,
