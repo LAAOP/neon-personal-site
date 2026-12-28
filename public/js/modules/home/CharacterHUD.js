@@ -33,7 +33,7 @@ export class CharacterHUD {
     this._serverLoaded = false;
 
     // 'member'（当前登录用户的专属卡）| 'host'（站长名片）| 'guest_pass'（游客随机通行证）
-    this.viewPerspective = 'host';
+    this.viewPerspective = 'guest_pass';
     this.activeTemplateId = 'arcade-ace';
     this.activeRadarIdx = 0;
     this.pickerExpanded = false;
@@ -121,13 +121,23 @@ export class CharacterHUD {
       // fallback silently to existing cached data
     }
 
-    // 登录用户默认看自己的专属面板（站长本身同时是 member+admin），未登录默认看站长名片
-    if (this.memberData && this.memberData.role !== 'admin') {
+    // 正式注册成员默认看自己的专属档案；站长看站长档案；未登录或临时免注册游客默认直接展示随机访客卡（不默认显示站长名片）
+    const isAdmin = Boolean(this.memberData && this.memberData.role === 'admin');
+    const isRegisteredMember = Boolean(this.memberData && !isAdmin && !this.memberData.is_guest);
+    const isTempGuest = Boolean(this.memberData && !isAdmin && this.memberData.is_guest);
+
+    if (isAdmin) {
+      this.viewPerspective = 'host';
+    } else if (isRegisteredMember) {
       if (this.viewPerspective === 'guest_pass' || !this._userManuallySwitchedPerspective) {
         this.viewPerspective = 'member';
       }
-    } else if (!this.memberData && this.viewPerspective === 'member') {
-      this.viewPerspective = 'host';
+    } else if (isTempGuest) {
+      if (this.viewPerspective === 'host' || !this._userManuallySwitchedPerspective) {
+        this.viewPerspective = 'guest_pass';
+      }
+    } else {
+      this.viewPerspective = 'guest_pass';
     }
 
     this._serverLoaded = true;
@@ -569,28 +579,35 @@ export class CharacterHUD {
     const activeDim = dims[this.activeRadarIdx];
 
     const avatarInner = this._buildAvatarGraphic(template, persona);
-    const hasMember = Boolean(this.memberData && this.memberData.role !== 'admin');
     const isAdmin = this.memberData?.role === 'admin';
+    const isRegisteredMember = Boolean(this.memberData && !isAdmin && !this.memberData.is_guest);
+    const isTempGuest = Boolean(this.memberData && !isAdmin && this.memberData.is_guest);
 
-    const perspectiveBarHtml = hasMember
+    const perspectiveBarHtml = isRegisteredMember
       ? `
         <div class="char-perspective-tabs" role="tablist" aria-label="人物卡片视角">
           <button class="char-persp-btn ${this.viewPerspective === 'member' ? 'active' : ''}" type="button" data-char-persp="member">👤 我的档案</button>
           <button class="char-persp-btn ${this.viewPerspective === 'host' ? 'active' : ''}" type="button" data-char-persp="host">👑 站长名片</button>
         </div>
       `
-      : !this.memberData
+      : isTempGuest
         ? `
           <div class="char-perspective-tabs" role="tablist" aria-label="人物卡片视角">
-            <button class="char-persp-btn ${this.viewPerspective === 'host' ? 'active' : ''}" type="button" data-char-persp="host">👑 站长名片</button>
             <button class="char-persp-btn ${this.viewPerspective === 'guest_pass' ? 'active' : ''}" type="button" data-char-persp="guest_pass">🎟 随机访客卡</button>
+            <button class="char-persp-btn ${this.viewPerspective === 'member' ? 'active' : ''}" type="button" data-char-persp="member">👤 访客档案</button>
           </div>
         `
-        : `
-          <div class="char-perspective-tabs">
-            <span class="char-persp-admin-tag">👑 ROOT 站长档案</span>
-          </div>
-        `;
+        : !this.memberData
+          ? `
+            <div class="char-perspective-tabs">
+              <span class="char-persp-admin-tag">🎟 随机访客卡</span>
+            </div>
+          `
+          : `
+            <div class="char-perspective-tabs">
+              <span class="char-persp-admin-tag">👑 ROOT 站长档案</span>
+            </div>
+          `;
 
     this.mountEl.innerHTML = `
       <div class="deck-card char-hud-panel ${template.shellClass}" style="--char-accent:${escapeHtml(template.accent)};--char-accent2:${escapeHtml(template.accent2)};">
@@ -707,14 +724,14 @@ export class CharacterHUD {
         <!-- 5. 身份专属底栏操作 -->
         <div class="char-card-footer">
           ${
-            this.memberData
+            this.viewPerspective === 'guest_pass'
               ? `
-                <button class="btn btn-sm btn-ghost" type="button" data-char-open-account>✎ 编辑我的昵称 / 签名 / 头像色</button>
+                <button class="btn btn-sm btn-ghost" type="button" data-char-reroll-guest>🎲 再抽一张访客卡</button>
+                <button class="btn btn-sm btn-ghost-accent" type="button" data-open-auth>注册 / 登录永久保存 →</button>
               `
-              : this.viewPerspective === 'guest_pass'
+              : this.memberData
                 ? `
-                  <button class="btn btn-sm btn-ghost" type="button" data-char-reroll-guest>🎲 再抽一张访客卡</button>
-                  <button class="btn btn-sm btn-ghost-accent" type="button" data-open-auth>注册 / 登录永久保存 →</button>
+                  <button class="btn btn-sm btn-ghost" type="button" data-char-open-account>✎ 编辑我的昵称 / 签名 / 头像色</button>
                 `
                 : `
                   <button class="btn btn-sm btn-ghost-accent" type="button" data-open-auth>🚀 登录解锁你的专属人物面板</button>

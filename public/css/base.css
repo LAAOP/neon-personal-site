@@ -1844,46 +1844,49 @@ input[type="file"]::file-selector-button:hover {
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
 }
 
-.nav-menu-ico-arcade {
-  background: color-mix(in srgb, var(--c-primary) 20%, var(--bg-2));
-  border-color: color-mix(in srgb, var(--c-primary) 58%, var(--border));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--c-primary) 28%, transparent);
+.nav-menu-ico-works,
+.nav-menu-ico-oss,
+.nav-menu-ico-garden,
+.nav-menu-ico-arcade,
+.nav-menu-ico-trpg,
+.nav-menu-ico-lounge,
+.nav-menu-ico-todos,
+.nav-menu-ico-sparks,
+.nav-menu-ico-chat,
+.nav-menu-ico-today {
+  background: color-mix(in srgb, var(--nav-ico-c, var(--c-primary)) 20%, var(--bg-2));
+  border-color: color-mix(in srgb, var(--nav-ico-c, var(--c-primary)) 58%, var(--border));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--nav-ico-c, var(--c-primary)) 28%, transparent);
 }
 
-.nav-menu-ico-trpg {
-  background: color-mix(in srgb, var(--c-accent) 20%, var(--bg-2));
-  border-color: color-mix(in srgb, var(--c-accent) 58%, var(--border));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--c-accent) 28%, transparent);
-}
+.nav-menu-ico-works { --nav-ico-c: var(--c-private); }
+.nav-menu-ico-oss { --nav-ico-c: var(--c-highlight); }
+.nav-menu-ico-garden { --nav-ico-c: var(--c-success); }
+.nav-menu-ico-arcade { --nav-ico-c: var(--c-primary); }
+.nav-menu-ico-trpg { --nav-ico-c: var(--c-accent); }
+.nav-menu-ico-lounge { --nav-ico-c: var(--c-success); }
+.nav-menu-ico-todos { --nav-ico-c: var(--c-primary); }
+.nav-menu-ico-sparks { --nav-ico-c: var(--c-highlight); }
+.nav-menu-ico-chat { --nav-ico-c: var(--c-private); }
+.nav-menu-ico-today { --nav-ico-c: var(--c-accent); }
 
-.nav-menu-ico-lounge {
-  background: color-mix(in srgb, var(--c-success) 20%, var(--bg-2));
-  border-color: color-mix(in srgb, var(--c-success) 58%, var(--border));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--c-success) 28%, transparent);
-}
-
+[data-fx="low"] .nav-menu-ico-works,
+[data-fx="low"] .nav-menu-ico-oss,
+[data-fx="low"] .nav-menu-ico-garden,
 [data-fx="low"] .nav-menu-ico-arcade,
 [data-fx="low"] .nav-menu-ico-trpg,
-[data-fx="low"] .nav-menu-ico-lounge {
+[data-fx="low"] .nav-menu-ico-lounge,
+[data-fx="low"] .nav-menu-ico-todos,
+[data-fx="low"] .nav-menu-ico-sparks,
+[data-fx="low"] .nav-menu-ico-chat,
+[data-fx="low"] .nav-menu-ico-today {
   box-shadow: none;
 }
 
-.nav-menu-item:hover .nav-menu-ico-arcade,
-.nav-menu-item.active .nav-menu-ico-arcade {
-  border-color: var(--c-primary);
-  background: color-mix(in srgb, var(--c-primary) 28%, var(--bg-2));
-}
-
-.nav-menu-item:hover .nav-menu-ico-trpg,
-.nav-menu-item.active .nav-menu-ico-trpg {
-  border-color: var(--c-accent);
-  background: color-mix(in srgb, var(--c-accent) 28%, var(--bg-2));
-}
-
-.nav-menu-item:hover .nav-menu-ico-lounge,
-.nav-menu-item.active .nav-menu-ico-lounge {
-  border-color: var(--c-success);
-  background: color-mix(in srgb, var(--c-success) 28%, var(--bg-2));
+.nav-menu-item:hover .nav-menu-ico[class*="nav-menu-ico-"],
+.nav-menu-item.active .nav-menu-ico[class*="nav-menu-ico-"] {
+  border-color: var(--nav-ico-c, var(--c-primary));
+  background: color-mix(in srgb, var(--nav-ico-c, var(--c-primary)) 28%, var(--bg-2));
 }
 
 .nav-menu-item.active .nav-menu-ico {
