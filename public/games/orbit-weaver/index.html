@@ -532,8 +532,25 @@ input[type="range"] { width: 100%; height: 22px; margin: 2px 0 4px; accent-color
     lvButtons: null,
     resultOpen: false,
     audio: null,
-    toastTimer: 0
+    toastTimer: 0,
+    runRng: Math.random,
+    runStartMs: 0
   };
+
+  function makeSeededRng(hexSeed) {
+    var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+    if (!h) h = 0x9e3779b9;
+    return function () {
+      h = (h + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function isDailyActive() {
+    return !!(window.NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed);
+  }
 
   const PRESETS = [
     {
@@ -706,18 +723,26 @@ input[type="range"] { width: 100%; height: 22px; margin: 2px 0 4px; accent-color
     if (app.achieved[key]) return;
     app.achieved[key] = true;
     if (window.NeonGame && typeof NeonGame.achievement === 'function') {
-      try { swallowPromise(NeonGame.achievement(key, { title: title, description: desc })); } catch (e) {}
+      try { swallowPromise(NeonGame.achievement(key, { title: title, desc: desc, description: desc })); } catch (e) {}
     }
     showToast('成就解锁 · ' + title);
   }
   function submitRunScore(score, meta) {
-    if (!window.NeonGame || typeof NeonGame.submitScore !== 'function') return;
-    const payload = Object.assign({ score: Math.round(score), label: '航迹积分', scoreLabel: '航迹积分' }, meta || {});
-    try { swallowPromise(NeonGame.submitScore(payload)); } catch (e) {}
+    if (!window.NeonGame) return;
+    var dailyMode = isDailyActive();
+    var durMs = (meta && meta.durationMs) || Math.max(1000, Date.now() - (app.runStartMs || Date.now()));
+    if (dailyMode && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+      try { swallowPromise(NeonGame.daily.submit(Math.round(score), { durationMs: durMs })); } catch (e) {}
+    } else if (typeof NeonGame.submitScore === 'function') {
+      const payload = Object.assign({ score: Math.round(score), label: '航迹积分', scoreLabel: '航迹积分', mode: 'challenge', durationMs: durMs }, meta || {});
+      try { swallowPromise(NeonGame.submitScore(payload)); } catch (e) {}
+    }
   }
   function finishRunScore(score, meta) {
     if (!window.NeonGame || typeof NeonGame.gameOver !== 'function') return;
-    const payload = Object.assign({ score: Math.round(score), label: '航迹积分', scoreLabel: '航迹积分' }, meta || {});
+    var dailyMode = isDailyActive();
+    var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'challenge';
+    const payload = Object.assign({ score: Math.round(score), label: '航迹积分', scoreLabel: '航迹积分' }, meta || {}, { mode: scoreMode });
     try { swallowPromise(NeonGame.gameOver(payload)); } catch (e) {}
   }
   function sdkSaveCosmos(data) {
@@ -964,6 +989,8 @@ input[type="range"] { width: 100%; height: 22px; margin: 2px 0 4px; accent-color
 
   function startLevel(idx, resetAim) {
     app.levelIdx = clamp(Number(idx) || 0, 0, LEVELS.length - 1);
+    app.runRng = isDailyActive() ? makeSeededRng(String(NeonGame.daily.seed) + ':' + app.levelIdx) : Math.random;
+    app.runStartMs = Date.now();
     const lv = LEVELS[app.levelIdx];
     const bodies = lv.bodies.map(function (b) { return Object.assign({}, b); });
     let wormholes = [];
@@ -1188,6 +1215,10 @@ input[type="range"] { width: 100%; height: 22px; margin: 2px 0 4px; accent-color
 
     if (clearedNow >= 1) grantAchievement('first_dock', '初次接驳', '首次让探测器停靠空间站');
     if (stars === 3) grantAchievement('one_shot', '一箭穿星', '单次发射完成一个关卡');
+    if (c.wormholes && c.wormholes.length > 0) grantAchievement('wormhole_jump', '虫洞跃迁', '借助虫洞完成空间跃迁并接驳成功');
+    if (stars === 3 && c.bodies.some(function (b) { return b.type === 'blackhole'; })) {
+      grantAchievement('blackhole_grazer', '视界擦边', '在黑洞扇区中以一次发射拿满三星接驳');
+    }
     if (allCleared) grantAchievement('weave_master', '织网大师', '完成全部 12 关弹弓挑战');
 
     showResult({
@@ -1646,12 +1677,13 @@ input[type="range"] { width: 100%; height: 22px; margin: 2px 0 4px; accent-color
   function burst(x, y, color, n, speed) {
     const count = app.settings.lowFx ? Math.ceil(n * 0.5) : n;
     const cap = app.settings.lowFx ? 140 : 520;
+    const rng = app.runRng || Math.random;
     for (let i = 0; i < count; i++) {
       if (app.particles.length >= cap) break;
-      const a = Math.random() * TAU;
-      const sp = speed * (0.25 + Math.random() * 0.9);
-      const life = 0.45 + Math.random() * 0.7;
-      app.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: life, max: life, size: 1.2 + Math.random() * 2.2, color: color });
+      const a = rng() * TAU;
+      const sp = speed * (0.25 + rng() * 0.9);
+      const life = 0.45 + rng() * 0.7;
+      app.particles.push({ x: x, y: y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: life, max: life, size: 1.2 + rng() * 2.2, color: color });
     }
   }
   function addRing(x, y, r, grow, life, color) {
@@ -2794,7 +2826,8 @@ input[type="range"] { width: 100%; height: 22px; margin: 2px 0 4px; accent-color
     resize();
     initLevelGrid();
     initSandboxState();
-    startLevel(0, true);
+    const initialIdx = isDailyActive() ? Math.floor(makeSeededRng(NeonGame.daily.seed)() * LEVELS.length) : 0;
+    startLevel(initialIdx, true);
     recomputeTotals();
     syncHud();
     if (readyResult && typeof readyResult.then === 'function') {

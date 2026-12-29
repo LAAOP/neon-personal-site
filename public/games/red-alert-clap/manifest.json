@@ -43,5 +43,50 @@
   "sort_order": 70,
   "ai_credit": "Gemini",
   "subtitle_en": "RED ALERT CLAP",
-  "cover_url": "/games/red-alert-clap/cover.svg"
+  "cover_url": "/games/red-alert-clap/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "rac-first-blood",
+      "title": "首次破防",
+      "desc": "在单回合结算中成功对敌方基地造成有效伤害",
+      "icon": "💥",
+      "hidden": false
+    },
+    {
+      "id": "rac-counter-hit",
+      "title": "精准克制",
+      "desc": "以隐藏兵种克制关系命中对手",
+      "icon": "🎯",
+      "hidden": false
+    },
+    {
+      "id": "rac-spy-heist",
+      "title": "间谍窃金",
+      "desc": "派出盟军间谍破防并盗取对手全部金币",
+      "icon": "🕵️",
+      "hidden": false
+    },
+    {
+      "id": "rac-superweapon",
+      "title": "终极威慑",
+      "desc": "发射核弹或闪电风暴对敌方基地造成打击",
+      "icon": "☢️",
+      "hidden": false
+    },
+    {
+      "id": "rac-victory",
+      "title": "红警拍手王",
+      "desc": "摧毁敌方基地赢得一场红警拍拍胜利",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "rac-yuri-mind",
+      "title": "心灵终结",
+      "desc": "使用尤里成功控制并反转敌方作战单位",
+      "icon": "🔮",
+      "hidden": true
+    }
+  ]
 }

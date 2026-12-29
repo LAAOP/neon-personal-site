@@ -39,5 +39,50 @@
   "sort_order": 45,
   "ai_credit": "Gemini",
   "subtitle_en": "CYBER REVERSI",
-  "cover_url": "/games/cyber-reversi/cover.svg"
+  "cover_url": "/games/cyber-reversi/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "reversi-first-win",
+      "title": "矩阵逆转者",
+      "desc": "赢下一局 8×8 黑白棋对决",
+      "icon": "⚪",
+      "hidden": false
+    },
+    {
+      "id": "reversi-corner",
+      "title": "抢角战术家",
+      "desc": "在单局中抢占至少 2 个棋盘角落",
+      "icon": "📐",
+      "hidden": false
+    },
+    {
+      "id": "reversi-big-flip",
+      "title": "多米诺连锁",
+      "desc": "单手落子一次性翻转至少 6 枚对手棋子",
+      "icon": "🌊",
+      "hidden": false
+    },
+    {
+      "id": "reversi-40",
+      "title": "压倒性优势",
+      "desc": "终局己方占据至少 40 枚棋子并获胜",
+      "icon": "👑",
+      "hidden": false
+    },
+    {
+      "id": "reversi-daily-win",
+      "title": "每日算力霸主",
+      "desc": "在每日挑战模式中击败赛博 AI",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "reversi-wipeout",
+      "title": "矩阵全清零",
+      "desc": "对手零封或己方占据至少 54 枚棋子获胜",
+      "icon": "💀",
+      "hidden": true
+    }
+  ]
 }

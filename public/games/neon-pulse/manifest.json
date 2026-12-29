@@ -38,5 +38,50 @@
   "featured": true,
   "sort_order": 14,
   "ai_credit": "WorkBuddy",
-  "cover_url": "/games/neon-pulse/cover.svg"
+  "cover_url": "/games/neon-pulse/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "pulse-first-clear",
+      "title": "首次演奏完成",
+      "desc": "完整演奏任意一首 Synthwave 曲目",
+      "icon": "🎵",
+      "hidden": false
+    },
+    {
+      "id": "pulse-combo-50",
+      "title": "脉冲连击王",
+      "desc": "单局达成 50 连击",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "pulse-s-rank",
+      "title": "S 级节拍大师",
+      "desc": "任意曲目准确率达到 95% 以上获得 S 评级",
+      "icon": "🌟",
+      "hidden": false
+    },
+    {
+      "id": "pulse-fc",
+      "title": "全连完美主义",
+      "desc": "零 MISS 完成任意整首曲目",
+      "icon": "💎",
+      "hidden": false
+    },
+    {
+      "id": "pulse-overdrive",
+      "title": "超频突破",
+      "desc": "完成极限难度曲目「黑墙超频」",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "pulse-100-perfect",
+      "title": "原子钟指法",
+      "desc": "单局累计打出 100 次 PERFECT 精确判定",
+      "icon": "⏱️",
+      "hidden": true
+    }
+  ]
 }

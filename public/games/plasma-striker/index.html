@@ -98,6 +98,26 @@ let shake=0,lastTs=0,tickAcc=0,bannerTimer=0;
 let drag=null;
 let cw=1280,ch=720,dpr=1;
 let AC=null,master=null;
+let matchStartMs=0,unlockedAchs={},runRng=Math.random;
+
+function makeSeededRng(hexSeed){
+  let h=parseInt(String(hexSeed||'').slice(0,8),16)>>>0;
+  if(!h)h=0x9e3779b9;
+  return function(){
+    h=(h+0x6D2B79F5)>>>0;
+    let t=Math.imul(h^(h>>>15),1|h);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+function isDailyActive(){
+  return !!(typeof NeonGame!=='undefined'&&NeonGame&&NeonGame.daily&&NeonGame.daily.available&&NeonGame.daily.seed&&!(NeonGame.room&&NeonGame.room.isMultiplayer));
+}
+function triggerAch(id,title,desc){
+  if(unlockedAchs[id])return;
+  unlockedAchs[id]=true;
+  try{if(NeonGame&&typeof NeonGame.achievement==='function')NeonGame.achievement(id,{title,desc});}catch(_){}
+}
 
 for(let i=0;i<90;i++)stars.push({x:Math.random(),y:Math.random(),s:0.8+Math.random()*2,p:Math.random()*6.28});
 
@@ -179,11 +199,14 @@ function buildRoster(){
 
 function startMatch(){
   if(!isHost())return;
+  unlockedAchs={};
+  matchStartMs=performance.now();
+  runRng=isDailyActive()?makeSeededRng(NeonGame.daily.seed):Math.random;
   const roster=buildRoster();
   pucks=roster.map(r=>({
     seat:r.seat,name:r.name,bot:r.bot,online:r.online,color:COLORS[r.seat%4],
     x:0,y:0,vx:0,vy:0,alive:true,fall:0,cd:0,pcd:0,wins:0,kos:0,lastHitBy:-1,lastHitT:0,
-    trail:[],aiWait:0.5+Math.random()*0.5
+    trail:[],aiWait:0.5+runRng()*0.5
   }));
   round=1;overSent=false;paused=false;
   ui.overlay.hidden=true;ui.ovScores.hidden=true;ui.pauseTag.hidden=true;
@@ -196,7 +219,7 @@ function startRound(){
   pucks.forEach((p,i)=>{
     const ang=(i/n)*Math.PI*2-Math.PI/4;
     p.x=Math.cos(ang)*175;p.y=Math.sin(ang)*175;p.vx=0;p.vy=0;
-    p.alive=true;p.fall=0;p.cd=0.2;p.pcd=1.2;p.lastHitBy=-1;p.lastHitT=0;p.trail=[];p.aiWait=0.4+Math.random()*0.4;
+    p.alive=true;p.fall=0;p.cd=0.2;p.pcd=1.2;p.lastHitBy=-1;p.lastHitT=0;p.trail=[];p.aiWait=0.4+runRng()*0.4;
   });
   showBanner('第 '+round+' 回合开始！');
   renderHud();
@@ -223,6 +246,7 @@ function applyPulse(p){
   p.pcd=PULSE_CD;
   waves.push({x:p.x,y:p.y,r:PUCK_R,maxR:185,c:p.color,life:0.38,max:0.38});
   shake=Math.max(shake,8);
+  let hitCount=0;
   for(const o of pucks){
     if(!o.alive||o.seat===p.seat)continue;
     const dx=o.x-p.x,dy=o.y-p.y,d=Math.hypot(dx,dy)||1;
@@ -230,8 +254,12 @@ function applyPulse(p){
       const f=(1-d/195)*560+180;
       o.vx+=(dx/d)*f;o.vy+=(dy/d)*f;
       o.lastHitBy=p.seat;o.lastHitT=roundTimer;
+      hitCount++;
       spawnSparks(o.x,o.y,p.color,10);
     }
+  }
+  if(p.seat===mySeat()&&hitCount>=2){
+    triggerAch('plasma-shockwave','震荡余波','单次等离子震荡波同时波及至少 2 名对手');
   }
   sfx('pulse');
 }
@@ -247,7 +275,7 @@ function updateBot(p,dt){
   if(p.cd>0||p.aiWait>0)return;
   // Emergency inward recovery near shrinking rim
   if(distC>arenaR*0.68){
-    const ang=Math.atan2(-p.y,-p.x)+(Math.random()-0.5)*0.22;
+    const ang=Math.atan2(-p.y,-p.x)+(runRng()-0.5)*0.22;
     const spd=Math.min(MAX_IMPULSE,420+distC*1.3);
     applyLaunch(p,Math.cos(ang)*spd,Math.sin(ang)*spd);
     p.aiWait=0.45;return;
@@ -258,10 +286,10 @@ function updateBot(p,dt){
   foes.sort((a,b)=>Math.hypot(b.x,b.y)-Math.hypot(a.x,a.y));
   const t=foes[0];
   const leadX=t.x+t.vx*0.18,leadY=t.y+t.vy*0.18;
-  const ang=Math.atan2(leadY-p.y,leadX-p.x)+(Math.random()-0.5)*0.12;
-  const spd=480+Math.random()*240;
+  const ang=Math.atan2(leadY-p.y,leadX-p.x)+(runRng()-0.5)*0.12;
+  const spd=480+runRng()*240;
   applyLaunch(p,Math.cos(ang)*spd,Math.sin(ang)*spd);
-  p.aiWait=0.45+Math.random()*0.45;
+  p.aiWait=0.45+runRng()*0.45;
 }
 
 function stepPhysics(dt){
@@ -339,7 +367,13 @@ function stepPhysics(dt){
       p.alive=false;p.fall=0.01;
       if(p.lastHitBy>=0&&roundTimer-p.lastHitT<4.0){
         const k=pucks.find(q=>q.seat===p.lastHitBy);
-        if(k)k.kos++;
+        if(k){
+          k.kos++;
+          if(k.seat===mySeat()){
+            triggerAch('plasma-first-ko','深渊驱逐','在单局对局中首次将对手撞落擂台');
+            if(k.kos>=2)triggerAch('plasma-double-ko','双杀震荡','单局累计击落至少 2 名对手');
+          }
+        }
       }
       spawnSparks(p.x,p.y,p.color,24);shake=Math.max(shake,7);sfx('fall');
     }
@@ -349,6 +383,9 @@ function stepPhysics(dt){
   if(alive.length<=1){
     if(alive.length===1){
       alive[0].wins++;
+      if(alive[0].seat===mySeat()){
+        triggerAch('plasma-round-win','擂台主宰','在任意一个小回合中存活到最后夺得皇冠');
+      }
       showBanner('👑 '+alive[0].name+' 赢下第 '+round+' 回合！');
     }else{
       showBanner('双双坠落 · 本回合平局');
@@ -403,8 +440,24 @@ function showOverUI(sorted){
   if(!overSent){
     overSent=true;
     const sc=scoreOf(me);
-    try{NeonGame.submitScore(sc);}catch(_){}
-    try{NeonGame.gameOver({score:sc,won:win&&win.seat===mySeat(),wins:me.wins,kos:me.kos});}catch(_){}
+    const won=!!(win&&win.seat===mySeat());
+    if(won){
+      triggerAch('plasma-bo5-champ','五局三胜王','率先集齐 3 顶皇冠赢得最终擂台冠军');
+      if(pucks.every(o=>o.seat===mySeat()||o.wins===0)){
+        triggerAch('plasma-clean-sweep','零封碾压','未失一小局直接以 3 冠零封全场对手');
+      }
+    }
+    const runDurMs=matchStartMs?Math.max(0,Math.round(performance.now()-matchStartMs)):0;
+    const dailyMode=isDailyActive();
+    const scoreMode=dailyMode?('daily:'+NeonGame.daily.date):'default';
+    try{
+      if(dailyMode&&typeof NeonGame.daily.submit==='function'){
+        NeonGame.daily.submit(sc,{durationMs:runDurMs}).catch(()=>{});
+      }else if(typeof NeonGame.submitScore==='function'){
+        NeonGame.submitScore(sc,{mode:'default',durationMs:runDurMs}).catch(()=>{});
+      }
+    }catch(_){}
+    try{NeonGame.gameOver({score:sc,mode:scoreMode,durationMs:runDurMs,won,wins:me.wins,kos:me.kos});}catch(_){}
     sfx('win');
   }
 }
@@ -661,6 +714,7 @@ function applySettings(s){
   if(typeof s.volume==='number')cfg.volume=s.volume;
   if(typeof s.reducedMotion==='boolean')cfg.reducedMotion=s.reducedMotion;
   if(typeof s.lowFx==='boolean')cfg.lowFx=s.lowFx;
+  if(s.theme&&s.theme.primary)document.documentElement.style.setProperty('--ng-primary',s.theme.primary);
   document.body.classList.toggle('lowfx',!!cfg.lowFx);
   syncAudio();resize();
 }

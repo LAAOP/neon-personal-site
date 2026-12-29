@@ -41,6 +41,26 @@ var COLS = 12, BW = 66, BH = 24, GAPX = 6, GAPY = 6, BX = 51, BY = 74;
 
 var THEME = { p:'#00e5ff', s:'#ff3ea5', bg:'#050a18', dim:'#1d3355', warn:'#ffd166' };
 var lowFx = false, muted = false, volume = 0.7;
+var runRng = Math.random, isDailyRun = false, unlockedAchs = {};
+
+function makeSeededRng(hexSeed){
+  var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+  if(!h) h = 0x9e3779b9;
+  return function(){
+    h = (h + 0x6D2B79F5) >>> 0;
+    var t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function isDailyActive(){
+  return !!(window.NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer));
+}
+function triggerAch(id, title, desc){
+  if(unlockedAchs[id]) return;
+  unlockedAchs[id] = true;
+  try { NeonGame.achievement(id, { title: title, desc: desc }); } catch(e) {}
+}
 
 /* ============ 主题 / 设置 ============ */
 function readSettings(){
@@ -226,7 +246,7 @@ function fire(){
   if(!S.balls.length) return;
   S.attached = false;
   var b = S.balls[0];
-  var a = -Math.PI / 2 + (Math.random() - 0.5) * 0.55;
+  var a = -Math.PI / 2 + (runRng() - 0.5) * 0.55;
   b.vx = Math.cos(a) * S.speed;
   b.vy = Math.sin(a) * S.speed;
   tone(520, 0.09, 'square', 0.06);
@@ -239,6 +259,8 @@ function hurt(br){
   S.combo++; S.comboT = 2.6;
   if(S.combo > S.maxCombo) S.maxCombo = S.combo;
   S.score += Math.round(12 * mult());
+  if(S.combo >= 20) triggerAch('laser-combo-20', '激光暴走', '单局达成 20 连击');
+  if(S.score >= 3000) triggerAch('laser-score-3000', '霓虹破坏王', '单局积分突破 3000 分');
   pAdd(br.x + br.w / 2, br.y + br.h / 2, brickColor(br), 5, 150);
 
   if(br.hp > 0){ sfx('hit'); return; }
@@ -254,19 +276,20 @@ function hurt(br){
     }
   }
 
-  if(Math.random() < 0.17) spawnDrop(br);
+  if(runRng() < 0.17) spawnDrop(br);
   if(aliveCount() === 0 && !S.pendingClear) S.pendingClear = true;
 }
 
 function spawnDrop(br){
   var kinds = ['M', 'L', 'W', 'P', 'S'];
-  var k = kinds[(Math.random() * kinds.length) | 0];
+  var k = kinds[(runRng() * kinds.length) | 0];
   S.drops.push({ x: br.x + br.w / 2, y: br.y + br.h / 2, vy: 110, k: k });
 }
 
 function pickup(k){
   sfx('pick');
   S.score += 50;
+  if(S.score >= 3000) triggerAch('laser-score-3000', '霓虹破坏王', '单局积分突破 3000 分');
   if(k === 'M'){
     var add = Math.min(2, 12 - S.balls.length);
     var src = S.balls[0];
@@ -277,6 +300,7 @@ function pickup(k){
         S.balls.push(makeBall(src.x, src.y, Math.cos(a) * S.speed, Math.sin(a) * S.speed));
       }
       S.attached = false;
+      if(S.balls.length >= 4) triggerAch('laser-multiball', '弹幕风暴', '单局同时在场上保持至少 4 颗霓虹球');
     }
   }
   else if(k === 'L') S.eff.laser = 7;
@@ -330,6 +354,7 @@ function updateBall(b, dt){
     b.vy = -Math.abs(b.vy);
     S.shieldHits--;
     if(S.shieldHits <= 0) S.eff.shield = 0;
+    triggerAch('laser-shield-save', '贴地救球', '在底部护盾生效时成功弹回落球');
     pAdd(b.x, b.y + 8, THEME.warn, 6, 130);
     sfx('clank');
   }
@@ -488,10 +513,15 @@ function step(dt){
 }
 
 function doLevelClear(){
+  triggerAch('laser-first-clear', '破壁初捷', '清空任意一关的砖块矩阵');
   S.level++;
-  if(S.level % LEVELS.length === 0) S.cycle++;
+  if(S.level % LEVELS.length === 0){
+    S.cycle++;
+    triggerAch('laser-cycle-2', '黑墙二周目', '通关全部 6 关进入二周目挑战');
+  }
   S.speed = Math.min(720, 380 + S.level * 20 + S.cycle * 40);
   S.score += 250 * (S.cycle + 1);
+  if(S.score >= 3000) triggerAch('laser-score-3000', '霓虹破坏王', '单局积分突破 3000 分');
   S.eff.laser = 0; S.eff.wide = 0; S.eff.pierce = 0; S.eff.shield = 0;
   S.shieldHits = 0;
   sfx('clear');
@@ -503,14 +533,21 @@ function endGame(){
   S.over = true;
   S.attached = false;
   var dur = Math.max(0, Date.now() - S.startTs);
+  var dailyMode = isDailyRun && isDailyActive();
+  var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
   try {
-    NeonGame.submitScore(S.score, { level: S.level + 1, cycle: S.cycle + 1, combo: S.maxCombo });
+    if(dailyMode && NeonGame.daily && typeof NeonGame.daily.submit === 'function'){
+      NeonGame.daily.submit(S.score, { durationMs: dur }).catch(function(){});
+    } else {
+      NeonGame.submitScore(S.score, { mode: 'default', durationMs: dur, level: S.level + 1, cycle: S.cycle + 1, combo: S.maxCombo }).catch(function(){});
+    }
   } catch(e) {}
   try {
     NeonGame.gameOver({
       score: S.score,
+      mode: scoreMode,
       durationMs: dur,
-      summary: '第 ' + (S.level + 1) + ' 关 · 最高连击 ' + S.maxCombo + ' · 循环 ' + (S.cycle + 1)
+      summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + '第 ' + (S.level + 1) + ' 关 · 最高连击 ' + S.maxCombo + ' · 循环 ' + (S.cycle + 1)
     });
   } catch(e) {}
   if(S.score > S.high){
@@ -521,6 +558,9 @@ function endGame(){
 
 /* ============ 重置 ============ */
 function restart(){
+  isDailyRun = isDailyActive();
+  runRng = isDailyRun ? makeSeededRng(NeonGame.daily.seed) : Math.random;
+  unlockedAchs = {};
   S.score = 0; S.combo = 0; S.maxCombo = 0; S.comboT = 0;
   S.lives = 3; S.level = 0; S.cycle = 0;
   S.speed = 380;
@@ -739,6 +779,12 @@ function render(){
     ctx.fillStyle = THEME.warn;
     ctx.fillText('x' + mult().toFixed(2) + ' 连击 ' + S.combo, W / 2, 44);
   }
+  if(isDailyRun){
+    ctx.textAlign = 'center';
+    ctx.font = '700 12px system-ui,sans-serif';
+    ctx.fillStyle = THEME.warn;
+    ctx.fillText('⚡ 今日挑战 ' + (NeonGame.daily && NeonGame.daily.date ? NeonGame.daily.date : ''), W / 2, 20);
+  }
 
   if(S.attached && !S.over){
     ctx.textAlign = 'center';
@@ -851,7 +897,12 @@ canvas.addEventListener('contextmenu', function(e){ e.preventDefault(); });
 try { NeonGame.ready({ title: '激光破壁', version: '1.0.0' }); } catch(e) {}
 
 try {
-  NeonGame.on('settings', function(){ readSettings(); });
+  NeonGame.on('settings', function(){
+    readSettings();
+    if(isDailyActive() && !isDailyRun && S.score === 0 && S.level === 0 && S.attached && !S.over){
+      restart();
+    }
+  });
 } catch(e) {}
 try {
   NeonGame.on('pause', function(){ S.paused = true; });

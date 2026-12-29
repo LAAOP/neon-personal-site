@@ -38,5 +38,50 @@
   "sort_order": 12,
   "ai_credit": "WorkBuddy",
   "multiplayer_mode": "solo",
-  "cover_url": "/games/blackwall-survivor/cover.svg"
+  "cover_url": "/games/blackwall-survivor/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "first-kill",
+      "title": "初次击破",
+      "desc": "击杀第一个入侵病毒",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "kills-100",
+      "title": "清道夫",
+      "desc": "单局击杀 100 个病毒",
+      "icon": "🧹",
+      "hidden": false
+    },
+    {
+      "id": "elite-5",
+      "title": "精英猎手",
+      "desc": "单局击杀 5 个六边形精英",
+      "icon": "💠",
+      "hidden": false
+    },
+    {
+      "id": "level-10",
+      "title": "深度改造",
+      "desc": "单局升至 10 级",
+      "icon": "🧬",
+      "hidden": false
+    },
+    {
+      "id": "survive-180",
+      "title": "三分钟壁垒",
+      "desc": "单局存活 180 秒",
+      "icon": "🛡️",
+      "hidden": false
+    },
+    {
+      "id": "boss-slayer",
+      "title": "黑墙终结者",
+      "desc": "击破终极 Boss 黑墙吞噬者",
+      "icon": "💀",
+      "hidden": true
+    }
+  ]
 }

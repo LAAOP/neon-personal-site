@@ -15,6 +15,51 @@
   "ai_credit": "WorkBuddy",
   "cover_url": "/games/neon-firewall/cover.svg",
   "multiplayer_mode": "solo",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "fw-first-build",
+      "title": "协议筑墙师",
+      "desc": "部署第一座赛博防御塔",
+      "icon": "🗼",
+      "hidden": false
+    },
+    {
+      "id": "fw-emp-blast",
+      "title": "全屏断电警告",
+      "desc": "释放全局电磁过载 EMP 冲击",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "fw-boss-down",
+      "title": "母体清零",
+      "desc": "击破一名 BOSS 级变异病毒",
+      "icon": "💀",
+      "hidden": false
+    },
+    {
+      "id": "fw-campaign-win",
+      "title": "黑墙零泄露",
+      "desc": "通关 15 波战役模式守住核心",
+      "icon": "🛡️",
+      "hidden": false
+    },
+    {
+      "id": "fw-endless-20",
+      "title": "无尽压测王",
+      "desc": "在无尽压测模式抵达第 20 波",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "fw-perfect-core",
+      "title": "洁癖架构师",
+      "desc": "核心 20/20 满血通关 15 波战役",
+      "icon": "💎",
+      "hidden": true
+    }
+  ],
   "tags": ["塔防策略", "赛博攻防", "防御升级", "波次生存"],
   "controls": [
     { "keys": "鼠标点击 / 触屏", "desc": "选地建塔 / 选中升级与出售" },

@@ -1176,7 +1176,7 @@ html, body {
       if (m.needPromo) m.promo = 'q';
       var next = applyMoveToState(b, castling, ep, m);
       var val = -ab(next.board, next.castling, next.enPassant, depth - 1, -1e9, -bestVal + 14, 1 - aiSide);
-      val += (Math.random() - 0.5) * 4;
+      val += (runRng() - 0.5) * 4;
       if (val > bestVal) {
         bestVal = val;
         bestMove = m;
@@ -1246,6 +1246,33 @@ html, body {
   function isSpectator() { return isMultiplayer && Number(roomInfo.mySeat) < 0; }
   function isFlippedView() { return isMultiplayer && roomInfo.mySeat === 1; }
 
+  var runRng = Math.random;
+  var dailySeedApplied = '';
+  var unlockedAchs = {};
+
+  function makeSeededRng(hexSeed) {
+    var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+    if (!h) h = 0x9e3779b9;
+    return function () {
+      h = (h + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function isDailyActive() {
+    return !!(hasSDK() && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer) && !isMultiplayer);
+  }
+
+  function triggerAch(id, title, desc) {
+    if (unlockedAchs[id]) return;
+    unlockedAchs[id] = true;
+    if (hasSDK() && typeof NeonGame.achievement === 'function') {
+      safeCall(function () { NeonGame.achievement(id, { title: title, desc: desc }); });
+    }
+  }
+
   function getSeatObj(seatIdx) {
     var list = roomInfo.seats || [];
     for (var i = 0; i < list.length; i++) {
@@ -1288,6 +1315,14 @@ html, body {
     var rNo = Math.max(1, Number(roundNo || 1));
     mpInitializedRound = rNo;
     roundStartTs = Date.now();
+    unlockedAchs = {};
+    if (isDailyActive()) {
+      dailySeedApplied = String(NeonGame.daily.seed || '');
+      runRng = makeSeededRng(dailySeedApplied);
+    } else {
+      dailySeedApplied = '';
+      runRng = Math.random;
+    }
     hostHistory = [];
     selectedSq = null;
     legalMovesForSel = [];
@@ -1516,14 +1551,21 @@ html, body {
     } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
       var soloScore = isDraw ? 500 : (winnerSeat === 0 ? winScore : scoresMap['0']);
       var dur = Math.max(3000, Date.now() - roundStartTs);
+      var dailyMode = isDailyActive();
+      var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
       setTimeout(function () {
         if (!isMultiplayer && publicState && publicState.phase === 'finished') {
           safeCall(function () {
+            if (dailyMode && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+              NeonGame.daily.submit(soloScore, { durationMs: dur }).catch(function () {});
+            } else if (typeof NeonGame.submitScore === 'function') {
+              NeonGame.submitScore(soloScore, { mode: 'default', durationMs: dur }).catch(function () {});
+            }
             NeonGame.gameOver({
               score: soloScore,
-              mode: 'default',
+              mode: scoreMode,
               durationMs: dur,
-              summary: summary
+              summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + summary
             });
           });
         }
@@ -1573,10 +1615,23 @@ html, body {
     if (publicState.lastMove && publicState.lastMove.id > lastSeenMoveId) {
       lastSeenMoveId = publicState.lastMove.id;
       triggerMoveFx(publicState.lastMove);
+      if (!isSpectator() && publicState.lastMove.seat === roomInfo.mySeat) {
+        var lm = publicState.lastMove;
+        if (lm.cap) triggerAch('chess-first-blood', '首次交锋', '在赛博棋盘上吃掉对手第一枚棋子');
+        if (lm.castle) triggerAch('chess-castle', '王城换防', '完成一次王车易位（长易位或短易位）');
+        if (lm.promo) triggerAch('chess-promote', '底线觉醒', '将小兵推进至底线完成升变');
+        if (lm.gaveCheck) triggerAch('chess-check', '矩阵将军', '对敌方国王发起一次将军');
+      }
     }
 
     if (publicState.phase === 'finished' && prevPhase !== 'finished' && publicState.result) {
       var iWon = !isSpectator() && publicState.result.winnerSeat === roomInfo.mySeat;
+      if (iWon) {
+        triggerAch('chess-victory', '量子将死', '赢得一局霓虹国际象棋对局');
+        if ((publicState.moveCount || 0) <= 25) {
+          triggerAch('chess-blitz-win', '闪电杀局', '在 25 步（含）以内将死或击败对手');
+        }
+      }
       setTimeout(function () { iWon ? SFX.win() : SFX.lose(); }, 280);
     }
     renderUi();
@@ -2344,6 +2399,10 @@ html, body {
       app.classList.toggle('low-fx', !!settings.lowFx);
     }
     updateMuteBtn();
+    if (!isMultiplayer && isDailyActive() && publicState && publicState.roundNo === 1 && publicState.moveCount === 0 && dailySeedApplied !== NeonGame.daily.seed) {
+      dailySeedApplied = String(NeonGame.daily.seed || '');
+      runRng = makeSeededRng(dailySeedApplied);
+    }
     renderUi();
   }
 

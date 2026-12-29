@@ -43,5 +43,50 @@
   "sort_order": 50,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON DROP 4",
-  "cover_url": "/games/neon-drop-4/cover.svg"
+  "cover_url": "/games/neon-drop-4/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "drop4-first-win",
+      "title": "重力首胜",
+      "desc": "连成四颗同色能量盘赢下对决",
+      "icon": "🔴",
+      "hidden": false
+    },
+    {
+      "id": "drop4-fast-win",
+      "title": "闪电解构",
+      "desc": "总手数不超过 18 手即连四获胜",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "drop4-bo3-win",
+      "title": "三局两胜制霸",
+      "desc": "在 3 局 2 胜赛制中赢得整场系列赛",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "drop4-diag",
+      "title": "斜线穿云箭",
+      "desc": "以斜向四连的方式完成绝杀",
+      "icon": "↗️",
+      "hidden": false
+    },
+    {
+      "id": "drop4-daily-win",
+      "title": "每日重力挑战",
+      "desc": "在每日挑战模式中击败赛博 AI",
+      "icon": "📅",
+      "hidden": false
+    },
+    {
+      "id": "drop4-comeback",
+      "title": "让一追二逆转",
+      "desc": "在 3 局 2 胜中先失一盘后连扳两盘逆转夺冠",
+      "icon": "🔄",
+      "hidden": true
+    }
+  ]
 }

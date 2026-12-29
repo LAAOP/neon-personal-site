@@ -39,5 +39,50 @@
   "sort_order": 15,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON GOMOKU",
-  "cover_url": "/games/neon-gomoku/cover.svg"
+  "cover_url": "/games/neon-gomoku/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "gomoku-first-win",
+      "title": "五子连珠",
+      "desc": "在 15×15 棋盘率先连成五子取胜",
+      "icon": "⚫",
+      "hidden": false
+    },
+    {
+      "id": "gomoku-blitz",
+      "title": "疾风二十五手",
+      "desc": "总手数不超过 25 手即拿下胜利",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "gomoku-diagonal",
+      "title": "斜线天元杀",
+      "desc": "以对角斜线五连斩获胜利",
+      "icon": "💠",
+      "hidden": false
+    },
+    {
+      "id": "gomoku-endurance",
+      "title": "百手鏖战",
+      "desc": "总手数达到 60 手以上仍赢下对局",
+      "icon": "🛡️",
+      "hidden": false
+    },
+    {
+      "id": "gomoku-daily-win",
+      "title": "每日棋圣",
+      "desc": "在每日挑战模式中击败赛博 AI",
+      "icon": "📅",
+      "hidden": false
+    },
+    {
+      "id": "gomoku-edge-win",
+      "title": "边角奇袭",
+      "desc": "五连胜线中包含棋盘最外圈边线交叉点",
+      "icon": "🎯",
+      "hidden": true
+    }
+  ]
 }

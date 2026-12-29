@@ -43,5 +43,50 @@
   "sort_order": 40,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON XIANGQI",
-  "cover_url": "/games/neon-xiangqi/cover.svg"
+  "cover_url": "/games/neon-xiangqi/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "xq-first-cap",
+      "title": "先拔头筹",
+      "desc": "吃掉对手第一枚棋子",
+      "icon": "⚔️",
+      "hidden": false
+    },
+    {
+      "id": "xq-check",
+      "title": "隔山打牛",
+      "desc": "对敌方将/帅发起一次将军",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "xq-cross-river",
+      "title": "过河卒子",
+      "desc": "将己方兵/卒推进过楚河汉界",
+      "icon": "🚩",
+      "hidden": false
+    },
+    {
+      "id": "xq-cap-heavy",
+      "title": "擒贼擒王",
+      "desc": "单局吃掉对手 车/马/炮 累计达 3 枚",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "xq-victory",
+      "title": "楚汉霸主",
+      "desc": "赢得一局霓虹中国象棋对局",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "xq-fast-mate",
+      "title": "闪电绝杀",
+      "desc": "在 24 步（含）以内击败对手",
+      "icon": "☄️",
+      "hidden": true
+    }
+  ]
 }

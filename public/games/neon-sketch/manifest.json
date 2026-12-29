@@ -43,5 +43,43 @@
   "sort_order": 30,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON SKETCH",
-  "cover_url": "/games/neon-sketch/cover.svg"
+  "cover_url": "/games/neon-sketch/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "sketch-first-draw",
+      "title": "霓虹初笔",
+      "desc": "在画板上落笔绘出第一条霓虹线条",
+      "icon": "🖌️",
+      "hidden": false
+    },
+    {
+      "id": "sketch-solo-clear",
+      "title": "灵感速写",
+      "desc": "在单人抽词练习中完成一轮限时作画",
+      "icon": "🎨",
+      "hidden": false
+    },
+    {
+      "id": "sketch-guess-hit",
+      "title": "脑波同频",
+      "desc": "在联机画猜中成功猜出题目答案",
+      "icon": "💡",
+      "hidden": false
+    },
+    {
+      "id": "sketch-first-blood",
+      "title": "抢答闪电",
+      "desc": "成为本回合第一个猜中答案的玩家",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "sketch-soul-artist",
+      "title": "灵魂画圣",
+      "desc": "单局画猜积分突破 150 分或累计完成 3 题速写",
+      "icon": "👑",
+      "hidden": true
+    }
+  ]
 }

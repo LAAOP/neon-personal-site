@@ -43,5 +43,50 @@
   "featured": true,
   "sort_order": 15,
   "ai_credit": "Gemini",
-  "cover_url": "/games/defuse-protocol/cover.svg"
+  "cover_url": "/games/defuse-protocol/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "first_defuse",
+      "title": "拆弹新星",
+      "desc": "成功解除一枚赛博定时炸弹",
+      "icon": "💣",
+      "hidden": false
+    },
+    {
+      "id": "zero_strike",
+      "title": "外科手术级拆弹",
+      "desc": "零失误完成整场拆弹任务",
+      "icon": "🩺",
+      "hidden": false
+    },
+    {
+      "id": "clutch_defuse",
+      "title": "极限绝杀",
+      "desc": "在最后 15 秒内完成拆弹",
+      "icon": "⏱️",
+      "hidden": false
+    },
+    {
+      "id": "coop_team",
+      "title": "默契电台",
+      "desc": "在联机合作模式中成功拆弹",
+      "icon": "📡",
+      "hidden": false
+    },
+    {
+      "id": "defuse-hard-clear",
+      "title": "极限红区专家",
+      "desc": "成功拆除「极限红区」5 模块炸弹",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "defuse-speedrun",
+      "title": "拆弹如喝水",
+      "desc": "拆弹成功且剩余时间不少于 120 秒",
+      "icon": "⚡",
+      "hidden": true
+    }
+  ]
 }

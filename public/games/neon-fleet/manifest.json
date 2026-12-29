@@ -43,5 +43,50 @@
   "sort_order": 35,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON FLEET",
-  "cover_url": "/games/neon-fleet/cover.svg"
+  "cover_url": "/games/neon-fleet/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "fleet-first-hit",
+      "title": "声呐锁定",
+      "desc": "首次炮击命中敌方舰船",
+      "icon": "🎯",
+      "hidden": false
+    },
+    {
+      "id": "fleet-first-sunk",
+      "title": "深海葬礼",
+      "desc": "击沉第一艘敌方战舰",
+      "icon": "💥",
+      "hidden": false
+    },
+    {
+      "id": "fleet-streak-3",
+      "title": "饱和轰炸",
+      "desc": "单回合连续命中敌舰达到 3 次",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "fleet-carrier-down",
+      "title": "航母克星",
+      "desc": "成功击沉敌方 5 格霓虹航母",
+      "icon": "🚢",
+      "hidden": false
+    },
+    {
+      "id": "fleet-victory",
+      "title": "制海霸权",
+      "desc": "全歼敌方全部 5 艘舰船赢得海战胜利",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "fleet-flawless",
+      "title": "幽灵舰队",
+      "desc": "仅损失不超过 1 艘舰船赢下海战",
+      "icon": "👻",
+      "hidden": true
+    }
+  ]
 }

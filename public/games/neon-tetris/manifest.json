@@ -20,6 +20,51 @@
   "recommended_players": 2,
   "fixed_players": 1,
   "allow_bot_fill": 1,
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "tetris-4line",
+      "title": "四连消破壁",
+      "desc": "单次同时消除 4 行（TETRIS）",
+      "icon": "🧱",
+      "hidden": false
+    },
+    {
+      "id": "tetris-tspin",
+      "title": "霓虹回旋",
+      "desc": "完成一次 T-Spin 旋转消行",
+      "icon": "🌀",
+      "hidden": false
+    },
+    {
+      "id": "tetris-b2b",
+      "title": "背靠背连击",
+      "desc": "连续触发 Back-to-Back 高难度消行",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "tetris-score-10000",
+      "title": "矩阵破万",
+      "desc": "单局得分突破 10,000 分",
+      "icon": "💎",
+      "hidden": false
+    },
+    {
+      "id": "tetris-bot-win",
+      "title": "图灵终结者",
+      "desc": "在双屏对抗中击败 NEON-BOT 或联机对手",
+      "icon": "🤖",
+      "hidden": false
+    },
+    {
+      "id": "tetris-level-8",
+      "title": "超光速下落",
+      "desc": "在单局对局中升至第 8 级以上",
+      "icon": "🚀",
+      "hidden": true
+    }
+  ],
   "tags": ["俄罗斯方块", "双人联机", "消行对抗", "霓虹街机"],
   "controls": [
     { "keys": "← / → / A / D", "desc": "左右移动" },

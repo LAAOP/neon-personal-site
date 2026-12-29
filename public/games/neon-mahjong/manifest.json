@@ -39,5 +39,50 @@
   "sort_order": 80,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON MAHJONG",
-  "cover_url": "/games/neon-mahjong/cover.svg"
+  "cover_url": "/games/neon-mahjong/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "mj-ting",
+      "title": "听牌预警",
+      "desc": "手牌进入听牌状态，距离胡牌仅一步之遥",
+      "icon": "👁️",
+      "hidden": false
+    },
+    {
+      "id": "mj-peng",
+      "title": "截胡节奏",
+      "desc": "完成一次碰牌鸣牌操作",
+      "icon": "🀄",
+      "hidden": false
+    },
+    {
+      "id": "mj-gang",
+      "title": "铁腕开杠",
+      "desc": "完成一次明杠、暗杠或补杠操作",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "mj-hu",
+      "title": "霓虹胡牌",
+      "desc": "成功胡牌赢下一局麻将",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "mj-zimo",
+      "title": "天选自摸",
+      "desc": "以自摸方式赢下一局麻将",
+      "icon": "✨",
+      "hidden": false
+    },
+    {
+      "id": "mj-big-fan",
+      "title": "番王降临",
+      "desc": "单局胡出 4 番（含）以上大牌（如清一色/七小对）",
+      "icon": "👑",
+      "hidden": true
+    }
+  ]
 }

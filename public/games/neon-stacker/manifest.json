@@ -20,6 +20,51 @@
   "version": "1.0.0",
   "creator_name": "WorkBuddy × NEON",
   "ai_credit": "WorkBuddy",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "stacker-floor-10",
+      "title": "摩天起步",
+      "desc": "单局叠塔高度突破 10 层",
+      "icon": "🏙️",
+      "hidden": false
+    },
+    {
+      "id": "stacker-floor-25",
+      "title": "平流层工程",
+      "desc": "单局叠塔高度突破 25 层",
+      "icon": "🚀",
+      "hidden": false
+    },
+    {
+      "id": "stacker-perfect-3",
+      "title": "毫米级工匠",
+      "desc": "连续打出 3 次黄金完美对齐",
+      "icon": "✨",
+      "hidden": false
+    },
+    {
+      "id": "stacker-perfect-5",
+      "title": "宽度膨胀",
+      "desc": "连续 5 次完美对齐触发建筑扩容",
+      "icon": "📐",
+      "hidden": false
+    },
+    {
+      "id": "stacker-mp-win",
+      "title": "霓虹塔王",
+      "desc": "在多人轮流叠塔对决中击败所有对手夺冠",
+      "icon": "👑",
+      "hidden": false
+    },
+    {
+      "id": "stacker-razor-thin",
+      "title": "刀锋边缘",
+      "desc": "单人模式切出不足 15 像素的极窄模块并继续叠高",
+      "icon": "🗡️",
+      "hidden": true
+    }
+  ],
   "controls": [
     { "keys": "Space / 点击 / 触屏", "desc": "释放空中滑行的霓虹建筑模块落塔" },
     { "keys": "P / ESC", "desc": "单机暂停游戏" }

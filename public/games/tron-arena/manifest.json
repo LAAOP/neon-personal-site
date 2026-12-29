@@ -14,6 +14,51 @@
   "score_order": "desc",
   "ai_credit": "WorkBuddy",
   "cover_url": "/games/tron-arena/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "tron-phase-shift",
+      "title": "相位幽灵",
+      "desc": "在光轮竞技场中施放相位跃迁穿越光墙",
+      "icon": "👻",
+      "hidden": false
+    },
+    {
+      "id": "tron-chip-grab",
+      "title": "能源补给",
+      "desc": "拾取场上的金色相位充能芯片",
+      "icon": "💎",
+      "hidden": false
+    },
+    {
+      "id": "tron-round-win",
+      "title": "绝杀幸存",
+      "desc": "在高速围杀中存活到最后赢得一个小局",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "tron-survivor-shrink",
+      "title": "红圈逃生",
+      "desc": "在红光缩圈启动后赢下该小局",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "tron-bo5-champ",
+      "title": "终端车神",
+      "desc": "夺得光轮竞技场 BO5 最终冠军",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "tron-clean-sweep",
+      "title": "零封飙车",
+      "desc": "在 BO5 中以 3 连胜零封所有对手夺冠",
+      "icon": "🌌",
+      "hidden": true
+    }
+  ],
   "multiplayer_mode": "both",
   "min_players": 2,
   "max_players": 4,

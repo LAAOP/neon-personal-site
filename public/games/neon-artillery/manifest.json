@@ -20,6 +20,51 @@
   "recommended_players": 2,
   "fixed_players": 0,
   "allow_bot_fill": 1,
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "art-first-kill",
+      "title": "精准炮击",
+      "desc": "在炮战中击毁任意一辆敌方悬浮炮车",
+      "icon": "🎯",
+      "hidden": false
+    },
+    {
+      "id": "art-win",
+      "title": "弹道统治者",
+      "desc": "在弹道霓虹对局中夺得最终胜利",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "art-cluster",
+      "title": "三联洗地",
+      "desc": "使用三联分裂弹单发命中敌方炮车",
+      "icon": "☄️",
+      "hidden": false
+    },
+    {
+      "id": "art-drill",
+      "title": "穿地破甲",
+      "desc": "使用钻地破甲弹轰穿掩体并重创对手",
+      "icon": "💣",
+      "hidden": false
+    },
+    {
+      "id": "art-teleport",
+      "title": "空间锚点",
+      "desc": "发射瞬移锚点成功传送自身炮车",
+      "icon": "🌀",
+      "hidden": false
+    },
+    {
+      "id": "art-abyss",
+      "title": "深渊送葬",
+      "desc": "让任意一辆炮车坠入赛博深渊出局",
+      "icon": "🕳️",
+      "hidden": true
+    }
+  ],
   "tags": ["弹道炮战", "地形破坏", "策略联机", "回合竞技"],
   "controls": [
     { "keys": "A / D 或 ← / →", "desc": "有限燃料内移动悬浮炮车" },

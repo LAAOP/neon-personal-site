@@ -26,5 +26,50 @@
     { "keys": "质疑 / 反制 / 放行", "desc": "在倒计时窗口内响应他人行动" },
     { "keys": "点击暗牌", "desc": "失势时选择翻开失去的身份牌" },
     { "keys": "P / Esc", "desc": "暂停 / 继续" }
+  ],
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "coup-tax",
+      "title": "财阀征税",
+      "desc": "宣称财阀身份完成征税行动",
+      "icon": "💎",
+      "hidden": false
+    },
+    {
+      "id": "coup-coup",
+      "title": "铁血政变",
+      "desc": "消耗 7 点信用点发动不可阻挡的政变",
+      "icon": "⚔️",
+      "hidden": false
+    },
+    {
+      "id": "coup-challenge",
+      "title": "测谎协议",
+      "desc": "在响应窗口发起一次身份质疑",
+      "icon": "🔍",
+      "hidden": false
+    },
+    {
+      "id": "coup-block",
+      "title": "护盾反制",
+      "desc": "宣称角色技能成功阻挡对手行动",
+      "icon": "🛡️",
+      "hidden": false
+    },
+    {
+      "id": "coup-victory",
+      "title": "城市掌权者",
+      "desc": "淘汰所有对手成为最后存活的玩家",
+      "icon": "👑",
+      "hidden": false
+    },
+    {
+      "id": "coup-bluff-win",
+      "title": "暗网影帝",
+      "desc": "在单局中曾吹牛宣称未持有的角色技能并最终夺冠",
+      "icon": "🎭",
+      "hidden": true
+    }
   ]
 }

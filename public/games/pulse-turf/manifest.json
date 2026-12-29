@@ -20,6 +20,51 @@
   "version": "1.0.0",
   "creator_name": "WorkBuddy × NEON",
   "ai_credit": "WorkBuddy",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "turf-first-cap",
+      "title": "光轨闭合",
+      "desc": "离开安全区并成功闭合第一片能量领地",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "turf-big-loop",
+      "title": "赛博巨圈",
+      "desc": "单次闭合圈占至少 30 格网格领地",
+      "icon": "💠",
+      "hidden": false
+    },
+    {
+      "id": "turf-cut-trail",
+      "title": "截断大师",
+      "desc": "撞断对手未闭合的能量尾迹并成功击爆对方",
+      "icon": "✂️",
+      "hidden": false
+    },
+    {
+      "id": "turf-half-map",
+      "title": "半壁江山",
+      "desc": "单局实时领地占比突破 50%",
+      "icon": "🗺️",
+      "hidden": false
+    },
+    {
+      "id": "turf-champion",
+      "title": "脉冲霸主",
+      "desc": "单局结束时占据领地榜第一名",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "turf-blitz-win",
+      "title": "压倒性清盘",
+      "desc": "领地占比达到 85% 提前终结整场竞技",
+      "icon": "🌌",
+      "hidden": true
+    }
+  ],
   "controls": [
     { "keys": "WASD / 方向键", "desc": "控制光驱节点移动方向（四向防 180° 自撞）" },
     { "keys": "触屏滑动 / 虚拟方向键", "desc": "移动端单指划动转向圈地" },

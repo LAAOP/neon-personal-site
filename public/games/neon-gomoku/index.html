@@ -157,6 +157,46 @@
       var paused = false;
       var rafId = 0;
       var mpInitializedRound = -1;
+      var runRng = Math.random;
+      var unlockedAchs = {};
+      var dailyBootSynced = false;
+
+      function makeSeededRng(hexSeed) {
+        var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+        if (!h) h = 0x9e3779b9;
+        return function () {
+          h = (h + 0x6D2B79F5) >>> 0;
+          var t = Math.imul(h ^ (h >>> 15), 1 | h);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      function isDailyActive() {
+        return !!(typeof NeonGame !== 'undefined' && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer));
+      }
+      function triggerAch(id, title, desc) {
+        if (unlockedAchs[id]) return;
+        unlockedAchs[id] = true;
+        try {
+          if (typeof NeonGame !== 'undefined' && NeonGame.achievement) {
+            NeonGame.achievement(id, { title: title, desc: desc });
+          }
+        } catch (e) {}
+      }
+      function checkWinAchievements(seat, line) {
+        var myS = NeonGame.room.isMultiplayer && NeonGame.room.info ? NeonGame.room.info.mySeat : 0;
+        if (myS < 0 || seat !== myS) return;
+        triggerAch('gomoku-first-win', '五子连珠', '在 15×15 棋盘率先连成五子取胜');
+        if (moveCount <= 25) triggerAch('gomoku-blitz', '疾风二十五手', '总手数不超过 25 手即拿下胜利');
+        if (moveCount >= 60) triggerAch('gomoku-endurance', '百手鏖战', '总手数达到 60 手以上仍赢下对局');
+        if (line && line.length >= 2 && line[0].x !== line[line.length - 1].x && line[0].y !== line[line.length - 1].y) {
+          triggerAch('gomoku-diagonal', '斜线天元杀', '以对角斜线五连斩获胜利');
+        }
+        if (line && line.some(function (pt) { return pt.x === 0 || pt.x === SIZE - 1 || pt.y === 0 || pt.y === SIZE - 1; })) {
+          triggerAch('gomoku-edge-win', '边角奇袭', '五连胜线中包含棋盘最外圈边线交叉点');
+        }
+        if (isDailyActive()) triggerAch('gomoku-daily-win', '每日棋圣', '在每日挑战模式中击败赛博 AI');
+      }
 
       function createEmptyBoard() {
         var b = [];
@@ -258,7 +298,14 @@
       }
 
       function chooseAiMove(b, aiSeat) {
-        if (moveCount === 0) return { x: 7, y: 7 };
+        if (moveCount === 0) {
+          if (isDailyActive()) {
+            var ox = 6 + Math.floor(runRng() * 3);
+            var oy = 6 + Math.floor(runRng() * 3);
+            return { x: ox, y: oy };
+          }
+          return { x: 7, y: 7 };
+        }
         var myStone = aiSeat + 1;
         var oppStone = (1 - aiSeat) + 1;
         var candidates = [];
@@ -288,7 +335,7 @@
           var atk = evalPointForStone(b, c.x, c.y, myStone);
           var def = evalPointForStone(b, c.x, c.y, oppStone);
           var centerBonus = 14 - (Math.abs(c.x - 7) + Math.abs(c.y - 7));
-          var score = atk * 1.08 + def + centerBonus + Math.random() * 2;
+          var score = atk * 1.08 + def + centerBonus + runRng() * 2;
           if (score > bestScore) {
             bestScore = score;
             best = c;
@@ -371,6 +418,10 @@
           modeTag.textContent = 'ROOM ' + info.roomCode;
           modeTag.className = 'tag mp';
           btnSoloRestart.style.display = 'none';
+        } else if (isDailyActive()) {
+          modeTag.textContent = '⚡ DAILY ' + NeonGame.daily.date;
+          modeTag.className = 'tag';
+          btnSoloRestart.style.display = '';
         } else {
           modeTag.textContent = 'SOLO AI';
           modeTag.className = 'tag';
@@ -399,9 +450,11 @@
 
       function resetSoloGame() {
         clearAiTimer();
+        var daily = isDailyActive();
+        runRng = daily ? makeSeededRng(NeonGame.daily.seed) : Math.random;
         board = createEmptyBoard();
-        turnSeat = 0;
-        firstSeat = 0;
+        firstSeat = daily ? (runRng() < 0.5 ? 0 : 1) : 0;
+        turnSeat = firstSeat;
         moveCount = 0;
         lastMove = null;
         winLine = null;
@@ -410,6 +463,14 @@
         ripples = [];
         startTs = Date.now();
         updateHud();
+        if (turnSeat === 1 && !NeonGame.room.isMultiplayer) {
+          aiTimer = setTimeout(function () {
+            aiTimer = null;
+            if (finished || NeonGame.room.isMultiplayer) return;
+            var mv = chooseAiMove(board, 1);
+            soloCommitMove(1, mv.x, mv.y);
+          }, 360);
+        }
       }
 
       function hostStartRound(roundNo) {
@@ -466,6 +527,7 @@
           finished = true;
           winnerSeat = seat;
           winLine = line;
+          checkWinAchievements(seat, line);
           sfxWin();
           NeonGame.haptic(60);
         } else if (moveCount >= SIZE * SIZE) {
@@ -511,17 +573,25 @@
           finished = true;
           winnerSeat = seat;
           winLine = line;
+          checkWinAchievements(seat, line);
           sfxWin();
           NeonGame.haptic(60);
           updateHud();
           var dur = Math.max(3200, Date.now() - startTs);
           var sc = seat === 0 ? Math.min(5000, 1000 + Math.max(0, 225 - moveCount) * 8) : Math.min(400, moveCount * 10);
+          var dailyMode = isDailyActive();
+          var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
           setTimeout(function () {
+            if (dailyMode && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+              NeonGame.daily.submit(sc, { durationMs: dur }).catch(function () {});
+            } else if (typeof NeonGame.submitScore === 'function') {
+              NeonGame.submitScore(sc, { mode: 'default', durationMs: dur }).catch(function () {});
+            }
             NeonGame.gameOver({
               score: sc,
-              mode: 'default',
+              mode: scoreMode,
               durationMs: dur,
-              summary: seat === 0 ? '你以 ' + moveCount + ' 手击败 NEON AI！' : 'NEON AI 在第 ' + moveCount + ' 手获胜'
+              summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + (seat === 0 ? '你以 ' + moveCount + ' 手击败 NEON AI！' : 'NEON AI 在第 ' + moveCount + ' 手获胜')
             });
           }, 550);
           return;
@@ -530,8 +600,16 @@
           finished = true;
           winnerSeat = 2;
           updateHud();
+          var drawDur = Math.max(3200, Date.now() - startTs);
+          var drawDaily = isDailyActive();
+          var drawMode = drawDaily ? ('daily:' + NeonGame.daily.date) : 'default';
           setTimeout(function () {
-            NeonGame.gameOver({ score: 500, mode: 'default', durationMs: Math.max(3200, Date.now() - startTs), summary: '棋盘已满 · 平局' });
+            if (drawDaily && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+              NeonGame.daily.submit(500, { durationMs: drawDur }).catch(function () {});
+            } else if (typeof NeonGame.submitScore === 'function') {
+              NeonGame.submitScore(500, { mode: 'default', durationMs: drawDur }).catch(function () {});
+            }
+            NeonGame.gameOver({ score: 500, mode: drawMode, durationMs: drawDur, summary: (drawDaily ? '⚡ 今日挑战 · ' : '') + '棋盘已满 · 平局' });
           }, 550);
           return;
         }
@@ -736,7 +814,14 @@
       }
 
       // SDK v1 生命周期绑定
-      NeonGame.on('settings', function () { updateHud(); draw(); });
+      NeonGame.on('settings', function () {
+        if (!dailyBootSynced && isDailyActive() && moveCount === 0 && !finished && !NeonGame.room.isMultiplayer) {
+          dailyBootSynced = true;
+          resetSoloGame();
+        }
+        updateHud();
+        draw();
+      });
       NeonGame.on('pause', function () { paused = true; });
       NeonGame.on('resume', function () { paused = false; });
       NeonGame.on('restart', function () {

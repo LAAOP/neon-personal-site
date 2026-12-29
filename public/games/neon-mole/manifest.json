@@ -43,5 +43,43 @@
   "sort_order": 75,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON MOLE",
-  "cover_url": "/games/neon-mole/cover.svg"
+  "cover_url": "/games/neon-mole/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "mole-speech",
+      "title": "密语加密",
+      "desc": "在审讯阶段成功提交 1 条不被拦截的线索描述",
+      "icon": "🎙️",
+      "hidden": false
+    },
+    {
+      "id": "mole-vote-hit",
+      "title": "激光锁定",
+      "desc": "投票精准命中最终出局的潜伏卧底",
+      "icon": "🎯",
+      "hidden": false
+    },
+    {
+      "id": "mole-civ-win",
+      "title": "协议净化",
+      "desc": "作为平民阵营清除所有卧底获胜",
+      "icon": "🛡️",
+      "hidden": false
+    },
+    {
+      "id": "mole-spy-win",
+      "title": "深潜接管",
+      "desc": "作为卧底伪装至最后并反杀获胜",
+      "icon": "🕵️",
+      "hidden": false
+    },
+    {
+      "id": "mole-perfect-survive",
+      "title": "零票幽灵",
+      "desc": "全程一票未中并存活至所属阵营胜利",
+      "icon": "👻",
+      "hidden": true
+    }
+  ]
 }

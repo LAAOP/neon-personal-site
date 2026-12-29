@@ -33,5 +33,50 @@
   "featured": true,
   "sort_order": 16,
   "ai_credit": "WorkBuddy",
-  "cover_url": "/games/signal-breach/cover.svg"
+  "cover_url": "/games/signal-breach/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "first_case",
+      "title": "初入审计室",
+      "desc": "破译第一份主线安全审计档案",
+      "icon": "🔍",
+      "hidden": false
+    },
+    {
+      "id": "cipher_kit",
+      "title": "密码工具箱大师",
+      "desc": "使用过 Base64、凯撒与十六进制工具",
+      "icon": "🧰",
+      "hidden": false
+    },
+    {
+      "id": "no_hint_5",
+      "title": "零提示神探",
+      "desc": "在不使用 AI 提示的情况下破译 5 份主线案件",
+      "icon": "🧠",
+      "hidden": false
+    },
+    {
+      "id": "all_clear",
+      "title": "黑墙终结者",
+      "desc": "破译全部 10 份主线案件",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "daily_first",
+      "title": "每日协议破译者",
+      "desc": "首次完成每日协议挑战",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "daily_sniper",
+      "title": "一击必中",
+      "desc": "在 3 次推演以内破译每日密码",
+      "icon": "🎯",
+      "hidden": true
+    }
+  ]
 }

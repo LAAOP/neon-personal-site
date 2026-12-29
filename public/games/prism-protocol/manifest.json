@@ -38,5 +38,50 @@
   "featured": true,
   "sort_order": 18,
   "ai_credit": "Gemini",
-  "cover_url": "/games/prism-protocol/cover.svg"
+  "cover_url": "/games/prism-protocol/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "first_refraction",
+      "title": "初次折射",
+      "desc": "完成《棱镜协议》第 1 关光学校准",
+      "icon": "🔦",
+      "hidden": false
+    },
+    {
+      "id": "prism_mixer",
+      "title": "光谱调色师",
+      "desc": "首次完成双色激光混光合成目标光谱",
+      "icon": "🎨",
+      "hidden": false
+    },
+    {
+      "id": "white_light",
+      "title": "全光谱共振",
+      "desc": "成功汇聚三原色合成纯白激光点亮节点",
+      "icon": "💎",
+      "hidden": false
+    },
+    {
+      "id": "infinite_runner",
+      "title": "无尽光路",
+      "desc": "在无限随机模式连续破译 3 重协议",
+      "icon": "♾️",
+      "hidden": false
+    },
+    {
+      "id": "campaign_master",
+      "title": "棱镜架构师",
+      "desc": "通关《棱镜协议》全部 15 关主线矩阵",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "zero_hint_genius",
+      "title": "盲破协议",
+      "desc": "零提示以三星评价破译第 8 关及之后的任意高阶协议",
+      "icon": "🌌",
+      "hidden": true
+    }
+  ]
 }

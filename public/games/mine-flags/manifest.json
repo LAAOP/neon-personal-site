@@ -40,6 +40,7 @@
   "ai_credit": "Gemini",
   "subtitle_en": "MINE FLAGS",
   "cover_url": "/games/mine-flags/cover.svg",
+  "supportsDaily": true,
   "achievements": [
     {
       "id": "mine-first-flag",

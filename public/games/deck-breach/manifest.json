@@ -18,8 +18,56 @@
   "allow_bot_fill": 0,
   "aspect": "16:9",
   "version": "1.0.0",
+  "score_label": "潜入分",
+  "score_order": "desc",
+  "score_max": 10000,
+  "supportsDaily": true,
   "creator_name": "WorkBuddy × NEON",
   "ai_credit": "WorkBuddy",
+  "achievements": [
+    {
+      "id": "breach-first-win",
+      "title": "首层突破",
+      "desc": "在神经潜入行动中赢得第一场战斗",
+      "icon": "⚔️",
+      "hidden": false
+    },
+    {
+      "id": "breach-elite",
+      "title": "破壁精锐",
+      "desc": "击败重装脉冲炮塔精英节点",
+      "icon": "💀",
+      "hidden": false
+    },
+    {
+      "id": "breach-virus-15",
+      "title": "深层腐蚀",
+      "desc": "在单场战斗中对敌人叠加至少 15 层病毒",
+      "icon": "☣️",
+      "hidden": false
+    },
+    {
+      "id": "breach-relic-3",
+      "title": "义体满载",
+      "desc": "单局累计装配至少 3 枚义体芯片",
+      "icon": "💎",
+      "hidden": false
+    },
+    {
+      "id": "breach-boss",
+      "title": "黑墙终结者",
+      "desc": "击溃黑墙守护者 BOSS 完成全部节点潜入",
+      "icon": "👑",
+      "hidden": false
+    },
+    {
+      "id": "breach-clutch",
+      "title": "濒死超频",
+      "desc": "以不高于 15 点生命值赢得一场战斗",
+      "icon": "⚡",
+      "hidden": true
+    }
+  ],
   "controls": [
     { "keys": "鼠标点击 / 触屏", "desc": "出牌、选择战斗奖励与推进潜入节点" },
     { "keys": "1–5 / E", "desc": "快捷键打出对应手牌 / 结束当前回合" }

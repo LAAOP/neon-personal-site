@@ -38,5 +38,50 @@
   "featured": true,
   "sort_order": 20,
   "ai_credit": "Gemini",
-  "cover_url": "/games/neon-powder-lab/cover.svg"
+  "cover_url": "/games/neon-powder-lab/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "pyro_chain",
+      "title": "爆破专家",
+      "desc": "在沙盒或挑战中累计触发 5 次连锁爆破反应",
+      "icon": "💥",
+      "hidden": false
+    },
+    {
+      "id": "cryo_bridge",
+      "title": "绝对零度",
+      "desc": "用液氮冻结冷却水造出固态结晶冰桥",
+      "icon": "❄️",
+      "hidden": false
+    },
+    {
+      "id": "architect_save",
+      "title": "蓝图架构师",
+      "desc": "将自建物理沙盒蓝图保存至云端槽位",
+      "icon": "💾",
+      "hidden": false
+    },
+    {
+      "id": "first_lab_clear",
+      "title": "初级物理学家",
+      "desc": "完成首个霓虹落沙实验挑战关卡",
+      "icon": "🧪",
+      "hidden": false
+    },
+    {
+      "id": "master_lab_clear",
+      "title": "首席量子工程师",
+      "desc": "通关全部 6 关霓虹落沙物理机关",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "anti_gravity_alchemy",
+      "title": "逆转引力场",
+      "desc": "在自由工坊开启反重力并触发一次爆破或冻结反应",
+      "icon": "🌌",
+      "hidden": true
+    }
+  ]
 }

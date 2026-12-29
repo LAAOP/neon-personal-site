@@ -55,6 +55,16 @@ let netDelta=[],netEvents=[],lastInputSeq=[-1,-1,-1,-1];
 let controls=Array.from({length:4},()=>({dir:-1,boost:false,phase:false}));
 let settings={muted:false,volume:.7},reducedMotion=false,lowFx=false,primary='#25f4ff',profile={wins:0,best:0};
 let ac=null,master=null;
+let matchStartMs=0,unlockedAchs={},runRng=Math.random;
+function makeSeededRng(hexSeed){
+ let h=parseInt(String(hexSeed||'').slice(0,8),16)>>>0;if(!h)h=0x9e3779b9;
+ return function(){h=(h+0x6D2B79F5)>>>0;let t=Math.imul(h^(h>>>15),1|h);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};
+}
+function isDailyActive(){return !!(typeof NeonGame!=='undefined'&&NeonGame&&NeonGame.daily&&NeonGame.daily.available&&NeonGame.daily.seed&&!(NeonGame.room&&NeonGame.room.isMultiplayer));}
+function triggerAch(id,title,desc){
+ if(unlockedAchs[id])return;unlockedAchs[id]=true;
+ try{if(NeonGame&&typeof NeonGame.achievement==='function')safePromise(NeonGame.achievement(id,{title,desc}));}catch(e){}
+}
 function safePromise(v){if(v&&typeof v.catch==='function')v.catch(()=>{});}
 function unlockAudio(){
  if(!ac){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;ac=new AC();master=ac.createGain();master.connect(ac.destination);}
@@ -122,7 +132,7 @@ function resetRoundPieces(){
  players.forEach(p=>{const s=SPAWNS[p.seat];p.x=p.ox=s.x;p.y=p.oy=s.y;p.dir=s.d;p.alive=true;p.nitro=100;p.charges=2;p.boosting=false;p.phasing=false;p.phaseUntil=0;p.death=0;p.moveAt=performance.now();walls[p.y*W+p.x]=p.seat+1;});
 }
 function addChip(){
- for(let tries=0;tries<90;tries++){const x=4+Math.floor(Math.random()*(W-8)),y=4+Math.floor(Math.random()*(H-8));if(!blocked(x,y)&&!chips.some(c=>c.x===x&&c.y===y)&&!players.some(p=>p.alive&&Math.abs(p.x-x)+Math.abs(p.y-y)<5)){chips.push({x,y});return;}}
+ for(let tries=0;tries<90;tries++){const x=4+Math.floor(runRng()*(W-8)),y=4+Math.floor(runRng()*(H-8));if(!blocked(x,y)&&!chips.some(c=>c.x===x&&c.y===y)&&!players.some(p=>p.alive&&Math.abs(p.x-x)+Math.abs(p.y-y)<5)){chips.push({x,y});return;}}
 }
 function startRound(notify){
  round++;resetRoundPieces();for(let i=0;i<3;i++)addChip();
@@ -132,6 +142,7 @@ function startRound(notify){
 }
 function startMatch(){
  if(isMP()&&!isHost()){showMenu('等待房主同步开局…');return;}
+ unlockedAchs={};matchStartMs=performance.now();runRng=isDailyActive()?makeSeededRng(NeonGame.daily.seed):Math.random;
  paused=false;matchReported=false;totals=[0,0,0,0];wins=[0,0,0,0];round=0;mySeat=isMP()&&NeonGame.room.info?NeonGame.room.info.mySeat:0;
  buildPlayers(rosterFromRoom());$('menu').classList.add('hidden');startRound(false);
  if(isMP())NeonGame.room.broadcast('begin',{r:round,list:publicRoster(),w:wins,t:totals,c:chips.flatMap(c=>[c.x,c.y])});
@@ -154,7 +165,7 @@ function turn(p,d){
 function activatePhase(p){
  if(!p.alive||p.charges<=0||isPhasing(p))return;
  p.charges--;p.phaseUntil=simTime+450;p.phasing=true;netEvents.push([2,players.indexOf(p)]);
- if(p.seat===mySeat)sfx('phase');
+ if(p.seat===mySeat){sfx('phase');triggerAch('tron-phase-shift','相位幽灵','在光轮竞技场中施放相位跃迁穿越光墙');}
 }
 const aiSeen=new Uint16Array(W*H),aiQueue=new Int16Array(W*H);let aiStamp=0;
 function flood(x,y,cap){
@@ -176,10 +187,10 @@ function botControl(p){
   if(d===(p.dir+2)%4)continue;const nx=p.x+DIRS[d][0],ny=p.y+DIRS[d][1],hard=nx<0||nx>=W||ny<0||ny>=H||danger(nx,ny);
   const wall=blocked(nx,ny),clear=wall?0:1+lineClear(nx,ny,d),space=wall?0:flood(nx,ny,140);
   const dist=Math.abs(nx-tx)+Math.abs(ny-ty);let score=hard?-20000:wall?-10000:space*1.5+clear*7-dist*.8+(d===p.dir?11:0);
-  if(!wall&&bestDist<12&&dist<bestDist)score+=18;score+=Math.random()*4;
+  if(!wall&&bestDist<12&&dist<bestDist)score+=18;score+=runRng()*4;
   if(!best||score>best.score)best={d,score,clear,space};
  }
- c.dir=best?best.d:p.dir;c.boost=!!best&&best.clear>8&&p.nitro>28&&Math.random()<.42;
+ c.dir=best?best.d:p.dir;c.boost=!!best&&best.clear>8&&p.nitro>28&&runRng()<.42;
  if(best&&p.charges>0&&!isPhasing(p)&&(best.score<0||(best.clear<3&&best.space<15)))c.phase=true;
 }
 function explode(x,y,color){
@@ -228,7 +239,7 @@ function hostTick(){
   if(p.boosting&&!wasBoost&&p.seat===mySeat)sfx('boost');
  });
  moveSubstep(0);moveSubstep(1);
- players.forEach(p=>{if(!p.alive)return;const i=chips.findIndex(c=>c.x===p.x&&c.y===p.y);if(i>=0){chips.splice(i,1);p.charges=Math.min(2,p.charges+1);netEvents.push([3,players.indexOf(p)]);if(p.seat===mySeat)sfx('chip');}});
+ players.forEach(p=>{if(!p.alive)return;const i=chips.findIndex(c=>c.x===p.x&&c.y===p.y);if(i>=0){chips.splice(i,1);p.charges=Math.min(2,p.charges+1);netEvents.push([3,players.indexOf(p)]);if(p.seat===mySeat){sfx('chip');triggerAch('tron-chip-grab','能源补给','拾取场上的金色相位充能芯片');}}});
  broadcastTick();netDelta=[];netEvents=[];
  if(players.filter(p=>p.alive).length<=1)endRound();
 }
@@ -240,6 +251,10 @@ function endRound(){
  const ranked=players.slice().sort((a,b)=>a.alive!==b.alive?(a.alive?-1:1):(b.death-a.death||a.seat-b.seat)),winner=ranked[0],table=POINTS[players.length];
  ranked.forEach((p,i)=>totals[p.seat]+=table[i]);wins[winner.seat]++;
  pendingMatch=wins[winner.seat]>=3||round>=5;nextRoundAt=performance.now()+2800;
+ if(winner.seat===mySeat){
+  triggerAch('tron-round-win','绝杀幸存','在高速围杀中存活到最后赢得一个小局');
+  if(shrink>0)triggerAch('tron-survivor-shrink','红圈逃生','在红光缩圈启动后赢下该小局');
+ }
  lastRoundMain=winner.name+' 赢下小局';lastRoundSub='胜场 '+wins[winner.seat]+' · 总分 '+totals[winner.seat]+(pendingMatch?' · 冠军即将揭晓':' · 下一局即将启动');
  if(isMP()){NeonGame.room.broadcast('round',{r:round,w:wins,t:totals,win:winner.seat,last:pendingMatch});snapshot(winner);}
  updateHud(true);
@@ -255,8 +270,20 @@ function concludeMatch(championSeat,send,existingSummary){
   try{safePromise(NeonGame.room.finishMatch({winnerSeats:[champ],scores:scoreObj,summary}));}catch(e){}
  }
  const myScore=totals[mySeat]||0,won=champ===mySeat;if(won)profile.wins++;profile.best=Math.max(profile.best,myScore);updateProfileLabel();saveProfile();
- try{safePromise(NeonGame.submitScore(myScore));}catch(e){}
- try{safePromise(NeonGame.gameOver({score:myScore,winner:won,summary}));}catch(e){}
+ if(won){
+  triggerAch('tron-bo5-champ','终端车神','夺得光轮竞技场 BO5 最终冠军');
+  if(wins[mySeat]>=3&&players.every(o=>o.seat===mySeat||wins[o.seat]===0)){
+   triggerAch('tron-clean-sweep','零封飙车','在 BO5 中以 3 连胜零封所有对手夺冠');
+  }
+ }
+ const runDurMs=matchStartMs?Math.max(0,Math.round(performance.now()-matchStartMs)):0;
+ const dailyMode=isDailyActive();
+ const scoreMode=dailyMode?('daily:'+NeonGame.daily.date):'default';
+ try{
+  if(dailyMode&&typeof NeonGame.daily.submit==='function')safePromise(NeonGame.daily.submit(myScore,{durationMs:runDurMs}));
+  else safePromise(NeonGame.submitScore(myScore,{mode:'default',durationMs:runDurMs}));
+ }catch(e){}
+ try{safePromise(NeonGame.gameOver({score:myScore,mode:scoreMode,durationMs:runDurMs,winner:won,summary}));}catch(e){}
  sfx(won?'win':'go');showMenu(summary+(isMP()?' · 等待平台发起再赛':''));
 }
 function showMenu(text){
@@ -274,8 +301,8 @@ function refreshLobby(){
 function handleNetEvent(e){
  if(!Array.isArray(e))return;const p=players[e[1]];
  if(e[0]===1&&p)explode(e[2],e[3],p.color);
- else if(e[0]===2&&p&&p.seat===mySeat)sfx('phase');
- else if(e[0]===3&&p&&p.seat===mySeat)sfx('chip');
+ else if(e[0]===2&&p&&p.seat===mySeat){sfx('phase');triggerAch('tron-phase-shift','相位幽灵','在光轮竞技场中施放相位跃迁穿越光墙');}
+ else if(e[0]===3&&p&&p.seat===mySeat){sfx('chip');triggerAch('tron-chip-grab','能源补给','拾取场上的金色相位充能芯片');}
  else if(e[0]===4)sfx('shrink');
 }
 function receiveTick(d){
@@ -388,7 +415,7 @@ NeonGame.room.on('event',e=>{
  else if(e.type==='input')return;
  else if(e.type==='pause')setPaused(true,false);
  else if(e.type==='resume')setPaused(false,false);
- else if(e.type==='round'&&d){wins=Array.isArray(d.w)?d.w.slice(0,4):wins;totals=Array.isArray(d.t)?d.t.slice(0,4):totals;round=d.r||round;scene='roundEnd';pendingMatch=!!d.last;const p=players.find(q=>q.seat===d.win);lastRoundMain=(p?p.name:'车手')+' 赢下小局';lastRoundSub=pendingMatch?'冠军即将揭晓':'下一局即将启动';updateHud(true);}
+ else if(e.type==='round'&&d){wins=Array.isArray(d.w)?d.w.slice(0,4):wins;totals=Array.isArray(d.t)?d.t.slice(0,4):totals;round=d.r||round;scene='roundEnd';pendingMatch=!!d.last;const p=players.find(q=>q.seat===d.win);if(d.win===mySeat){triggerAch('tron-round-win','绝杀幸存','在高速围杀中存活到最后赢得一个小局');if(shrink>0)triggerAch('tron-survivor-shrink','红圈逃生','在红光缩圈启动后赢下该小局');}lastRoundMain=(p?p.name:'车手')+' 赢下小局';lastRoundSub=pendingMatch?'冠军即将揭晓':'下一局即将启动';updateHud(true);}
  else if(e.type==='match'&&d){if(Array.isArray(d.t))totals=d.t.slice(0,4);if(Array.isArray(d.w))wins=d.w.slice(0,4);concludeMatch(d.win,false,d.summary);}
 });
 NeonGame.room.on('state',state=>{

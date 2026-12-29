@@ -9,6 +9,7 @@
 <style>
 :root{
   color-scheme:dark;
+  --ng-primary:#dbc87c;
   --bg:#101614;
   --panel:#19221e;
   --panel2:#222d26;
@@ -76,7 +77,7 @@ small,.muted{color:var(--muted);font-size:13px}
 .brand{display:flex;gap:10px;align-items:center;font-size:20px;font-weight:950;letter-spacing:.05em;color:#f6f3df;white-space:nowrap}
 .brand-mark{
   width:32px;height:32px;display:grid;place-items:center;
-  background:#d8bf77;color:#17231a;
+  background:var(--ng-primary,#d8bf77);color:#17231a;
   clip-path:polygon(0 0,78% 0,100% 22%,100% 100%,22% 100%,0 78%);
   font-size:22px;line-height:1;
 }
@@ -664,8 +665,8 @@ small,.muted{color:var(--muted);font-size:13px}
       return mv ? mv.action : null;
     });
 
-    if (Math.random() < 0.16) {
-      return legal[Math.floor(Math.random() * legal.length)].id;
+    if (runRng() < 0.16) {
+      return legal[Math.floor(runRng() * legal.length)].id;
     }
 
     var weights = theirs.map(function (m) {
@@ -698,7 +699,7 @@ small,.muted{color:var(--muted);font-size:13px}
         if (opR.afterHP <= 0) sc += 1100;
         sum += sc * weights[ti];
       }
-      var val = sum / total + (Math.random() - 0.5) * 150;
+      var val = sum / total + (runRng() - 0.5) * 150;
       if (m.id === 'income' && bot.gold < 1000) val += 60;
       if (m.special === 'heal' && bot.hp <= 650) val += 75;
       if (m.id === 'cloak') val -= 25;
@@ -902,6 +903,33 @@ small,.muted{color:var(--muted);font-size:13px}
   var hostTicker = null;
   var mpInitializedRound = -1;
   var matchFinishSentRound = 0;
+  var unlockedAchs = {};
+  var runRng = Math.random;
+
+  function makeSeededRng(hexSeed) {
+    var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+    if (!h) h = 0x9e3779b9;
+    return function () {
+      h = (h + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function isDailyActive() {
+    return !!(hasSDK() && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer));
+  }
+
+  function triggerAch(id, title, desc) {
+    if (unlockedAchs[id]) return;
+    unlockedAchs[id] = true;
+    safeCall(function () {
+      if (hasSDK() && typeof NeonGame.achievement === 'function') {
+        NeonGame.achievement(id, { title: title, desc: desc });
+      }
+    });
+  }
 
   function hasSDK() { return typeof NeonGame !== 'undefined' && NeonGame; }
   function safeCall(fn) { try { return fn(); } catch (e) { return undefined; } }
@@ -996,7 +1024,7 @@ small,.muted{color:var(--muted);font-size:13px}
     publicState.players.forEach(function (p) {
       p.locked = false;
       if (p.isBot) {
-        hostBotDue[p.seat] = now + 700 + Math.floor(Math.random() * 1400);
+        hostBotDue[p.seat] = now + 700 + Math.floor(runRng() * 1400);
       }
     });
   }
@@ -1007,11 +1035,13 @@ small,.muted{color:var(--muted);font-size:13px}
     errorText = '';
     roundStartTs = Date.now();
     lastBeatKey = '';
+    unlockedAchs = {};
+    runRng = isDailyActive() ? makeSeededRng(NeonGame.daily.seed) : Math.random;
 
     var myName = (settings.player && settings.player.nickname) || '指挥官';
     var bf = soloBotFaction === 'opposite'
       ? (soloFaction === 'soviet' ? 'allied' : 'soviet')
-      : (soloBotFaction === 'random' ? (Math.random() < 0.5 ? 'soviet' : 'allied') : soloBotFaction);
+      : (soloBotFaction === 'random' ? (runRng() < 0.5 ? 'soviet' : 'allied') : soloBotFaction);
 
     roomInfo = {
       roomCode: '',
@@ -1057,6 +1087,8 @@ small,.muted{color:var(--muted);font-size:13px}
     mpInitializedRound = rNo;
     roundStartTs = Date.now();
     lastBeatKey = '';
+    unlockedAchs = {};
+    runRng = Math.random;
     filter = 'all';
     errorText = '';
     hostActions = {};
@@ -1250,21 +1282,30 @@ small,.muted{color:var(--muted);font-size:13px}
           summary: summary
         });
       });
-    } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
+    } else if (!isMultiplayer && hasSDK()) {
       var myP = publicState.players.find(function (p) { return p.seat === 0; });
       var iWon = winners.indexOf(0) >= 0;
       var soloScore = iWon ? (1000 + Math.max(0, myP ? myP.hp : 0) + Math.min(400, publicState.round * 20)) : Math.min(400, publicState.round * 15);
       var dur = Math.max(3000, Date.now() - roundStartTs);
+      var dailyMode = isDailyActive();
+      var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
       setTimeout(function () {
         if (!isMultiplayer && publicState && publicState.phase === 'finished') {
-          safeCall(function () {
-            NeonGame.gameOver({
-              score: soloScore,
-              mode: 'default',
-              durationMs: dur,
-              summary: summary
+          if (dailyMode && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+            safeCall(function () { return NeonGame.daily.submit(soloScore, { durationMs: dur }).catch(function () {}); });
+          } else if (typeof NeonGame.submitScore === 'function') {
+            safeCall(function () { return NeonGame.submitScore(soloScore, { mode: 'default', durationMs: dur }).catch(function () {}); });
+          }
+          if (typeof NeonGame.gameOver === 'function') {
+            safeCall(function () {
+              NeonGame.gameOver({
+                score: soloScore,
+                mode: scoreMode,
+                durationMs: dur,
+                summary: summary
+              });
             });
-          });
+          }
         }
       }, 950);
     }
@@ -1284,6 +1325,7 @@ small,.muted{color:var(--muted);font-size:13px}
     }
     var prevRound = publicState ? publicState.round : -1;
     var prevPhase = publicState ? publicState.phase : '';
+    var prevHistLen = publicState && Array.isArray(publicState.history) ? publicState.history.length : 0;
 
     if (typeof nextPub.serverNow === 'number') {
       clockOffset = nextPub.serverNow - Date.now();
@@ -1294,8 +1336,35 @@ small,.muted{color:var(--muted);font-size:13px}
     }
     publicState = nextPub;
 
+    if (!isSpectator() && Array.isArray(publicState.history) && publicState.history.length > prevHistLen) {
+      for (var hi = prevHistLen; hi < publicState.history.length; hi++) {
+        var hEntry = publicState.history[hi];
+        if (!hEntry || !Array.isArray(hEntry.moves)) continue;
+        var myM = hEntry.moves.find(function (m) { return m.seat === roomInfo.mySeat; });
+        var opM = hEntry.moves.find(function (m) { return m.seat !== roomInfo.mySeat; });
+        if (opM && opM.damage > 0) {
+          triggerAch('rac-first-blood', '首次破防', '在单回合结算中成功对敌方基地造成有效伤害');
+        }
+        if (opM && opM.damageType === '克制伤害') {
+          triggerAch('rac-counter-hit', '精准克制', '以隐藏兵种克制关系命中对手');
+        }
+        if (myM && myM.spySuccess) {
+          triggerAch('rac-spy-heist', '间谍窃金', '派出盟军间谍破防并盗取对手全部金币');
+        }
+        if (myM && (myM.action === 'nuke' || myM.action === 'lightning') && opM && opM.damage > 0) {
+          triggerAch('rac-superweapon', '终极威慑', '发射核弹或闪电风暴对敌方基地造成打击');
+        }
+        if (myM && myM.controlling) {
+          triggerAch('rac-yuri-mind', '心灵终结', '使用尤里成功控制并反转敌方作战单位');
+        }
+      }
+    }
+
     if (publicState.phase === 'finished' && prevPhase !== 'finished') {
       var iWon = !isSpectator() && (publicState.winners || []).indexOf(roomInfo.mySeat) >= 0;
+      if (iWon) {
+        triggerAch('rac-victory', '红警拍手王', '摧毁敌方基地赢得一场红警拍拍胜利');
+      }
       setTimeout(function () { iWon ? SFX.win() : SFX.lose(); }, 250);
     }
     render();
@@ -1768,6 +1837,9 @@ small,.muted{color:var(--muted);font-size:13px}
   function applySettings(s) {
     if (!s || typeof s !== 'object') return;
     settings = Object.assign({}, settings, s);
+    if (s.theme && s.theme.primary) {
+      document.documentElement.style.setProperty('--ng-primary', s.theme.primary);
+    }
     document.body.classList.toggle('reduced-motion', !!(settings.reducedMotion || settings.lowFx));
     if (s.player && s.player.nickname && !isMultiplayer && publicState && publicState.players[0]) {
       publicState.players[0].name = s.player.nickname;

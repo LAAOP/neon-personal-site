@@ -153,6 +153,27 @@ let historiesBySeat={},botPools={},botTimers={};
 let myHistory=[],draft=[-1,-1,-1,-1],activeSlot=0,jamUsed=false,submitting=false;
 let lastTs=0,bannerTimer=0,jamTimer=0,tickAccum=0;
 let AC=null,master=null;
+let runRng=Math.random;
+const unlockedAchs={};
+
+function makeSeededRng(hexSeed){
+  let h=parseInt(String(hexSeed||'').slice(0,8),16)>>>0;
+  if(!h)h=0x9e3779b9;
+  return function(){
+    h=(h+0x6D2B79F5)>>>0;
+    let t=Math.imul(h^(h>>>15),1|h);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;
+    return((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+function isDailyActive(){
+  return !!(typeof NeonGame!=='undefined'&&NeonGame.daily&&NeonGame.daily.available&&NeonGame.daily.seed&&!(NeonGame.room&&NeonGame.room.isMultiplayer));
+}
+function triggerAch(id,title,desc){
+  if(unlockedAchs[id])return;
+  unlockedAchs[id]=true;
+  try{if(typeof NeonGame!=='undefined'&&NeonGame.achievement)NeonGame.achievement(id,{title,desc});}catch(_){}
+}
 
 function isMp(){return !!NeonGame.room.isMultiplayer;}
 function roomInfo(){return NeonGame.room.info||{};}
@@ -244,7 +265,8 @@ function buildRoster(){
 
 function startMatch(){
   if(!isHost())return;
-  secretCode=Array.from({length:CODE_LEN},()=>Math.floor(Math.random()*6));
+  runRng=isDailyActive()?makeSeededRng(NeonGame.daily.seed):Math.random;
+  secretCode=Array.from({length:CODE_LEN},()=>Math.floor(runRng()*6));
   revealedCode=null;
   phase='play';timeLeft=MATCH_SEC;graceLeft=-1;paused=false;overSent=false;
   historiesBySeat={};botPools={};botTimers={};
@@ -252,12 +274,12 @@ function startMatch(){
   players=roster.map(r=>{
     historiesBySeat[r.seat]=[];
     botPools[r.seat]=allCodes();
-    botTimers[r.seat]=4.5+Math.random()*3.5;
+    botTimers[r.seat]=4.5+runRng()*3.5;
     return {seat:r.seat,name:r.name,bot:r.bot,online:r.online,tries:0,bestExact:0,bestNear:0,solved:false,solveTime:0,score:0,jamUsed:false};
   });
   myHistory=[];draft=[-1,-1,-1,-1];activeSlot=0;jamUsed=false;submitting=false;
   ui.overlay.hidden=true;ui.revealBox.hidden=true;ui.ovScores.hidden=true;ui.pauseTag.hidden=true;
-  showBanner('4 位黑墙密钥已锁定 · 竞速破译开始！');
+  showBanner(isDailyActive()?'⚡ 今日挑战密钥已锁定 · 同题竞速破译开始！':'4 位黑墙密钥已锁定 · 竞速破译开始！');
   syncHostState(true);
   renderAll();
 }
@@ -298,7 +320,13 @@ function processGuess(seat,code){
     p.score=Math.round(1000+(MAX_TRIES-p.tries)*110+timeLeft*3);
     showBanner('🔓 '+p.name+' 率先破译黑墙密钥！（'+p.tries+' 步）');
     if(graceLeft<0)graceLeft=15;
-    if(seat===mySeat())sfx('crack');
+    if(seat===mySeat()){
+      sfx('crack');
+      triggerAch('cipher-first-crack','密码破壁人','首次在 10 步内成功破译 4 位加密色码');
+      if(p.solveTime<=60)triggerAch('cipher-speedrun','秒级解密流','开局 60 秒内完成密钥破译');
+      if(p.tries<=4)triggerAch('cipher-sniper','四步神算子','仅用 4 步以内破译加密色码');
+      if(p.tries===MAX_TRIES)triggerAch('cipher-clutch-10','压哨绝杀码','恰好在第 10 步（最后一步）成功破译密码');
+    }
   }else{
     p.score=Math.max(p.score,p.bestExact*120+p.bestNear*45);
     if(seat===mySeat()){sfx(p.tries>=MAX_TRIES?'fail':'scan');}
@@ -329,7 +357,7 @@ function processJam(seat){
 function stepBot(p){
   const pool=botPools[p.seat]||[];
   if(!pool.length)return;
-  const pick=p.tries===0?[0,0,1,2]:pool[Math.floor(Math.random()*pool.length)];
+  const pick=p.tries===0?[0,0,1,2]:pool[Math.floor(runRng()*pool.length)];
   const res=evalGuess(secretCode,pick);
   botPools[p.seat]=pool.filter(cand=>{
     const e=evalGuess(cand,pick);
@@ -379,10 +407,27 @@ function showOverUI(sorted){
   ui.againBtn.hidden=isMp()&&!isHost();
   ui.againBtn.textContent=isMp()?'房主再来一局':'再来一局';
   ui.overlay.hidden=false;
+  if(win&&win.seat===mySeat()){
+    triggerAch('cipher-sweep','全席碾压局','在 4 位破译者中以全场第一名夺冠');
+    if(me.jamUsed&&me.solved)triggerAch('cipher-jammer','黑墙干扰师','释放干扰脉冲并最终破译夺冠');
+  }
   if(!overSent){
     overSent=true;
-    try{NeonGame.submitScore(me.score);}catch(_){}
-    try{NeonGame.gameOver({score:me.score,won:win&&win.seat===mySeat(),solved:me.solved,tries:me.tries});}catch(_){}
+    const durMs=Math.max(1000,Math.round((MATCH_SEC-timeLeft)*1000));
+    if(!isMp()){
+      const dailyMode=isDailyActive();
+      const scoreMode=dailyMode?('daily:'+NeonGame.daily.date):'default';
+      try{
+        if(dailyMode&&NeonGame.daily&&typeof NeonGame.daily.submit==='function'){
+          NeonGame.daily.submit(me.score,{durationMs:durMs}).catch(()=>{});
+        }else if(typeof NeonGame.submitScore==='function'){
+          NeonGame.submitScore(me.score,{mode:'default',durationMs:durMs}).catch(()=>{});
+        }
+      }catch(_){}
+      try{NeonGame.gameOver({score:me.score,mode:scoreMode,durationMs:durMs,won:win&&win.seat===mySeat(),solved:me.solved,tries:me.tries});}catch(_){}
+    }else{
+      try{NeonGame.gameOver({score:me.score,mode:'multiplayer',durationMs:durMs,won:win&&win.seat===mySeat(),solved:me.solved,tries:me.tries});}catch(_){}
+    }
   }
 }
 
@@ -402,7 +447,7 @@ function applyPublic(pub){
 function renderAll(){
   const sec=Math.max(0,Math.ceil(timeLeft)),m=Math.floor(sec/60),s=sec%60;
   ui.timerChip.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
-  ui.modeChip.textContent=isMp()?(isHost()?'联机 · 房主权威':'联机 · 座位 '+(mySeat()+1)):'单机终端 · 4P';
+  ui.modeChip.textContent=isMp()?(isHost()?'联机 · 房主权威':'联机 · 座位 '+(mySeat()+1)):(isDailyActive()?'⚡ 今日挑战 · '+NeonGame.daily.date:'单机终端 · 4P');
   ui.triesChip.textContent='步数 '+myHistory.length+' / '+MAX_TRIES;
   ui.graceHint.textContent=graceLeft>=0?'冲刺 '+Math.ceil(graceLeft)+'s':'';
 
@@ -529,7 +574,7 @@ function loop(now){
     for(const p of players){
       if((p.bot||p.online===false)&&!p.solved&&p.tries<MAX_TRIES){
         botTimers[p.seat]=(botTimers[p.seat]||6)-dt;
-        if(botTimers[p.seat]<=0){botTimers[p.seat]=5.2+Math.random()*3.2;stepBot(p);}
+        if(botTimers[p.seat]<=0){botTimers[p.seat]=5.2+runRng()*3.2;stepBot(p);}
       }
     }
     tickAccum+=dt;

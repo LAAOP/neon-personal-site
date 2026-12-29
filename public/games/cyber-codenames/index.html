@@ -196,6 +196,25 @@ let IS_MP=false,mySeat=0,hostSeat=0,isHost=false,myName='特工';
 let hostGame=null,view=null,hostPrefs={},singleRoleChoice='agent';
 let keyCache={},sentKeys={},finishedGameId=null,lastLogGameId=null,lastLogId=0,logSeq=0;
 let botTimer=null,botToken=0,paused=false,toastTimer=null;
+let runRng=Math.random,unlockedAchs={};
+function makeSeededRng(hexSeed){
+  let h=parseInt(String(hexSeed||'').slice(0,8),16)>>>0;
+  if(!h)h=0x9e3779b9;
+  return function(){
+    h=(h+0x6D2B79F5)>>>0;
+    let t=Math.imul(h^(h>>>15),1|h);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+function isDailyActive(){
+  return !!(typeof NeonGame!=='undefined'&&NeonGame&&NeonGame.daily&&NeonGame.daily.available&&NeonGame.daily.seed&&!(NeonGame.room&&NeonGame.room.isMultiplayer));
+}
+function triggerAch(id,title,desc){
+  if(unlockedAchs[id])return;
+  unlockedAchs[id]=true;
+  try{if(typeof NeonGame!=='undefined'&&NeonGame&&typeof NeonGame.achievement==='function')NeonGame.achievement(id,{title,desc})}catch(e){}
+}
 let settings={muted:false,volume:.8,reducedMotion:false,lowFx:false,theme:{},player:{}};
 let localMuted=false,audioCtx=null;
 function sfxOn(){return !(settings.muted||localMuted)}
@@ -232,7 +251,7 @@ function toast(msg){
   const el=$('toast');if(!el)return;el.textContent=msg;el.classList.add('show');
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2400);
 }
-function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(runRng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function other(t){return t==='cyan'?'rose':'cyan'}
 function isBot(o){return typeof o==='string'}
 function myOwner(){return IS_MP?mySeat:0}
@@ -276,7 +295,7 @@ function makeGame(humans){
   shuffle(colors);
   const assign=buildAssignment(humans),names={};
   humans.forEach(h=>{names[h.seat]=h.name||('特工'+(h.seat+1))});
-  const pub={gameId:Date.now().toString(36)+Math.random().toString(36).slice(2,6),phase:'playing',board:pool.map((w,i)=>({id:i,word:w[0],cat:w[1],color:null,revealed:false})),turn:'cyan',clue:null,guessesLeft:0,remaining:{cyan:9,rose:8},assign,names,log:[],clueCount:0,winner:null,winReason:'',startedAt:Date.now(),endedAt:0};
+  const pub={gameId:Date.now().toString(36)+runRng().toString(36).slice(2,6),phase:'playing',board:pool.map((w,i)=>({id:i,word:w[0],cat:w[1],color:null,revealed:false})),turn:'cyan',clue:null,guessesLeft:0,remaining:{cyan:9,rose:8},assign,names,log:[],clueCount:0,teamClues:{cyan:0,rose:0},turnHits:0,lastSweepTeam:null,winner:null,winReason:'',startedAt:Date.now(),endedAt:0};
   addLog(pub,'start','对局开始 · 青队先手（9 张特工），玫队 8 张','cyan','turn');
   return{pub,keyMap:colors};
 }
@@ -336,6 +355,8 @@ function hostAction(seat,action){
     if(err){reject(seat,err);return}
     const word=String(action.word).trim(),num=Number(action.num);
     pub.clue={word,num,team};pub.guessesLeft=num+1;pub.clueCount=(pub.clueCount||0)+1;
+    pub.teamClues=pub.teamClues||{cyan:0,rose:0};pub.teamClues[team]=(pub.teamClues[team]||0)+1;
+    pub.turnHits=0;pub.lastSweepTeam=null;
     addLog(pub,'clue',`${logName(seat,pub)} 给出线索「${word}」· ${num} 名特工`,'team'==='x'?null:team,'clue');
   }else if(action.type==='guess'){
     if(info.role!=='agent'){reject(seat,'情报官不能翻牌，请把线索交给外勤');return}
@@ -354,7 +375,7 @@ function hostAction(seat,action){
   syncHost();
 }
 function passTurn(pub){
-  const next=other(pub.turn);pub.turn=next;pub.clue=null;pub.guessesLeft=0;
+  const next=other(pub.turn);pub.turn=next;pub.clue=null;pub.guessesLeft=0;pub.turnHits=0;
   addLog(pub,'turn',`轮到${TEAM[next]}行动`,'team'==='x'?null:next,'turn');
 }
 function revealCard(hg,idx){
@@ -362,10 +383,13 @@ function revealCard(hg,idx){
   card.revealed=true;card.color=color;
   const who=`${logName(actorSeatForTeam(pub,team),pub)} 翻开「${card.word}」`;
   if(color===team){
-    pub.remaining[team]--;pub.guessesLeft--;
+    pub.remaining[team]--;pub.guessesLeft--;pub.turnHits=(pub.turnHits||0)+1;
     addLog(pub,'reveal',`${who} → ${CLR[color]}，${TEAM[team]}继续`,'team'==='x'?team:team,'good');
     if(pub.remaining[team]<=0){endGame(pub,team,`${TEAM[team]}全部特工已安全上线`);return}
-    if(pub.guessesLeft<=0){addLog(pub,'turn',`${TEAM[team]}翻牌次数用尽`,'team'==='x'?team:team,'turn');passTurn(pub)}
+    if(pub.guessesLeft<=0){
+      if(pub.clue&&pub.clue.num>=2&&pub.turnHits>=pub.clue.num+1)pub.lastSweepTeam=team;
+      addLog(pub,'turn',`${TEAM[team]}翻牌次数用尽`,'team'==='x'?team:team,'turn');passTurn(pub);
+    }
   }else if(color==='neutral'){
     addLog(pub,'reveal',`${who} → 路人，回合结束`,'team'==='x'?team:team,'bad');passTurn(pub);
   }else if(color===opp){
@@ -403,14 +427,15 @@ function botClue(){
   const team=pub.turn,km=hostGame.keyMap,stats={};
   pub.board.forEach((c,i)=>{if(c.revealed)return;const s=stats[c.cat]||(stats[c.cat]={own:0,opp:0,neu:0,ass:0});const col=km[i];if(col===team)s.own++;else if(col==='neutral')s.neu++;else if(col==='assassin')s.ass++;else s.opp++});
   let best=null,bestScore=-1e9;
-  Object.keys(stats).forEach(cat=>{const s=stats[cat];if(s.own<=0)return;const sc=s.own*3+(s.own>=2?1.5:0)-s.opp*1.6-s.neu*1.2-s.ass*8+(Math.random()*.4);if(sc>bestScore){bestScore=sc;best={cat,...s}}});
+  Object.keys(stats).forEach(cat=>{const s=stats[cat];if(s.own<=0)return;const sc=s.own*3+(s.own>=2?1.5:0)-s.opp*1.6-s.neu*1.2-s.ass*8+(runRng()*.4);if(sc>bestScore){bestScore=sc;best={cat,...s}}});
   if(!best){const own=pub.board.map((c,i)=>({c,i})).filter(x=>!x.c.revealed&&km[x.i]===team);if(!own.length)return;best={cat:own[0].c.cat,own:1}}
   const aliases=CAT_ALIAS[best.cat]||[best.cat];
   let word=aliases.find(w=>!validateClue(w,1,pub));
   if(!word)word=aliases[0];
   const num=Math.max(1,Math.min(3,best.own||1));
-  if(validateClue(word,num,pub)){pub.clue={word:'线索',num:1,team};pub.guessesLeft=2;pub.clueCount++;addLog(pub,'clue',`${botLabel('bot:'+team+':spy')} 给出线索「线索」· 1 名特工`,team,'clue');syncHost();return}
+  if(validateClue(word,num,pub)){pub.clue={word:'线索',num:1,team};pub.guessesLeft=2;pub.clueCount++;pub.teamClues=pub.teamClues||{cyan:0,rose:0};pub.teamClues[team]=(pub.teamClues[team]||0)+1;pub.turnHits=0;addLog(pub,'clue',`${botLabel('bot:'+team+':spy')} 给出线索「线索」· 1 名特工`,team,'clue');syncHost();return}
   pub.clue={word,num,team};pub.guessesLeft=num+1;pub.clueCount=(pub.clueCount||0)+1;
+  pub.teamClues=pub.teamClues||{cyan:0,rose:0};pub.teamClues[team]=(pub.teamClues[team]||0)+1;pub.turnHits=0;
   addLog(pub,'clue',`${botLabel('bot:'+team+':spy')} 给出线索「${word}」· ${num} 名特工`,team,'clue');
   syncHost();
 }
@@ -425,7 +450,7 @@ function botGuess(){
   }else{
     const own=[];for(let i=0;i<25;i++){const c=pub.board[i];if(!c.revealed&&km[i]===team)own.push(i)}
     if(!own.length){passTurn(pub);syncHost();return}
-    pick=own[Math.floor(Math.random()*own.length)];
+    pick=own[Math.floor(runRng()*own.length)];
   }
   revealCard(hostGame,pick);
   syncHost();
@@ -474,12 +499,18 @@ function finishSingle(){
   const my=getMyInfo(pub),won=my.team&&pub.winner===my.team;
   const durationMs=Math.max(0,(pub.endedAt||Date.now())-pub.startedAt);
   const score=won?Math.max(100,1000+pub.remaining[my.team]*100+Math.max(0,300-Math.floor(durationMs/1000))):Math.max(50,100+(9-pub.remaining[pub.winner])*20);
-  const mode='single-'+singleRoleChoice,summary=`${TEAM[pub.winner]}获胜 · ${pub.winReason}`;
-  try{Promise.resolve(NeonGame.submitScore(score,{mode,durationMs})).catch(()=>{})}catch(e){}
+  const dailyMode=isDailyActive();
+  const mode=dailyMode?('daily:'+NeonGame.daily.date):('single-'+singleRoleChoice);
+  const summary=(dailyMode?'⚡ 今日挑战 · ':'')+`${TEAM[pub.winner]}获胜 · ${pub.winReason}`;
+  if(dailyMode&&typeof NeonGame.daily.submit==='function'){
+    try{Promise.resolve(NeonGame.daily.submit(score,{durationMs})).catch(()=>{})}catch(e){}
+  }else if(typeof NeonGame.submitScore==='function'){
+    try{Promise.resolve(NeonGame.submitScore(score,{mode:'default',durationMs})).catch(()=>{})}catch(e){}
+  }
   try{Promise.resolve(NeonGame.gameOver({score,mode,durationMs,summary})).catch(()=>{})}catch(e){}
 }
 function saveSingle(data){
-  if(IS_MP)return;
+  if(IS_MP||isDailyActive())return;
   const payload=data===undefined?(hostGame?{v:1,pub:hostGame.pub,keyMap:hostGame.keyMap,roleChoice:singleRoleChoice}:null):data;
   try{Promise.resolve(NeonGame.save('main',payload)).catch(()=>{})}catch(e){}
 }
@@ -488,6 +519,8 @@ function startSingle(role){
   ensureAudio();
   singleRoleChoice=role==='spymaster'?'spymaster':'agent';
   clearBot();paused=false;
+  unlockedAchs={};
+  runRng=isDailyActive()?makeSeededRng(NeonGame.daily.seed):Math.random;
   hostGame=makeGame([{seat:0,teamPref:'cyan',rolePref:singleRoleChoice,name:'你'}]);
   finishedGameId=null;lastLogGameId=null;view=hostGame.pub;
   $('resultOverlay').classList.add('hidden');
@@ -496,6 +529,8 @@ function startSingle(role){
 function startMultiplayerGame(){
   if(!IS_MP||!isHost)return;
   syncIdentity();clearBot();
+  unlockedAchs={};
+  runRng=Math.random;
   const info=NeonGame.room.info||{},list=(info.seats||[]).filter(s=>s&&!s.isBot);
   const seats=list.length?list:(info.seats||[]);
   const humans=seats.slice().sort((a,b)=>a.seat-b.seat).map(s=>({seat:s.seat,teamPref:(hostPrefs[s.seat]&&hostPrefs[s.seat].team)||'auto',rolePref:(hostPrefs[s.seat]&&hostPrefs[s.seat].role)||'auto',name:s.nickname||('特工'+(s.seat+1))}));
@@ -509,9 +544,32 @@ function showScreen(name){
   $('screenGame').classList.toggle('hidden',name!=='game');
   if(name==='lobby')$('resultOverlay').classList.add('hidden');
 }
+function checkAchievements(pub,my){
+  if(!pub)return;
+  if(pub.clue&&pub.clue.team===my.team&&my.role==='spymaster'&&pub.clue.num>=2){
+    triggerAch('codename-clue-master','加密代号师','作为情报官发出 1 条关联不少于 2 词的线索');
+  }
+  if(pub.turn===my.team&&my.role==='agent'&&(pub.turnHits||0)>=2){
+    triggerAch('codename-bullseye','精准点杀','单回合外勤连续翻开 2 名己方特工');
+  }
+  if(pub.lastSweepTeam&&pub.lastSweepTeam===my.team&&my.role==='agent'){
+    triggerAch('codename-sweep','完美连线','用尽一次多词线索的全部翻牌次数且零失误');
+  }
+  if(pub.phase==='over'){
+    if(my.team&&pub.winner===my.team){
+      triggerAch('codename-win','暗网收网','所在阵营成功上线全部特工获胜');
+      const tc=(pub.teamClues&&pub.teamClues[my.team])||pub.clueCount||99;
+      if(tc<=4)triggerAch('codename-speedrun','闪电接管','己方在不超过 4 条线索内闪电赢得对局');
+    }
+    if(pub.winReason&&pub.winReason.indexOf('黑墙杀手')>=0){
+      triggerAch('codename-blackwall','黑墙殉道者','目击或误触黑墙杀手导致对局瞬间终结');
+    }
+  }
+}
 function render(){
   if(!view)return;
   const my=getMyInfo(view);
+  checkAchievements(view,my);
   renderTop(my);renderBoard(my);renderSide(my);renderResult(my);playNewLogs(view);tick();
 }
 function renderTop(my){
@@ -761,6 +819,10 @@ async function init(){
   }
   $('mpPanel').classList.add('hidden');$('singlePanel').classList.remove('hidden');
   syncRoleCards();showScreen('lobby');
+  if(isDailyActive()){
+    setTimeout(()=>toast('⚡ 今日每日挑战已就绪：全站共享同款代号矩阵！'),300);
+    return;
+  }
   let saved=null;
   try{saved=await NeonGame.load('main')}catch(e){saved=null}
   if(saved&&saved.data&&!saved.pub)saved=saved.data;

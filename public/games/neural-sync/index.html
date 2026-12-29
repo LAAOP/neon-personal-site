@@ -299,6 +299,21 @@ var G = {
 
 var canvas = el.gaugeCanvas;
 var toastTimer = null;
+var runRng = Math.random;
+
+function makeSeededRng(hexSeed){
+  var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+  if(!h) h = 0x9e3779b9;
+  return function(){
+    h = (h + 0x6D2B79F5) >>> 0;
+    var t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function isDailyActive(){
+  return !!(NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer));
+}
 
 function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
 function esc(s){
@@ -788,7 +803,7 @@ function pickLevels(n){
   var arr = [];
   for(var i = 0; i < LEVELS.length; i++) arr.push(i);
   for(var j = arr.length - 1; j > 0; j--){
-    var k = Math.floor(Math.random() * (j + 1));
+    var k = Math.floor(runRng() * (j + 1));
     var t = arr[j]; arr[j] = arr[k]; arr[k] = t;
   }
   return arr.slice(0, n);
@@ -797,7 +812,7 @@ function pickPairs(n){
   var arr = [];
   for(var i = 0; i < PAIRS.length; i++) arr.push(i);
   for(var j = arr.length - 1; j > 0; j--){
-    var k = Math.floor(Math.random() * (j + 1));
+    var k = Math.floor(runRng() * (j + 1));
     var t = arr[j]; arr[j] = arr[k]; arr[k] = t;
   }
   var out = [];
@@ -820,6 +835,7 @@ function startSolo(){
   G.players = [{ seat: 0, name: '调频者' }]; G.scores = { 0: 0 };
   G.mySeat = 0; G.hostSeat = 0; G.ach = {};
   S.startedAt = Date.now();
+  runRng = isDailyActive() ? makeSeededRng(NeonGame.daily.seed) : Math.random;
   S.levelIdx = pickLevels(ROUNDS_SOLO);
   loadSoloRound();
   updateUI();
@@ -854,7 +870,7 @@ function enterReveal(){
     burstParticles();
     playRevealChord(4);
     haptic(80);
-    trackAch('resonance_hit', '满频共振', '命中 4 分金区触发满屏共振');
+    trackAch('sync-first-gold', '满频共振', '猜频指针命中 ±6° 金区触发满屏共振');
   } else {
     playRevealChord(band);
     haptic(30);
@@ -878,11 +894,10 @@ function lockSolo(){
   G.revealedAngle = G.secret;
   G.phase = 'reveal';
   S.revealT = 0; S.revealStart = performance.now();
-  if(band === 4) trackAch('first_hit', '首次共振', '第一次命中 4 分金区');
-  if(G.combo >= 3) trackAch('combo_3', '三连同频', '连续 3 回合命中 3 分及以上');
-  if(G.combo >= 5) trackAch('combo_5', '五连共振', '连续 5 回合命中 3 分及以上');
-  if(G.hits >= 3) trackAch('hit_3', '共振捕手', '单局命中 3 次金区');
-  if(G.soloScore >= 10000) trackAch('score_10k', '万分共鸣', '单局共振积分突破 10000');
+  if(band === 4) trackAch('sync-first-gold', '满频共振', '猜频指针命中 ±6° 金区触发满屏共振');
+  if(G.combo >= 3) trackAch('sync-combo-3', '三连同频', '在单人演练中连续 3 回合命中 3 分及以上扇区');
+  if(G.combo >= 5) trackAch('sync-combo-5', '心有灵犀', '在单人演练中连续 5 回合命中 3 分及以上扇区');
+  if(G.soloScore >= 10000) trackAch('sync-10k', '万分共鸣', '单人演练共振积分突破 10000 分');
   enterReveal();
   updateUI();
 }
@@ -906,17 +921,23 @@ function finishSolo(){
   if(G.hits > (S.stats.bestHits || 0)) S.stats.bestHits = G.hits;
   S.stats.plays = (S.stats.plays || 0) + 1;
   S.lastNewBest = newBest;
-  if(newBest && G.soloScore > 0) trackAch('new_best', '刷新纪录', '刷新单人演练最高共振积分');
-  if(G.hits === G.total) trackAch('all_gold', '全频共振', '8 回合全部命中 4 分金区');
-  trackAch('solo_done', '完成演练', '完成一轮 8 回合单人演练');
+  if(G.hits === G.total) trackAch('sync-all-gold', '脑电波零误差', '8 回合单人演练全部命中 4 分金区拿满 20000 分');
+  trackAch('sync-solo-done', '波形校准员', '完成一轮完整的 8 回合单人频谱演练');
+  var runDurMs = Math.max(0, Date.now() - S.startedAt);
+  var dailyMode = isDailyActive();
+  var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'solo';
   try {
     if(NeonGame && NeonGame.save) NeonGame.save('stats', S.stats);
   } catch(e){}
   try {
-    if(NeonGame && NeonGame.submitScore) NeonGame.submitScore(G.soloScore, { mode: 'solo', durationMs: Math.max(0, Date.now() - S.startedAt) });
+    if(dailyMode && NeonGame && NeonGame.daily && typeof NeonGame.daily.submit === 'function'){
+      NeonGame.daily.submit(G.soloScore, { durationMs: runDurMs }).catch(function(){});
+    } else if(NeonGame && NeonGame.submitScore){
+      NeonGame.submitScore(G.soloScore, { mode: 'solo', durationMs: runDurMs }).catch(function(){});
+    }
   } catch(e){}
   try {
-    if(NeonGame && NeonGame.gameOver) NeonGame.gameOver({ score: G.soloScore, hits: G.hits, bestCombo: G.bestCombo, newBest: newBest });
+    if(NeonGame && NeonGame.gameOver) NeonGame.gameOver({ score: G.soloScore, mode: scoreMode, durationMs: runDurMs, hits: G.hits, bestCombo: G.bestCombo, newBest: newBest });
   } catch(e){}
   updateUI();
 }

@@ -43,5 +43,50 @@
   "sort_order": 85,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON CHESS",
-  "cover_url": "/games/neon-chess/cover.svg"
+  "cover_url": "/games/neon-chess/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "chess-first-blood",
+      "title": "首次交锋",
+      "desc": "在赛博棋盘上吃掉对手第一枚棋子",
+      "icon": "⚔️",
+      "hidden": false
+    },
+    {
+      "id": "chess-castle",
+      "title": "王城换防",
+      "desc": "完成一次王车易位（长易位或短易位）",
+      "icon": "🏰",
+      "hidden": false
+    },
+    {
+      "id": "chess-promote",
+      "title": "底线觉醒",
+      "desc": "将小兵推进至底线完成升变",
+      "icon": "👑",
+      "hidden": false
+    },
+    {
+      "id": "chess-check",
+      "title": "矩阵将军",
+      "desc": "对敌方国王发起一次将军",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "chess-victory",
+      "title": "量子将死",
+      "desc": "赢得一局霓虹国际象棋对局",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "chess-blitz-win",
+      "title": "闪电杀局",
+      "desc": "在 25 步（含）以内将死或击败对手",
+      "icon": "☄️",
+      "hidden": true
+    }
+  ]
 }

@@ -264,6 +264,7 @@
         <div class="meta-line">
           <span>最高击杀积分<b id="titleBest">0</b></span>
           <span>数据芯片<b id="titleChips">0</b></span>
+          <span id="titleDailyBadge" style="display:none;color:var(--ng-highlight,#FCEE0A)">⚡ 今日挑战已开启</span>
         </div>
         <div class="btn-row">
           <button type="button" class="btn primary" id="btnStart">开始作战</button>
@@ -352,6 +353,7 @@
       var elToast = document.getElementById('toast');
       var elTitleBest = document.getElementById('titleBest');
       var elTitleChips = document.getElementById('titleChips');
+      var elTitleDaily = document.getElementById('titleDailyBadge');
       var elMetaChips = document.getElementById('metaChips');
       var elMetaList = document.getElementById('metaList');
       var elCards = document.getElementById('cards');
@@ -390,6 +392,23 @@
       var joy = { active: false, id: null, ox: 0, oy: 0, kx: 0, ky: 0, dx: 0, dy: 0 };
       var currentChoices = [];
       var toastTimer = null;
+      var runRng = Math.random;
+      var isDailyRun = false;
+      var unlockedAchs = {};
+
+      function makeSeededRng(hexSeed) {
+        var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+        if (!h) h = 0x9e3779b9;
+        return function () {
+          h = (h + 0x6D2B79F5) >>> 0;
+          var t = Math.imul(h ^ (h >>> 15), 1 | h);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+      function isDailyActive() {
+        return !!(window.NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer));
+      }
 
       var ENEMY_BASE = {
         tri: { r: 12, hp: 22, speed: 92, dmg: 9, xp: 1 },
@@ -535,6 +554,11 @@
       function refreshTitle() {
         elTitleBest.textContent = String(meta.best || 0);
         elTitleChips.textContent = String(meta.chips || 0);
+        if (elTitleDaily) {
+          var active = isDailyActive();
+          elTitleDaily.style.display = active ? '' : 'none';
+          if (active) elTitleDaily.textContent = '⚡ 今日挑战 ' + (NeonGame.daily.date || '');
+        }
       }
       function renderMeta() {
         elMetaChips.textContent = String(meta.chips);
@@ -608,14 +632,19 @@
 
       /* ============ 成就 ============ */
       function unlock(id, title, desc) {
-        if (!meta || meta.ach[id]) return;
-        meta.ach[id] = 1;
-        saveMeta();
+        if (unlockedAchs[id]) return;
+        unlockedAchs[id] = true;
         try {
           NeonGame.achievement(id, { title: title, desc: desc });
-          NeonGame.haptic(35);
         } catch (err) {}
-        showToast('成就解锁：' + title);
+        if (!meta || !meta.ach[id]) {
+          if (meta) {
+            meta.ach[id] = 1;
+            saveMeta();
+          }
+          try { NeonGame.haptic(35); } catch (err2) {}
+          showToast('成就解锁：' + title);
+        }
       }
 
       /* ============ 数值计算 ============ */
@@ -656,6 +685,9 @@
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
         ensureAudio();
         clearRun();
+        isDailyRun = isDailyActive();
+        runRng = isDailyRun ? makeSeededRng(NeonGame.daily.seed) : Math.random;
+        unlockedAchs = {};
         weapons = {
           pulse: { lv: 1, cd: 0 },
           orbit: { lv: 0, cd: 0 },
@@ -681,6 +713,9 @@
       function goHome() {
         state = 'title';
         clearRun();
+        isDailyRun = isDailyActive();
+        runRng = isDailyRun ? makeSeededRng(NeonGame.daily.seed) : Math.random;
+        unlockedAchs = {};
         keys = {};
         resetJoy();
         flashTimer = 0; shakeTimer = 0; warningTimer = 0; acc = 0;
@@ -738,16 +773,23 @@
           if (!NeonGame.settings.reducedMotion && !NeonGame.settings.lowFx) shakeTimer = 0.35;
         }
         var durMs = Math.max(0, Math.round(runTime * 1000));
+        var dailyMode = isDailyRun && isDailyActive();
+        var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
         try {
-          var sp = NeonGame.submitScore(finalScore, { mode: 'normal', durationMs: durMs });
-          if (sp && sp.catch) sp.catch(function () {});
+          if (dailyMode && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+            var dp = NeonGame.daily.submit(finalScore, { durationMs: durMs });
+            if (dp && dp.catch) dp.catch(function () {});
+          } else {
+            var sp = NeonGame.submitScore(finalScore, { mode: 'default', durationMs: durMs });
+            if (sp && sp.catch) sp.catch(function () {});
+          }
         } catch (err) {}
         try {
           NeonGame.gameOver({
             score: finalScore,
-            mode: 'normal',
+            mode: scoreMode,
             durationMs: durMs,
-            summary: '存活 ' + fmtTime(runTime) + ' · 击杀 ' + kills + ' · 精英 ' + elitesKilled + (victory ? ' · 击破黑墙吞噬者' : '')
+            summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + '存活 ' + fmtTime(runTime) + ' · 击杀 ' + kills + ' · 精英 ' + elitesKilled + (victory ? ' · 击破黑墙吞噬者' : '')
           });
         } catch (err2) {}
 
@@ -832,7 +874,7 @@
           if (passives[id] < 5) pool.push(passiveCard(id, passives[id]));
         });
         for (var i = pool.length - 1; i > 0; i--) {
-          var j = Math.floor(Math.random() * (i + 1));
+          var j = Math.floor(runRng() * (i + 1));
           var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
         }
         var picks = pool.slice(0, 3);
@@ -1003,10 +1045,10 @@
           hp: base.hp * hpMul, maxHp: base.hp * hpMul,
           speed: base.speed * spdMul,
           dmg: base.dmg + (type === 'boss' ? 0 : Math.floor(runTime / 150)),
-          ang: Math.random() * Math.PI * 2,
+          ang: runRng() * Math.PI * 2,
           flash: 0, bladeCd: 0, fuse: 0, dead: false
         };
-        if (type === 'elite') e.shootCd = 1.0 + Math.random() * 1.2;
+        if (type === 'elite') e.shootCd = 1.0 + runRng() * 1.2;
         if (type === 'boss') {
           e.radialCd = 2.4; e.fanCd = 1.4; e.summonCd = 5.5; e.spin = 0;
         }
@@ -1015,12 +1057,12 @@
       }
       function edgePos() {
         for (var tries = 0; tries < 8; tries++) {
-          var side = Math.floor(Math.random() * 4);
+          var side = Math.floor(runRng() * 4);
           var m = 26, x, y;
-          if (side === 0) { x = m + Math.random() * (W - m * 2); y = m; }
-          else if (side === 1) { x = W - m; y = m + Math.random() * (H - m * 2); }
-          else if (side === 2) { x = m + Math.random() * (W - m * 2); y = H - m; }
-          else { x = m; y = m + Math.random() * (H - m * 2); }
+          if (side === 0) { x = m + runRng() * (W - m * 2); y = m; }
+          else if (side === 1) { x = W - m; y = m + runRng() * (H - m * 2); }
+          else if (side === 2) { x = m + runRng() * (W - m * 2); y = H - m; }
+          else { x = m; y = m + runRng() * (H - m * 2); }
           if (dist2(x, y, player.x, player.y) > 180 * 180) return { x: x, y: y };
         }
         return { x: 40, y: 40 };
@@ -1030,7 +1072,7 @@
         var wTri = 10;
         var wSquare = t > 18 ? 4.2 : 0;
         var wDiamond = t > 8 ? 4.5 : (t > 4 ? 1.2 : 0);
-        var r = Math.random() * (wTri + wSquare + wDiamond);
+        var r = runRng() * (wTri + wSquare + wDiamond);
         if (r < wTri) return 'tri';
         if (r < wTri + wSquare) return 'square';
         return 'diamond';
@@ -1122,12 +1164,12 @@
           if (elitesKilled >= 5) unlock('elite-5', '精英猎手', '单局击杀 5 个六边形精英');
         } else {
           dropPickup(e.x, e.y, 'xp', xpVal);
-          if (Math.random() < 0.1) dropPickup(e.x, e.y, 'xp', xpVal);
+          if (runRng() < 0.1) dropPickup(e.x, e.y, 'xp', xpVal);
         }
-        if (Math.random() < chipChance) dropPickup(e.x, e.y, 'chip', 1);
+        if (runRng() < chipChance) dropPickup(e.x, e.y, 'chip', 1);
         if (e.type === 'diamond') {
           for (var k = 0; k < 5; k++) {
-            spawnEBullet(e.x, e.y, (k / 5) * Math.PI * 2 + Math.random() * 0.4, 150, 7, 5);
+            spawnEBullet(e.x, e.y, (k / 5) * Math.PI * 2 + runRng() * 0.4, 150, 7, 5);
           }
         }
         burst(e.x, e.y, e.type === 'elite' ? 'accent' : 'danger', e.type === 'elite' ? 26 : 10);
@@ -1138,7 +1180,7 @@
       function damageEnemy(e, raw, canCrit) {
         if (!e || e.dead || state !== 'playing') return 0;
         var dmg = raw * stats.atkMul;
-        var crit = !!canCrit && Math.random() < 0.11;
+        var crit = !!canCrit && runRng() < 0.11;
         if (crit) dmg *= 1.9;
         dmg = Math.max(1, dmg);
         e.hp -= dmg;
@@ -1574,7 +1616,7 @@
         eliteTimer -= dt;
         if (eliteTimer <= 0) {
           if (!boss && enemies.length < 100) spawnElite();
-          eliteTimer = Math.max(13, 24 - runTime * 0.018) + Math.random() * 5;
+          eliteTimer = Math.max(13, 24 - runTime * 0.018) + runRng() * 5;
         }
 
         updateWeapons(dt);
@@ -2115,8 +2157,8 @@
         ctx.fillStyle = fg1;
         ctx.fillText(fmtTime(runTime), W / 2, 38);
         ctx.font = '11px ' + mono;
-        ctx.fillStyle = fg2;
-        ctx.fillText(boss ? '击破黑墙吞噬者' : '存活时间', W / 2, 62);
+        ctx.fillStyle = isDailyRun ? hi : fg2;
+        ctx.fillText(boss ? '击破黑墙吞噬者' : (isDailyRun ? '⚡ 今日挑战 · 存活时间' : '存活时间'), W / 2, 62);
 
         if (boss && !boss.dead) {
           var bbw = 460, bbx = W / 2 - bbw / 2, bby = 76;
@@ -2339,7 +2381,7 @@
       document.getElementById('btnPauseHome').addEventListener('click', goHome);
 
       /* ============ SDK 生命周期 ============ */
-      NeonGame.on('settings', function () { /* 主题、音量、动效选项均在渲染时实时读取 */ });
+      NeonGame.on('settings', function () { refreshTitle(); /* 主题、音量、动效选项均在渲染时实时读取 */ });
       NeonGame.on('pause', function () { if (state === 'playing') pauseGame(); });
       NeonGame.on('resume', function () { if (state === 'paused') resumeGame(); });
       NeonGame.on('restart', function () { ensureAudio(); startRun(); });

@@ -39,5 +39,50 @@
   "sort_order": 60,
   "ai_credit": "Gemini",
   "subtitle_en": "ULTIMATE GRID",
-  "cover_url": "/games/ultimate-grid/cover.svg"
+  "cover_url": "/games/ultimate-grid/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "ugrid-sub-win",
+      "title": "首占小九宫",
+      "desc": "首次在 3×3 子棋盘连成三子占领大格",
+      "icon": "❎",
+      "hidden": false
+    },
+    {
+      "id": "ugrid-center",
+      "title": "中宫之主",
+      "desc": "成功占领棋盘正中央（中宫区）大格",
+      "icon": "🎯",
+      "hidden": false
+    },
+    {
+      "id": "ugrid-first-win",
+      "title": "九宫支配者",
+      "desc": "赢得一局嵌套九宫超级井字棋",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "ugrid-5-macros",
+      "title": "多线扩张",
+      "desc": "单局占领至少 5 个大格并最终获胜",
+      "icon": "🌐",
+      "hidden": false
+    },
+    {
+      "id": "ugrid-daily-win",
+      "title": "每日逻辑领主",
+      "desc": "在每日挑战模式中击败赛博 AI",
+      "icon": "📅",
+      "hidden": false
+    },
+    {
+      "id": "ugrid-big-line",
+      "title": "三连大满贯",
+      "desc": "以大盘横/竖/斜三连直接绝杀获胜",
+      "icon": "⚡",
+      "hidden": true
+    }
+  ]
 }

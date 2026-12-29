@@ -1301,6 +1301,22 @@
 
     var boomCountTotal = 0;
     var achUnlocked = {};
+    var runRng = Math.random;
+
+    function makeSeededRng(hexSeed) {
+      var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+      if (!h) h = 0x9e3779b9;
+      return function () {
+        h = (h + 0x6D2B79F5) >>> 0;
+        var t = Math.imul(h ^ (h >>> 15), 1 | h);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function isDailyActive() {
+      return !!(window.NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed);
+    }
 
     function grantAch(id, title, desc) {
       if (achUnlocked[id]) return;
@@ -1327,7 +1343,7 @@
           if (t === E_BEDROCK || t === E_SOURCE || t === E_CLONER) continue;
           if (t === E_POWDER && d2 > 4) {
             // 连锁引爆延迟引信
-            life[i] = 2 + ((Math.random() * 3) | 0);
+            life[i] = 2 + ((runRng() * 3) | 0);
             continue;
           }
           if (t === E_METAL && d2 > r2 * 0.42) {
@@ -1338,12 +1354,12 @@
           if (d2 < r2 * 0.45) {
             cell[i] = E_BLAST;
             meta[i] = 0;
-            life[i] = 4 + ((Math.random() * 4) | 0);
+            life[i] = 4 + ((runRng() * 4) | 0);
             userMask[i] = 0;
-          } else if (Math.random() < 0.72) {
-            cell[i] = Math.random() < 0.6 ? E_FIRE : E_SMOKE;
-            meta[i] = (Math.random() * 4) | 0;
-            life[i] = 18 + ((Math.random() * 24) | 0);
+          } else if (runRng() < 0.72) {
+            cell[i] = runRng() < 0.6 ? E_FIRE : E_SMOKE;
+            meta[i] = (runRng() * 4) | 0;
+            life[i] = 18 + ((runRng() * 24) | 0);
             userMask[i] = 0;
           } else {
             cell[i] = E_EMPTY;
@@ -1364,6 +1380,9 @@
       boomCountTotal++;
       if (boomCountTotal >= 5) {
         grantAch('pyro_chain', '爆破专家', '累计触发 5 次连锁爆破反应');
+      }
+      if (mode === 'sandbox' && gravityDir < 0) {
+        grantAch('anti_gravity_alchemy', '逆转引力场', '在自由工坊开启反重力并触发一次爆破或冻结反应');
       }
     }
 
@@ -1581,13 +1600,17 @@
                 break;
               } else if (at === E_NITRO) {
                 cell[i] = E_ICE;
-                meta[i] = (Math.random() * 3) | 0;
+                meta[i] = (runRng() * 3) | 0;
                 life[i] = 0;
-                if (Math.random() < 0.48) {
+                if (runRng() < 0.48) {
                   cell[ai] = E_STEAM;
                   life[ai] = 28;
                 }
                 sfxFreeze();
+                grantAch('cryo_bridge', '绝对零度', '用液氮冻结冷却水造出固态结晶冰桥');
+                if (mode === 'sandbox' && gravityDir < 0) {
+                  grantAch('anti_gravity_alchemy', '逆转引力场', '在自由工坊开启反重力并触发一次爆破或冻结反应');
+                }
                 reactedW = true;
                 break;
               }
@@ -1606,11 +1629,15 @@
               var nnt = cell[nni];
               if (nnt === E_WATER) {
                 cell[nni] = E_ICE;
-                meta[nni] = (Math.random() * 3) | 0;
+                meta[nni] = (runRng() * 3) | 0;
                 life[nni] = 0;
                 stamp[nni] = tickStamp;
                 sfxFreeze();
-                if (Math.random() < 0.35) {
+                grantAch('cryo_bridge', '绝对零度', '用液氮冻结冷却水造出固态结晶冰桥');
+                if (mode === 'sandbox' && gravityDir < 0) {
+                  grantAch('anti_gravity_alchemy', '逆转引力场', '在自由工坊开启反重力并触发一次爆破或冻结反应');
+                }
+                if (runRng() < 0.35) {
                   cell[i] = E_STEAM;
                   life[i] = 25;
                   reactedN = true;
@@ -2173,6 +2200,7 @@
 
     function loadChallengeLevel(index) {
       currentLevelIdx = Math.max(0, Math.min(LEVELS.length - 1, index));
+      runRng = isDailyActive() ? makeSeededRng(String(NeonGame.daily.seed) + ':' + currentLevelIdx) : Math.random;
       var lvl = LEVELS[currentLevelIdx];
       clearGrid();
       gravityDir = 1;
@@ -2330,11 +2358,16 @@
         return;
       }
       var durMs = Math.max(1000, Math.round(performance.now() - (runStartTime || levelStartTime || performance.now())));
+      var dailyMode = isDailyActive();
+      var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'challenge';
       if (window.NeonGame) {
-        NeonGame.submitScore(finalScore, { mode: 'challenge', durationMs: durMs })
+        var submitPromise = (dailyMode && NeonGame.daily && typeof NeonGame.daily.submit === 'function')
+          ? NeonGame.daily.submit(finalScore, { durationMs: durMs })
+          : NeonGame.submitScore(finalScore, { mode: 'challenge', durationMs: durMs });
+        submitPromise
           .then(function (res) {
             if (!silentToast) {
-              var msg = '已提交实验积分 ' + finalScore;
+              var msg = (dailyMode ? '已提交今日挑战积分 ' : '已提交实验积分 ') + finalScore;
               if (res && res.isNewBest) msg += '（刷新个人纪录！）';
               showToast(msg);
             }
@@ -2344,7 +2377,8 @@
           });
         NeonGame.gameOver({
           score: finalScore,
-          mode: 'challenge',
+          mode: scoreMode,
+          durationMs: durMs,
           cleared: countCleared(),
           totalLevels: LEVELS.length,
           win: countCleared() === LEVELS.length

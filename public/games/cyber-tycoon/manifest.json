@@ -43,5 +43,50 @@
   "sort_order": 95,
   "ai_credit": "Gemini",
   "subtitle_en": "CYBER TYCOON",
-  "cover_url": "/games/cyber-tycoon/cover.svg"
+  "cover_url": "/games/cyber-tycoon/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "tycoon-buy",
+      "title": "首桶霓虹金",
+      "desc": "收购第一处赛博都市地产",
+      "icon": "🏢",
+      "hidden": false
+    },
+    {
+      "id": "tycoon-upgrade",
+      "title": "摩天蓝图",
+      "desc": "将任意地产升级至更高等级大厦",
+      "icon": "📈",
+      "hidden": false
+    },
+    {
+      "id": "tycoon-lv3",
+      "title": "霓虹地标",
+      "desc": "建成一座满级 LV.3 摩天大厦",
+      "icon": "🏙️",
+      "hidden": false
+    },
+    {
+      "id": "tycoon-monopoly",
+      "title": "街区垄断",
+      "desc": "集齐同一街区全部 3 处地产触发租金加成",
+      "icon": "💎",
+      "hidden": false
+    },
+    {
+      "id": "tycoon-victory",
+      "title": "都市霸主",
+      "desc": "在霓虹都市争夺战中夺得第一",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "tycoon-rich-20k",
+      "title": "算力巨鳄",
+      "desc": "单局总资产突破 20,000 CR",
+      "icon": "💰",
+      "hidden": true
+    }
+  ]
 }

@@ -20,7 +20,52 @@
   "recommended_players": 4,
   "fixed_players": 0,
   "allow_bot_fill": 1,
+  "supportsDaily": true,
   "tags": ["阵营猜词", "多人派对", "脑洞联想", "隐私底图"],
+  "achievements": [
+    {
+      "id": "codename-clue-master",
+      "title": "加密代号师",
+      "desc": "作为情报官发出 1 条关联不少于 2 词的线索",
+      "icon": "📡",
+      "hidden": false
+    },
+    {
+      "id": "codename-bullseye",
+      "title": "精准点杀",
+      "desc": "单回合外勤连续翻开 2 名己方特工",
+      "icon": "🎯",
+      "hidden": false
+    },
+    {
+      "id": "codename-sweep",
+      "title": "完美连线",
+      "desc": "用尽一次多词线索的全部翻牌次数且零失误",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "codename-win",
+      "title": "暗网收网",
+      "desc": "所在阵营成功上线全部特工获胜",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "codename-speedrun",
+      "title": "闪电接管",
+      "desc": "己方在不超过 4 条线索内闪电赢得对局",
+      "icon": "🚀",
+      "hidden": false
+    },
+    {
+      "id": "codename-blackwall",
+      "title": "黑墙殉道者",
+      "desc": "目击或误触黑墙杀手导致对局瞬间终结",
+      "icon": "💀",
+      "hidden": true
+    }
+  ],
   "controls": [
     { "keys": "情报官输入线索", "desc": "发送 1 个提示词与关联数量" },
     { "keys": "点击 5×5 词卡", "desc": "外勤特工翻开疑似己方代号词" },

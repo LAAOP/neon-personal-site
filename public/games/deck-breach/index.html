@@ -180,6 +180,25 @@ let nodeIdx=0,hp=60,maxHp=60,shield=0,thorns=0,doubleAtk=false,energy=3,maxEnerg
 let deck=[],drawPile=[],hand=[],discard=[],relics=[];
 let enemy=null,particles=[];
 let AC=null,master=null;
+let runRng=Math.random,unlockedAchs={},runStartTs=Date.now();
+function makeSeededRng(hexSeed){
+  let h=parseInt(String(hexSeed||'').slice(0,8),16)>>>0;
+  if(!h)h=0x9e3779b9;
+  return function(){
+    h=(h+0x6D2B79F5)>>>0;
+    let t=Math.imul(h^(h>>>15),1|h);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+function isDailyActive(){
+  return !!(typeof NeonGame!=='undefined'&&NeonGame&&NeonGame.daily&&NeonGame.daily.available&&NeonGame.daily.seed);
+}
+function triggerAch(id,title,desc){
+  if(unlockedAchs[id])return;
+  unlockedAchs[id]=true;
+  try{if(typeof NeonGame!=='undefined'&&NeonGame&&typeof NeonGame.achievement==='function')NeonGame.achievement(id,{title,desc});}catch(_){}
+}
 
 function initAudio(){
   try{
@@ -210,7 +229,7 @@ function sfx(name){
 }
 
 function hasRelic(id){return relics.some(r=>r.id===id);}
-function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(runRng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 function burst(rx,ry,color,n){
   if(cfg.lowFx)n=Math.min(6,n);
   for(let i=0;i<n;i++){
@@ -222,6 +241,8 @@ function flashBox(el){el.classList.add('hit');setTimeout(()=>el.classList.remove
 
 function startRun(){
   initAudio();
+  unlockedAchs={};runStartTs=Date.now();
+  runRng=isDailyActive()?makeSeededRng(NeonGame.daily.seed):Math.random;
   nodeIdx=0;hp=60;maxHp=60;relics=[];paused=false;
   deck=['strike','strike','strike','strike','strike','shield','shield','shield','shield','overclock'];
   ui.modal.hidden=true;ui.choices.hidden=true;ui.skipBtn.hidden=true;
@@ -308,6 +329,7 @@ function playCard(handIdx){
   else if(cid==='corrode'){const vd=enemy.virus;if(vd>0){enemy.hp=Math.max(0,enemy.hp-vd);flashBox(ui.enemyBox);burst(0.76,0.36,'#00ff9d',20);}sfx('vir');ui.turnLog.textContent='神经腐蚀引爆 '+vd+' 点病毒真伤！';}
   else if(cid==='zeroday'){const d=calcDmg(5);doubleAtk=false;hitEnemy(d);enemy.vuln+=2;sfx('vir');ui.turnLog.textContent='零日漏洞：'+d+' 伤并施加 2 回合易伤！';}
 
+  if(enemy.virus>=15)triggerAch('breach-virus-15','深层腐蚀','在单场战斗中对敌人叠加至少 15 层病毒');
   if(enemy.hp<=0){onBattleWin();return;}
   render();
 }
@@ -350,6 +372,9 @@ function endTurn(){
 
 function onBattleWin(){
   sfx('win');
+  triggerAch('breach-first-win','首层突破','在神经潜入行动中赢得第一场战斗');
+  if(hp<=15)triggerAch('breach-clutch','濒死超频','以不高于 15 点生命值赢得一场战斗');
+  if(enemy.elite)triggerAch('breach-elite','破壁精锐','击败重装脉冲炮塔精英节点');
   if(hasRelic('nano'))hp=Math.min(maxHp,hp+8);
   if(enemy.boss){finishRun(true);return;}
   phase='reward';
@@ -359,7 +384,7 @@ function onBattleWin(){
   ui.mDesc.textContent=enemy.elite?'精英防线已瓦解！额外获得 1 枚随机义体芯片，并从下方三选一扩充你的神经牌组：':'挑选 1 张新协议卡牌加入牌库：';
   if(enemy.elite){
     const avail=RELICS.filter(r=>!hasRelic(r.id));
-    if(avail.length){const r=avail[Math.floor(Math.random()*avail.length)];relics.push(r);ui.mDesc.textContent='精英防线已瓦解！获得义体芯片「'+r.name+'」('+r.desc+')，并挑选 1 张新牌：';}
+    if(avail.length){const r=avail[Math.floor(runRng()*avail.length)];relics.push(r);if(relics.length>=3)triggerAch('breach-relic-3','义体满载','单局累计装配至少 3 枚义体芯片');ui.mDesc.textContent='精英防线已瓦解！获得义体芯片「'+r.name+'」('+r.desc+')，并挑选 1 张新牌：';}
   }
   ui.choices.textContent='';
   picks.forEach(cid=>{
@@ -390,12 +415,12 @@ function showRestModal(){
   b1.addEventListener('click',()=>{maxHp+=5;hp=Math.min(maxHp,hp+24);sfx('def');ui.modal.hidden=true;enterNode(nodeIdx+1);});
 
   const avail=RELICS.filter(r=>!hasRelic(r.id));
-  const pickedRelic=avail[Math.floor(Math.random()*avail.length)]||RELICS[0];
+  const pickedRelic=avail[Math.floor(runRng()*avail.length)]||RELICS[0];
   const b2=document.createElement('button');b2.className='pick';b2.style.setProperty('--cc','#a855f7');
   const b2t=document.createElement('div');b2t.style.fontWeight='900';b2t.textContent='💎 安装：'+pickedRelic.name;
   const b2d=document.createElement('div');b2d.style.fontSize='12px';b2d.style.marginTop='6px';b2d.textContent=pickedRelic.desc;
   b2.append(b2t,b2d);
-  b2.addEventListener('click',()=>{if(!hasRelic(pickedRelic.id))relics.push(pickedRelic);sfx('oc');ui.modal.hidden=true;enterNode(nodeIdx+1);});
+  b2.addEventListener('click',()=>{if(!hasRelic(pickedRelic.id))relics.push(pickedRelic);if(relics.length>=3)triggerAch('breach-relic-3','义体满载','单局累计装配至少 3 枚义体芯片');sfx('oc');ui.modal.hidden=true;enterNode(nodeIdx+1);});
 
   ui.choices.append(b1,b2);
   ui.choices.hidden=false;ui.startBtn.hidden=true;ui.skipBtn.hidden=true;ui.modal.hidden=false;
@@ -414,7 +439,7 @@ function showRelicModal(){
     const t=document.createElement('div');t.style.fontWeight='900';t.textContent='⚡ '+r.name;
     const d=document.createElement('div');d.style.fontSize='12px';d.style.marginTop='6px';d.textContent=r.desc;
     b.append(t,d);
-    b.addEventListener('click',()=>{relics.push(r);hp=Math.min(maxHp,hp+12);sfx('oc');ui.modal.hidden=true;enterNode(nodeIdx+1);});
+    b.addEventListener('click',()=>{relics.push(r);if(relics.length>=3)triggerAch('breach-relic-3','义体满载','单局累计装配至少 3 枚义体芯片');hp=Math.min(maxHp,hp+12);sfx('oc');ui.modal.hidden=true;enterNode(nodeIdx+1);});
     ui.choices.appendChild(b);
   });
   ui.choices.hidden=false;ui.startBtn.hidden=true;ui.skipBtn.hidden=true;ui.modal.hidden=false;
@@ -423,13 +448,21 @@ function showRelicModal(){
 
 function finishRun(won){
   phase='over';
+  if(won)triggerAch('breach-boss','黑墙终结者','击溃黑墙守护者 BOSS 完成全部节点潜入');
   const score=(won?7:nodeIdx)*180+hp*8+relics.length*120+(won?600:0);
+  const dur=Math.max(3000,Date.now()-runStartTs);
+  const dailyMode=isDailyActive();
+  const scoreMode=dailyMode?('daily:'+NeonGame.daily.date):'default';
   if(score>bestScore){
     bestScore=score;
     try{const p=NeonGame.save('best',{best:bestScore});if(p&&p.catch)p.catch(()=>{});}catch(_){}
   }
-  try{NeonGame.submitScore(score);}catch(_){}
-  try{NeonGame.gameOver({score,won,floor:nodeIdx+1});}catch(_){}
+  if(dailyMode&&typeof NeonGame.daily.submit==='function'){
+    try{const dp=NeonGame.daily.submit(score,{durationMs:dur});if(dp&&dp.catch)dp.catch(()=>{});}catch(_){}
+  }else if(typeof NeonGame.submitScore==='function'){
+    try{const sp=NeonGame.submitScore(score,{mode:'default',durationMs:dur});if(sp&&sp.catch)sp.catch(()=>{});}catch(_){}
+  }
+  try{NeonGame.gameOver({score,mode:scoreMode,durationMs:dur,won,floor:nodeIdx+1,summary:(dailyMode?'⚡ 今日挑战 · ':'')+'推进至节点 '+(Math.min(7,nodeIdx+1))+'/7'});}catch(_){}
   ui.mTitle.textContent=won?'黑墙彻底击穿 · 潜入胜利！':'神经链接中断';
   ui.mSub.textContent=won?'BLACKWALL SENTINEL DEFEATED':'RUN TERMINATED';
   ui.mDesc.textContent='推进至节点 '+(Math.min(7,nodeIdx+1))+' / 7 · 牌库 '+deck.length+' 张 · 芯片 '+relics.length+' 枚 · 本局得分 '+score+'（历史最佳 '+bestScore+'）';

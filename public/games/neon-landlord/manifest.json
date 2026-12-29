@@ -43,5 +43,50 @@
   "sort_order": 12,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON LANDLORD",
-  "cover_url": "/games/neon-landlord/cover.svg"
+  "cover_url": "/games/neon-landlord/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "landlord-bid3",
+      "title": "底牌独裁",
+      "desc": "叫出 3 分直接抢下地主身份",
+      "icon": "👑",
+      "hidden": false
+    },
+    {
+      "id": "landlord-bomb",
+      "title": "霓虹爆破",
+      "desc": "打出一手炸弹或王炸翻倍",
+      "icon": "💣",
+      "hidden": false
+    },
+    {
+      "id": "landlord-combo",
+      "title": "数据编队",
+      "desc": "打出顺子、连对或飞机组合牌型",
+      "icon": "✈️",
+      "hidden": false
+    },
+    {
+      "id": "landlord-peasant-win",
+      "title": "农友协同",
+      "desc": "作为农民阵营配合击败地主",
+      "icon": "🤝",
+      "hidden": false
+    },
+    {
+      "id": "landlord-lord-win",
+      "title": "一夫当关",
+      "desc": "作为地主单挑两家农民获胜",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "landlord-spring",
+      "title": "绝杀春天",
+      "desc": "在三人霓虹斗地主中打出春天或反春",
+      "icon": "🌌",
+      "hidden": true
+    }
+  ]
 }

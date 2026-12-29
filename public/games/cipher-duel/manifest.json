@@ -20,6 +20,54 @@
   "version": "1.0.0",
   "creator_name": "WorkBuddy × NEON",
   "ai_credit": "WorkBuddy",
+  "score_label": "破译积分",
+  "score_order": "desc",
+  "score_max": 5000,
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "cipher-first-crack",
+      "title": "密码破壁人",
+      "desc": "首次在 10 步内成功破译 4 位加密色码",
+      "icon": "🔓",
+      "hidden": false
+    },
+    {
+      "id": "cipher-speedrun",
+      "title": "秒级解密流",
+      "desc": "开局 60 秒内完成密钥破译",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "cipher-sniper",
+      "title": "四步神算子",
+      "desc": "仅用 4 步以内破译加密色码",
+      "icon": "🎯",
+      "hidden": false
+    },
+    {
+      "id": "cipher-jammer",
+      "title": "黑墙干扰师",
+      "desc": "释放干扰脉冲并最终破译夺冠",
+      "icon": "📡",
+      "hidden": false
+    },
+    {
+      "id": "cipher-sweep",
+      "title": "全席碾压局",
+      "desc": "在 4 位破译者中以全场第一名夺冠",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "cipher-clutch-10",
+      "title": "压哨绝杀码",
+      "desc": "恰好在第 10 步（最后一步）成功破译密码",
+      "icon": "💣",
+      "hidden": true
+    }
+  ],
   "controls": [
     { "keys": "鼠标点击 / 触屏", "desc": "选择霓虹密码槽位与加密色块并提交破译" },
     { "keys": "1–6 / Backspace / Enter", "desc": "键盘快捷选色、回退与提交猜测" }

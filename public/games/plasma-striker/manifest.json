@@ -20,6 +20,51 @@
   "version": "1.0.0",
   "creator_name": "WorkBuddy × NEON",
   "ai_credit": "WorkBuddy",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "plasma-first-ko",
+      "title": "深渊驱逐",
+      "desc": "在单局对局中首次将对手撞落擂台",
+      "icon": "💥",
+      "hidden": false
+    },
+    {
+      "id": "plasma-double-ko",
+      "title": "双杀震荡",
+      "desc": "单局累计击落至少 2 名对手",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "plasma-shockwave",
+      "title": "震荡余波",
+      "desc": "单次等离子震荡波同时波及至少 2 名对手",
+      "icon": "🌀",
+      "hidden": false
+    },
+    {
+      "id": "plasma-round-win",
+      "title": "擂台主宰",
+      "desc": "在任意一个小回合中存活到最后夺得皇冠",
+      "icon": "👑",
+      "hidden": false
+    },
+    {
+      "id": "plasma-bo5-champ",
+      "title": "五局三胜王",
+      "desc": "率先集齐 3 顶皇冠赢得最终擂台冠军",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "plasma-clean-sweep",
+      "title": "零封碾压",
+      "desc": "未失一小局直接以 3 冠零封全场对手",
+      "icon": "🌌",
+      "hidden": true
+    }
+  ],
   "controls": [
     { "keys": "鼠标 / 触屏拖拽", "desc": "在己方等离子核心上反向拉弓蓄力并松手弹射" },
     { "keys": "Space / 冲击按钮", "desc": "冷却就绪时释放近身等离子震荡波" },

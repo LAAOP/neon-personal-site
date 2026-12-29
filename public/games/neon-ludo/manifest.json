@@ -39,5 +39,50 @@
   "sort_order": 90,
   "ai_credit": "Gemini",
   "subtitle_en": "NEON LUDO",
-  "cover_url": "/games/neon-ludo/cover.svg"
+  "cover_url": "/games/neon-ludo/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "ludo-takeoff",
+      "title": "起飞许可",
+      "desc": "成功起飞第一架霓虹战机",
+      "icon": "🛫",
+      "hidden": false
+    },
+    {
+      "id": "ludo-warp",
+      "title": "超光速航线",
+      "desc": "触发一次超级虚线直飞跃迁",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "ludo-kill",
+      "title": "空中拦截",
+      "desc": "撞击并击落一架敌方战机",
+      "icon": "💥",
+      "hidden": false
+    },
+    {
+      "id": "ludo-dock",
+      "title": "精准入库",
+      "desc": "将第一架战机安全送入核心终点",
+      "icon": "🎯",
+      "hidden": false
+    },
+    {
+      "id": "ludo-victory",
+      "title": "制空王牌",
+      "desc": "率先将全部 4 架战机送入终点夺冠",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "ludo-overload",
+      "title": "涡轮过载",
+      "desc": "连续三次掷出 6 点触发引擎过载返航",
+      "icon": "🔥",
+      "hidden": true
+    }
+  ]
 }

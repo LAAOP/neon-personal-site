@@ -1735,7 +1735,7 @@ html, body {
       if (c === 4) power += 4.2;
       else if (c === 3 && Number(r) >= 10) power += 0.9;
     });
-    power += (Math.random() - 0.5) * 1.1;
+    power += (runRng() - 0.5) * 1.1;
 
     var want = 0;
     if (power >= 10.2) want = 3;
@@ -1899,6 +1899,31 @@ html, body {
   var hostFxSeq = 0;
   var mpInitializedRound = -1;
   var matchFinishSentRound = 0;
+  var runRng = Math.random;
+  var unlockedAchs = {};
+
+  function makeSeededRng(hexSeed) {
+    var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+    if (!h) h = 0x9e3779b9;
+    return function () {
+      h = (h + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function isDailyActive() {
+    return !!(typeof NeonGame !== 'undefined' && NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer));
+  }
+  function triggerAch(id, title, desc) {
+    if (unlockedAchs[id]) return;
+    unlockedAchs[id] = true;
+    safeCall(function () {
+      if (typeof NeonGame !== 'undefined' && NeonGame && typeof NeonGame.achievement === 'function') {
+        NeonGame.achievement(id, { title: title, desc: desc });
+      }
+    });
+  }
 
   function hasSDK() {
     return typeof NeonGame !== 'undefined' && NeonGame;
@@ -1953,7 +1978,7 @@ html, body {
     var arr = [];
     for (var i = 0; i < 54; i++) arr.push(i);
     for (var j = arr.length - 1; j > 0; j--) {
-      var k = Math.floor(Math.random() * (j + 1));
+      var k = Math.floor(runRng() * (j + 1));
       var tmp = arr[j]; arr[j] = arr[k]; arr[k] = tmp;
     }
     return arr;
@@ -2077,6 +2102,10 @@ html, body {
     clearHostTimers();
     var rNo = Math.max(1, Number(roundNo || 1));
     mpInitializedRound = rNo;
+    if (!redealCount) {
+      unlockedAchs = {};
+      runRng = isDailyActive() ? makeSeededRng(NeonGame.daily.seed) : Math.random;
+    }
     roundStartTs = Date.now();
     var deck = shuffleDeckIds();
     hostHands = {
@@ -2091,7 +2120,7 @@ html, body {
     selectedIds.clear();
     hintCache = { key: '', list: [], idx: 0 };
 
-    var firstBidder = Math.floor(Math.random() * 3);
+    var firstBidder = Math.floor(runRng() * 3);
     var now = Date.now();
     publicState = {
       roundNo: rNo,
@@ -2395,14 +2424,23 @@ html, body {
         var myScoreObj = scoresList[0];
         var soloScore = myScoreObj && myScoreObj.score > 0 ? Math.min(50000, myScoreObj.score * 100) : 0;
         var dur = Math.max(3000, Date.now() - roundStartTs);
+        var dailyMode = isDailyActive();
+        var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
         setTimeout(function () {
           if (!isMultiplayer && publicState && publicState.phase === 'finished') {
             safeCall(function () {
+              if (dailyMode && typeof NeonGame.daily.submit === 'function') {
+                var dp = NeonGame.daily.submit(soloScore, { durationMs: dur });
+                if (dp && typeof dp.catch === 'function') dp.catch(function () {});
+              } else if (typeof NeonGame.submitScore === 'function') {
+                var sp = NeonGame.submitScore(soloScore, { mode: 'default', durationMs: dur });
+                if (sp && typeof sp.catch === 'function') sp.catch(function () {});
+              }
               NeonGame.gameOver({
                 score: soloScore,
-                mode: 'default',
+                mode: scoreMode,
                 durationMs: dur,
-                summary: summary
+                summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + summary
               });
             });
           }
@@ -2503,8 +2541,29 @@ html, body {
       }
     }
 
+    if (!isSpectator() && publicState.seatActions) {
+      var myAct = publicState.seatActions[roomInfo.mySeat];
+      if (myAct) {
+        if (myAct.kind === 'bid' && myAct.bid === 3) {
+          triggerAch('landlord-bid3', '底牌独裁', '叫出 3 分直接抢下地主身份');
+        }
+        if (myAct.kind === 'play' && myAct.combo) {
+          var ct = myAct.combo.type;
+          if (ct === 'BOMB' || ct === 'ROCKET') triggerAch('landlord-bomb', '霓虹爆破', '打出一手炸弹或王炸翻倍');
+          if (ct === 'STRAIGHT' || ct === 'PAIR_STRAIGHT' || ct === 'PLANE' || ct === 'PLANE_1' || ct === 'PLANE_2') {
+            triggerAch('landlord-combo', '数据编队', '打出顺子、连对或飞机组合牌型');
+          }
+        }
+      }
+    }
+
     if (publicState.phase === 'finished' && prevPhase !== 'finished' && publicState.result) {
       var iWon = !isSpectator() && publicState.result.winnerSeats.indexOf(roomInfo.mySeat) >= 0;
+      if (iWon) {
+        if (publicState.landlordSeat === roomInfo.mySeat) triggerAch('landlord-lord-win', '一夫当关', '作为地主单挑两家农民获胜');
+        else triggerAch('landlord-peasant-win', '农友协同', '作为农民阵营配合击败地主');
+        if (publicState.result.spring) triggerAch('landlord-spring', '绝杀春天', '在三人霓虹斗地主中打出春天或反春');
+      }
       setTimeout(function () { iWon ? SFX.win() : SFX.lose(); }, 220);
     }
 

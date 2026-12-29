@@ -571,12 +571,27 @@ html, body {
     return x >= 0 && x < N && y >= 0 && y < N;
   }
 
+  var runRng = Math.random;
+  function makeSeededRng(hexSeed) {
+    var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+    if (!h) h = 0x9e3779b9;
+    return function () {
+      h = (h + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function isDailyActive() {
+    return !!(typeof NeonGame !== 'undefined' && NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer));
+  }
+
   function generateMineField() {
     var mines = createGrid(0);
     var ids = [];
     for (var i = 0; i < N * N; i++) ids.push(i);
     for (var j = ids.length - 1; j > 0; j--) {
-      var k = Math.floor(Math.random() * (j + 1));
+      var k = Math.floor(runRng() * (j + 1));
       var tmp = ids[j]; ids[j] = ids[k]; ids[k] = tmp;
     }
     for (var m = 0; m < TOTAL_MINES; m++) {
@@ -741,7 +756,7 @@ html, body {
     // 1. 优先直接挖 100% 必中雷格（实现连击！）
     var sureList = Object.keys(sureMines);
     if (sureList.length > 0) {
-      var pickKey = Number(sureList[Math.floor(Math.random() * sureList.length)]);
+      var pickKey = Number(sureList[Math.floor(runRng() * sureList.length)]);
       return { x: pickKey % N, y: Math.floor(pickKey / N) };
     }
 
@@ -771,7 +786,7 @@ html, body {
       }
     }
 
-    return bestCells[Math.floor(Math.random() * bestCells.length)];
+    return bestCells[Math.floor(runRng() * bestCells.length)];
   }
 
   /* =========================================================
@@ -881,6 +896,7 @@ html, body {
     clearHostTimers();
     var rNo = Math.max(1, Number(roundNo || 1));
     mpInitializedRound = rNo;
+    runRng = isDailyActive() ? makeSeededRng(NeonGame.daily.seed) : Math.random;
     roundStartTs = Date.now();
     radarArmed = false;
     particles = [];
@@ -1061,18 +1077,23 @@ html, body {
     } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
       var soloScore = winnerSeat === 0 ? (1000 + Math.max(0, s0 - s1) * 40) : (s0 * 20);
       var dur = Math.max(3000, Date.now() - roundStartTs);
+      var dailyMode = isDailyActive();
+      var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
       setTimeout(function () {
         if (!isMultiplayer && publicState && publicState.phase === 'finished') {
           safeCall(function () {
-            if (typeof NeonGame.submitScore === 'function') {
+            if (dailyMode && typeof NeonGame.daily.submit === 'function') {
+              var dp = NeonGame.daily.submit(soloScore, { durationMs: dur });
+              if (dp && typeof dp.catch === 'function') dp.catch(function () {});
+            } else if (typeof NeonGame.submitScore === 'function') {
               var p = NeonGame.submitScore(soloScore, { mode: 'default', durationMs: dur });
               if (p && typeof p.catch === 'function') p.catch(function () {});
             }
             NeonGame.gameOver({
               score: soloScore,
-              mode: 'default',
+              mode: scoreMode,
               durationMs: dur,
-              summary: summary
+              summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + summary
             });
           });
         }
@@ -1488,7 +1509,7 @@ html, body {
         pill.textContent = 'ROOM ' + roomInfo.roomCode + ' · R' + (publicState ? publicState.roundNo : 1);
       } else {
         pill.className = 'room-pill';
-        pill.textContent = 'SOLO AI · R' + (publicState ? publicState.roundNo : 1);
+        pill.textContent = (isDailyActive() ? 'DAILY AI · R' : 'SOLO AI · R') + (publicState ? publicState.roundNo : 1);
       }
     }
     if (btnRestart) btnRestart.style.display = isMultiplayer ? 'none' : '';

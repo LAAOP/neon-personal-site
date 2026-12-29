@@ -138,8 +138,27 @@ var theme={primary:'#28f7d4',accent:'#ff3d9a',bg:'#070913'};
 var stats={games:0,wins:0,best:0};
 var G={online:false,phase:'lobby',players:[],hands:{},bullets:{},target:'',round:0,turn:-1,lastPlay:null,revolver:null,log:[],winner:-1,message:'',paused:false,started:false,closed:false,size:2};
 var selected=new Set(),actionLock=false,localNotice='',taskTimer=0,taskFn=null;
-var spinFx='',shotFx='',dealFx='',overNotified=false,flashAt=0;
+var spinFx='',shotFx='',dealFx='',overNotified=false,flashAt=0,roundStartTs=Date.now();
 var AC=null,master=null;
+var runRng=Math.random,unlockedAchs={};
+function makeSeededRng(hexSeed){
+  var h=parseInt(String(hexSeed||'').slice(0,8),16)>>>0;
+  if(!h)h=0x9e3779b9;
+  return function(){
+    h=(h+0x6D2B79F5)>>>0;
+    var t=Math.imul(h^(h>>>15),1|h);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+function isDailyActive(){
+  return !!(typeof NeonGame!=='undefined'&&NeonGame&&NeonGame.daily&&NeonGame.daily.available&&NeonGame.daily.seed&&!(NeonGame.room&&NeonGame.room.isMultiplayer));
+}
+function triggerAch(id,title,desc){
+  if(unlockedAchs[id])return;
+  unlockedAchs[id]=true;
+  safeCall(function(){if(typeof NeonGame!=='undefined'&&NeonGame&&typeof NeonGame.achievement==='function')NeonGame.achievement(id,{title:title,desc:desc});});
+}
 
 function onlineMode(){return !!NeonGame.room.isMultiplayer;}
 function isHost(){return !onlineMode()||!!(NeonGame.room.info&&NeonGame.room.info.isHost);}
@@ -170,7 +189,7 @@ function queueTask(fn,ms){
   taskTimer=setTimeout(run,Math.max(0,ms));
 }
 function safeCall(fn){try{fn();}catch(e){}}
-function randomInt(n){return Math.floor(Math.random()*n);}
+function randomInt(n){return Math.floor(runRng()*n);}
 function shuffled(a){
   a=a.slice();for(var i=a.length-1;i>0;i--){var j=randomInt(i+1),t=a[i];a[i]=a[j];a[j]=t;}return a;
 }
@@ -242,6 +261,8 @@ function startMatch(size){
   if(G.online&&(G.phase==='play'||G.phase==='resolve'))return;
   clearTask();G.online=onlineMode();G.closed=false;G.players=buildRoster(Math.max(2,Math.min(4,size||4)));
   if(G.players.length<2)return;
+  unlockedAchs={};roundStartTs=Date.now();
+  runRng=(!G.online&&isDailyActive())?makeSeededRng(NeonGame.daily.seed):Math.random;
   G.size=G.players.length;G.hands={};G.bullets={};G.log=[];G.round=0;G.target='';G.winner=-1;G.lastPlay=null;G.revolver=null;G.started=true;G.paused=false;G.myHand=[];
   G.players.forEach(function(p){p.alive=true;p.fired=0;p.count=0;G.hands[p.seat]=[];G.bullets[p.seat]=randomInt(6);});
   selected.clear();actionLock=false;overNotified=false;spinFx='';shotFx='';dealFx='';localNotice='';
@@ -351,11 +372,11 @@ function aiTurn(seat){
   if(G.lastPlay){
     var must=forcedChallenge(seat)||hand.length===0,n=G.lastPlay.count;
     var suspicion=.07+n*.075+(n===3?.08:0)+(hand.length<=2?.04:0);
-    if(must||Math.random()<Math.min(.48,suspicion)){hostCall(seat);return;}
+    if(must||runRng()<Math.min(.48,suspicion)){hostCall(seat);return;}
   }else if(!hand.length){newRound(seat);return;}
   var count=Math.min(hand.length,1+randomInt(Math.min(3,hand.length))),truth=[],lies=[];
   hand.forEach(function(c,i){(validTarget(c)?truth:lies).push(i);});var picked=[];
-  if(truth.length&&Math.random()<.68){picked=shuffled(truth).slice(0,Math.min(count,truth.length));}
+  if(truth.length&&runRng()<.68){picked=shuffled(truth).slice(0,Math.min(count,truth.length));}
   else{
     picked=shuffled(lies).slice(0,count);
     if(picked.length<count)picked=picked.concat(shuffled(truth).slice(0,count-picked.length));
@@ -363,13 +384,39 @@ function aiTurn(seat){
   hostPlay(seat,picked);
 }
 
+function checkLiarAchievements(){
+  var me=mySeat(),meP=player(me);
+  if(G.phase==='play'&&G.lastPlay&&G.lastPlay.seat===me){
+    triggerAch('liar-bluff','完美伪装','扣出暗牌并成功将牌权传给下家');
+    if(G.lastPlay.count>=3)triggerAch('liar-triple-bluff','三牌豪赌','单次扣出 3 张牌并宣称全为目标牌');
+  }
+  if(G.revolver){
+    if(G.revolver.challenger===me&&!G.revolver.honest){
+      triggerAch('liar-expose','测谎专家','成功揭穿一名对手的谎言并触发左轮裁决');
+    }
+    if(G.revolver.seat===me&&G.revolver.stage==='done'&&G.revolver.result==='safe'){
+      triggerAch('liar-click','空弹惊魂','在电击左轮裁决中听到空弹脆响并幸存');
+    }
+  }
+  if(G.phase==='over'&&G.winner===me){
+    triggerAch('liar-survivor','黑市主宰','成为黑市骗子吧牌桌上最后的幸存者');
+    if(meP&&meP.fired>=4)triggerAch('liar-five-chambers','死神擦肩','左轮已扣动至少 4 发仍未中弹并最终获胜');
+  }
+}
 function notifyOver(){
   if(overNotified||G.phase!=='over')return;overNotified=true;
   var me=mySeat(),score=scoreForSeat(me),won=me===G.winner;
+  var dur=Math.max(3000,Date.now()-roundStartTs);
+  var dailyMode=!G.online&&isDailyActive();
+  var scoreMode=dailyMode?('daily:'+NeonGame.daily.date):'default';
   stats.games++;if(won)stats.wins++;stats.best=Math.max(stats.best,score);
   try{var saved=NeonGame.save('main',stats);if(saved&&saved.catch)saved.catch(function(){});}catch(e){}
-  try{NeonGame.submitScore(score);}catch(e){}
-  try{NeonGame.gameOver({score:score,won:won,winnerSeat:G.winner,rounds:G.round});}catch(e){}
+  if(dailyMode&&typeof NeonGame.daily.submit==='function'){
+    try{var dp=NeonGame.daily.submit(score,{durationMs:dur});if(dp&&dp.catch)dp.catch(function(){});}catch(e){}
+  }else if(typeof NeonGame.submitScore==='function'){
+    try{var sp=NeonGame.submitScore(score,{mode:'default',durationMs:dur});if(sp&&sp.catch)sp.catch(function(){});}catch(e){}
+  }
+  try{NeonGame.gameOver({score:score,mode:scoreMode,durationMs:dur,won:won,winnerSeat:G.winner,rounds:G.round,summary:(dailyMode?'⚡ 今日挑战 · ':'')+G.message});}catch(e){}
 }
 function loadStats(){
   try{
@@ -464,6 +511,7 @@ function render(){
     if(G.revolver.result){var k=G.round+':'+G.revolver.challenger+':'+G.revolver.result;if(shotFx!==k){shotFx=k;flashAt=performance.now();sfx(G.revolver.result==='hit'?'shot':'safe');}}
   }
   if(G.phase==='over'){notifyOver();sfx('win');}
+  checkLiarAchievements();
 }
 
 function applySettings(s){

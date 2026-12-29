@@ -43,5 +43,50 @@
   "sort_order": 65,
   "ai_credit": "Gemini",
   "subtitle_en": "CLAP & EAT",
-  "cover_url": "/games/clap-eat/cover.svg"
+  "cover_url": "/games/clap-eat/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "clap-first-win",
+      "title": "初次开席",
+      "desc": "赢得一局霓虹拍手大作战",
+      "icon": "👏",
+      "hidden": false
+    },
+    {
+      "id": "clap-five-hearts",
+      "title": "五心满贯",
+      "desc": "通过集满 5 颗红心直接获胜",
+      "icon": "💖",
+      "hidden": false
+    },
+    {
+      "id": "clap-survivor",
+      "title": "大锅饭幸存者",
+      "desc": "作为场上最后一位存活玩家获胜",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "clap-mind-reader",
+      "title": "读心预判",
+      "desc": "指向对手并让其在本轮净掉血",
+      "icon": "🔮",
+      "hidden": false
+    },
+    {
+      "id": "clap-self-feast",
+      "title": "独吞大补汤",
+      "desc": "指向自己并成功吃到至少 +2♥ 的净补品",
+      "icon": "🍰",
+      "hidden": false
+    },
+    {
+      "id": "clap-suicide-feast",
+      "title": "我吃我自己",
+      "desc": "指向自己却吃下了负面陷阱并掉血",
+      "icon": "💩",
+      "hidden": true
+    }
+  ]
 }

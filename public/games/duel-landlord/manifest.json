@@ -43,5 +43,50 @@
   "sort_order": 20,
   "ai_credit": "Gemini",
   "subtitle_en": "DUEL LANDLORD",
-  "cover_url": "/games/duel-landlord/cover.svg"
+  "cover_url": "/games/duel-landlord/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "duel-rob",
+      "title": "加倍狂徒",
+      "desc": "叫地主或抢地主成功推高本局倍率",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "duel-bomb",
+      "title": "爆破协议",
+      "desc": "打出一手炸弹或王炸引爆牌桌",
+      "icon": "💣",
+      "hidden": false
+    },
+    {
+      "id": "duel-plane",
+      "title": "空中压制",
+      "desc": "打出顺子、连对或飞机组合压制对手",
+      "icon": "✈️",
+      "hidden": false
+    },
+    {
+      "id": "duel-handicap-win",
+      "title": "让牌绝杀",
+      "desc": "作为农民触发让牌线提前冲线获胜",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "duel-win",
+      "title": "极速主宰",
+      "desc": "赢得一局二人极速斗地主对决",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "duel-spring",
+      "title": "黑墙零封",
+      "desc": "以春天或反春零封对手获胜",
+      "icon": "🌌",
+      "hidden": true
+    }
+  ]
 }

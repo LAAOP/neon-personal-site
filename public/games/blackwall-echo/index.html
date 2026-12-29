@@ -83,6 +83,7 @@ body::after{
 }
 .brand{font-weight:700;letter-spacing:2px;color:var(--ng-primary);text-shadow:0 0 8px var(--ng-glow-1);font-size:13px;white-space:nowrap}
 .brand small{color:var(--ng-dim);font-weight:400;letter-spacing:1px;margin-left:6px;font-size:10px}
+.daily-pill{padding:2px 8px;border:1px solid var(--ng-highlight);border-radius:4px;color:var(--ng-highlight);background:var(--ng-tint-1);font-size:10px;font-weight:700;letter-spacing:.8px;white-space:nowrap}
 .top-tip{margin-left:auto;color:var(--ng-dim);font-size:10px;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #grid{
   flex:1;min-height:0;display:grid;
@@ -294,6 +295,7 @@ body::after{
 <div id="app">
   <header id="topbar">
     <div class="brand">黑墙回声<small>BLACKWALL ECHO</small></div>
+    <span id="dailyBadge" class="daily-pill hidden">⚡ 今日挑战</span>
     <div class="top-tip">键盘 1-4 抉择 / 施放 · Enter 结束回合 · 点击叙事可跳过打字</div>
   </header>
 
@@ -820,6 +822,41 @@ var paused = false;
 var keyActions = [];
 var enterAction = null;
 var typing = { active:false, queue:[], el:null, text:'', pos:0, timer:null, done:null };
+var runRng = Math.random;
+var isDailyRun = false;
+var runStartMs = Date.now();
+var unlockedAchs = {};
+
+function makeSeededRng(hexSeed){
+  var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+  if (!h) h = 0x9e3779b9;
+  return function(){
+    h = (h + 0x6D2B79F5) >>> 0;
+    var t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function isDailyActive(){
+  return !!(window.NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer));
+}
+function triggerAch(id, title, desc){
+  if (unlockedAchs[id]) return;
+  unlockedAchs[id] = true;
+  try {
+    if (window.NeonGame && typeof NeonGame.achievement === 'function') {
+      NeonGame.achievement(id, { title: title, desc: desc });
+    }
+  } catch(e){}
+}
+function updateDailyUI(){
+  var badge = $('dailyBadge');
+  var active = isDailyActive();
+  if (badge) {
+    badge.classList.toggle('hidden', !active);
+    if (active) badge.textContent = '⚡ 今日挑战 ' + (NeonGame.daily.date || '');
+  }
+}
 
 function newState(){
   return {
@@ -870,6 +907,7 @@ function applyFx(fx){
       S.overload = 0;
       S.hp = Math.max(0, S.hp - 8);
       notes.push({ t:'!! 神经过载临界：义体反噬，损失 8 点生命，过载槽强制清零。', c:'bad' });
+      if (S.hp > 0) triggerAch('echo-overload', '脑机冒烟了', '触发一次神经过载临界反噬后仍大难不死');
     }
   }
   if (fx.implant) { addImplant(fx.implant); notes.push({ t:'+ 装配义体：' + IMPLANTS[fx.implant].name + '（' + IMPLANTS[fx.implant].desc + '）', c:'good' }); }
@@ -1099,8 +1137,11 @@ function calcScore(victory){
 }
 function rollNodes(){
   var types = ['signal', 'security'];
-  types.push(Math.random() < 0.5 ? 'market' : 'pod');
-  types.sort(function(){ return Math.random() - 0.5; });
+  types.push(runRng() < 0.5 ? 'market' : 'pod');
+  for (var idx = types.length - 1; idx > 0; idx--) {
+    var j = Math.floor(runRng() * (idx + 1));
+    var tmp = types[idx]; types[idx] = types[j]; types[j] = tmp;
+  }
   var labels = ['低', '中', '高'];
   return types.map(function(t){
     var n = NODE_TYPES[t];
@@ -1167,7 +1208,7 @@ function advance(){
 function pickEvent(){
   var avail = EVENTS.filter(function(e){ return !S.usedEvents[e.id]; });
   if (!avail.length) { S.usedEvents = {}; avail = EVENTS.slice(); }
-  var ev = avail[Math.floor(Math.random() * avail.length)];
+  var ev = avail[Math.floor(runRng() * avail.length)];
   S.usedEvents[ev.id] = true;
   return ev;
 }
@@ -1197,7 +1238,7 @@ function chooseEvent(ev, ch){
   var label = ch.ok.label || '继续渗透';
   if (ch.stat) {
     S.rightMode = null;
-    var roll = 1 + Math.floor(Math.random() * 10);
+    var roll = 1 + Math.floor(runRng() * 10);
     var statVal = getStat(ch.stat);
     var total = roll + statVal;
     var ok = total >= ch.dc;
@@ -1301,14 +1342,17 @@ function rollShop(){
   var pool = [];
   pool.push({ kind:'heal', title:'纳米修复凝胶', desc:'回复 18 点生命', price:20 });
   var imIds = ['neural','mimic','bone','cooling','armor','hunter','empathy'];
-  var a = imIds.splice(Math.floor(Math.random() * imIds.length), 1)[0];
-  var b = imIds.splice(Math.floor(Math.random() * imIds.length), 1)[0];
+  var a = imIds.splice(Math.floor(runRng() * imIds.length), 1)[0];
+  var b = imIds.splice(Math.floor(runRng() * imIds.length), 1)[0];
   pool.push({ kind:'implant', id:a, title:'义体：' + IMPLANTS[a].name, desc:IMPLANTS[a].desc, price:32 });
   pool.push({ kind:'implant', id:b, title:'义体：' + IMPLANTS[b].name, desc:IMPLANTS[b].desc, price:32 });
   var pids = ['reboot','lance','emp'];
-  var pid = pids[Math.floor(Math.random() * pids.length)];
+  var pid = pids[Math.floor(runRng() * pids.length)];
   pool.push({ kind:'program', id:pid, title:'程序：' + PROGRAMS[pid].name, desc:'RAM ' + PROGRAMS[pid].cost + ' · ' + PROGRAMS[pid].desc, price:26 });
-  pool.sort(function(){ return Math.random() - 0.5; });
+  for (var idx = pool.length - 1; idx > 0; idx--) {
+    var j = Math.floor(runRng() * (idx + 1));
+    var tmp = pool[idx]; pool[idx] = pool[j]; pool[j] = tmp;
+  }
   return pool.slice(0, 3);
 }
 function openShop(){
@@ -1360,7 +1404,7 @@ function buyShop(i){
 /* ---------- 黑客战 ---------- */
 function makeEnemy(){
   var keys = ['ice', 'hound', 'warden'];
-  var k = keys[Math.floor(Math.random() * keys.length)];
+  var k = keys[Math.floor(runRng() * keys.length)];
   var base = ENEMY_BASE[k];
   var bonus = S.layer - 1;
   var hp = base.hp + bonus * 7;
@@ -1536,23 +1580,25 @@ function endTurn(){
   renderBattle();
 }
 function rollBattleReward(){
-  if (Math.random() > 0.6) return null;
-  if (Math.random() < 0.55) {
+  if (runRng() > 0.6) return null;
+  if (runRng() < 0.55) {
     var ids = ['neural', 'mimic', 'bone', 'cooling', 'armor', 'hunter', 'empathy'];
-    return { kind:'implant', id: ids[Math.floor(Math.random() * ids.length)] };
+    return { kind:'implant', id: ids[Math.floor(runRng() * ids.length)] };
   }
   var pids = ['reboot', 'lance', 'emp'];
-  return { kind:'program', id: pids[Math.floor(Math.random() * pids.length)] };
+  return { kind:'program', id: pids[Math.floor(runRng() * pids.length)] };
 }
 function winBattle(){
   var b = S.battle;
   if (!b || b.over) return;
   b.over = true;
   S.battlesWon++;
+  triggerAch('echo-first-win', '初次破冰', '在黑客战中击破首个安保程序');
   var e = b.enemy;
   S.rightMode = 'reward';
   if (b.isBoss) {
     S.bossKilled = true;
+    triggerAch('echo-breaker', '弥赛亚粉碎者', '在黑墙核心击破最终守护者「赛博弥赛亚」');
     sfxVictory();
     logLine({ t:'> 赛博弥赛亚的核心层层崩解，黑墙裂开一道横贯天地的红光。', c:'good' });
     renderStats(); renderPrograms(); renderMap();
@@ -1561,7 +1607,7 @@ function winBattle(){
     return;
   }
   sfxVictory();
-  var ed = e.eddies + Math.floor(Math.random() * 6);
+  var ed = e.eddies + Math.floor(runRng() * 6);
   S.eddies += ed;
   logLine({ t:'> ' + e.name + ' 被击溃，数据残骸中滚出 ' + ed + ' 信用点。', c:'good' });
   renderStats(); renderPrograms();
@@ -1646,28 +1692,40 @@ function finishRun(victory){
   if (ending) archive.endings[ending.id] = true;
   saveArchive();
 
-  var meta = { label:'潜入积分', depth:S.step, ending: ending ? ending.id : 'dead', victory:!!victory };
-  try { if (window.NeonGame && typeof NeonGame.submitScore === 'function') NeonGame.submitScore(score, meta); } catch(e){}
-  try { if (window.NeonGame && typeof NeonGame.gameOver === 'function') NeonGame.gameOver({ score:score, victory:!!victory, ending: ending ? ending.id : 'dead', depth:S.step, humanity:S.humanity }); } catch(e){}
+  var runDurMs = Math.max(0, Date.now() - runStartMs);
+  var dailyMode = isDailyRun && isDailyActive();
+  var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
+  if (dailyMode && window.NeonGame && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+    NeonGame.daily.submit(score, { durationMs: runDurMs }).catch(function(){});
+  } else if (window.NeonGame && typeof NeonGame.submitScore === 'function') {
+    try { NeonGame.submitScore(score, { mode:'default', durationMs:runDurMs, label:'潜入积分', depth:S.step, ending: ending ? ending.id : 'dead', victory:!!victory }).catch(function(){}); } catch(e){}
+  }
+  try {
+    if (window.NeonGame && typeof NeonGame.gameOver === 'function') {
+      NeonGame.gameOver({
+        score:score, mode:scoreMode, durationMs:runDurMs,
+        summary:(dailyMode ? '⚡ 今日挑战 · ' : '') + (victory && ending ? ending.title : '回声消散') + ' · 节点 ' + S.step + '/15',
+        victory:!!victory, ending: ending ? ending.id : 'dead', depth:S.step, humanity:S.humanity
+      });
+    }
+  } catch(e){}
   if (ending) {
-    try {
-      if (window.NeonGame && typeof NeonGame.achievement === 'function') {
-        NeonGame.achievement(ending.achievement || ('ending_' + ending.id), ending.title);
-        if (newEnding && typeof NeonGame.haptic === 'function') NeonGame.haptic('medium');
-      }
-    } catch(e){}
+    var achMap = {
+      rewrite: ['echo-ending-rewrite', '新世界协议', '达成结局「重塑黑墙」'],
+      merge: ['echo-ending-merge', '赛博飞升', '人性跌入深渊，达成结局「融入AI奇点」'],
+      escape: ['echo-ending-escape', '破墙晨光', '守住人性底线，达成结局「带着真相逃离」']
+    };
+    var achInfo = achMap[ending.id];
+    if (achInfo) triggerAch(achInfo[0], achInfo[1], achInfo[2]);
+    if (newEnding) { try { if (window.NeonGame && typeof NeonGame.haptic === 'function') NeonGame.haptic('medium'); } catch(e){} }
   }
   if (S.bossKilled) {
-    try {
-      if (window.NeonGame && typeof NeonGame.achievement === 'function') {
-        NeonGame.achievement('blackwall_breaker', '击破赛博弥赛亚');
-        if (typeof NeonGame.haptic === 'function') NeonGame.haptic('heavy');
-      }
-    } catch(e){}
+    triggerAch('echo-breaker', '弥赛亚粉碎者', '在黑墙核心击破最终守护者「赛博弥赛亚」');
+    try { if (window.NeonGame && typeof NeonGame.haptic === 'function') NeonGame.haptic('heavy'); } catch(e){}
   }
   renderStats(); renderPrograms(); renderMap();
 
-  $('endKicker').textContent = (victory && ending) ? (ending.sub + ' · ARCHIVE') : 'SIGNAL LOST · 潜入失败';
+  $('endKicker').textContent = (dailyMode ? '⚡ 今日挑战 · ' : '') + ((victory && ending) ? (ending.sub + ' · ARCHIVE') : 'SIGNAL LOST · 潜入失败');
   $('endTitle').textContent = (victory && ending) ? ending.title : '回声消散';
   var txt = '';
   if (victory && ending) {
@@ -1702,8 +1760,10 @@ function renderTitle(){
   var html = '<span>结局图鉴 ' + names.length + ' / 3</span>'
     + '<span>最深节点 ' + archive.maxDepth + ' / 15</span>'
     + '<span>最高积分 ' + archive.highScore + '</span>';
+  if (isDailyActive()) html += '<span style="border-color:var(--ng-highlight);color:var(--ng-highlight)">⚡ 今日挑战 ' + esc(NeonGame.daily.date || '') + '</span>';
   if (names.length) html += '<div class="t-ends">已解锁：' + esc(names.join(' · ')) + '</div>';
   $('titleArchive').innerHTML = html;
+  updateDailyUI();
 }
 function startGame(){
   sfxTap();
@@ -1711,13 +1771,18 @@ function startGame(){
   $('endScreen').classList.add('hidden');
   $('pauseOverlay').classList.add('hidden');
   paused = false;
+  isDailyRun = isDailyActive();
+  runRng = isDailyRun ? makeSeededRng(NeonGame.daily.seed) : Math.random;
+  unlockedAchs = {};
+  runStartMs = Date.now();
   S = newState();
+  updateDailyUI();
   clearNarr();
   setRight('神经链路建立', '');
   clearKeys();
   renderStats(); renderImplants(); renderPrograms(); renderMap();
   typeLines([
-    { t:'> 黑墙回声 :: 接入完成', c:'sys' },
+    { t:'> 黑墙回声 :: 接入完成' + (isDailyRun ? ' [⚡ 今日挑战]' : ''), c:'sys' },
     { t:'城市地下三十层，黑墙把所有人的记忆与秘密锁在墙后。', c:'' },
     { t:'你是今晚的潜入者。3 层防火墙、15 个节点、1 座核心。', c:'' }
   ], function(){ showNodeChoice(); });
@@ -1729,7 +1794,7 @@ function initNG(){
     if (!window.NeonGame) return;
     if (typeof NeonGame.ready === 'function') NeonGame.ready({ title: '黑墙回声', version: '1.0.0' });
     if (typeof NeonGame.on === 'function') {
-      NeonGame.on('settings', function(ev){ applySettings(ev); });
+      NeonGame.on('settings', function(ev){ applySettings(ev); renderTitle(); });
       NeonGame.on('pause', function(){
         paused = true;
         $('pauseOverlay').classList.remove('hidden');

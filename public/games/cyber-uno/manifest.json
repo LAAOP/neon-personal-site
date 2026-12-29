@@ -43,5 +43,50 @@
   "sort_order": 25,
   "ai_credit": "Gemini",
   "subtitle_en": "CYBER UNO",
-  "cover_url": "/games/cyber-uno/cover.svg"
+  "cover_url": "/games/cyber-uno/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "uno-reverse",
+      "title": "协议反转",
+      "desc": "打出一张反转牌改变牌桌流向",
+      "icon": "⇄",
+      "hidden": false
+    },
+    {
+      "id": "uno-wild4",
+      "title": "过载风暴",
+      "desc": "打出一张 +4 万能牌指定颜色",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "uno-shout",
+      "title": "最后一张",
+      "desc": "在手牌剩 1~2 张时成功喊出 UNO!",
+      "icon": "📢",
+      "hidden": false
+    },
+    {
+      "id": "uno-catch",
+      "title": "火眼金睛",
+      "desc": "成功抓包对手忘记喊 UNO 并使其罚摸 2 张",
+      "icon": "🚨",
+      "hidden": false
+    },
+    {
+      "id": "uno-victory",
+      "title": "零牌终结",
+      "desc": "率先清空全部手牌赢得胜利",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "uno-stack-6",
+      "title": "连环加码",
+      "desc": "牌桌惩罚叠加达到 +6 张或以上",
+      "icon": "💥",
+      "hidden": true
+    }
+  ]
 }

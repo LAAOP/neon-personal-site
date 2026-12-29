@@ -1822,21 +1822,49 @@
       }
 
       // ============================================================
-      // 3. PUZZLE GENERATOR
+      // 3. PUZZLE GENERATOR & DAILY SEEDED PRNG
       // ============================================================
 
+      var runRng = Math.random;
+      var unlockedAchs = {};
+
+      function makeSeededRng(hexSeed) {
+        var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+        if (!h) h = 0x9e3779b9;
+        return function () {
+          h = (h + 0x6D2B79F5) >>> 0;
+          var t = Math.imul(h ^ (h >>> 15), 1 | h);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function isDailyActive() {
+        return !!(typeof NeonGame !== 'undefined' && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer));
+      }
+
+      function triggerAch(id, title, desc) {
+        if (unlockedAchs[id]) return;
+        unlockedAchs[id] = true;
+        try {
+          if (typeof NeonGame !== 'undefined' && NeonGame.achievement) {
+            NeonGame.achievement(id, { title: title, desc: desc });
+          }
+        } catch (_) {}
+      }
+
       function randInt(min, max) {
-        return Math.floor(Math.random() * (max - min + 1)) + min;
+        return Math.floor(runRng() * (max - min + 1)) + min;
       }
 
       function pick(arr) {
-        return arr[Math.floor(Math.random() * arr.length)];
+        return arr[Math.floor(runRng() * arr.length)];
       }
 
       function shuffle(arr) {
         var a = arr.slice();
         for (var i = a.length - 1; i > 0; i--) {
-          var j = Math.floor(Math.random() * (i + 1));
+          var j = Math.floor(runRng() * (i + 1));
           var t = a[i]; a[i] = a[j]; a[j] = t;
         }
         return a;
@@ -1858,7 +1886,7 @@
         var batteries = randInt(1, 4);
         var indicator = {
           label: pick(IND_LABELS),
-          lit: Math.random() < 0.65
+          lit: runRng() < 0.65
         };
 
         var modules = [];
@@ -1866,7 +1894,7 @@
           var kind = types[i];
           var code = 'MOD-' + String.fromCharCode(65 + i);
           if (kind === 'wires' || kind === 'wires5') {
-            var count = (kind === 'wires5') ? 5 : (Math.random() < 0.5 ? 4 : 5);
+            var count = (kind === 'wires5') ? 5 : (runRng() < 0.5 ? 4 : 5);
             var wires = [];
             for (var w = 0; w < count; w++) {
               wires.push({ color: pick(WIRE_COLORS).id, cut: false });
@@ -2214,7 +2242,7 @@
         // Role badge
         rolePill.className = 'role-pill';
         if (!isMp) {
-          rolePill.textContent = 'SOLO · ' + DIFF_CONFIG[state.soloDiff].label;
+          rolePill.textContent = (isDailyActive() ? '⚡ 今日挑战 · ' : 'SOLO · ') + DIFF_CONFIG[state.soloDiff].label;
         } else if (state.myRole === 'defuser') {
           rolePill.className = 'role-pill defuser';
           rolePill.textContent = '联机 · 拆弹手 (防偷看)';
@@ -2766,15 +2794,21 @@
           state.soloStats.wins = (state.soloStats.wins || 0) + 1;
           if (state.strikes === 0) state.soloStats.zeroStrikeWins = (state.soloStats.zeroStrikeWins || 0) + 1;
           if (score > (state.soloStats.bestScore || 0)) state.soloStats.bestScore = score;
-          NeonGame.achievement('first_defuse', { title: '拆弹新星', desc: '成功解除一枚赛博定时炸弹' });
+          triggerAch('first_defuse', '拆弹新星', '成功解除一枚赛博定时炸弹');
           if (state.strikes === 0) {
-            NeonGame.achievement('zero_strike', { title: '外科手术级拆弹', desc: '零失误完成整场拆弹任务' });
+            triggerAch('zero_strike', '外科手术级拆弹', '零失误完成整场拆弹任务');
           }
           if (state.remainingSec <= 15) {
-            NeonGame.achievement('clutch_defuse', { title: '极限绝杀', desc: '在最后 15 秒内完成拆弹' });
+            triggerAch('clutch_defuse', '极限绝杀', '在最后 15 秒内完成拆弹');
           }
           if (state.mode === 'mp') {
-            NeonGame.achievement('coop_team', { title: '默契电台', desc: '在联机合作模式中成功拆弹' });
+            triggerAch('coop_team', '默契电台', '在联机合作模式中成功拆弹');
+          }
+          if (state.mode === 'solo' && state.soloDiff === 'hard') {
+            triggerAch('defuse-hard-clear', '极限红区专家', '成功拆除「极限红区」5 模块炸弹');
+          }
+          if (state.remainingSec >= 120) {
+            triggerAch('defuse-speedrun', '拆弹如喝水', '拆弹成功且剩余时间不少于 120 秒');
           }
         }
         NeonGame.save('stats', state.soloStats).catch(function () {});
@@ -2803,11 +2837,17 @@
           }
           showResultOverlay(won, score, failReason);
         } else {
-          var soloSummary = won
+          var dailyMode = isDailyActive();
+          var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : state.soloDiff;
+          var soloSummary = (dailyMode ? '⚡ 今日挑战 · ' : '') + (won
             ? ('成功拆解 ' + state.totalModules + ' 个模块 · 剩余 ' + formatTime(state.remainingSec))
-            : (failReason || '倒计时归零 · 炸弹引爆');
-          NeonGame.submitScore(score, { mode: state.soloDiff, durationMs: durationMs }).catch(function () {});
-          NeonGame.gameOver({ score: score, mode: state.soloDiff, durationMs: durationMs, summary: soloSummary });
+            : (failReason || '倒计时归零 · 炸弹引爆'));
+          if (dailyMode && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+            NeonGame.daily.submit(score, { durationMs: durationMs }).catch(function () {});
+          } else if (typeof NeonGame.submitScore === 'function') {
+            NeonGame.submitScore(score, { mode: state.soloDiff, durationMs: durationMs }).catch(function () {});
+          }
+          NeonGame.gameOver({ score: score, mode: scoreMode, durationMs: durationMs, summary: soloSummary });
           showResultOverlay(won, score, failReason);
         }
       }
@@ -3290,6 +3330,7 @@
         morseAnim.startTs = performance.now();
 
         // Generate 4 core modules
+        runRng = Math.random;
         state.bomb = generateBomb(['wires', 'button', 'keypad', 'morse']);
         syncSummaryFromBomb();
         pushLog('行动', '第 ' + roundNo + ' 局启动！拆弹手请向专家报出序列号、电池与指示灯。');
@@ -3488,6 +3529,7 @@
         state.expertNotes = { odd: '', bat: '', ind: '' };
         morseAnim.startTs = performance.now();
 
+        runRng = isDailyActive() ? makeSeededRng(NeonGame.daily.seed) : Math.random;
         state.bomb = generateBomb(cfg.types);
         syncSummaryFromBomb();
 
@@ -3495,7 +3537,7 @@
         pauseOverlay.classList.remove('show');
         resultOverlay.classList.remove('show');
 
-        pushLog('任务', '单人演练启动（' + cfg.label + '）· 按 Tab 切换炸弹本体与拆弹手册');
+        pushLog('任务', (isDailyActive() ? '⚡ 今日挑战启动（' : '单人演练启动（') + cfg.label + '）· 按 Tab 切换炸弹本体与拆弹手册');
         sfxClick();
         updateHud();
         renderActiveView();

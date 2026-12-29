@@ -757,13 +757,40 @@ html, body {
         val = worstForMe;
       }
 
-      val += (Math.random() - 0.5) * 4;
+      val += (runRng() - 0.5) * 4;
       if (val > bestScore) {
         bestScore = val;
         bestMove = m;
       }
     }
     return bestMove;
+  }
+
+  var runRng = Math.random;
+  var unlockedAchs = {};
+  var dailyBootSynced = false;
+
+  function makeSeededRng(hexSeed) {
+    var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+    if (!h) h = 0x9e3779b9;
+    return function () {
+      h = (h + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function isDailyActive() {
+    return !!(hasSDK() && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !isMultiplayer);
+  }
+  function triggerAch(id, title, desc) {
+    if (unlockedAchs[id]) return;
+    unlockedAchs[id] = true;
+    safeCall(function () {
+      if (hasSDK() && typeof NeonGame.achievement === 'function') {
+        NeonGame.achievement(id, { title: title, desc: desc });
+      }
+    });
   }
 
   /* =========================================================
@@ -874,16 +901,22 @@ html, body {
     flipAnims = {};
     particles = [];
     ripples = [];
+    var daily = isDailyActive();
+    runRng = daily ? makeSeededRng(NeonGame.daily.seed) : Math.random;
 
     var b = createInitialBoard();
+    var startSeat = daily ? (runRng() < 0.5 ? 0 : 1) : 0;
+    if (daily && DEFAULT_SEATS[1]) {
+      roomInfo.seats[1].isBot = true;
+    }
     publicState = {
       roundNo: rNo,
       stateSeq: hostStateSeq,
       phase: 'playing',
       board: b,
-      turnSeat: 0, // Seat 0 青棋先行
+      turnSeat: startSeat,
       counts: countDiscs(b),
-      legalMoves: exportLegalCompact(b, 0),
+      legalMoves: exportLegalCompact(b, startSeat),
       turnDeadline: Date.now() + TURN_SECONDS * 1000,
       lastMove: null,
       result: null
@@ -906,6 +939,20 @@ html, body {
     publicState.board[gy][gx] = stone;
     for (var i = 0; i < flips.length; i++) {
       publicState.board[flips[i].y][flips[i].x] = stone;
+    }
+
+    if (!isSpectator() && fromSeat === roomInfo.mySeat) {
+      if (flips.length >= 6) {
+        triggerAch('reversi-big-flip', '多米诺连锁', '单手落子一次性翻转至少 6 枚对手棋子');
+      }
+      var corners = [[0, 0], [7, 0], [0, 7], [7, 7]];
+      var cornerOwned = 0;
+      for (var ci = 0; ci < corners.length; ci++) {
+        if (publicState.board[corners[ci][1]][corners[ci][0]] === stone) cornerOwned += 1;
+      }
+      if (cornerOwned >= 2) {
+        triggerAch('reversi-corner', '抢角战术家', '在单局中抢占至少 2 个棋盘角落');
+      }
     }
 
     publicState.counts = countDiscs(publicState.board);
@@ -972,6 +1019,15 @@ html, body {
 
     hostBroadcastAndSave();
 
+    if (!isSpectator() && winnerSeat === roomInfo.mySeat) {
+      var myC = winnerSeat === 0 ? c0 : c1;
+      var oppC = winnerSeat === 0 ? c1 : c0;
+      triggerAch('reversi-first-win', '矩阵逆转者', '赢下一局 8×8 黑白棋对决');
+      if (myC >= 40) triggerAch('reversi-40', '压倒性优势', '终局己方占据至少 40 枚棋子并获胜');
+      if (oppC === 0 || myC >= 54) triggerAch('reversi-wipeout', '矩阵全清零', '对手零封或己方占据至少 54 枚棋子获胜');
+      if (isDailyActive()) triggerAch('reversi-daily-win', '每日算力霸主', '在每日挑战模式中击败赛博 AI');
+    }
+
     if (isMultiplayer && hasSDK() && NeonGame.room && matchFinishSentRound !== publicState.roundNo) {
       matchFinishSentRound = publicState.roundNo;
       safeCall(function () {
@@ -981,18 +1037,29 @@ html, body {
           summary: summary
         });
       });
-    } else if (!isMultiplayer && hasSDK() && typeof NeonGame.gameOver === 'function') {
+    } else if (!isMultiplayer && hasSDK()) {
       var dur = Math.max(3000, Date.now() - roundStartTs);
+      var dailyMode = isDailyActive();
+      var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
       setTimeout(function () {
         if (!isMultiplayer && publicState && publicState.phase === 'finished') {
           safeCall(function () {
-            NeonGame.gameOver({
-              score: c0,
-              mode: 'default',
-              durationMs: dur,
-              summary: summary
-            });
+            if (dailyMode && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+              NeonGame.daily.submit(c0, { durationMs: dur }).catch(function () {});
+            } else if (typeof NeonGame.submitScore === 'function') {
+              NeonGame.submitScore(c0, { mode: 'default', durationMs: dur }).catch(function () {});
+            }
           });
+          if (typeof NeonGame.gameOver === 'function') {
+            safeCall(function () {
+              NeonGame.gameOver({
+                score: c0,
+                mode: scoreMode,
+                durationMs: dur,
+                summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + summary
+              });
+            });
+          }
         }
       }, 950);
     }
@@ -1415,6 +1482,9 @@ html, body {
       if (isMultiplayer && roomInfo.roomCode) {
         pill.className = 'room-pill mp';
         pill.textContent = 'ROOM ' + roomInfo.roomCode + ' · R' + (publicState ? publicState.roundNo : 1);
+      } else if (isDailyActive()) {
+        pill.className = 'room-pill';
+        pill.textContent = '⚡ DAILY ' + NeonGame.daily.date;
       } else {
         pill.className = 'room-pill';
         pill.textContent = 'SOLO AI · R' + (publicState ? publicState.roundNo : 1);
@@ -1632,6 +1702,10 @@ html, body {
     if (app) {
       app.classList.toggle('reduced-motion', !!settings.reducedMotion);
       app.classList.toggle('low-fx', !!settings.lowFx);
+    }
+    if (!dailyBootSynced && isDailyActive() && publicState && !publicState.lastMove && publicState.phase === 'playing') {
+      dailyBootSynced = true;
+      hostStartNewRound(publicState.roundNo || 1);
     }
     updateMuteIcon();
     renderUi();

@@ -15,6 +15,51 @@
   "ai_credit": "WorkBuddy",
   "cover_url": "/games/laser-breaker/cover.svg",
   "multiplayer_mode": "solo",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "laser-first-clear",
+      "title": "破壁初捷",
+      "desc": "清空任意一关的砖块矩阵",
+      "icon": "🧱",
+      "hidden": false
+    },
+    {
+      "id": "laser-multiball",
+      "title": "弹幕风暴",
+      "desc": "单局同时在场上保持至少 4 颗霓虹球",
+      "icon": "🔮",
+      "hidden": false
+    },
+    {
+      "id": "laser-combo-20",
+      "title": "激光暴走",
+      "desc": "单局达成 20 连击",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "laser-score-3000",
+      "title": "霓虹破坏王",
+      "desc": "单局积分突破 3000 分",
+      "icon": "💥",
+      "hidden": false
+    },
+    {
+      "id": "laser-cycle-2",
+      "title": "黑墙二周目",
+      "desc": "通关全部 6 关进入二周目挑战",
+      "icon": "👑",
+      "hidden": false
+    },
+    {
+      "id": "laser-shield-save",
+      "title": "贴地救球",
+      "desc": "在底部护盾生效时成功弹回落球",
+      "icon": "🛡️",
+      "hidden": true
+    }
+  ],
   "tags": ["打砖块", "激光射击", "多球狂欢", "霓虹街机"],
   "controls": [
     { "keys": "← / → / A / D / 鼠标", "desc": "移动能量挡板" },

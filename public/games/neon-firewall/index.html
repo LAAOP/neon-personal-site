@@ -106,6 +106,31 @@
   var rgbaCache = {};
   var muted = false, volume = 0.7, lowFx = false, reducedMotion = false;
   var dprCur = 1;
+  var runRng = Math.random;
+  var unlockedAchs = {};
+
+  function makeSeededRng(hexSeed) {
+    var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+    if (!h) h = 0x9e3779b9;
+    return function () {
+      h = (h + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function isDailyActive() {
+    return !!(typeof NeonGame !== 'undefined' && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed);
+  }
+  function triggerAch(id, title, desc) {
+    if (unlockedAchs[id]) return;
+    unlockedAchs[id] = true;
+    try {
+      if (typeof NeonGame !== 'undefined' && NeonGame.achievement) {
+        NeonGame.achievement(id, { title: title, desc: desc });
+      }
+    } catch (e) {}
+  }
 
   function parseHex(hex) {
     var h = String(hex || '').trim();
@@ -408,6 +433,14 @@
       }
     }
     for (var b = 0; b < (counts.boss || 0); b++) order.push({ kind: 'boss', wave: wave });
+    if (isDailyActive() && order.length > 1) {
+      var bossCount = counts.boss || 0;
+      var endIdx = order.length - bossCount;
+      for (var si = endIdx - 1; si > 0; si--) {
+        var sj = Math.floor(runRng() * (si + 1));
+        var tmp = order[si]; order[si] = order[sj]; order[sj] = tmp;
+      }
+    }
     return order;
   }
   function enemyTemplate(kind, wave) {
@@ -651,7 +684,9 @@
   }
 
   function startRun(mapIndex) {
-    mapChoice = clamp(mapIndex | 0, 0, RUNTIME_MAPS.length - 1);
+    var daily = isDailyActive();
+    runRng = daily ? makeSeededRng(NeonGame.daily.seed) : Math.random;
+    mapChoice = daily ? Math.floor(runRng() * RUNTIME_MAPS.length) : clamp(mapIndex | 0, 0, RUNTIME_MAPS.length - 1);
     var rmap = RUNTIME_MAPS[mapChoice];
     towerSeq = 0; enemySeq = 0;
     buildType = null; selected = null; hoverKey = ''; hits = [];
@@ -663,11 +698,11 @@
       speed: 1, time: 0, durationMs: 0,
       waveActive: false, queue: [], queueTotal: 0, spawned: 0, spawnTimer: 0, nextWaveTimer: 6,
       towers: [], enemies: [], projectiles: [], effects: [], particles: [], floats: [], pending: [],
-      empCd: 0, empMax: 36, empFlash: 0, shake: 0, spawnCounter: 0,
-      noticeText: '部署防御塔 · 首波病毒将在 6 秒后抵达', noticeColor: 'primary', noticeLife: 2.4, noticeMax: 2.4,
-      overReason: '', bossIndex: 0
+      empCd: 0, empMax: 36, empFlash: 0, shake: 0, spawnCounter: daily ? Math.floor(runRng() * 4) : 0,
+      noticeText: (daily ? '⚡ 今日挑战 · ' : '') + '部署防御塔 · 首波病毒将在 6 秒后抵达', noticeColor: 'primary', noticeLife: 2.4, noticeMax: 2.4,
+      overReason: '', bossIndex: 0, dailyMode: daily
     };
-    setNotice('部署防御塔 · 首波病毒将在 6 秒后抵达', 'primary');
+    setNotice((daily ? '⚡ 今日挑战 · ' : '') + '部署防御塔 · 首波病毒将在 6 秒后抵达', 'primary');
     playSound('start');
   }
 
@@ -689,8 +724,14 @@
     playSound('resume');
   }
   function submitRunScore(mode) {
+    var daily = !!(run && run.dailyMode && isDailyActive());
     try {
-      var p = NeonGame.submitScore(Math.round(run.score), { mode: mode, durationMs: Math.round(run.durationMs) });
+      var p;
+      if (daily && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+        p = NeonGame.daily.submit(Math.round(run.score), { durationMs: Math.round(run.durationMs) });
+      } else if (typeof NeonGame.submitScore === 'function') {
+        p = NeonGame.submitScore(Math.round(run.score), { mode: mode, durationMs: Math.round(run.durationMs) });
+      }
       if (p && typeof p.then === 'function') {
         p.then(function (res) { if (run) { run.submitOk = true; run.submitInfo = res || null; } })
           .catch(function () { if (run) run.submitOk = false; });
@@ -739,6 +780,10 @@
     state = 'victory';
     hoverKey = ''; hits = [];
     saveBest();
+    triggerAch('fw-campaign-win', '黑墙零泄露', '通关 15 波战役模式守住核心');
+    if (run.coreHp >= run.maxCore) {
+      triggerAch('fw-perfect-core', '洁癖架构师', '核心 20/20 满血通关 15 波战役');
+    }
     playSound('victory');
     if (!lowFx) {
       for (var i = 0; i < 5; i++) addBurst(GRID_X + Math.random() * GRID_W, GRID_Y + Math.random() * GRID_H, i % 2 ? 'accent' : 'highlight', 16, 180);
@@ -754,11 +799,14 @@
     hoverKey = ''; hits = [];
     saveBest();
     playSound('gameover');
-    submitRunScore(run.endless ? 'endless' : 'campaign');
+    var baseMode = run.endless ? 'endless' : 'campaign';
+    var scoreMode = (run.dailyMode && isDailyActive()) ? ('daily:' + NeonGame.daily.date) : baseMode;
+    submitRunScore(baseMode);
     try {
       NeonGame.gameOver({
         score: Math.round(run.score),
-        mode: run.endless ? 'endless' : 'campaign',
+        mode: scoreMode,
+        durationMs: Math.round(run.durationMs),
         waves: run.wave,
         kills: run.kills,
         bestScore: bestScore
@@ -811,6 +859,7 @@
     addFloat(t.x, t.y - 18, '-' + def.cost, 'highlight');
     addBurst(t.x, t.y, def.color, lowFx ? 5 : 10, 90);
     setNotice('已部署 ' + def.name + ' Lv.1', def.color);
+    triggerAch('fw-first-build', '协议筑墙师', '部署第一座赛博防御塔');
     playSound('build');
   }
   function selectTower(t) {
@@ -885,6 +934,9 @@
     run.spawnTimer = 0.35;
     run.waveActive = true;
     run.nextWaveTimer = 0;
+    if (run.endless && run.wave >= 20) {
+      triggerAch('fw-endless-20', '无尽压测王', '在无尽压测模式抵达第 20 波');
+    }
     var hasBoss = run.queue.some(function (q) { return q.kind === 'boss'; });
     if (!early) {
       setNotice(hasBoss ? ('警告：第 ' + pad2(run.wave) + ' 波 BOSS 病毒逼近') : ('第 ' + pad2(run.wave) + ' 波病毒入侵开始'), hasBoss ? 'danger' : 'primary');
@@ -955,6 +1007,7 @@
       run.shake = Math.max(run.shake, lowFx ? 0 : 9);
       run.effects.push({ type: 'explosion', x: e.x, y: e.y, r: 86, life: 0.55, max: 0.55, color: 'danger' });
       setNotice('BOSS 病毒击破 · 奖励 +' + reward + ' 算力', 'success');
+      triggerAch('fw-boss-down', '母体清零', '击破一名 BOSS 级变异病毒');
       for (var i = 0; i < 3; i++) queuePending('fast', e.wave, e.routeIdx, Math.max(0, e.dist - 10 - i * 7), 0.42, 4);
       playSound('bossDown');
     }
@@ -1195,6 +1248,7 @@
       damageEnemy(e, dmg, { ignoreArmor: true });
     }
     flushPending();
+    triggerAch('fw-emp-blast', '全屏断电警告', '释放全局电磁过载 EMP 冲击');
     setNotice('电磁过载 EMP · 全场重创并减速 3.6 秒', 'primary');
     playSound('emp');
   }
@@ -2036,7 +2090,7 @@
       run.endless ? ('∞ ' + pad2(run.wave)) : (pad2(Math.max(1, run.wave)) + ' / 15'), run.endless ? 'danger' : 'primary');
     drawTopChip(566, 8, 156, '实时得分', fmt(run.score), 'fg1');
     drawTopChip(728, 8, 114, '战场', run.map.def.name, run.map.accent, true);
-    drawTopChip(848, 8, 96, '模式', run.endless ? '无尽' : '战役', run.endless ? 'accent' : 'fg2');
+    drawTopChip(848, 8, 96, '模式', run.dailyMode ? '每日挑战' : (run.endless ? '无尽' : '战役'), run.dailyMode ? 'highlight' : (run.endless ? 'accent' : 'fg2'));
   }
   function drawTopChip(x, y, w, label, value, color, small) {
     rrect(x, y, w, 44, 8, col('bg1', 0.88), col(color, 0.26), 1);

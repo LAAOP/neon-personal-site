@@ -108,6 +108,26 @@ let phase='lobby',timeLeft=MATCH_SEC,paused=false,overSent=false;
 let stepAcc=0,tickAcc=0,snapAcc=0,lastTs=0,bannerTimer=0,lastUrgentSec=-1;
 let cw=1280,ch=720,dpr=1;
 let AC=null,master=null;
+let matchStartMs=0,unlockedAchs={},runRng=Math.random;
+
+function makeSeededRng(hexSeed){
+  let h=parseInt(String(hexSeed||'').slice(0,8),16)>>>0;
+  if(!h)h=0x9e3779b9;
+  return function(){
+    h=(h+0x6D2B79F5)>>>0;
+    let t=Math.imul(h^(h>>>15),1|h);
+    t=(t+Math.imul(t^(t>>>7),61|t))^t;
+    return ((t^(t>>>14))>>>0)/4294967296;
+  };
+}
+function isDailyActive(){
+  return !!(typeof NeonGame!=='undefined'&&NeonGame&&NeonGame.daily&&NeonGame.daily.available&&NeonGame.daily.seed&&!(NeonGame.room&&NeonGame.room.isMultiplayer));
+}
+function triggerAch(id,title,desc){
+  if(unlockedAchs[id])return;
+  unlockedAchs[id]=true;
+  try{if(NeonGame&&typeof NeonGame.achievement==='function')NeonGame.achievement(id,{title,desc});}catch(_){}
+}
 
 function isMp(){return !!NeonGame.room.isMultiplayer;}
 function roomInfo(){return NeonGame.room.info||{};}
@@ -197,7 +217,7 @@ function stampHome(p,cx,cy){
 function findSafeSpawn(seat){
   let best=SPAWNS[seat%4],bestScore=-1;
   for(let tries=0;tries<28;tries++){
-    const x=3+Math.floor(Math.random()*(GW-6)),y=3+Math.floor(Math.random()*(GH-6));
+    const x=3+Math.floor(runRng()*(GW-6)),y=3+Math.floor(runRng()*(GH-6));
     let minD=999;
     for(const q of players){
       if(!q.alive||q.seat===seat)continue;
@@ -220,6 +240,9 @@ function initPlayer(r,i){
 
 function startMatch(){
   if(!isHost())return;
+  unlockedAchs={};
+  matchStartMs=performance.now();
+  runRng=isDailyActive()?makeSeededRng(NeonGame.daily.seed):Math.random;
   owner.fill(-1);trailGrid.fill(-1);particles=[];popups=[];
   const roster=buildRoster();
   players=roster.map(initPlayer);
@@ -271,6 +294,11 @@ function captureTerritory(p){
     spawnParticles(p.x,p.y,p.color,Math.min(28,8+gained));
     addPopup(p.x,p.y,'+'+(gained*100/TOTAL).toFixed(1)+'%',p.color);
     if(p.seat===mySeat()||!isMp())sfx('capture',gained);
+    if(p.seat===mySeat()){
+      triggerAch('turf-first-cap','光轨闭合','离开安全区并成功闭合第一片能量领地');
+      if(gained>=30)triggerAch('turf-big-loop','赛博巨圈','单次闭合圈占至少 30 格网格领地');
+      if(p.pct>=50)triggerAch('turf-half-map','半壁江山','单局实时领地占比突破 50%');
+    }
   }
   return gained;
 }
@@ -284,6 +312,9 @@ function killPlayer(victim,killer){
   spawnParticles(victim.x,victim.y,victim.color,26);
   if(killer&&killer.seat!==victim.seat){
     killer.kills++;
+    if(killer.seat===mySeat()){
+      triggerAch('turf-cut-trail','截断大师','撞断对手未闭合的能量尾迹并成功击爆对方');
+    }
     addPopup(victim.x,victim.y,'击爆 +150',killer.color);
     showBanner(killer.name+' 截断了 '+victim.name+' 的能量光轨！');
   }else{
@@ -319,7 +350,7 @@ function chooseBotDir(p){
     if(t>=0&&t!==p.seat){p.ndx=dx;p.ndy=dy;return;}
   }
   const onHome=owner[idx(p.x,p.y)]===p.seat;
-  if(onHome){p.aiSteps=0;p.aiMax=3+Math.floor(Math.random()*5);}
+  if(onHome){p.aiSteps=0;p.aiMax=3+Math.floor(runRng()*5);}
   else p.aiSteps++;
   // Check threat near own trail
   let threatened=false;
@@ -348,7 +379,7 @@ function chooseBotDir(p){
   // 3. Expand outward avoiding walls and self-trapping
   const scored=valid.map(([dx,dy])=>{
     const nx=p.x+dx,ny=p.y+dy;
-    let sc=Math.random()*2;
+    let sc=runRng()*2;
     if(owner[idx(nx,ny)]!==p.seat)sc+=2.2;
     if(nx<=1||nx>=GW-2||ny<=1||ny>=GH-2)sc-=2.5;
     if(dx===p.dx&&dy===p.dy)sc+=1.1;
@@ -448,8 +479,22 @@ function showOverUI(sorted){
   if(!overSent){
     overSent=true;
     const mySc=scoreOf(me);
-    try{NeonGame.submitScore(mySc);}catch(_){}
-    try{NeonGame.gameOver({score:mySc,won:win&&win.seat===mySeat(),pct:me.pct,kills:me.kills});}catch(_){}
+    const won=!!(win&&win.seat===mySeat());
+    if(won){
+      triggerAch('turf-champion','脉冲霸主','单局结束时占据领地榜第一名');
+      if(win.pct>=85)triggerAch('turf-blitz-win','压倒性清盘','领地占比达到 85% 提前终结整场竞技');
+    }
+    const runDurMs=matchStartMs?Math.max(0,Math.round(performance.now()-matchStartMs)):0;
+    const dailyMode=isDailyActive();
+    const scoreMode=dailyMode?('daily:'+NeonGame.daily.date):'default';
+    try{
+      if(dailyMode&&typeof NeonGame.daily.submit==='function'){
+        NeonGame.daily.submit(mySc,{durationMs:runDurMs}).catch(()=>{});
+      }else if(typeof NeonGame.submitScore==='function'){
+        NeonGame.submitScore(mySc,{mode:'default',durationMs:runDurMs}).catch(()=>{});
+      }
+    }catch(_){}
+    try{NeonGame.gameOver({score:mySc,mode:scoreMode,durationMs:runDurMs,won,pct:me.pct,kills:me.kills});}catch(_){}
     sfx('win');
   }
 }
@@ -676,6 +721,7 @@ function applySettings(s){
   if(typeof s.volume==='number')cfg.volume=s.volume;
   if(typeof s.reducedMotion==='boolean')cfg.reducedMotion=s.reducedMotion;
   if(typeof s.lowFx==='boolean')cfg.lowFx=s.lowFx;
+  if(s.theme&&s.theme.primary)document.documentElement.style.setProperty('--ng-primary',s.theme.primary);
   document.body.classList.toggle('lowfx',!!cfg.lowFx);
   syncAudio();resize();
 }
