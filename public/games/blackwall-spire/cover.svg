@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="BLACKWALL SPIRE / 黑墙爬塔">
+  <title>BLACKWALL SPIRE / 黑墙爬塔</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#05060E"/>
+      <stop offset="52%" stop-color="#0B1124"/>
+      <stop offset="100%" stop-color="#13081C"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="72%" cy="34%" r="48%">
+      <stop offset="0%" stop-color="#FF0055" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#00F3FF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#05060E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="spireBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1A264A"/>
+      <stop offset="50%" stop-color="#0C1328"/>
+      <stop offset="100%" stop-color="#040711"/>
+    </linearGradient>
+    <linearGradient id="cardBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#16213E"/>
+      <stop offset="100%" stop-color="#070B18"/>
+    </linearGradient>
+    <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#00F3FF" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.2" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 背景与透视网格 -->
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect width="640" height="360" fill="url(#grid)"/>
+  <rect width="640" height="360" fill="url(#coreGlow)"/>
+  <g stroke="#00F3FF" stroke-opacity="0.12" stroke-width="0.8" fill="none">
+    <path d="M0 286H640M0 314H640M0 342H640"/>
+    <path d="M460 250L80 360M460 250L260 360M460 250L470 360M460 250L620 360"/>
+  </g>
+
+  <!-- 边框HUD瞄准角 -->
+  <path d="M16 40V16H40M600 16H624V40M16 320V344H40M600 344H624V320" fill="none" stroke="#00F3FF" stroke-opacity="0.45" stroke-width="1.5"/>
+  <g font-family="Consolas, monospace" font-size="8" letter-spacing="1.6" fill="#7D95B8">
+    <text x="30" y="27">BLACKWALL // ROGUELIKE DECKBUILDER</text>
+    <text x="610" y="27" text-anchor="end" fill="#FF2E97">ACT 03 : CORE BREACH</text>
+  </g>
+
+  <!-- 右侧赛博黑墙高塔剪影与三层路径节点 -->
+  <g>
+    <polygon points="462,38 518,74 540,320 384,320 406,74" fill="url(#spireBody)" stroke="#2B3D68" stroke-width="1.6"/>
+    <polygon points="462,50 506,82 522,308 402,308 418,82" fill="#070B17" stroke="#00F3FF" stroke-opacity="0.22" stroke-width="1"/>
+    <!-- 三层分割线 -->
+    <line x1="396" y1="226" x2="528" y2="226" stroke="#00F3FF" stroke-opacity="0.28" stroke-dasharray="4 4"/>
+    <line x1="406" y1="146" x2="518" y2="146" stroke="#FF2E97" stroke-opacity="0.35" stroke-dasharray="4 4"/>
+
+    <!-- 分支路径连线 -->
+    <g fill="none" stroke-width="2" filter="url(#glow)">
+      <path d="M462 296 L432 254 L484 202 L442 158 L462 96" stroke="#00F3FF" stroke-opacity="0.85"/>
+      <path d="M462 296 L494 254 L484 202" stroke="#39527D" stroke-opacity="0.55"/>
+      <path d="M432 254 L424 200 L442 158" stroke="#39527D" stroke-opacity="0.55"/>
+      <path d="M484 202 L500 156 L462 96" stroke="#FF2E97" stroke-opacity="0.7"/>
+    </g>
+
+    <!-- 节点圆点 -->
+    <circle cx="462" cy="296" r="5" fill="#00F3FF"/>
+    <circle cx="432" cy="254" r="5.5" fill="#00FF9D" stroke="#05060E" stroke-width="1.5"/>
+    <circle cx="494" cy="254" r="4.5" fill="#2A3C63"/>
+    <circle cx="424" cy="200" r="4.5" fill="#2A3C63"/>
+    <circle cx="484" cy="202" r="6" fill="#FCEE0A" stroke="#05060E" stroke-width="1.5"/>
+    <circle cx="442" cy="158" r="5.5" fill="#00F3FF" stroke="#05060E" stroke-width="1.5"/>
+    <circle cx="500" cy="156" r="4.5" fill="#FF2E97"/>
+
+    <!-- 塔顶黑墙核心 Boss -->
+    <g filter="url(#glow)">
+      <polygon points="462,64 490,94 462,124 434,94" fill="#180716" stroke="#FF0055" stroke-width="2.2"/>
+      <polygon points="462,76 478,94 462,112 446,94" fill="#FF0055" fill-opacity="0.3" stroke="#FCEE0A" stroke-width="1.2"/>
+      <circle cx="462" cy="94" r="6" fill="#00F3FF"/>
+    </g>
+    <text x="536" y="100" font-family="Consolas, monospace" font-size="8" fill="#FF2E97" font-weight="700">ACT 3 BOSS</text>
+    <text x="536" y="186" font-family="Consolas, monospace" font-size="8" fill="#FCEE0A" font-weight="700">ACT 2 ELITE</text>
+    <text x="536" y="262" font-family="Consolas, monospace" font-size="8" fill="#00FF9D" font-weight="700">ACT 1 BREACH</text>
+  </g>
+
+  <!-- 左侧主标题 -->
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="32" y="80" font-size="38" font-weight="900" letter-spacing="-0.5">
+      <tspan fill="#F4F8FF">BLACKWALL</tspan>
+    </text>
+    <text x="32" y="114" font-size="32" font-weight="900" letter-spacing="2" fill="#00F3FF">SPIRE</text>
+    <rect x="32" y="124" width="54" height="3" fill="#FF0055"/>
+    <rect x="92" y="125" width="210" height="1" fill="#00F3FF" opacity="0.45"/>
+    <text x="32" y="154" font-size="24" font-weight="800" letter-spacing="5" fill="#F4F8FF">黑墙爬塔</text>
+    <text x="32" y="173" font-size="8.5" font-family="Consolas, monospace" letter-spacing="1.4" fill="#9BB3D4">3-ACT BRANCHING SPIRE // 28 CARDS // 12 RELICS</text>
+  </g>
+
+  <!-- 前景三张赛博卡牌 -->
+  <g transform="translate(48 196) rotate(-12 42 58)" font-family="Arial, Helvetica, sans-serif">
+    <rect width="84" height="116" rx="7" fill="url(#cardBg)" stroke="#FF0055" stroke-width="1.8" filter="url(#glow)"/>
+    <circle cx="15" cy="15" r="9" fill="#FF0055" fill-opacity="0.22" stroke="#FF0055" stroke-width="1.2"/>
+    <text x="15" y="19" text-anchor="middle" font-size="11" font-weight="900" fill="#FFFFFF">2</text>
+    <text x="30" y="18" font-size="7" font-weight="700" fill="#FF5E8E">ATTACK+</text>
+    <path d="M22 72 L60 34 M32 76 L64 44" stroke="#FF0055" stroke-width="3.5" stroke-linecap="round"/>
+    <text x="42" y="96" text-anchor="middle" font-size="9" font-weight="800" fill="#F4F8FF">电磁轨道炮+</text>
+    <text x="42" y="108" text-anchor="middle" font-size="7.5" fill="#FF85A8">DMG 20 / 易伤+8</text>
+  </g>
+
+  <g transform="translate(142 186) rotate(0 42 58)" font-family="Arial, Helvetica, sans-serif">
+    <rect width="84" height="116" rx="7" fill="url(#cardBg)" stroke="#00F3FF" stroke-width="2" filter="url(#glow)"/>
+    <circle cx="15" cy="15" r="9" fill="#00F3FF" fill-opacity="0.22" stroke="#00F3FF" stroke-width="1.2"/>
+    <text x="15" y="19" text-anchor="middle" font-size="11" font-weight="900" fill="#FFFFFF">1</text>
+    <text x="30" y="18" font-size="7" font-weight="700" fill="#00F3FF">DEFENSE</text>
+    <path d="M42 32 L62 41 V56 C62 70 52 79 42 83 C32 79 22 70 22 56 V41 Z" fill="#00F3FF" fill-opacity="0.14" stroke="#00F3FF" stroke-width="1.8"/>
+    <text x="42" y="96" text-anchor="middle" font-size="9" font-weight="800" fill="#F4F8FF">全息防火墙</text>
+    <text x="42" y="108" text-anchor="middle" font-size="7.5" fill="#82F8FF">BLOCK +14</text>
+  </g>
+
+  <g transform="translate(236 196) rotate(12 42 58)" font-family="Arial, Helvetica, sans-serif">
+    <rect width="84" height="116" rx="7" fill="url(#cardBg)" stroke="#FCEE0A" stroke-width="1.8" filter="url(#glow)"/>
+    <circle cx="15" cy="15" r="9" fill="#FCEE0A" fill-opacity="0.22" stroke="#FCEE0A" stroke-width="1.2"/>
+    <text x="15" y="19" text-anchor="middle" font-size="11" font-weight="900" fill="#FFFFFF">0</text>
+    <text x="30" y="18" font-size="7" font-weight="700" fill="#FCEE0A">HACK+</text>
+    <polygon points="46,32 28,58 40,58 34,82 58,50 45,50" fill="#FCEE0A" fill-opacity="0.25" stroke="#FCEE0A" stroke-width="1.5"/>
+    <text x="42" y="96" text-anchor="middle" font-size="9" font-weight="800" fill="#F4F8FF">算力窃取+</text>
+    <text x="42" y="108" text-anchor="middle" font-size="7.5" fill="#FFF47D">+2 能量 / 抽1牌</text>
+  </g>
+
+  <!-- 底部状态条 -->
+  <path d="M28 332H612" stroke="#3B4D70" stroke-opacity="0.5"/>
+  <text x="30" y="344" font-family="Consolas, monospace" font-size="7.5" letter-spacing="1.4" fill="#8CA3C7">DAILY SEED RANKING // SAVE &amp; RESUME</text>
+  <text x="610" y="344" text-anchor="end" font-family="Consolas, monospace" font-size="7.5" letter-spacing="1.4" fill="#00FF9D">ENERGY 3/3 // PROTOCOL READY</text>
+</svg>

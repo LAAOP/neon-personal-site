@@ -1,0 +1,96 @@
+{
+  "slug": "cyber-blood-poker",
+  "title": "赛博血契扑克",
+  "subtitle_en": "CYBER BLOOD POKER",
+  "summary": "2–6 人联机德州扑克融合黑客技能与义体干扰！协议嗅探暗牌、电磁锁死加注、血契夺取赏金，严格手牌隔离支持免注册开房与每日挑战。",
+  "description_md": "## CYBER BLOOD POKER // 赛博血契扑克\n\n在夜之城地下暗网牌桌展开 2–6 人高压德州对决，经典翻牌博弈叠加赛博黑客技能卡！\n\n- **完整德州规则**：盲注递进、翻牌前/翻牌/转牌/河牌四轮下注，支持过牌、跟注、加注、全下与主池/边池精确结算；\n- **黑客技能与义体干扰**：每手随机配发 2 张技能卡——`🔍 协议嗅探`、`⚡ 电磁干扰`、`💎 血契加码`、`🛡 神经防火墙`；\n- **严格手牌隔离**：房主权威洗牌发牌，底牌、技能卡与嗅探情报仅定向加密推至本人座位，旁观者与对手零泄露；\n- **单机 & 联机双模**：支持 1v3~5 赛博 AI（含 Mulberry32 每日同种子挑战）及 2–6 人在线联机开房与 Bot 补位。",
+  "genre": "card",
+  "tags": [
+    "联机",
+    "卡牌",
+    "德州扑克",
+    "派对"
+  ],
+  "controls": [
+    {
+      "keys": "C / Space",
+      "desc": "过牌或跟注当前最高注"
+    },
+    {
+      "keys": "R / ↑ ↓",
+      "desc": "加注或调节加注额度"
+    },
+    {
+      "keys": "F",
+      "desc": "弃牌退出本手争夺"
+    },
+    {
+      "keys": "1 / 2 · P",
+      "desc": "释放黑客技能卡 / 暂停"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-6",
+  "multiplayer_mode": "both",
+  "min_players": 2,
+  "max_players": 6,
+  "recommended_players": 4,
+  "fixed_players": 0,
+  "allow_bot_fill": 1,
+  "supportsDaily": true,
+  "score_label": "筹码积分",
+  "score_order": "desc",
+  "score_max": 100000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 1,
+  "ai_credit": "Claude",
+  "cover_url": "/games/cyber-blood-poker/cover.svg",
+  "achievements": [
+    {
+      "id": "cbp-first-pot",
+      "title": "血契开张",
+      "desc": "赢得你的第一个底池",
+      "icon": "🪙",
+      "hidden": false
+    },
+    {
+      "id": "cbp-big-hand",
+      "title": "神经满贯",
+      "desc": "摊牌组成同花、葫芦或更高牌型并赢下底池",
+      "icon": "🃏",
+      "hidden": false
+    },
+    {
+      "id": "cbp-hack-win",
+      "title": "黑客反杀",
+      "desc": "在激活协议嗅探或电磁干扰的手牌中赢下底池",
+      "icon": "🛰",
+      "hidden": false
+    },
+    {
+      "id": "cbp-allin-clutch",
+      "title": "孤注一掷",
+      "desc": "全下（All-in）并成功赢下主池或边池",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "cbp-chips-4k",
+      "title": "暗网大鳄",
+      "desc": "单局累计持有筹码突破 4000",
+      "icon": "💎",
+      "hidden": false
+    },
+    {
+      "id": "cbp-ghost-bluff",
+      "title": "高牌幽灵",
+      "desc": "以高牌逼退全部对手偷鸡成功或亮出皇家同花顺",
+      "icon": "👁",
+      "hidden": true
+    }
+  ]
+}

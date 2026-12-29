@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="CYBER BLOOD POKER // 2-6P HOLDEM">
+  <defs>
+    <linearGradient id="bg-cbp" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#070510"/>
+      <stop offset="52%" stop-color="#140718"/>
+      <stop offset="100%" stop-color="#050b16"/>
+    </linearGradient>
+    <radialGradient id="glow-cbp" cx="50%" cy="48%" r="58%">
+      <stop offset="0%" stop-color="#FF003C" stop-opacity="0.34"/>
+      <stop offset="48%" stop-color="#00F3FF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#070510" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-cbp" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00F3FF" stroke-opacity="0.10" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="card-red-cbp" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#290714"/>
+      <stop offset="100%" stop-color="#100611"/>
+    </linearGradient>
+    <linearGradient id="card-cyan-cbp" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0c1c2f"/>
+      <stop offset="100%" stop-color="#080c1a"/>
+    </linearGradient>
+    <filter id="neon-cbp" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="4.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#bg-cbp)"/>
+  <rect width="640" height="360" fill="url(#grid-cbp)"/>
+  <rect width="640" height="360" fill="url(#glow-cbp)"/>
+
+  <!-- 赛博椭圆形牌桌光环 -->
+  <ellipse cx="320" cy="196" rx="255" ry="118" fill="#090d19" fill-opacity="0.72" stroke="#00F3FF" stroke-opacity="0.32" stroke-width="2"/>
+  <ellipse cx="320" cy="196" rx="236" ry="100" fill="none" stroke="#FF003C" stroke-opacity="0.38" stroke-dasharray="10 7" stroke-width="1.5"/>
+
+  <!-- HUD 四角准星 -->
+  <path d="M 18 44 L 18 18 L 44 18 M 596 18 L 622 18 L 622 44 M 18 316 L 18 342 L 44 342 M 596 342 L 622 342 L 622 316" fill="none" stroke="#FF003C" stroke-opacity="0.7" stroke-width="2"/>
+
+  <!-- 左侧协议嗅探全息流 -->
+  <g opacity="0.78">
+    <rect x="44" y="96" width="124" height="70" rx="8" fill="#0b1426" stroke="#00F3FF" stroke-opacity="0.55" stroke-width="1.2"/>
+    <text x="56" y="116" fill="#00F3FF" font-family="Consolas,monospace" font-size="10" font-weight="700">HACK // PROTOCOL</text>
+    <text x="56" y="135" fill="#E2F1F8" font-family="sans-serif" font-size="12" font-weight="700">协议嗅探 [READY]</text>
+    <text x="56" y="153" fill="#FCEE0A" font-family="Consolas,monospace" font-size="10">EMP + BLOOD PACT</text>
+  </g>
+
+  <!-- 右侧筹码堆 -->
+  <g transform="translate(492,188)" filter="url(#neon-cbp)">
+    <ellipse cx="44" cy="54" rx="34" ry="11" fill="#1b0918" stroke="#FF003C" stroke-width="2.2"/>
+    <ellipse cx="44" cy="44" rx="34" ry="11" fill="#16142b" stroke="#00F3FF" stroke-width="2.2"/>
+    <ellipse cx="44" cy="34" rx="34" ry="11" fill="#240b18" stroke="#FCEE0A" stroke-width="2.2"/>
+    <ellipse cx="44" cy="24" rx="34" ry="11" fill="#101c30" stroke="#00FF9D" stroke-width="2.2"/>
+    <text x="44" y="28" text-anchor="middle" fill="#E2F1F8" font-family="Consolas,monospace" font-size="10" font-weight="900">ALL-IN</text>
+  </g>
+
+  <!-- 中央血契双底牌 -->
+  <g transform="translate(212,72) rotate(-10)" filter="url(#neon-cbp)">
+    <rect width="108" height="156" rx="10" fill="url(#card-cyan-cbp)" stroke="#00F3FF" stroke-width="3"/>
+    <rect x="6" y="6" width="96" height="144" rx="7" fill="none" stroke="#00F3FF" stroke-opacity="0.3" stroke-width="1"/>
+    <text x="15" y="34" fill="#00F3FF" font-family="Consolas,monospace" font-size="24" font-weight="900">A</text>
+    <path d="M54 58 C42 74,30 85,30 98 C30 108,39 114,47 112 C51 111,53 108,54 105 C55 108,57 111,61 112 C69 114,78 108,78 98 C78 85,66 74,54 58 Z" fill="#00F3FF"/>
+    <path d="M49 109 L59 109 L62 126 L46 126 Z" fill="#00F3FF"/>
+    <text x="93" y="142" text-anchor="end" fill="#00F3FF" font-family="Consolas,monospace" font-size="16" font-weight="900">SPADE</text>
+  </g>
+
+  <g transform="translate(322,68) rotate(9)" filter="url(#neon-cbp)">
+    <rect width="108" height="156" rx="10" fill="url(#card-red-cbp)" stroke="#FF003C" stroke-width="3.2"/>
+    <rect x="6" y="6" width="96" height="144" rx="7" fill="none" stroke="#FCEE0A" stroke-opacity="0.35" stroke-width="1"/>
+    <text x="15" y="34" fill="#FF003C" font-family="Consolas,monospace" font-size="24" font-weight="900">A</text>
+    <path d="M54 120 L31 94 C24 85,26 70,38 66 C46 63,52 69,54 75 C56 69,62 63,70 66 C82 70,84 85,77 94 Z" fill="#FF003C"/>
+    <path d="M22 132 L46 132 L54 122 L64 138 L72 132 L90 132" fill="none" stroke="#FCEE0A" stroke-width="1.8" stroke-linecap="round"/>
+    <text x="93" y="142" text-anchor="end" fill="#FCEE0A" font-family="Consolas,monospace" font-size="14" font-weight="900">BLOOD</text>
+  </g>
+
+  <!-- 底部血契铭牌 -->
+  <g transform="translate(182,276)">
+    <rect width="276" height="36" rx="18" fill="#180814" stroke="#FF003C" stroke-width="2"/>
+    <text x="138" y="23" text-anchor="middle" fill="#FCEE0A" font-family="Consolas,monospace" font-size="14" font-weight="900" letter-spacing="1.5">TEXAS HOLDEM · 2–6P</text>
+  </g>
+
+  <!-- 顶部代号条 -->
+  <g opacity="0.88">
+    <rect x="28" y="24" width="14" height="4" fill="#FF003C"/>
+    <rect x="46" y="24" width="7" height="4" fill="#FCEE0A"/>
+    <text x="61" y="30" fill="#00F3FF" font-family="Consolas,monospace" font-size="11" letter-spacing="2" font-weight="700">CYBER BLOOD POKER // 2-6P</text>
+  </g>
+</svg>

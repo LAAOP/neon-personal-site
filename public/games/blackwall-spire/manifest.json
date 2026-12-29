@@ -1,0 +1,98 @@
+{
+  "slug": "blackwall-spire",
+  "title": "黑墙爬塔",
+  "subtitle_en": "BLACKWALL SPIRE",
+  "summary": "深度赛博肉鸽卡牌构筑！三层分支暗网地图、28张可升级黑客卡牌与12件义体遗物，突破黑墙核心或挑战每日固定种子高分榜。",
+  "description_md": "## 黑墙爬塔 // BLACKWALL SPIRE\n\n潜入三层高危暗网高塔，用卡牌与义体构筑撕碎企业黑冰与守护核心。\n\n- **三层分支地图**：自由规划普通战斗、精英节点、暗网黑市、安全屋休整/升级与未知信号事件，迎战巡逻哨兵、企业执行官与黑墙守护核心；\n- **完整战术牌组**：28 张可升级赛博卡牌（攻击 / 防御 / 黑客 / 能力）与 12 件被动义体遗物，搭配护甲、易伤、虚弱、过载与烧伤联动；\n- **断点续爬 & 每日挑战**：常规模式自动存档随时续爬；每日挑战模式采用全站一致固定种子独立隔离存档，公平冲刺每日高分榜。",
+  "genre": "card",
+  "tags": [
+    "单机",
+    "卡牌",
+    "肉鸽",
+    "爬塔",
+    "每日挑战"
+  ],
+  "controls": [
+    {
+      "keys": "1–9",
+      "desc": "快捷打出对应编号手牌"
+    },
+    {
+      "keys": "E / Space",
+      "desc": "结束当前回合"
+    },
+    {
+      "keys": "M",
+      "desc": "查看三层分支地图"
+    },
+    {
+      "keys": "Esc / P",
+      "desc": "暂停或关闭弹窗"
+    },
+    {
+      "keys": "鼠标 / 触屏",
+      "desc": "切换目标、选路推进与购物升级"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1",
+  "multiplayer_mode": "solo",
+  "min_players": 1,
+  "max_players": 1,
+  "score_label": "爬塔积分",
+  "score_order": "desc",
+  "score_max": 50000,
+  "cover_url": "/games/blackwall-spire/cover.svg",
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 2,
+  "ai_credit": "Claude",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "spire-act1-clear",
+      "title": "突破外围哨戒",
+      "desc": "击败第 1 层 Boss「巡逻哨兵」",
+      "icon": "🛡️",
+      "hidden": false
+    },
+    {
+      "id": "spire-elite-hunter",
+      "title": "清道夫猎手",
+      "desc": "单局内击败至少 1 个精英节点",
+      "icon": "⚡",
+      "hidden": false
+    },
+    {
+      "id": "spire-relic-4",
+      "title": "义体满载",
+      "desc": "单局持有至少 4 件赛博遗物",
+      "icon": "🦾",
+      "hidden": false
+    },
+    {
+      "id": "spire-combo-6",
+      "title": "算力倾泻",
+      "desc": "单回合内打出至少 6 张卡牌",
+      "icon": "🔥",
+      "hidden": false
+    },
+    {
+      "id": "spire-victory",
+      "title": "黑墙终结者",
+      "desc": "通关第 3 层击败「黑墙守护核心」",
+      "icon": "👑",
+      "hidden": false
+    },
+    {
+      "id": "spire-clutch-kill",
+      "title": "零界超限",
+      "desc": "以满血或仅剩 1 点生命值的极限状态击杀任意 Boss",
+      "icon": "💀",
+      "hidden": true
+    }
+  ]
+}

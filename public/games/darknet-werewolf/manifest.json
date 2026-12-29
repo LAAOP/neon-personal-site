@@ -1,0 +1,96 @@
+{
+  "slug": "darknet-werewolf",
+  "title": "暗网卧底",
+  "subtitle_en": "DARKNET WEREWOLF",
+  "summary": "4–6人赛博狼人杀推理派对！扮演暗网卧底、安全审计员或节点守卫，在天黑密令与白天辩论投票中展开心理博弈，支持在线联机、AI补位与每日挑战。",
+  "description_md": "## 暗网卧底 // DARKNET WEREWOLF\n\n4–6 人赛博朋克阵营推理派对游戏，支持 **在线联机 + 房主一键 Bot 补位** 与 **单人 vs AI 推理挑战**。\n\n- **四大加密角色**：\n  - **暗网卧底（狼人）**：夜间潜伏切断目标节点信号，5–6 人局双狼拥有专属加密私聊频道协商刀口；\n  - **安全审计员（预言家）**：每夜可查验 1 名节点的真实阵营（结果仅回传审计员本人）；\n  - **节点守卫**：每夜可守护 1 名节点免遭卧底袭击（不可连续两夜守护同一节点）；\n  - **协议节点（平民）**：通过白天战术发言与逻辑投票揪出潜伏卧底。\n- **严格身份隔离**：公共广播与快照绝不泄露存活玩家身份、双狼夜间协商与审计员查验结果；\n- **防卡死托管与每日挑战**：阶段倒计时 + 掉线超时自动托管推进；单机每日模式启用 Mulberry32 确定性种子发牌。",
+  "genre": "party",
+  "tags": [
+    "联机",
+    "派对",
+    "推理",
+    "狼人杀"
+  ],
+  "controls": [
+    {
+      "keys": "鼠标点击 / 触屏",
+      "desc": "选择夜间目标、战术发言或白天投票放逐"
+    },
+    {
+      "keys": "1 - 6 数字键",
+      "desc": "快捷锁定对应座位号节点"
+    },
+    {
+      "keys": "Space / Enter",
+      "desc": "查看身份卡 / 发送发言或确认行动"
+    },
+    {
+      "keys": "R / M / Esc",
+      "desc": "单机重开 / 静音切换 / 暂停与规则"
+    }
+  ],
+  "aspect": "16:9",
+  "supports_touch": true,
+  "players": "1-6",
+  "multiplayer_mode": "both",
+  "min_players": 4,
+  "max_players": 6,
+  "recommended_players": 6,
+  "fixed_players": 0,
+  "allow_bot_fill": 1,
+  "score_label": "推理积分",
+  "score_order": "desc",
+  "score_max": 20000,
+  "entry": "index.html",
+  "version": 1,
+  "status": "published",
+  "featured": true,
+  "sort_order": 3,
+  "ai_credit": "Claude",
+  "cover_url": "/games/darknet-werewolf/cover.svg",
+  "supportsDaily": true,
+  "achievements": [
+    {
+      "id": "dw-first-win",
+      "title": "协议初胜",
+      "desc": "赢得一局《暗网卧底》推理对局",
+      "icon": "🏆",
+      "hidden": false
+    },
+    {
+      "id": "dw-vote-wolf",
+      "title": "精准断网",
+      "desc": "好人阵营白天投票命中并放逐一名暗网卧底",
+      "icon": "🎯",
+      "hidden": false
+    },
+    {
+      "id": "dw-wolf-stealth",
+      "title": "暗网潜行",
+      "desc": "作为暗网卧底隐匿存活并带领卧底阵营获胜",
+      "icon": "🐺",
+      "hidden": false
+    },
+    {
+      "id": "dw-guard-save",
+      "title": "铜墙铁壁",
+      "desc": "作为节点守卫在夜间成功保下遭袭节点迎来平安夜",
+      "icon": "🛡️",
+      "hidden": false
+    },
+    {
+      "id": "dw-seer-double",
+      "title": "火眼金睛",
+      "desc": "作为安全审计员单局连续两夜完成查验并锁定卧底线索",
+      "icon": "🔍",
+      "hidden": false
+    },
+    {
+      "id": "dw-hidden-miracle",
+      "title": "逆天改命",
+      "desc": "首夜遭卧底袭击却被守卫保下并逆转获胜，或好人零误投全歼卧底",
+      "icon": "⚡",
+      "hidden": true
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360" role="img" aria-label="DARKNET WEREWOLF // 暗网卧底">
+  <defs>
+    <linearGradient id="bg-dw" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#05060f"/>
+      <stop offset="55%" stop-color="#0b1022"/>
+      <stop offset="100%" stop-color="#1a0516"/>
+    </linearGradient>
+    <radialGradient id="core-glow-dw" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#FF003C" stop-opacity="0.34"/>
+      <stop offset="48%" stop-color="#00F3FF" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#05060f" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid-dw" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#00F3FF" stroke-opacity="0.09" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="wolf-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF003C"/>
+      <stop offset="100%" stop-color="#B26BFF"/>
+    </linearGradient>
+    <linearGradient id="shield-grad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00F3FF"/>
+      <stop offset="100%" stop-color="#00FF9D"/>
+    </linearGradient>
+    <filter id="glow-dw" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#bg-dw)"/>
+  <rect width="640" height="360" fill="url(#grid-dw)"/>
+  <rect width="640" height="360" fill="url(#core-glow-dw)"/>
+
+  <!-- 外圈 HUD 瞄准框 -->
+  <path d="M 18 44 L 18 18 L 44 18 M 596 18 L 622 18 L 622 44 M 18 316 L 18 342 L 44 342 M 596 342 L 622 342 L 622 316" fill="none" stroke="#00F3FF" stroke-opacity="0.6" stroke-width="2"/>
+  <line x1="24" y1="324" x2="616" y2="324" stroke="#FF003C" stroke-opacity="0.22" stroke-width="1"/>
+
+  <!-- 6 节点暗网连线环 -->
+  <g stroke="#00F3FF" stroke-opacity="0.25" stroke-width="1.5" fill="none">
+    <circle cx="320" cy="182" r="118" stroke-dasharray="6 5"/>
+    <circle cx="320" cy="182" r="84" stroke="#FF003C" stroke-opacity="0.32" stroke-dasharray="3 4"/>
+    <polygon points="320,64 422,123 422,241 320,300 218,241 218,123"/>
+    <line x1="218" y1="123" x2="422" y2="241" stroke="#FF003C" stroke-opacity="0.38"/>
+    <line x1="422" y1="123" x2="218" y2="241" stroke="#B26BFF" stroke-opacity="0.28"/>
+  </g>
+
+  <!-- 6 个玩家节点徽标 -->
+  <!-- Seat 1 (Top: Seer) -->
+  <g transform="translate(320, 64)">
+    <circle r="18" fill="#091326" stroke="#00F3FF" stroke-width="2"/>
+    <ellipse cx="0" cy="0" rx="10" ry="6" fill="none" stroke="#00F3FF" stroke-width="1.8"/>
+    <circle r="2.6" fill="#FCEE0A"/>
+  </g>
+  <!-- Seat 2 (Top-Right: Wolf Alert) -->
+  <g transform="translate(422, 123)" filter="url(#glow-dw)">
+    <circle r="19" fill="#260712" stroke="#FF003C" stroke-width="2.5"/>
+    <polygon points="-8,6 -5,-7 0,-1 5,-7 8,6" fill="none" stroke="#FF003C" stroke-width="1.8"/>
+  </g>
+  <!-- Seat 3 (Bottom-Right: Villager) -->
+  <g transform="translate(422, 241)">
+    <circle r="18" fill="#091326" stroke="#00F3FF" stroke-opacity="0.8" stroke-width="2"/>
+    <rect x="-7" y="-7" width="14" height="14" rx="3" fill="none" stroke="#00F3FF" stroke-width="1.8"/>
+    <circle r="2.2" fill="#00F3FF"/>
+  </g>
+  <!-- Seat 4 (Bottom: Guard) -->
+  <g transform="translate(320, 300)">
+    <circle r="18" fill="#081b1a" stroke="url(#shield-grad)" stroke-width="2.2"/>
+    <path d="M 0 -8 L 7 -4 L 7 2 C 7 6 0 9 0 9 C 0 9 -7 6 -7 2 L -7 -4 Z" fill="none" stroke="#00FF9D" stroke-width="1.8"/>
+  </g>
+  <!-- Seat 5 (Bottom-Left: Wolf Stealth) -->
+  <g transform="translate(218, 241)">
+    <circle r="18" fill="#1b0924" stroke="#B26BFF" stroke-width="2"/>
+    <text x="0" y="5" text-anchor="middle" fill="#FCEE0A" font-family="Consolas, monospace" font-size="16" font-weight="900">?</text>
+  </g>
+  <!-- Seat 6 (Top-Left: Villager) -->
+  <g transform="translate(218, 123)">
+    <circle r="18" fill="#091326" stroke="#00F3FF" stroke-opacity="0.8" stroke-width="2"/>
+    <circle r="6" fill="none" stroke="#00F3FF" stroke-width="1.8"/>
+  </g>
+
+  <!-- 中央赛博狼首面具与扫描线 -->
+  <g filter="url(#glow-dw)">
+    <polygon points="320,126 358,154 374,120 384,168 364,218 320,238 276,218 256,168 266,120 282,154"
+             fill="#120716" stroke="url(#wolf-grad)" stroke-width="3" stroke-linejoin="round"/>
+    <polyline points="282,154 320,176 358,154" fill="none" stroke="#B26BFF" stroke-opacity="0.7" stroke-width="1.6"/>
+    <!-- 狼眼 -->
+    <polygon points="286,174 307,181 293,190" fill="#FF003C"/>
+    <polygon points="354,174 333,181 347,190" fill="#FF003C"/>
+    <!-- 中心审计准星 -->
+    <circle cx="320" cy="206" r="10" fill="none" stroke="#00F3FF" stroke-width="1.6" stroke-dasharray="4 2"/>
+    <line x1="304" y1="206" x2="336" y2="206" stroke="#FCEE0A" stroke-width="1.4"/>
+  </g>
+
+  <!-- 左侧角色情报卡片剪影 -->
+  <g opacity="0.85">
+    <rect x="34" y="92" width="124" height="176" rx="8" fill="#091020" stroke="#00F3FF" stroke-opacity="0.45" stroke-width="1.5"/>
+    <rect x="46" y="106" width="52" height="14" rx="3" fill="#00F3FF" fill-opacity="0.22"/>
+    <line x1="46" y1="136" x2="146" y2="136" stroke="#00F3FF" stroke-opacity="0.4" stroke-width="1.5"/>
+    <line x1="46" y1="154" x2="130" y2="154" stroke="#9fb8cc" stroke-opacity="0.45" stroke-width="2"/>
+    <line x1="46" y1="170" x2="140" y2="170" stroke="#9fb8cc" stroke-opacity="0.35" stroke-width="2"/>
+    <rect x="46" y="196" width="98" height="24" rx="4" fill="#00FF9D" fill-opacity="0.16" stroke="#00FF9D" stroke-opacity="0.5"/>
+    <rect x="46" y="230" width="98" height="24" rx="4" fill="#FF003C" fill-opacity="0.16" stroke="#FF003C" stroke-opacity="0.5"/>
+  </g>
+
+  <!-- 右侧天黑密令与投票面板剪影 -->
+  <g opacity="0.85">
+    <rect x="482" y="92" width="124" height="176" rx="8" fill="#13081a" stroke="#FF003C" stroke-opacity="0.5" stroke-width="1.5"/>
+    <rect x="494" y="106" width="64" height="14" rx="3" fill="#FF003C" fill-opacity="0.25"/>
+    <line x1="494" y1="136" x2="594" y2="136" stroke="#FF003C" stroke-opacity="0.4" stroke-width="1.5"/>
+    <rect x="494" y="150" width="100" height="32" rx="5" fill="#B26BFF" fill-opacity="0.16" stroke="#B26BFF" stroke-opacity="0.5"/>
+    <rect x="494" y="192" width="100" height="26" rx="5" fill="#FCEE0A" fill-opacity="0.14" stroke="#FCEE0A" stroke-opacity="0.5"/>
+    <rect x="494" y="228" width="100" height="26" rx="5" fill="#FF003C" fill-opacity="0.26" stroke="#FF003C" stroke-opacity="0.7"/>
+  </g>
+
+  <!-- 顶部代号条 -->
+  <g opacity="0.9">
+    <rect x="28" y="24" width="12" height="4" fill="#FF003C"/>
+    <rect x="44" y="24" width="8" height="4" fill="#00F3FF"/>
+    <text x="60" y="30" fill="#FCEE0A" font-family="Consolas, monospace" font-size="11" letter-spacing="2" font-weight="700">DARKNET WEREWOLF // CYBER DEDUCTION</text>
+  </g>
+
+  <!-- 底部状态条 -->
+  <text x="320" y="344" text-anchor="middle" fill="#9fb8cc" font-family="Consolas, monospace" font-size="10" letter-spacing="2">4-6 PLAYERS · NIGHT OPS · VOTE EXILE · AI BOT FILL</text>
+</svg>

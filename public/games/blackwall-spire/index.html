@@ -1,0 +1,2930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>黑墙爬塔 // BLACKWALL SPIRE</title>
+  <style>
+    :root {
+      --ng-primary: #00F3FF;
+      --ng-accent: #FF00FF;
+      --ng-highlight: #FCEE0A;
+      --ng-danger: #FF003C;
+      --ng-success: #00FF9D;
+      --ng-private: #B26BFF;
+      --ng-bg0: #05050A;
+      --ng-bg1: #0b101e;
+      --ng-fg1: #E2F1F8;
+      --ng-fg2: #9fb8cc;
+      --ng-font-display: "Orbitron", system-ui, sans-serif;
+      --ng-font-mono: "JetBrains Mono", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--ng-bg0, #05050A);
+      color: var(--ng-fg1, #E2F1F8);
+      font-family: var(--ng-font-mono, monospace);
+    }
+
+    .spire-root {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 78% 18%, rgba(255, 0, 85, 0.14), transparent 45%),
+        radial-gradient(circle at 18% 82%, rgba(0, 243, 255, 0.12), transparent 48%),
+        var(--ng-bg0, #05050A);
+    }
+
+    #bgFx {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .spire-frame {
+      position: relative;
+      z-index: 1;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(160deg, rgba(11, 16, 30, 0.92), rgba(5, 5, 10, 0.96));
+      border: 1px solid color-mix(in srgb, var(--ng-primary) 35%, transparent);
+      box-shadow: 0 0 28px color-mix(in srgb, var(--ng-primary) 12%, transparent);
+      overflow: hidden;
+    }
+
+    .hidden { display: none !important; }
+
+    /* 顶部 HUD */
+    .hud {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 12px;
+      background: rgba(5, 8, 18, 0.9);
+      border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 28%, transparent);
+      font-size: clamp(10px, 1.35vw, 13px);
+      min-height: 36px;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
+      min-width: 0;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .pill-hp { border-color: rgba(255, 0, 60, 0.45); color: #ff7a98; }
+    .pill-gold { border-color: rgba(252, 238, 10, 0.45); color: var(--ng-highlight); }
+    .pill-act { border-color: color-mix(in srgb, var(--ng-primary) 50%, transparent); color: var(--ng-primary); }
+    .pill-daily { border-color: rgba(0, 255, 157, 0.55); color: var(--ng-success); background: rgba(0, 255, 157, 0.1); }
+
+    .relic-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      max-width: 28vw;
+      scrollbar-width: none;
+    }
+    .relic-bar::-webkit-scrollbar { display: none; }
+
+    .relic-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      background: rgba(178, 107, 255, 0.14);
+      border: 1px solid rgba(178, 107, 255, 0.45);
+      font-size: 13px;
+      cursor: pointer;
+      flex: 0 0 auto;
+      transition: transform 0.12s ease;
+    }
+    .relic-chip:hover { transform: scale(1.12); border-color: var(--ng-primary); }
+
+    .hud-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ng-fg1);
+      border: 1px solid color-mix(in srgb, var(--ng-primary) 35%, transparent);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: clamp(10px, 1.2vw, 12px);
+      font-family: inherit;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .hud-btn:hover {
+      background: color-mix(in srgb, var(--ng-primary) 18%, transparent);
+      border-color: var(--ng-primary);
+    }
+
+    /* 主屏区域 */
+    .screen {
+      flex: 1 1 auto;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      padding: clamp(6px, 1.2vw, 14px);
+    }
+
+    /* 标题页 */
+    .title-wrap {
+      margin: auto;
+      text-align: center;
+      max-width: 720px;
+      padding: 16px 22px;
+      background: rgba(8, 13, 26, 0.86);
+      border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+      border-radius: 10px;
+      box-shadow: 0 0 36px rgba(0, 0, 0, 0.65);
+    }
+    .title-kicker {
+      font-size: clamp(10px, 1.2vw, 12px);
+      letter-spacing: 3px;
+      color: var(--ng-primary);
+      margin-bottom: 4px;
+    }
+    .title-main {
+      font-size: clamp(24px, 4.2vw, 44px);
+      font-weight: 900;
+      margin: 0;
+      letter-spacing: 4px;
+      text-shadow: 0 0 18px color-mix(in srgb, var(--ng-primary) 55%, transparent);
+    }
+    .title-sub {
+      font-size: clamp(11px, 1.4vw, 14px);
+      color: var(--ng-fg2);
+      margin: 8px auto 12px;
+      line-height: 1.5;
+    }
+    .daily-banner {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      margin-bottom: 12px;
+      border-radius: 6px;
+      font-size: clamp(11px, 1.3vw, 13px);
+      background: rgba(0, 255, 157, 0.12);
+      border: 1px solid rgba(0, 255, 157, 0.5);
+      color: var(--ng-success);
+    }
+    .title-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: clamp(7px, 1vw, 10px) clamp(14px, 2vw, 22px);
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: clamp(11px, 1.35vw, 14px);
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--ng-primary);
+      background: color-mix(in srgb, var(--ng-primary) 16%, rgba(8, 14, 28, 0.9));
+      color: var(--ng-fg1);
+      transition: transform 0.1s, background 0.12s, box-shadow 0.12s;
+    }
+    .btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      background: color-mix(in srgb, var(--ng-primary) 30%, rgba(8, 14, 28, 0.95));
+      box-shadow: 0 0 14px color-mix(in srgb, var(--ng-primary) 35%, transparent);
+    }
+    .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn-accent { border-color: var(--ng-accent); background: rgba(255, 0, 255, 0.15); }
+    .btn-success { border-color: var(--ng-success); background: rgba(0, 255, 157, 0.15); color: #d8ffef; }
+    .btn-danger { border-color: var(--ng-danger); background: rgba(255, 0, 60, 0.16); }
+    .btn-ghost { border-color: rgba(255, 255, 255, 0.25); background: rgba(255, 255, 255, 0.05); }
+
+    .title-hints {
+      margin-top: 12px;
+      font-size: clamp(10px, 1.15vw, 12px);
+      color: var(--ng-fg2);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* 地图画面 */
+    .map-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: clamp(11px, 1.4vw, 14px);
+    }
+    .map-board {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      background: rgba(6, 10, 22, 0.85);
+      overflow: hidden;
+    }
+    #mapSvg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    .map-nodes {
+      position: absolute;
+      inset: 0;
+    }
+    .map-node {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: clamp(34px, 5vw, 50px);
+      height: clamp(34px, 5vw, 50px);
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid rgba(159, 184, 204, 0.35);
+      background: rgba(11, 16, 30, 0.94);
+      color: var(--ng-fg2);
+      font-size: clamp(14px, 2vw, 20px);
+      cursor: default;
+      transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .map-node-lbl {
+      font-size: clamp(8px, 0.9vw, 10px);
+      margin-top: -1px;
+      white-space: nowrap;
+    }
+    .map-node.visited {
+      border-color: var(--ng-success);
+      background: rgba(0, 255, 157, 0.14);
+      color: var(--ng-success);
+    }
+    .map-node.current {
+      border-color: var(--ng-highlight);
+      box-shadow: 0 0 12px rgba(252, 238, 10, 0.5);
+    }
+    .map-node.reachable {
+      cursor: pointer;
+      border-color: var(--ng-primary);
+      color: var(--ng-fg1);
+      box-shadow: 0 0 16px color-mix(in srgb, var(--ng-primary) 60%, transparent);
+      animation: pulseNode 1.4s infinite ease-in-out;
+    }
+    .map-node.reachable:hover {
+      transform: translate(-50%, -50%) scale(1.14);
+      background: color-mix(in srgb, var(--ng-primary) 24%, #0b101e);
+    }
+    .map-node.boss-node {
+      width: clamp(44px, 6.2vw, 62px);
+      height: clamp(44px, 6.2vw, 62px);
+      border-color: var(--ng-danger);
+    }
+    @keyframes pulseNode {
+      0%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--ng-primary) 45%, transparent); }
+      50% { box-shadow: 0 0 20px color-mix(in srgb, var(--ng-primary) 85%, transparent); }
+    }
+
+    .map-legend {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 6px;
+      font-size: clamp(10px, 1.15vw, 12px);
+      color: var(--ng-fg2);
+    }
+
+    /* 战斗画面 */
+    .combat-arena {
+      flex: 1 1 52%;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 36% 64%;
+      gap: 10px;
+      align-items: center;
+      padding: 4px 8px;
+      position: relative;
+    }
+    .unit-card {
+      background: rgba(9, 14, 28, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: clamp(6px, 1vw, 12px);
+      position: relative;
+    }
+    .player-panel {
+      border-color: color-mix(in srgb, var(--ng-primary) 48%, transparent);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .enemies-panel {
+      display: flex;
+      justify-content: space-around;
+      align-items: stretch;
+      gap: 8px;
+      height: 100%;
+    }
+    .enemy-box {
+      flex: 1 1 0;
+      max-width: 280px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: border-color 0.12s, transform 0.12s;
+    }
+    .enemy-box.targeted {
+      border-color: var(--ng-danger);
+      box-shadow: 0 0 16px rgba(255, 0, 60, 0.35);
+    }
+    .enemy-box.dead {
+      opacity: 0.3;
+      pointer-events: none;
+    }
+    .intent-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      align-self: center;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: clamp(10px, 1.25vw, 13px);
+      font-weight: 700;
+      background: rgba(255, 0, 60, 0.16);
+      border: 1px solid rgba(255, 0, 60, 0.5);
+      color: #ff9cb4;
+    }
+    .intent-pill.defend { background: rgba(0, 243, 255, 0.14); border-color: rgba(0, 243, 255, 0.5); color: #8af7ff; }
+    .intent-pill.buff { background: rgba(252, 238, 10, 0.15); border-color: rgba(252, 238, 10, 0.5); color: #fff48a; }
+
+    .unit-art {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: clamp(46px, 9vh, 84px);
+    }
+    .unit-name-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: clamp(11px, 1.35vw, 14px);
+      font-weight: 700;
+    }
+    .hp-track {
+      width: 100%;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 6px;
+      overflow: hidden;
+      position: relative;
+      margin: 3px 0;
+    }
+    .hp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ff2e63, #ff6b8b);
+      transition: width 0.2s ease;
+    }
+    .hp-fill.player {
+      background: linear-gradient(90deg, #00d2ff, var(--ng-success));
+    }
+    .hp-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: #fff;
+      text-shadow: 0 1px 2px #000;
+    }
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      min-height: 18px;
+      font-size: 10px;
+    }
+    .st-badge {
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-weight: 700;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .st-block { color: #7ef9ff; border-color: rgba(0, 243, 255, 0.55); background: rgba(0, 243, 255, 0.14); }
+    .st-vuln { color: #ff8aa5; border-color: rgba(255, 0, 60, 0.55); }
+    .st-weak { color: #ffd97d; border-color: rgba(252, 238, 10, 0.5); }
+    .st-over { color: #9effb8; border-color: rgba(0, 255, 157, 0.55); }
+    .st-burn { color: #ff9f43; border-color: rgba(255, 159, 67, 0.6); }
+    .st-pwr { color: #d5aaff; border-color: rgba(178, 107, 255, 0.55); }
+
+    /* 战斗控制条 */
+    .combat-mid {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 8px;
+      background: rgba(7, 11, 24, 0.85);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: clamp(10px, 1.25vw, 13px);
+    }
+    .energy-orb {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-weight: 900;
+      color: var(--ng-highlight);
+      background: rgba(252, 238, 10, 0.14);
+      border: 1px solid var(--ng-highlight);
+      box-shadow: 0 0 10px rgba(252, 238, 10, 0.25);
+    }
+    .combat-log {
+      flex: 1 1 auto;
+      text-align: center;
+      color: var(--ng-fg2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 6px;
+    }
+
+    /* 手牌区 */
+    .hand-area {
+      flex: 1 1 40%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(4px, 0.8vw, 8px);
+      padding: 6px 4px 2px;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+
+    .card {
+      position: relative;
+      flex: 0 0 auto;
+      width: clamp(88px, 12.5vw, 132px);
+      height: clamp(106px, 24vh, 166px);
+      border-radius: 8px;
+      padding: 6px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(160deg, #162242, #090f1f);
+      border: 1.5px solid var(--ng-primary);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, opacity 0.12s;
+    }
+    .card.type-attack { border-color: #ff3b6b; }
+    .card.type-defense { border-color: var(--ng-primary); }
+    .card.type-hacker { border-color: var(--ng-highlight); }
+    .card.type-power { border-color: var(--ng-private); }
+
+    .card.playable:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 6px 18px color-mix(in srgb, var(--ng-primary) 40%, transparent);
+    }
+    .card.unplayable {
+      opacity: 0.48;
+      cursor: not-allowed;
+      filter: grayscale(0.35);
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 3px;
+    }
+    .card-cost {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 900;
+      background: rgba(0, 243, 255, 0.22);
+      border: 1px solid var(--ng-primary);
+      color: #fff;
+      flex: 0 0 auto;
+    }
+    .card-key {
+      font-size: 10px;
+      color: var(--ng-fg2);
+      background: rgba(255, 255, 255, 0.08);
+      padding: 0 4px;
+      border-radius: 3px;
+    }
+    .card-type {
+      font-size: 9px;
+      font-weight: 700;
+      opacity: 0.9;
+    }
+    .card-title {
+      font-size: clamp(10px, 1.25vw, 13px);
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.15;
+    }
+    .card-title.upgraded { color: var(--ng-success); }
+    .card-desc {
+      font-size: clamp(9px, 1.05vw, 11.5px);
+      line-height: 1.3;
+      color: var(--ng-fg2);
+      overflow: hidden;
+    }
+
+    /* 奖励 / 商店 / 安全屋 / 事件通用面板 */
+    .panel-box {
+      margin: auto;
+      width: min(96%, 820px);
+      max-height: 100%;
+      overflow-y: auto;
+      background: rgba(9, 14, 28, 0.92);
+      border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+      border-radius: 10px;
+      padding: clamp(12px, 1.8vw, 22px);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: clamp(15px, 2vw, 22px);
+      color: var(--ng-primary);
+    }
+    .choice-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+    }
+    .shop-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* 模态弹窗 */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      background: rgba(3, 5, 12, 0.84);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-card {
+      width: min(96%, 760px);
+      max-height: 90%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #0b1122;
+      border: 1px solid var(--ng-primary);
+      border-radius: 10px;
+      padding: 14px 18px;
+      overflow: hidden;
+    }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      padding-bottom: 8px;
+    }
+    .modal-body {
+      overflow-y: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 4px 0;
+    }
+
+    .fx-toast {
+      position: absolute;
+      top: 46px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 25;
+      padding: 5px 14px;
+      border-radius: 99px;
+      background: rgba(5, 10, 22, 0.94);
+      border: 1px solid var(--ng-primary);
+      color: var(--ng-fg1);
+      font-size: 12px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .shake {
+      animation: spireShake 0.25s linear;
+    }
+    @keyframes spireShake {
+      0%, 100% { transform: translate(0, 0); }
+      25% { transform: translate(-4px, 2px); }
+      50% { transform: translate(4px, -2px); }
+      75% { transform: translate(-3px, -2px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="spire-root">
+    <canvas id="bgFx" width="640" height="360"></canvas>
+    <div class="spire-frame" id="spireFrame">
+      <!-- 顶部 HUD -->
+      <header class="hud" id="hudBar">
+        <div class="hud-group">
+          <span class="pill pill-act" id="hudAct">黑墙爬塔</span>
+          <span class="pill pill-hp" id="hudHp">❤️ 75/75</span>
+          <span class="pill pill-gold" id="hudGold">◈ 90</span>
+          <span class="pill" id="hudScore">积分 0</span>
+          <span class="pill pill-daily hidden" id="hudDaily">⚡ 今日挑战</span>
+        </div>
+        <div class="relic-bar" id="relicBar"></div>
+        <div class="hud-group">
+          <button type="button" class="hud-btn" id="btnMapTop">[M] 地图</button>
+          <button type="button" class="hud-btn" id="btnDeckTop">[D] 牌库</button>
+          <button type="button" class="hud-btn" id="btnPauseTop">[P] 暂停</button>
+        </div>
+      </header>
+
+      <div class="fx-toast hidden" id="fxToast"></div>
+
+      <!-- 1. 标题页 -->
+      <section class="screen" id="screenTitle">
+        <div class="title-wrap">
+          <div class="title-kicker">ROGUELIKE DECKBUILDER // PROTOCOL v1.0</div>
+          <h1 class="title-main">黑墙爬塔</h1>
+          <p class="title-sub">构筑 28 张可升级赛博卡牌与 12 件义体遗物，沿三层分支暗网路线击败巡逻哨兵、企业执行官与黑墙守护核心。</p>
+          <div class="daily-banner hidden" id="dailyBanner"></div>
+          <div class="title-actions">
+            <button type="button" class="btn" id="btnNewRun">开始新潜入</button>
+            <button type="button" class="btn btn-success hidden" id="btnContinueRun">继续上次进度</button>
+            <button type="button" class="btn btn-ghost" id="btnCompendium">卡牌与遗物图鉴</button>
+          </div>
+          <div class="title-hints">
+            <span>[1-9] 出牌</span>
+            <span>[E / Space] 结束回合</span>
+            <span>[Tab / ←→] 切换目标</span>
+            <span>[M] 地图</span>
+            <span>[D] 牌库</span>
+            <span>[Esc / P] 暂停</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 三层分支地图 -->
+      <section class="screen hidden" id="screenMap">
+        <div class="map-header">
+          <strong id="mapTitle">第 1 层 · 外围防火墙</strong>
+          <span id="mapSub">选择高亮节点继续潜入</span>
+        </div>
+        <div class="map-board" id="mapBoard">
+          <svg id="mapSvg" viewBox="0 0 600 320" preserveAspectRatio="none"></svg>
+          <div class="map-nodes" id="mapNodes"></div>
+        </div>
+        <div class="map-legend">
+          <span>⚔️ 普通战斗</span>
+          <span>⚡ 精英节点</span>
+          <span>🛒 暗网黑市</span>
+          <span>🔧 安全屋</span>
+          <span>❓ 未知信号</span>
+          <span>👑 层底 Boss</span>
+        </div>
+      </section>
+
+      <!-- 3. 战斗画面 -->
+      <section class="screen hidden" id="screenCombat">
+        <div class="combat-arena">
+          <div class="unit-card player-panel" id="playerPanel">
+            <div class="unit-name-row">
+              <span id="playerName">潜入者</span>
+              <span id="playerBlockPill" class="st-badge st-block hidden">🛡️ 0</span>
+            </div>
+            <div class="unit-art" id="playerArt">
+              <svg viewBox="0 0 80 64" width="72" height="58">
+                <polygon points="40,6 64,20 60,52 40,60 20,52 16,20" fill="#0d1b36" stroke="var(--ng-primary)" stroke-width="2"/>
+                <polygon points="28,28 52,28 46,36 34,36" fill="var(--ng-primary)"/>
+                <path d="M24 44 L40 50 L56 44" fill="none" stroke="var(--ng-success)" stroke-width="2"/>
+              </svg>
+            </div>
+            <div class="hp-track">
+              <div class="hp-fill player" id="playerHpFill" style="width:100%"></div>
+              <div class="hp-text" id="playerHpText">75 / 75</div>
+            </div>
+            <div class="status-row" id="playerStatusRow"></div>
+          </div>
+
+          <div class="enemies-panel" id="enemiesPanel"></div>
+        </div>
+
+        <div class="combat-mid">
+          <div class="hud-group">
+            <span class="energy-orb" id="energyOrb">⚡ 3 / 3</span>
+            <span class="pill" id="turnCounter">第 1 回合</span>
+          </div>
+          <div class="combat-log" id="combatLog">选择手牌或按 1-9 出牌</div>
+          <div class="hud-group">
+            <button type="button" class="hud-btn" id="btnPileDraw">抽牌 (0)</button>
+            <button type="button" class="hud-btn" id="btnPileDiscard">弃牌 (0)</button>
+            <button type="button" class="hud-btn" id="btnPileExhaust">消耗 (0)</button>
+            <button type="button" class="btn btn-danger" id="btnEndTurn">[E] 结束回合</button>
+          </div>
+        </div>
+
+        <div class="hand-area" id="handArea"></div>
+      </section>
+
+      <!-- 4. 战利品奖励 -->
+      <section class="screen hidden" id="screenReward">
+        <div class="panel-box">
+          <h2 class="panel-title" id="rewardTitle">节点突破成功</h2>
+          <div id="rewardLootInfo"></div>
+          <div class="choice-row" id="rewardCards"></div>
+          <div class="choice-row">
+            <button type="button" class="btn btn-ghost" id="btnSkipReward">跳过选牌（+10 信用点）</button>
+            <button type="button" class="btn hidden" id="btnRewardDone">返回地图继续</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. 暗网黑市 -->
+      <section class="screen hidden" id="screenShop">
+        <div class="panel-box">
+          <div class="map-header">
+            <h2 class="panel-title">暗网黑市 // DARKNET MARKET</h2>
+            <span class="pill pill-gold" id="shopGoldText">◈ 90</span>
+          </div>
+          <div class="shop-grid" id="shopGrid"></div>
+          <div class="choice-row">
+            <button type="button" class="btn btn-accent" id="btnShopRemove">净化牌库（移除 1 张牌 · ◈ 50）</button>
+            <button type="button" class="btn btn-ghost" id="btnShopLeave">离开黑市</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. 安全屋 -->
+      <section class="screen hidden" id="screenRest">
+        <div class="panel-box">
+          <h2 class="panel-title">安全屋 // SAFEHOUSE</h2>
+          <p id="restDesc">接入临时隔离节点，选择一项整备操作：</p>
+          <div class="choice-row">
+            <button type="button" class="btn btn-success" id="btnRestHeal">系统修复（恢复生命）</button>
+            <button type="button" class="btn" id="btnRestUpgrade">固件超频（升级 1 张卡牌）</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. 未知信号事件 -->
+      <section class="screen hidden" id="screenEvent">
+        <div class="panel-box">
+          <h2 class="panel-title" id="eventTitle">未知信号</h2>
+          <p id="eventDesc"></p>
+          <div id="eventResult" class="hidden"></div>
+          <div class="choice-row" id="eventChoices"></div>
+          <div class="choice-row">
+            <button type="button" class="btn hidden" id="btnEventContinue">继续前进</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. 终局结算 -->
+      <section class="screen hidden" id="screenEnd">
+        <div class="title-wrap">
+          <div class="title-kicker" id="endKicker">RUN TERMINATED</div>
+          <h2 class="title-main" id="endTitle">潜入结束</h2>
+          <p class="title-sub" id="endSummary"></p>
+          <div class="title-actions">
+            <button type="button" class="btn" id="btnPlayAgain">再来一局</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 通用弹窗：牌库 / 选牌升级 / 删牌 / 地图预览 / 图鉴 -->
+      <div class="overlay hidden" id="modalOverlay">
+        <div class="modal-card">
+          <div class="modal-head">
+            <strong id="modalTitle">详情</strong>
+            <button type="button" class="hud-btn" id="btnModalClose">关闭 [Esc]</button>
+          </div>
+          <div class="modal-body" id="modalBody"></div>
+        </div>
+      </div>
+
+      <!-- 暂停遮罩 -->
+      <div class="overlay hidden" id="pauseOverlay">
+        <div class="title-wrap">
+          <div class="title-kicker">SYSTEM PAUSED</div>
+          <h2 class="title-main" style="font-size:28px">节点已挂起</h2>
+          <p class="title-sub" id="pauseModeInfo">当前进度已保护</p>
+          <div class="title-actions">
+            <button type="button" class="btn" id="btnResume">继续潜入 [Esc/P]</button>
+            <button type="button" class="btn btn-danger" id="btnRestartConfirm">重新开始新局</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/games/_sdk/neon-game-sdk.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var ACT_NAMES = ['', '第 1 层 · 外围防火墙', '第 2 层 · 企业内网区', '第 3 层 · 黑墙核心域'];
+      var NODE_META = {
+        combat: { icon: '⚔️', label: '战斗' },
+        elite: { icon: '⚡', label: '精英' },
+        shop: { icon: '🛒', label: '黑市' },
+        rest: { icon: '🔧', label: '安全屋' },
+        event: { icon: '❓', label: '信号' },
+        boss: { icon: '👑', label: 'BOSS' }
+      };
+
+      var CARDS = {
+        strike: { id: 'strike', name: '脉冲斩击', type: 'attack', cost: 1, rarity: 'starter', target: 'single', dmg: 6, uDmg: 9, desc: function (u) { return '造成 ' + (u ? 9 : 6) + ' 点伤害。'; } },
+        defend: { id: 'defend', name: '防火墙', type: 'defense', cost: 1, rarity: 'starter', target: 'self', block: 5, uBlock: 8, desc: function (u) { return '获得 ' + (u ? 8 : 5) + ' 点护甲。'; } },
+        breach: { id: 'breach', name: '系统破防', type: 'hacker', cost: 1, rarity: 'starter', target: 'single', dmg: 4, uDmg: 6, vuln: 2, uVuln: 3, desc: function (u) { return '造成 ' + (u ? 6 : 4) + ' 点伤害，施加 ' + (u ? 3 : 2) + ' 层易伤。'; } },
+        vent: { id: 'vent', name: '应急散热', type: 'defense', cost: 0, rarity: 'starter', target: 'self', block: 3, uBlock: 5, draw: 1, exhaust: true, desc: function (u) { return '获得 ' + (u ? 5 : 3) + ' 点护甲，抽 1 张牌。消耗。'; } },
+
+        twin_blade: { id: 'twin_blade', name: '双联义体刃', type: 'attack', cost: 1, rarity: 'common', target: 'single', dmg: 4, uDmg: 6, hits: 2, desc: function (u) { return '造成 ' + (u ? 6 : 4) + ' 点伤害 2 次。'; } },
+        railgun: { id: 'railgun', name: '重型电磁炮', type: 'attack', cost: 2, rarity: 'uncommon', target: 'single', dmg: 14, uDmg: 20, vulnBonus: 6, uVulnBonus: 8, desc: function (u) { return '造成 ' + (u ? 20 : 14) + ' 点伤害；目标易伤时额外 +' + (u ? 8 : 6) + '。'; } },
+        scatter: { id: 'scatter', name: '散射霰弹', type: 'attack', cost: 1, rarity: 'common', target: 'all', dmg: 6, uDmg: 9, desc: function (u) { return '对所有敌人造成 ' + (u ? 9 : 6) + ' 点伤害。'; } },
+        siphon: { id: 'siphon', name: '能量虹吸', type: 'attack', cost: 1, rarity: 'uncommon', target: 'single', dmg: 7, uDmg: 10, heal: 3, uHeal: 5, exhaust: true, desc: function (u) { return '造成 ' + (u ? 10 : 7) + ' 伤害，恢复 ' + (u ? 5 : 3) + ' HP。消耗。'; } },
+        shield_bash: { id: 'shield_bash', name: '盾牌猛击', type: 'attack', cost: 1, uCost: 0, rarity: 'uncommon', target: 'single', useBlockDmg: true, desc: function () { return '造成等于当前护甲值的伤害。'; } },
+        chain_cut: { id: 'chain_cut', name: '连环断网', type: 'attack', cost: 0, rarity: 'common', target: 'single', dmg: 4, uDmg: 6, draw: 1, uWeak: 1, desc: function (u) { return '造成 ' + (u ? 6 : 4) + ' 伤害，抽 1 牌' + (u ? '，施加 1 虚弱' : '') + '。'; } },
+        execute: { id: 'execute', name: '过载处决', type: 'attack', cost: 2, rarity: 'rare', target: 'single', dmg: 16, uDmg: 22, onKillEnergy: 1, onKillHeal: 4, desc: function (u) { return '造成 ' + (u ? 22 : 16) + ' 伤害；击杀时 +1 能量并回 4 HP。'; } },
+        berserk_slash: { id: 'berserk_slash', name: '狂暴超频斩', type: 'attack', cost: 1, rarity: 'common', target: 'single', dmg: 9, uDmg: 13, selfOverload: 1, desc: function (u) { return '造成 ' + (u ? 13 : 9) + ' 伤害，获得 1 层过载。'; } },
+
+        holo_barrier: { id: 'holo_barrier', name: '全息屏障', type: 'defense', cost: 2, rarity: 'common', target: 'self', block: 14, uBlock: 19, desc: function (u) { return '获得 ' + (u ? 19 : 14) + ' 点护甲。'; } },
+        camo: { id: 'camo', name: '光学迷彩', type: 'defense', cost: 1, rarity: 'common', target: 'self', block: 7, uBlock: 10, weakAll: 1, uWeakAll: 2, desc: function (u) { return '获得 ' + (u ? 10 : 7) + ' 护甲，全体敌人施加 ' + (u ? 2 : 1) + ' 虚弱。'; } },
+        kinetic_rec: { id: 'kinetic_rec', name: '动能回收', type: 'defense', cost: 1, rarity: 'common', target: 'self', block: 6, uBlock: 9, nextDraw: 1, uNextDraw: 2, desc: function (u) { return '获得 ' + (u ? 9 : 6) + ' 护甲，下回合多抽 ' + (u ? 2 : 1) + ' 牌。'; } },
+        fortress: { id: 'fortress', name: '绝境壁垒', type: 'defense', cost: 2, rarity: 'rare', target: 'self', block: 12, uBlock: 16, retainBlock: true, exhaust: true, desc: function (u) { return '获得 ' + (u ? 16 : 12) + ' 护甲，本回合护甲保留。消耗。'; } },
+        arc_guard: { id: 'arc_guard', name: '反制电弧', type: 'defense', cost: 1, rarity: 'common', target: 'self', block: 8, uBlock: 11, randDmg: 4, uRandDmg: 6, desc: function (u) { return '获得 ' + (u ? 11 : 8) + ' 护甲，随机敌人受 ' + (u ? 6 : 4) + ' 伤害。'; } },
+        nano_repair: { id: 'nano_repair', name: '纳米修补', type: 'defense', cost: 1, rarity: 'uncommon', target: 'self', block: 5, uBlock: 7, heal: 4, uHeal: 6, exhaust: true, desc: function (u) { return '获得 ' + (u ? 7 : 5) + ' 护甲，恢复 ' + (u ? 6 : 4) + ' HP。消耗。'; } },
+
+        zero_day: { id: 'zero_day', name: '零日漏洞', type: 'hacker', cost: 0, rarity: 'uncommon', target: 'single', vuln: 2, uVuln: 3, weak: 2, uWeak: 3, exhaust: true, desc: function (u) { return '施加 ' + (u ? 3 : 2) + ' 易伤与 ' + (u ? 3 : 2) + ' 虚弱。消耗。'; } },
+        thermal_virus: { id: 'thermal_virus', name: '热能病毒', type: 'hacker', cost: 1, rarity: 'common', target: 'all', burnAll: 4, uBurnAll: 6, desc: function (u) { return '对所有敌人施加 ' + (u ? 6 : 4) + ' 层烧伤。'; } },
+        bandwidth_theft: { id: 'bandwidth_theft', name: '算力窃取', type: 'hacker', cost: 0, rarity: 'uncommon', target: 'self', gainEnergy: 1, uGainEnergy: 2, draw: 1, exhaust: true, desc: function (u) { return '获得 ' + (u ? 2 : 1) + ' 能量，抽 1 张牌。消耗。'; } },
+        deep_scan: { id: 'deep_scan', name: '深度扫描', type: 'hacker', cost: 1, rarity: 'common', target: 'self', draw: 3, uDraw: 4, desc: function (u) { return '抽 ' + (u ? 4 : 3) + ' 张牌。'; } },
+        logic_bomb: { id: 'logic_bomb', name: '逻辑炸弹', type: 'hacker', cost: 1, rarity: 'rare', target: 'single', burn: 5, uBurn: 8, detonateBurn: true, desc: function (u) { return '施加 ' + (u ? 8 : 5) + ' 烧伤；若已有烧伤立即引爆一次。'; } },
+        mem_wipe: { id: 'mem_wipe', name: '记忆擦除', type: 'hacker', cost: 1, rarity: 'uncommon', target: 'single', dmg: 5, uDmg: 8, stripBlock: true, weak: 2, desc: function (u) { return '造成 ' + (u ? 8 : 5) + ' 伤害，清空护甲并施加 2 虚弱。'; } },
+
+        neural_oc: { id: 'neural_oc', name: '神经超频', type: 'power', cost: 2, uCost: 1, rarity: 'rare', target: 'self', powerKey: 'neural_oc', desc: function () { return '能力：每回合多抽 1 牌且立即 +1 过载。'; } },
+        def_matrix: { id: 'def_matrix', name: '防御矩阵', type: 'power', cost: 1, rarity: 'uncommon', target: 'self', powerKey: 'def_matrix', val: 4, uVal: 6, desc: function (u) { return '能力：每回合结束自动获得 ' + (u ? 6 : 4) + ' 护甲。'; } },
+        virus_core: { id: 'virus_core', name: '病毒母体', type: 'power', cost: 1, rarity: 'uncommon', target: 'self', powerKey: 'virus_core', val: 2, uVal: 3, desc: function (u) { return '能力：每次打出黑客牌，全体施加 ' + (u ? 3 : 2) + ' 烧伤。'; } },
+        recursive_core: { id: 'recursive_core', name: '递归内核', type: 'power', cost: 2, uCost: 1, rarity: 'rare', target: 'self', powerKey: 'recursive_core', desc: function () { return '能力：每打出 3 张牌，+1 能量并抽 1 牌。'; } }
+      };
+
+      var POOL_IDS = Object.keys(CARDS).filter(function (k) { return CARDS[k].rarity !== 'starter'; });
+
+      var RELICS = {
+        backup_cell: { id: 'backup_cell', icon: '🔋', name: '备用电池', desc: '每场战斗第 1 回合额外 +1 能量。' },
+        energy_core: { id: 'energy_core', icon: '💠', name: '聚能核心', desc: '每回合基础能量上限 +1。' },
+        titanium_armor: { id: 'titanium_armor', icon: '🛡️', name: '钛金骨甲', desc: '每场战斗开始获得 8 点护甲。' },
+        leech_proto: { id: 'leech_proto', icon: '🩸', name: '吸血协议', desc: '每场战斗胜利恢复 6 点生命。' },
+        hacker_tape: { id: 'hacker_tape', icon: '📼', name: '黑客磁带', desc: '战斗开始对全体敌人施加 1 层易伤。' },
+        thermal_amp: { id: 'thermal_amp', icon: '🔥', name: '热能增幅器', desc: '每次施加烧伤额外 +2 层。' },
+        warp_chip: { id: 'warp_chip', icon: '⚡', name: '算力折跃器', desc: '每回合首次打出 0 费牌时抽 1 张牌。' },
+        vip_card: { id: 'vip_card', icon: '💳', name: '黑市 VIP 卡', desc: '暗网黑市消费享 75 折优惠。' },
+        nano_pod: { id: 'nano_pod', icon: '🧬', name: '纳米维修舱', desc: '安全屋回血 +50%，升级卡牌同时回 5 HP。' },
+        berserk_nerve: { id: 'berserk_nerve', icon: '💢', name: '狂战神经', desc: '每场战斗开始获得 2 层过载。' },
+        quantum_cache: { id: 'quantum_cache', icon: '📦', name: '量子缓存', desc: '每场战斗第 1 回合额外抽 2 张牌。' },
+        immortal_proto: { id: 'immortal_proto', icon: '♾️', name: '不朽协议', desc: '免疫一次致命伤害并恢复至 20% 生命（每局 1 次）。' }
+      };
+      var RELIC_POOL = Object.keys(RELICS).filter(function (k) { return k !== 'energy_core'; });
+
+      var ENCOUNTERS = {
+        1: {
+          normal: [
+            [{ name: 'ICE 扫描犬', hp: 28, color: '#00F3FF', pattern: ['atk:7', 'buff:over:2', 'atk:9'] }],
+            [{ name: '警卫无人机 A', hp: 18, color: '#FCEE0A', pattern: ['atk:5', 'def:6'] }, { name: '警卫无人机 B', hp: 18, color: '#FCEE0A', pattern: ['def:6', 'atk:6'] }],
+            [{ name: '加密蜂巢节点', hp: 32, color: '#B26BFF', pattern: ['debuff:weak:2', 'atk:8', 'def:8'] }],
+            [{ name: '流氓黑客学徒', hp: 26, color: '#00FF9D', pattern: ['atk:5', 'debuff:vuln:2', 'atk:7'] }]
+          ],
+          elite: [
+            [{ name: '重装清道夫机甲', hp: 56, isElite: true, color: '#FF003C', pattern: ['atk:11', 'def:10', 'multi:5:2'] }],
+            [{ name: '左翼防火墙塔', hp: 30, isElite: true, color: '#00F3FF', pattern: ['def:9', 'atk:8'] }, { name: '右翼防火墙塔', hp: 32, isElite: true, color: '#FF00FF', pattern: ['atk:8', 'buff:over:2'] }]
+          ],
+          boss: [
+            { name: '巡逻哨兵', hp: 88, isBoss: true, actBoss: 1, color: '#FF003C', pattern: ['atk:13', 'defBuff:10:2', 'multi:6:2', 'debuffAtk:9:vuln:2'] }
+          ]
+        },
+        2: {
+          normal: [
+            [{ name: '荒坂特勤卫队', hp: 46, color: '#FF003C', pattern: ['atk:11', 'def:10', 'atk:14'] }],
+            [{ name: '猎杀幽灵机甲', hp: 30, color: '#B26BFF', pattern: ['multi:4:2', 'debuff:vuln:2'] }, { name: '高频干扰蛛', hp: 26, color: '#FCEE0A', pattern: ['debuff:weak:2', 'atk:8'] }],
+            [{ name: '数据噬菌体', hp: 50, color: '#00FF9D', pattern: ['atk:9', 'buff:over:3', 'multi:5:2'] }]
+          ],
+          elite: [
+            [{ name: '黑冰拦截矩阵', hp: 84, isElite: true, color: '#00F3FF', pattern: ['defBuff:12:2', 'atk:16', 'debuffAtk:11:weak:2'] }],
+            [{ name: '赏金网络刺客', hp: 76, isElite: true, color: '#FF00FF', pattern: ['multi:7:2', 'debuff:vuln:2', 'atk:18'] }]
+          ],
+          boss: [
+            { name: '企业执行官', hp: 138, isBoss: true, actBoss: 2, color: '#FF00FF', pattern: ['summonOrAtk:12', 'multi:7:3', 'defBuff:14:2', 'debuffAtk:13:weak:2'] }
+          ]
+        },
+        3: {
+          normal: [
+            [{ name: '失控流亡 AI', hp: 68, color: '#FF0055', pattern: ['atk:15', 'debuffAtk:11:vuln:2', 'multi:8:2'] }],
+            [{ name: '黑墙畸变体 α', hp: 42, color: '#B26BFF', pattern: ['multi:6:2', 'buff:over:2'] }, { name: '黑墙畸变体 β', hp: 42, color: '#00F3FF', pattern: ['def:12', 'atk:13'] }],
+            [{ name: '深网收割者', hp: 74, color: '#FCEE0A', pattern: ['atk:16', 'def:14', 'atk:19'] }]
+          ],
+          elite: [
+            [{ name: '零号协议守卫', hp: 112, isElite: true, color: '#00F3FF', pattern: ['defBuff:15:3', 'multi:9:2', 'atk:21'] }],
+            [{ name: '混沌算力聚合体', hp: 105, isElite: true, color: '#FF003C', pattern: ['debuffAtk:14:vuln:2', 'multi:8:3', 'buff:over:3'] }]
+          ],
+          boss: [
+            { name: '黑墙守护核心', hp: 195, isBoss: true, actBoss: 3, color: '#FF003C', pattern: ['defBuff:16:2', 'atk:22', 'debuffAtk:14:weak:2', 'multi:10:3'] }
+          ]
+        }
+      };
+
+      var EVENTS = [
+        {
+          id: 'street_doc',
+          title: '地下义体黑医',
+          desc: '昏暗巷道里的义体医生向你招手：「给我点信用点，我能改造你的神经接口或直接修补外壳。」',
+          choices: [
+            { text: '花费 45 信用点，随机获得 1 件遗物', needCredits: 45, act: function (ctx) { ctx.addCredits(-45); var r = ctx.grantRandomRelic(); return r ? '植入了义体遗物【' + r.name + '】！' : '库存已空，恢复了 15 HP。'; } },
+            { text: '免费局部缝合（恢复 18 HP，下场战斗掉 10 信用点）', act: function (ctx) { ctx.heal(18); return '神经稳定，恢复了 18 点生命。'; } },
+            { text: '警惕撤离，提升最大生命 +6', act: function (ctx) { ctx.run.maxHp += 6; ctx.heal(6); return '保持警惕锻炼了体能，最大生命 +6！'; } }
+          ]
+        },
+        {
+          id: 'data_cube',
+          title: '失窃的军工魔方',
+          desc: '你在废弃节点发现一个仍在闪烁的企业加密魔方，强行破解可能触发警报。',
+          choices: [
+            { text: '暴力破译（失去 12 HP，获得 1 件遗物 + 50 信用点）', act: function (ctx) { ctx.damage(12); ctx.addCredits(50); var r = ctx.grantRandomRelic(); return '强行破解成功！+50 信用点' + (r ? '，获得【' + r.name + '】' : '') + '。'; } },
+            { text: '安全提取碎片（升级随机 1 张卡牌）', act: function (ctx) { var c = ctx.upgradeRandomCard(); return c ? '成功将【' + c.name + '+】固件升级！' : '所有卡牌已满级，+30 信用点。'; } },
+            { text: '直接转卖加密包（+55 信用点）', act: function (ctx) { ctx.addCredits(55); return '稳妥变现，获得 55 信用点。'; } }
+          ]
+        },
+        {
+          id: 'ghost_signal',
+          title: '黑墙幽灵回响',
+          desc: '黑墙深处传来一段自我复制的古早 AI 低语：「献出多余的冗余代码，换取纯净算力。」',
+          choices: [
+            { text: '删去 1 张最弱初始卡（精简牌库）', act: function (ctx) { var r = ctx.removeStarterCard(); return r ? '已粉碎冗余协议【' + r.name + '】！' : '牌库已极度精简，+35 信用点。'; } },
+            { text: '同步幽灵超频（最大生命 -5，获得稀有卡牌 1 张）', act: function (ctx) { ctx.run.maxHp = Math.max(20, ctx.run.maxHp - 5); ctx.run.hp = Math.min(ctx.run.hp, ctx.run.maxHp); var c = ctx.addRareCard(); return '代价已支付，获得稀有协议【' + c.name + '】！'; } },
+            { text: '切断信道直接离开', act: function () { return '你冷静地屏蔽了诱惑信号。'; } }
+          ]
+        },
+        {
+          id: 'corp_cache',
+          title: '企业紧急物资舱',
+          desc: '一台脱轨的物流无人机卡在通风井口，箱体上印着荒坂后勤编码。',
+          choices: [
+            { text: '撬开能源箱（恢复 24 HP）', act: function (ctx) { ctx.heal(24); return '补充了军用纳米凝胶，恢复 24 HP！'; } },
+            { text: '搜刮芯片模组（获得 1 张已升级随机卡牌）', act: function (ctx) { var c = ctx.addUpgradedCard(); return '拾取了强化协议【' + c.name + '+】！'; } }
+          ]
+        },
+        {
+          id: 'netwatch_trap',
+          title: '网络巡警检查站',
+          desc: '前方扫描光束封锁了通道，你可以贿赂通行协议或强行冲卡。',
+          choices: [
+            { text: '支付 35 信用点伪造通行证（安全通过）', needCredits: 35, act: function (ctx) { ctx.addCredits(-35); return '顺利通过扫描，未触发警报。'; } },
+            { text: '电磁脉冲强行冲卡（失去 9 HP，抢走 65 信用点）', act: function (ctx) { ctx.damage(9); ctx.addCredits(65); return '顶着电弧夺取黑匣子，净赚 65 信用点！'; } }
+          ]
+        },
+        {
+          id: 'shrine_ai',
+          title: '赛博算力神龛',
+          desc: '全息祭坛中央悬浮着一枚未签名的内核芯片，散发着幽蓝微光。',
+          choices: [
+            { text: '写入战斗经验（+80 信用点）', act: function (ctx) { ctx.addCredits(80); return '神龛回馈了 80 信用点悬赏金。'; } },
+            { text: '深度冥想（回满 40% 生命并升级随机 1 卡）', act: function (ctx) { var amt = Math.round(ctx.run.maxHp * 0.4); ctx.heal(amt); var c = ctx.upgradeRandomCard(); return '恢复 ' + amt + ' HP' + (c ? '，并升级了【' + c.name + '+】' : '') + '！'; } }
+          ]
+        }
+      ];
+
+      /* 静态 DOM 引用（全部对应 HTML 静态 ID） */
+      var el = {
+        bgFx: document.getElementById('bgFx'),
+        spireFrame: document.getElementById('spireFrame'),
+        hudAct: document.getElementById('hudAct'),
+        hudHp: document.getElementById('hudHp'),
+        hudGold: document.getElementById('hudGold'),
+        hudScore: document.getElementById('hudScore'),
+        hudDaily: document.getElementById('hudDaily'),
+        relicBar: document.getElementById('relicBar'),
+        btnMapTop: document.getElementById('btnMapTop'),
+        btnDeckTop: document.getElementById('btnDeckTop'),
+        btnPauseTop: document.getElementById('btnPauseTop'),
+        fxToast: document.getElementById('fxToast'),
+
+        screenTitle: document.getElementById('screenTitle'),
+        dailyBanner: document.getElementById('dailyBanner'),
+        btnNewRun: document.getElementById('btnNewRun'),
+        btnContinueRun: document.getElementById('btnContinueRun'),
+        btnCompendium: document.getElementById('btnCompendium'),
+
+        screenMap: document.getElementById('screenMap'),
+        mapTitle: document.getElementById('mapTitle'),
+        mapSub: document.getElementById('mapSub'),
+        mapBoard: document.getElementById('mapBoard'),
+        mapSvg: document.getElementById('mapSvg'),
+        mapNodes: document.getElementById('mapNodes'),
+
+        screenCombat: document.getElementById('screenCombat'),
+        playerPanel: document.getElementById('playerPanel'),
+        playerName: document.getElementById('playerName'),
+        playerBlockPill: document.getElementById('playerBlockPill'),
+        playerHpFill: document.getElementById('playerHpFill'),
+        playerHpText: document.getElementById('playerHpText'),
+        playerStatusRow: document.getElementById('playerStatusRow'),
+        enemiesPanel: document.getElementById('enemiesPanel'),
+        energyOrb: document.getElementById('energyOrb'),
+        turnCounter: document.getElementById('turnCounter'),
+        combatLog: document.getElementById('combatLog'),
+        btnPileDraw: document.getElementById('btnPileDraw'),
+        btnPileDiscard: document.getElementById('btnPileDiscard'),
+        btnPileExhaust: document.getElementById('btnPileExhaust'),
+        btnEndTurn: document.getElementById('btnEndTurn'),
+        handArea: document.getElementById('handArea'),
+
+        screenReward: document.getElementById('screenReward'),
+        rewardTitle: document.getElementById('rewardTitle'),
+        rewardLootInfo: document.getElementById('rewardLootInfo'),
+        rewardCards: document.getElementById('rewardCards'),
+        btnSkipReward: document.getElementById('btnSkipReward'),
+        btnRewardDone: document.getElementById('btnRewardDone'),
+
+        screenShop: document.getElementById('screenShop'),
+        shopGoldText: document.getElementById('shopGoldText'),
+        shopGrid: document.getElementById('shopGrid'),
+        btnShopRemove: document.getElementById('btnShopRemove'),
+        btnShopLeave: document.getElementById('btnShopLeave'),
+
+        screenRest: document.getElementById('screenRest'),
+        restDesc: document.getElementById('restDesc'),
+        btnRestHeal: document.getElementById('btnRestHeal'),
+        btnRestUpgrade: document.getElementById('btnRestUpgrade'),
+
+        screenEvent: document.getElementById('screenEvent'),
+        eventTitle: document.getElementById('eventTitle'),
+        eventDesc: document.getElementById('eventDesc'),
+        eventResult: document.getElementById('eventResult'),
+        eventChoices: document.getElementById('eventChoices'),
+        btnEventContinue: document.getElementById('btnEventContinue'),
+
+        screenEnd: document.getElementById('screenEnd'),
+        endKicker: document.getElementById('endKicker'),
+        endTitle: document.getElementById('endTitle'),
+        endSummary: document.getElementById('endSummary'),
+        btnPlayAgain: document.getElementById('btnPlayAgain'),
+
+        modalOverlay: document.getElementById('modalOverlay'),
+        modalTitle: document.getElementById('modalTitle'),
+        modalBody: document.getElementById('modalBody'),
+        btnModalClose: document.getElementById('btnModalClose'),
+
+        pauseOverlay: document.getElementById('pauseOverlay'),
+        pauseModeInfo: document.getElementById('pauseModeInfo'),
+        btnResume: document.getElementById('btnResume'),
+        btnRestartConfirm: document.getElementById('btnRestartConfirm')
+      };
+
+      /* Mulberry32 确定性 PRNG */
+      function makeSeededRng(hexOrInt) {
+        var h = typeof hexOrInt === 'number'
+          ? (hexOrInt >>> 0)
+          : (parseInt(String(hexOrInt || '').slice(0, 8), 16) >>> 0);
+        if (!h) h = 0x9e3779b9;
+        return {
+          next: function () {
+            h = (h + 0x6D2B79F5) >>> 0;
+            var t = Math.imul(h ^ (h >>> 15), 1 | h);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          },
+          int: function (min, max) {
+            return min + Math.floor(this.next() * (max - min + 1));
+          },
+          pick: function (arr) {
+            return arr[Math.floor(this.next() * arr.length)];
+          },
+          shuffle: function (arr) {
+            var a = arr.slice();
+            for (var i = a.length - 1; i > 0; i--) {
+              var j = Math.floor(this.next() * (i + 1));
+              var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+            }
+            return a;
+          },
+          getState: function () { return h >>> 0; }
+        };
+      }
+
+      function randomRng() {
+        return makeSeededRng((Math.random() * 0xFFFFFFFF) >>> 0);
+      }
+
+      function isDailyActive() {
+        return !!(window.NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed);
+      }
+
+      function getActiveSaveSlot() {
+        return isDailyActive() ? ('daily_' + NeonGame.daily.date) : 'run';
+      }
+
+      /* Web Audio 合成音效 */
+      var audioCtx = null;
+      function playSfx(type) {
+        if (NeonGame.settings && NeonGame.settings.muted) return;
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(function () {});
+        var vol = Math.min(1, Math.max(0.05, Number(NeonGame.settings.volume || 0.7))) * 0.14;
+        var now = audioCtx.currentTime;
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        if (type === 'card') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(420, now);
+          osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+          osc.start(now); osc.stop(now + 0.1);
+        } else if (type === 'hit') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.14);
+          gain.gain.setValueAtTime(vol * 1.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+          osc.start(now); osc.stop(now + 0.16);
+        } else if (type === 'block') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(540, now + 0.11);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+          osc.start(now); osc.stop(now + 0.13);
+        } else if (type === 'win') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523, now);
+          osc.frequency.setValueAtTime(659, now + 0.08);
+          osc.frequency.setValueAtTime(784, now + 0.16);
+          gain.gain.setValueAtTime(vol, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+          osc.start(now); osc.stop(now + 0.36);
+        } else if (type === 'err') {
+          osc.type = 'square';
+          osc.frequency.setValueAtTime(160, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.09);
+          gain.gain.setValueAtTime(vol * 0.7, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
+          osc.start(now); osc.stop(now + 0.11);
+        }
+      }
+
+      /* 全局运行态 */
+      var appState = {
+        screen: 'title',
+        paused: false,
+        modalOpen: false,
+        pendingSave: null,
+        run: null,
+        rng: randomRng(),
+        combat: null,
+        reward: null,
+        shop: null,
+        eventData: null,
+        unlockedAchs: {},
+        runStartMs: 0,
+        elapsedMs: 0,
+        toastTimer: null
+      };
+
+      function showToast(msg) {
+        el.fxToast.textContent = msg;
+        el.fxToast.classList.remove('hidden');
+        if (appState.toastTimer) clearTimeout(appState.toastTimer);
+        appState.toastTimer = setTimeout(function () {
+          el.fxToast.classList.add('hidden');
+        }, 2000);
+      }
+
+      function triggerShake() {
+        if (NeonGame.settings && (NeonGame.settings.reducedMotion || NeonGame.settings.lowFx)) return;
+        el.spireFrame.classList.remove('shake');
+        void el.spireFrame.offsetWidth;
+        el.spireFrame.classList.add('shake');
+      }
+
+      function triggerAch(id, title, desc) {
+        if (appState.unlockedAchs[id]) return;
+        appState.unlockedAchs[id] = true;
+        try {
+          NeonGame.achievement(id, { title: title, desc: desc });
+        } catch (e) {}
+      }
+
+      function showScreen(name) {
+        appState.screen = name;
+        var screens = ['screenTitle', 'screenMap', 'screenCombat', 'screenReward', 'screenShop', 'screenRest', 'screenEvent', 'screenEnd'];
+        screens.forEach(function (k) {
+          el[k].classList.add('hidden');
+        });
+        var map = {
+          title: 'screenTitle',
+          map: 'screenMap',
+          combat: 'screenCombat',
+          reward: 'screenReward',
+          shop: 'screenShop',
+          rest: 'screenRest',
+          event: 'screenEvent',
+          end: 'screenEnd'
+        };
+        if (map[name]) el[map[name]].classList.remove('hidden');
+        updateHud();
+      }
+
+      function computeScore(run, victory) {
+        if (!run) return 0;
+        var raw =
+          (run.act - 1) * 450 +
+          run.floorsCleared * 65 +
+          run.elitesKilled * 180 +
+          run.bossesKilled * 450 +
+          Math.floor(run.hp * 4) +
+          run.relics.length * 90 +
+          Math.min(500, Math.floor(run.credits * 0.5)) +
+          (victory ? 1200 + Math.max(0, 600 - run.totalTurns * 10) : 0);
+        return Math.min(50000, Math.max(0, Math.round(raw)));
+      }
+
+      function updateHud() {
+        var r = appState.run;
+        el.hudDaily.classList.toggle('hidden', !isDailyActive());
+        if (isDailyActive()) {
+          el.hudDaily.textContent = '⚡ 每日 ' + NeonGame.daily.date;
+        }
+        if (!r) {
+          el.hudAct.textContent = '黑墙爬塔';
+          el.hudHp.textContent = '❤️ 75/75';
+          el.hudGold.textContent = '◈ 90';
+          el.hudScore.textContent = '积分 0';
+          el.relicBar.innerHTML = '';
+          return;
+        }
+        el.hudAct.textContent = '第 ' + r.act + '/3 层 · 进度 ' + Math.min(6, r.currentRow + 1) + '/6';
+        el.hudHp.textContent = '❤️ ' + r.hp + '/' + r.maxHp;
+        el.hudGold.textContent = '◈ ' + r.credits;
+        el.hudScore.textContent = '积分 ' + computeScore(r, false);
+        el.btnDeckTop.textContent = '[D] 牌库 (' + r.deck.length + ')';
+
+        el.relicBar.innerHTML = '';
+        r.relics.forEach(function (rid) {
+          var rel = RELICS[rid];
+          if (!rel) return;
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'relic-chip';
+          btn.textContent = rel.icon;
+          btn.title = rel.name + '：' + rel.desc;
+          btn.addEventListener('click', function () {
+            showToast(rel.icon + ' ' + rel.name + '：' + rel.desc);
+          });
+          el.relicBar.appendChild(btn);
+        });
+      }
+
+      /* 存档管理（严格隔离常规 'run' 与每日挑战 'daily_YYYY-MM-DD'） */
+      function persistRun() {
+        if (!appState.run) return;
+        var slot = getActiveSaveSlot();
+        var payload = {
+          version: 1,
+          isDaily: isDailyActive(),
+          dailyDate: isDailyActive() ? NeonGame.daily.date : '',
+          rngState: appState.rng.getState(),
+          elapsedMs: Math.round(appState.elapsedMs + (appState.runStartMs ? (performance.now() - appState.runStartMs) : 0)),
+          unlockedAchs: appState.unlockedAchs,
+          run: appState.run
+        };
+        NeonGame.save(slot, payload).catch(function () {});
+      }
+
+      function clearCurrentSave() {
+        var slot = getActiveSaveSlot();
+        NeonGame.save(slot, null).catch(function () {});
+      }
+
+      function checkSavedRun() {
+        var slot = getActiveSaveSlot();
+        appState.pendingSave = null;
+        el.btnContinueRun.classList.add('hidden');
+        NeonGame.load(slot).then(function (data) {
+          if (data && data.run && data.run.hp > 0 && !data.run.ended) {
+            if (isDailyActive() && data.dailyDate !== NeonGame.daily.date) return;
+            appState.pendingSave = data;
+            el.btnContinueRun.textContent = '继续潜入（第 ' + data.run.act + ' 层 · ❤️' + data.run.hp + '）';
+            el.btnContinueRun.classList.remove('hidden');
+          }
+        }).catch(function () {});
+      }
+
+      /* 构建 3 层分支地图 */
+      function generateActMap(act, rng) {
+        // 6 行 (0..5)，行 0-3 每行 3 列，行 4 为 2 列安全屋/黑市，行 5 为 1 个 Boss
+        var rows = [];
+        var colCounts = [3, 3, 3, 3, 2, 1];
+        for (var r = 0; r < 6; r++) {
+          var rowNodes = [];
+          var count = colCounts[r];
+          for (var c = 0; c < count; c++) {
+            var type = 'combat';
+            if (r === 0) type = 'combat';
+            else if (r === 1) type = rng.pick(['combat', 'event', 'shop', 'combat']);
+            else if (r === 2) type = rng.pick(['combat', 'elite', 'event', 'combat']);
+            else if (r === 3) type = rng.pick(['elite', 'rest', 'shop', 'combat']);
+            else if (r === 4) type = (c === 0) ? 'rest' : rng.pick(['rest', 'shop']);
+            else if (r === 5) type = 'boss';
+
+            rowNodes.push({
+              id: r + '_' + c,
+              row: r,
+              col: c,
+              type: type,
+              x: count === 1 ? 300 : (count === 2 ? (c === 0 ? 190 : 410) : (120 + c * 180)),
+              y: 280 - r * 48,
+              next: [],
+              visited: false
+            });
+          }
+          rows.push(rowNodes);
+        }
+
+        // 确保稳定连通性
+        for (var r2 = 0; r2 < 5; r2++) {
+          var cur = rows[r2];
+          var nxt = rows[r2 + 1];
+          var inDeg = nxt.map(function () { return 0; });
+          for (var i = 0; i < cur.length; i++) {
+            if (nxt.length === 1) {
+              cur[i].next.push(nxt[0].id);
+              inDeg[0]++;
+            } else if (nxt.length === 2) {
+              var mainIdx = i === 0 ? 0 : (i === 2 ? 1 : rng.int(0, 1));
+              cur[i].next.push(nxt[mainIdx].id);
+              inDeg[mainIdx]++;
+              if (rng.next() < 0.4) {
+                var alt = 1 - mainIdx;
+                if (cur[i].next.indexOf(nxt[alt].id) === -1) {
+                  cur[i].next.push(nxt[alt].id);
+                  inDeg[alt]++;
+                }
+              }
+            } else {
+              cur[i].next.push(nxt[i].id);
+              inDeg[i]++;
+              if (rng.next() < 0.48) {
+                var nb = i === 0 ? 1 : (i === 2 ? 1 : rng.pick([0, 2]));
+                if (cur[i].next.indexOf(nxt[nb].id) === -1) {
+                  cur[i].next.push(nxt[nb].id);
+                  inDeg[nb]++;
+                }
+              }
+            }
+          }
+          for (var j = 0; j < nxt.length; j++) {
+            if (inDeg[j] === 0) {
+              var srcIdx = Math.min(cur.length - 1, j);
+              if (cur[srcIdx].next.indexOf(nxt[j].id) === -1) {
+                cur[srcIdx].next.push(nxt[j].id);
+              }
+            }
+          }
+        }
+        return rows;
+      }
+
+      function createStarterDeck() {
+        var list = [];
+        var uid = 1;
+        function push(id) { list.push({ uid: uid++, id: id, upgraded: false }); }
+        push('strike'); push('strike'); push('strike'); push('strike');
+        push('defend'); push('defend'); push('defend'); push('defend');
+        push('breach');
+        push('vent');
+        return list;
+      }
+
+      function hasRelic(run, rid) {
+        return run && run.relics.indexOf(rid) >= 0;
+      }
+
+      function startNewRun() {
+        appState.combat = null;
+        appState.reward = null;
+        appState.shop = null;
+        appState.eventData = null;
+        appState.modalOpen = false;
+        appState.rng = isDailyActive() ? makeSeededRng(NeonGame.daily.seed) : randomRng();
+        var starterRelic = appState.rng.pick(['backup_cell', 'titanium_armor', 'leech_proto', 'quantum_cache']);
+        appState.run = {
+          act: 1,
+          hp: 75,
+          maxHp: 75,
+          credits: 90,
+          baseEnergy: 3,
+          deck: createStarterDeck(),
+          nextCardUid: 20,
+          relics: [starterRelic],
+          map: null,
+          currentRow: -1,
+          currentNodeId: null,
+          floorsCleared: 0,
+          elitesKilled: 0,
+          bossesKilled: 0,
+          totalTurns: 0,
+          shopRemovals: 0,
+          immortalUsed: false,
+          ended: false
+        };
+        appState.run.map = generateActMap(1, appState.rng);
+        appState.unlockedAchs = {};
+        appState.elapsedMs = 0;
+        appState.runStartMs = performance.now();
+        appState.paused = false;
+        el.pauseOverlay.classList.add('hidden');
+        el.modalOverlay.classList.add('hidden');
+        persistRun();
+        renderMap();
+        showScreen('map');
+        showToast('初始遗物：' + RELICS[starterRelic].icon + ' ' + RELICS[starterRelic].name);
+      }
+
+      function continueSavedRun() {
+        var s = appState.pendingSave;
+        if (!s || !s.run) return;
+        appState.combat = null;
+        appState.reward = null;
+        appState.shop = null;
+        appState.eventData = null;
+        appState.modalOpen = false;
+        appState.run = s.run;
+        appState.rng = makeSeededRng(s.rngState || (isDailyActive() ? NeonGame.daily.seed : Date.now()));
+        appState.elapsedMs = Number(s.elapsedMs || 0);
+        appState.runStartMs = performance.now();
+        appState.unlockedAchs = s.unlockedAchs || {};
+        appState.paused = false;
+        renderMap();
+        showScreen('map');
+        showToast('已恢复潜入进度！');
+      }
+
+      function findNode(map, id) {
+        for (var r = 0; r < map.length; r++) {
+          for (var c = 0; c < map[r].length; c++) {
+            if (map[r][c].id === id) return map[r][c];
+          }
+        }
+        return null;
+      }
+
+      function getReachableIds(run) {
+        if (!run || !run.map) return {};
+        var set = {};
+        if (run.currentRow < 0) {
+          run.map[0].forEach(function (n) { set[n.id] = true; });
+        } else {
+          var cur = findNode(run.map, run.currentNodeId);
+          if (cur) cur.next.forEach(function (nid) { set[nid] = true; });
+        }
+        return set;
+      }
+
+      function renderMap(previewContainerSvg, previewContainerNodes, previewOnly) {
+        var run = appState.run;
+        if (!run || !run.map) return;
+        var svg = previewContainerSvg || el.mapSvg;
+        var nodesBox = previewContainerNodes || el.mapNodes;
+        var reachable = previewOnly ? {} : getReachableIds(run);
+
+        if (!previewOnly) {
+          el.mapTitle.textContent = ACT_NAMES[run.act] || '黑墙高塔';
+          el.mapSub.textContent = isDailyActive() ? '每日挑战同种子路径 · 选择高亮节点' : '选择高亮节点继续潜入';
+        }
+
+        // 绘制 SVG 连线
+        var linesHtml = '';
+        for (var r = 0; r < run.map.length; r++) {
+          for (var c = 0; c < run.map[r].length; c++) {
+            var n = run.map[r][c];
+            n.next.forEach(function (nid) {
+              var tgt = findNode(run.map, nid);
+              if (!tgt) return;
+              var active = (n.visited && (tgt.visited || reachable[tgt.id])) || (run.currentRow < 0 && n.row === 0);
+              var stroke = active ? 'var(--ng-primary)' : 'rgba(159,184,204,0.28)';
+              var sw = active ? 2.4 : 1.5;
+              var dash = active ? '' : 'stroke-dasharray="4 4"';
+              linesHtml += '<line x1="' + n.x + '" y1="' + n.y + '" x2="' + tgt.x + '" y2="' + tgt.y + '" stroke="' + stroke + '" stroke-width="' + sw + '" ' + dash + '/>';
+            });
+          }
+        }
+        svg.innerHTML = linesHtml;
+
+        // 绘制节点按钮
+        nodesBox.innerHTML = '';
+        for (var r2 = 0; r2 < run.map.length; r2++) {
+          for (var c2 = 0; c2 < run.map[r2].length; c2++) {
+            (function (node) {
+              var meta = NODE_META[node.type] || NODE_META.combat;
+              var btn = document.createElement('button');
+              btn.type = 'button';
+              btn.className = 'map-node' + (node.type === 'boss' ? ' boss-node' : '');
+              if (node.visited) btn.classList.add('visited');
+              if (node.id === run.currentNodeId) btn.classList.add('current');
+              if (reachable[node.id]) btn.classList.add('reachable');
+
+              btn.style.left = ((node.x / 600) * 100) + '%';
+              btn.style.top = ((node.y / 320) * 100) + '%';
+
+              var ic = document.createElement('span');
+              ic.textContent = meta.icon;
+              var lb = document.createElement('span');
+              lb.className = 'map-node-lbl';
+              lb.textContent = meta.label;
+              btn.appendChild(ic);
+              btn.appendChild(lb);
+
+              if (reachable[node.id]) {
+                btn.addEventListener('click', function () {
+                  enterNode(node);
+                });
+              }
+              nodesBox.appendChild(btn);
+            })(run.map[r2][c2]);
+          }
+        }
+      }
+
+      function enterNode(node) {
+        var run = appState.run;
+        node.visited = true;
+        run.currentRow = node.row;
+        run.currentNodeId = node.id;
+        playSfx('card');
+
+        if (node.type === 'combat' || node.type === 'elite' || node.type === 'boss') {
+          startCombat(node.type);
+        } else if (node.type === 'shop') {
+          openShop();
+        } else if (node.type === 'rest') {
+          openRest();
+        } else if (node.type === 'event') {
+          openEvent();
+        }
+      }
+
+      /* 战斗系统 */
+      function buildEnemy(tpl) {
+        return {
+          name: tpl.name,
+          hp: tpl.hp,
+          maxHp: tpl.hp,
+          block: 0,
+          vuln: 0,
+          weak: 0,
+          overload: 0,
+          burn: 0,
+          isElite: !!tpl.isElite,
+          isBoss: !!tpl.isBoss,
+          actBoss: tpl.actBoss || 0,
+          color: tpl.color || '#FF003C',
+          pattern: tpl.pattern.slice(),
+          step: 0,
+          intent: null
+        };
+      }
+
+      function rollEnemyIntent(enemy, enemiesList) {
+        var code = enemy.pattern[enemy.step % enemy.pattern.length];
+        enemy.step++;
+        var parts = code.split(':');
+        var kind = parts[0];
+        if (kind === 'summonOrAtk') {
+          var aliveCount = enemiesList.filter(function (e) { return e.hp > 0; }).length;
+          if (aliveCount < 2) {
+            enemy.intent = { type: 'summon', label: '📡 召唤护卫机', cls: 'buff' };
+            return;
+          }
+          kind = 'atk';
+        }
+        if (kind === 'atk') {
+          enemy.intent = { type: 'atk', dmg: Number(parts[1]), hits: 1, cls: '' };
+        } else if (kind === 'multi') {
+          enemy.intent = { type: 'atk', dmg: Number(parts[1]), hits: Number(parts[2]), cls: '' };
+        } else if (kind === 'def') {
+          enemy.intent = { type: 'def', block: Number(parts[1]), cls: 'defend' };
+        } else if (kind === 'buff') {
+          enemy.intent = { type: 'buff', stat: parts[1], val: Number(parts[2]), cls: 'buff' };
+        } else if (kind === 'defBuff') {
+          enemy.intent = { type: 'defBuff', block: Number(parts[1]), over: Number(parts[2]), cls: 'defend' };
+        } else if (kind === 'debuff') {
+          enemy.intent = { type: 'debuff', debuff: parts[1], val: Number(parts[2]), cls: 'buff' };
+        } else if (kind === 'debuffAtk') {
+          enemy.intent = { type: 'debuffAtk', dmg: Number(parts[1]), debuff: parts[2], val: Number(parts[3]), cls: '' };
+        }
+      }
+
+      function calcEnemyShownDmg(enemy, baseDmg, combat) {
+        var d = baseDmg + (enemy.overload || 0);
+        if (enemy.weak > 0) d = Math.floor(d * 0.75);
+        if (combat.playerVuln > 0) d = Math.floor(d * 1.5);
+        return Math.max(0, d);
+      }
+
+      function calcCardDmg(baseDmg, combat, targetEnemy) {
+        var d = baseDmg + (combat.playerOverload || 0);
+        if (combat.playerWeak > 0) d = Math.floor(d * 0.75);
+        if (targetEnemy && targetEnemy.vuln > 0) d = Math.floor(d * 1.5);
+        return Math.max(0, d);
+      }
+
+      function startCombat(nodeType) {
+        var run = appState.run;
+        var actTable = ENCOUNTERS[run.act] || ENCOUNTERS[1];
+        var pool = actTable[nodeType] || actTable.normal;
+        var enc = appState.rng.pick(pool);
+        var enemies = enc.map(buildEnemy);
+
+        var maxEnergy = run.baseEnergy + (hasRelic(run, 'energy_core') ? 1 : 0);
+        var drawPile = appState.rng.shuffle(run.deck.map(function (c) { return Object.assign({}, c); }));
+
+        appState.combat = {
+          nodeType: nodeType,
+          enemies: enemies,
+          targetIdx: 0,
+          draw: drawPile,
+          hand: [],
+          discard: [],
+          exhaust: [],
+          energy: maxEnergy + (hasRelic(run, 'backup_cell') ? 1 : 0),
+          maxEnergy: maxEnergy,
+          turn: 1,
+          cardsPlayedTurn: 0,
+          zeroPlayedTurn: 0,
+          recursiveCount: 0,
+          playerBlock: hasRelic(run, 'titanium_armor') ? 8 : 0,
+          retainBlock: false,
+          playerVuln: 0,
+          playerWeak: 0,
+          playerOverload: hasRelic(run, 'berserk_nerve') ? 2 : 0,
+          powers: { neural_oc: 0, def_matrix: 0, virus_core: 0, recursive_core: 0 },
+          nextTurnDraw: 0,
+          busy: false
+        };
+
+        if (hasRelic(run, 'hacker_tape')) {
+          enemies.forEach(function (e) { e.vuln += 1; });
+        }
+
+        enemies.forEach(function (e) { rollEnemyIntent(e, enemies); });
+        drawCards(5 + (hasRelic(run, 'quantum_cache') ? 2 : 0));
+        showScreen('combat');
+        renderCombat();
+        el.combatLog.textContent = nodeType === 'boss' ? '⚠️ 警告：检测到层底 BOSS 信号！' : '第 1 回合开始，选择手牌出击。';
+      }
+
+      function drawCards(count) {
+        var cb = appState.combat;
+        if (!cb) return;
+        for (var i = 0; i < count; i++) {
+          if (cb.hand.length >= 10) break;
+          if (cb.draw.length === 0) {
+            if (cb.discard.length === 0) break;
+            cb.draw = appState.rng.shuffle(cb.discard);
+            cb.discard = [];
+          }
+          if (cb.draw.length > 0) {
+            cb.hand.push(cb.draw.pop());
+          }
+        }
+      }
+
+      function firstAliveEnemyIdx(cb) {
+        for (var i = 0; i < cb.enemies.length; i++) {
+          if (cb.enemies[i].hp > 0) return i;
+        }
+        return -1;
+      }
+
+      function ensureValidTarget() {
+        var cb = appState.combat;
+        if (!cb) return -1;
+        if (cb.enemies[cb.targetIdx] && cb.enemies[cb.targetIdx].hp > 0) return cb.targetIdx;
+        cb.targetIdx = firstAliveEnemyIdx(cb);
+        return cb.targetIdx;
+      }
+
+      function dealDamageToEnemy(enemy, dmg) {
+        var left = dmg;
+        if (enemy.block > 0) {
+          var absorbed = Math.min(enemy.block, left);
+          enemy.block -= absorbed;
+          left -= absorbed;
+        }
+        if (left > 0) {
+          enemy.hp = Math.max(0, enemy.hp - left);
+        }
+        return left;
+      }
+
+      function applyBurn(enemy, amount) {
+        var bonus = hasRelic(appState.run, 'thermal_amp') ? 2 : 0;
+        enemy.burn += amount + bonus;
+      }
+
+      function getCardCost(cardInst) {
+        var def = CARDS[cardInst.id];
+        if (cardInst.upgraded && typeof def.uCost === 'number') return def.uCost;
+        return def.cost;
+      }
+
+      function playCard(handIndex) {
+        var cb = appState.combat;
+        var run = appState.run;
+        if (!cb || cb.busy || appState.paused || appState.modalOpen) return;
+        var inst = cb.hand[handIndex];
+        if (!inst) return;
+        var def = CARDS[inst.id];
+        var cost = getCardCost(inst);
+        if (cb.energy < cost) {
+          playSfx('err');
+          showToast('带宽能量不足！');
+          return;
+        }
+
+        var tgtIdx = ensureValidTarget();
+        if (def.target === 'single' && tgtIdx < 0) return;
+        var target = cb.enemies[tgtIdx];
+
+        cb.energy -= cost;
+        cb.hand.splice(handIndex, 1);
+        cb.cardsPlayedTurn += 1;
+
+        if (cb.cardsPlayedTurn >= 6) {
+          triggerAch('spire-combo-6', '算力倾泻', '单回合内打出至少 6 张卡牌');
+        }
+
+        var u = !!inst.upgraded;
+        var logMsg = '打出【' + def.name + (u ? '+' : '') + '】';
+
+        // 1. 护甲
+        var gainBlock = u && def.uBlock ? def.uBlock : (def.block || 0);
+        if (gainBlock > 0) {
+          cb.playerBlock += gainBlock;
+          playSfx('block');
+        }
+        if (def.retainBlock) cb.retainBlock = true;
+
+        // 2. 伤害
+        var baseDmg = def.useBlockDmg ? cb.playerBlock : (u && def.uDmg ? def.uDmg : (def.dmg || 0));
+        if (def.id === 'railgun' && target && target.vuln > 0) {
+          baseDmg += (u ? def.uVulnBonus : def.vulnBonus);
+        }
+        var hits = def.hits || 1;
+        var killedByCard = false;
+
+        if (baseDmg > 0) {
+          playSfx('hit');
+          if (def.target === 'all') {
+            cb.enemies.forEach(function (en) {
+              if (en.hp <= 0) return;
+              dealDamageToEnemy(en, calcCardDmg(baseDmg, cb, en));
+            });
+          } else if (target) {
+            if (def.stripBlock) target.block = 0;
+            for (var h = 0; h < hits; h++) {
+              if (target.hp <= 0) break;
+              dealDamageToEnemy(target, calcCardDmg(baseDmg, cb, target));
+            }
+            if (target.hp <= 0) killedByCard = true;
+          }
+        }
+
+        if (def.randDmg) {
+          var rd = u ? def.uRandDmg : def.randDmg;
+          var living = cb.enemies.filter(function (e) { return e.hp > 0; });
+          if (living.length) {
+            var re = appState.rng.pick(living);
+            dealDamageToEnemy(re, calcCardDmg(rd, cb, re));
+            playSfx('hit');
+          }
+        }
+
+        if (killedByCard) {
+          if (def.onKillEnergy) cb.energy += def.onKillEnergy;
+          if (def.onKillHeal) run.hp = Math.min(run.maxHp, run.hp + def.onKillHeal);
+        }
+
+        // 3. 治疗
+        var healAmt = u && def.uHeal ? def.uHeal : (def.heal || 0);
+        if (healAmt > 0) {
+          run.hp = Math.min(run.maxHp, run.hp + healAmt);
+        }
+
+        // 4. 异常状态
+        if (target && target.hp > 0) {
+          var vAmt = u && def.uVuln ? def.uVuln : (def.vuln || 0);
+          if (vAmt > 0) target.vuln += vAmt;
+          var wAmt = u && def.uWeak ? def.uWeak : (def.weak || 0);
+          if (wAmt > 0) target.weak += wAmt;
+          var bAmt = u && def.uBurn ? def.uBurn : (def.burn || 0);
+          if (bAmt > 0) {
+            var hadBurn = target.burn > 0;
+            applyBurn(target, bAmt);
+            if (def.detonateBurn && hadBurn) {
+              dealDamageToEnemy(target, target.burn);
+              logMsg += ' · 引爆烧伤 ' + target.burn + '！';
+            }
+          }
+        }
+        if (def.weakAll || (u && def.uWeakAll)) {
+          var wa = u && def.uWeakAll ? def.uWeakAll : def.weakAll;
+          cb.enemies.forEach(function (en) { if (en.hp > 0) en.weak += wa; });
+        }
+        if (def.burnAll || (u && def.uBurnAll)) {
+          var ba = u && def.uBurnAll ? def.uBurnAll : def.burnAll;
+          cb.enemies.forEach(function (en) { if (en.hp > 0) applyBurn(en, ba); });
+        }
+
+        // 5. 自身过载 / 能量 / 下回合抽牌
+        if (def.selfOverload) cb.playerOverload += def.selfOverload;
+        if (def.gainEnergy) cb.energy += (u && def.uGainEnergy ? def.uGainEnergy : def.gainEnergy);
+        if (def.nextDraw) cb.nextTurnDraw += (u && def.uNextDraw ? def.uNextDraw : def.nextDraw);
+
+        // 6. 能力牌效果
+        if (def.type === 'power') {
+          if (def.powerKey === 'neural_oc') {
+            cb.powers.neural_oc += 1;
+            cb.playerOverload += 1;
+          } else if (def.powerKey === 'def_matrix') {
+            cb.powers.def_matrix += (u ? def.uVal : def.val);
+          } else if (def.powerKey === 'virus_core') {
+            cb.powers.virus_core += (u ? def.uVal : def.val);
+          } else if (def.powerKey === 'recursive_core') {
+            cb.powers.recursive_core += 1;
+          }
+          playSfx('block');
+        }
+
+        // 7. 病毒母体（打出黑客牌触发）
+        if (def.type === 'hacker' && cb.powers.virus_core > 0) {
+          cb.enemies.forEach(function (en) {
+            if (en.hp > 0) applyBurn(en, cb.powers.virus_core);
+          });
+        }
+
+        // 8. 算力折跃器遗物（每回合第 1 张 0 费牌抽 1 牌）
+        if (cost === 0 && hasRelic(run, 'warp_chip') && cb.zeroPlayedTurn === 0) {
+          cb.zeroPlayedTurn = 1;
+          drawCards(1);
+        }
+
+        // 9. 递归内核
+        if (cb.powers.recursive_core > 0 && def.type !== 'power') {
+          cb.recursiveCount += 1;
+          if (cb.recursiveCount >= 3) {
+            cb.recursiveCount = 0;
+            cb.energy += cb.powers.recursive_core;
+            drawCards(cb.powers.recursive_core);
+            showToast('递归内核触发：+' + cb.powers.recursive_core + ' 能量 & 抽牌！');
+          }
+        }
+
+        // 10. 本牌抽牌
+        var dCount = u && def.uDraw ? def.uDraw : (def.draw || 0);
+        if (dCount > 0) {
+          drawCards(dCount);
+          playSfx('card');
+        }
+
+        // 11. 归入弃牌堆 / 消耗堆 / 能力移除
+        if (def.type === 'power') {
+          // 能力牌本场战斗生效后不再进入弃牌堆
+        } else if (def.exhaust) {
+          cb.exhaust.push(inst);
+        } else {
+          cb.discard.push(inst);
+        }
+
+        el.combatLog.textContent = logMsg;
+        ensureValidTarget();
+        updateHud();
+        renderCombat();
+        checkCombatVictory();
+      }
+
+      function checkCombatVictory() {
+        var cb = appState.combat;
+        var run = appState.run;
+        if (!cb || !run) return false;
+        var alive = cb.enemies.some(function (e) { return e.hp > 0; });
+        if (alive) return false;
+
+        cb.busy = true;
+        playSfx('win');
+        run.floorsCleared += 1;
+        run.totalTurns += cb.turn;
+        if (hasRelic(run, 'leech_proto')) {
+          run.hp = Math.min(run.maxHp, run.hp + 6);
+        }
+        if (cb.nodeType === 'elite') {
+          run.elitesKilled += 1;
+          triggerAch('spire-elite-hunter', '清道夫猎手', '单局内击败至少 1 个精英节点');
+        }
+        if (cb.nodeType === 'boss') {
+          run.bossesKilled += 1;
+          if (run.hp === run.maxHp || run.hp === 1) {
+            triggerAch('spire-clutch-kill', '零界超限', '以满血或仅剩 1 点生命值的极限状态击杀任意 Boss');
+          }
+          if (run.act === 1) {
+            triggerAch('spire-act1-clear', '突破外围哨戒', '击败第 1 层 Boss「巡逻哨兵」');
+          }
+          if (run.act >= 3) {
+            triggerAch('spire-victory', '黑墙终结者', '通关第 3 层击败「黑墙守护核心」');
+            finishRun(true, '成功摧毁黑墙守护核心，彻底撕裂企业数字防线！');
+            return true;
+          }
+        }
+
+        var capturedCombat = cb;
+        setTimeout(function () {
+          if (appState.combat !== capturedCombat || appState.screen !== 'combat') return;
+          openReward(capturedCombat.nodeType);
+        }, 320);
+        return true;
+      }
+
+      function endTurn() {
+        var cb = appState.combat;
+        var run = appState.run;
+        if (!cb || cb.busy || appState.paused || appState.modalOpen) return;
+        cb.busy = true;
+
+        // 回合末：防御矩阵
+        if (cb.powers.def_matrix > 0) {
+          cb.playerBlock += cb.powers.def_matrix;
+        }
+
+        // 弃掉剩余手牌
+        while (cb.hand.length) {
+          cb.discard.push(cb.hand.pop());
+        }
+        renderCombat();
+
+        // 敌人行动
+        setTimeout(function () {
+          if (!appState.combat || appState.run.ended) return;
+          var living = cb.enemies.filter(function (e) { return e.hp > 0; });
+
+          // 1. 先结算烧伤（Burn）
+          living.forEach(function (en) {
+            if (en.burn > 0) {
+              en.hp = Math.max(0, en.hp - en.burn);
+              en.burn = Math.max(0, en.burn - 1);
+            }
+          });
+          if (checkCombatVictory()) return;
+
+          // 2. 敌人护甲清零与意图执行
+          cb.enemies.forEach(function (en) {
+            if (en.hp <= 0) return;
+            en.block = 0;
+            var it = en.intent;
+            if (!it) return;
+            if (it.type === 'atk' || it.type === 'debuffAtk') {
+              var hits = it.hits || 1;
+              for (var h = 0; h < hits; h++) {
+                var dmg = calcEnemyShownDmg(en, it.dmg, cb);
+                if (cb.playerBlock > 0) {
+                  var ab = Math.min(cb.playerBlock, dmg);
+                  cb.playerBlock -= ab;
+                  dmg -= ab;
+                }
+                if (dmg > 0) {
+                  run.hp -= dmg;
+                  triggerShake();
+                  playSfx('hit');
+                }
+              }
+              if (it.type === 'debuffAtk') {
+                if (it.debuff === 'vuln') cb.playerVuln += it.val;
+                if (it.debuff === 'weak') cb.playerWeak += it.val;
+              }
+            } else if (it.type === 'def') {
+              en.block += it.block;
+              playSfx('block');
+            } else if (it.type === 'buff') {
+              if (it.stat === 'over') en.overload += it.val;
+            } else if (it.type === 'defBuff') {
+              en.block += it.block;
+              en.overload += it.over;
+            } else if (it.type === 'debuff') {
+              if (it.debuff === 'vuln') cb.playerVuln += it.val;
+              if (it.debuff === 'weak') cb.playerWeak += it.val;
+            } else if (it.type === 'summon') {
+              if (cb.enemies.filter(function (x) { return x.hp > 0; }).length < 2) {
+                var drone = buildEnemy({ name: '执行官护卫机', hp: 32, color: '#00F3FF', pattern: ['atk:8', 'def:8'] });
+                rollEnemyIntent(drone, cb.enemies);
+                cb.enemies.push(drone);
+              }
+            }
+
+            if (en.vuln > 0) en.vuln -= 1;
+            if (en.weak > 0) en.weak -= 1;
+            rollEnemyIntent(en, cb.enemies);
+          });
+
+          // 致命伤害检查（含不朽协议遗物）
+          if (run.hp <= 0) {
+            if (hasRelic(run, 'immortal_proto') && !run.immortalUsed) {
+              run.immortalUsed = true;
+              run.hp = Math.max(1, Math.round(run.maxHp * 0.2));
+              showToast('♾️ 不朽协议触发！抵御致命一击并恢复 ' + run.hp + ' HP！');
+            } else {
+              run.hp = 0;
+              updateHud();
+              finishRun(false, '生命信号中断，你在第 ' + run.act + ' 层防线前倒下了。');
+              return;
+            }
+          }
+
+          // 玩家状态衰减与下一回合准备
+          if (cb.playerVuln > 0) cb.playerVuln -= 1;
+          if (cb.playerWeak > 0) cb.playerWeak -= 1;
+          if (!cb.retainBlock) cb.playerBlock = 0;
+          cb.retainBlock = false;
+
+          cb.turn += 1;
+          cb.cardsPlayedTurn = 0;
+          cb.zeroPlayedTurn = 0;
+          cb.energy = cb.maxEnergy;
+          var extraDraw = cb.powers.neural_oc + cb.nextTurnDraw;
+          cb.nextTurnDraw = 0;
+          drawCards(5 + extraDraw);
+          cb.busy = false;
+          el.combatLog.textContent = '第 ' + cb.turn + ' 回合 · 带宽恢复至 ' + cb.energy + ' 点';
+          updateHud();
+          renderCombat();
+        }, 280);
+      }
+
+      function renderCardElement(cardInst, indexHint, clickable, onClick) {
+        var def = CARDS[cardInst.id];
+        var u = !!cardInst.upgraded;
+        var div = document.createElement('div');
+        div.className = 'card type-' + def.type + (clickable ? ' playable' : ' unplayable');
+        var typeLabels = { attack: '攻击', defense: '防御', hacker: '黑客', power: '能力' };
+
+        var top = document.createElement('div');
+        top.className = 'card-top';
+        var cost = document.createElement('span');
+        cost.className = 'card-cost';
+        cost.textContent = String(getCardCost(cardInst));
+        var typeEl = document.createElement('span');
+        typeEl.className = 'card-type';
+        typeEl.textContent = typeLabels[def.type] || '协议';
+        top.appendChild(cost);
+        top.appendChild(typeEl);
+        if (indexHint) {
+          var keyEl = document.createElement('span');
+          keyEl.className = 'card-key';
+          keyEl.textContent = indexHint;
+          top.appendChild(keyEl);
+        }
+
+        var title = document.createElement('div');
+        title.className = 'card-title' + (u ? ' upgraded' : '');
+        title.textContent = def.name + (u ? '+' : '');
+
+        var desc = document.createElement('div');
+        desc.className = 'card-desc';
+        var descText = def.desc(u);
+        if (appState.screen === 'combat' && appState.combat) {
+          var cb = appState.combat;
+          var baseD = def.useBlockDmg ? cb.playerBlock : (u && def.uDmg ? def.uDmg : (def.dmg || 0));
+          if (baseD > 0) {
+            var tgt = def.target === 'single' ? cb.enemies[cb.targetIdx] : null;
+            var actualD = calcCardDmg(baseD, cb, tgt);
+            if (def.id === 'railgun' && tgt && tgt.vuln > 0) {
+              actualD = calcCardDmg(baseD + (u ? def.uVulnBonus : def.vulnBonus), cb, tgt);
+            }
+            if (actualD !== baseD) {
+              descText += ' [实伤 ' + actualD + ']';
+            }
+          }
+        }
+        desc.textContent = descText;
+
+        div.appendChild(top);
+        div.appendChild(title);
+        div.appendChild(desc);
+
+        if (clickable && typeof onClick === 'function') {
+          div.addEventListener('click', onClick);
+        }
+        return div;
+      }
+
+      function renderCombat() {
+        var cb = appState.combat;
+        var run = appState.run;
+        if (!cb || !run) return;
+
+        el.playerName.textContent = (NeonGame.settings && NeonGame.settings.player && NeonGame.settings.player.nickname) || '潜入者';
+        el.playerHpFill.style.width = Math.max(0, Math.min(100, (run.hp / run.maxHp) * 100)) + '%';
+        el.playerHpText.textContent = run.hp + ' / ' + run.maxHp;
+
+        if (cb.playerBlock > 0) {
+          el.playerBlockPill.textContent = '🛡️ ' + cb.playerBlock;
+          el.playerBlockPill.classList.remove('hidden');
+        } else {
+          el.playerBlockPill.classList.add('hidden');
+        }
+
+        el.playerStatusRow.innerHTML = '';
+        function addSt(text, cls) {
+          var sp = document.createElement('span');
+          sp.className = 'st-badge ' + cls;
+          sp.textContent = text;
+          el.playerStatusRow.appendChild(sp);
+        }
+        if (cb.playerOverload > 0) addSt('⚡ 过载 +' + cb.playerOverload, 'st-over');
+        if (cb.playerVuln > 0) addSt('💔 易伤 ' + cb.playerVuln, 'st-vuln');
+        if (cb.playerWeak > 0) addSt('🌀 虚弱 ' + cb.playerWeak, 'st-weak');
+        if (cb.powers.neural_oc > 0) addSt('🧠 超频+' + cb.powers.neural_oc, 'st-pwr');
+        if (cb.powers.def_matrix > 0) addSt('💠 矩阵+' + cb.powers.def_matrix, 'st-pwr');
+        if (cb.powers.virus_core > 0) addSt('🦠 母体+' + cb.powers.virus_core, 'st-pwr');
+        if (cb.powers.recursive_core > 0) addSt('♻️ 递归(' + cb.recursiveCount + '/3)', 'st-pwr');
+
+        // 渲染敌人
+        el.enemiesPanel.innerHTML = '';
+        cb.enemies.forEach(function (en, idx) {
+          var box = document.createElement('div');
+          box.className = 'unit-card enemy-box' + (idx === cb.targetIdx && en.hp > 0 ? ' targeted' : '') + (en.hp <= 0 ? ' dead' : '');
+
+          var intentDiv = document.createElement('div');
+          intentDiv.className = 'intent-pill' + (en.intent && en.intent.cls ? ' ' + en.intent.cls : '');
+          if (en.hp <= 0) {
+            intentDiv.textContent = '✖ 已击毁';
+          } else if (en.intent) {
+            var it = en.intent;
+            if (it.type === 'atk') {
+              var ed = calcEnemyShownDmg(en, it.dmg, cb);
+              intentDiv.textContent = '⚔️ 攻击 ' + ed + (it.hits > 1 ? '×' + it.hits : '');
+            } else if (it.type === 'debuffAtk') {
+              var ed2 = calcEnemyShownDmg(en, it.dmg, cb);
+              intentDiv.textContent = '☣️ 攻击 ' + ed2 + ' + 干扰';
+            } else if (it.type === 'def') {
+              intentDiv.textContent = '🛡️ 护甲 +' + it.block;
+            } else if (it.type === 'buff') {
+              intentDiv.textContent = '⚡ 强化过载 +' + it.val;
+            } else if (it.type === 'defBuff') {
+              intentDiv.textContent = '🛡️ 防护+' + it.block + ' / 过载+' + it.over;
+            } else if (it.type === 'debuff') {
+              intentDiv.textContent = '☣️ 施加异常';
+            } else if (it.type === 'summon') {
+              intentDiv.textContent = it.label;
+            }
+          }
+
+          var art = document.createElement('div');
+          art.className = 'unit-art';
+          art.innerHTML =
+            '<svg viewBox="0 0 80 64" width="76" height="58">' +
+            '<polygon points="40,4 68,20 62,56 40,62 18,56 12,20" fill="#14091e" stroke="' + en.color + '" stroke-width="2.2"/>' +
+            '<circle cx="40" cy="30" r="' + (en.isBoss ? 12 : 9) + '" fill="' + en.color + '" fill-opacity="0.28" stroke="' + en.color + '" stroke-width="1.8"/>' +
+            '<circle cx="40" cy="30" r="4" fill="#fff"/>' +
+            '</svg>';
+
+          var nameRow = document.createElement('div');
+          nameRow.className = 'unit-name-row';
+          var nm = document.createElement('span');
+          nm.textContent = en.name;
+          nameRow.appendChild(nm);
+          if (en.block > 0) {
+            var blk = document.createElement('span');
+            blk.className = 'st-badge st-block';
+            blk.textContent = '🛡️ ' + en.block;
+            nameRow.appendChild(blk);
+          }
+
+          var hpTrack = document.createElement('div');
+          hpTrack.className = 'hp-track';
+          var hpFill = document.createElement('div');
+          hpFill.className = 'hp-fill';
+          hpFill.style.width = Math.max(0, Math.min(100, (en.hp / en.maxHp) * 100)) + '%';
+          var hpTxt = document.createElement('div');
+          hpTxt.className = 'hp-text';
+          hpTxt.textContent = en.hp + ' / ' + en.maxHp;
+          hpTrack.appendChild(hpFill);
+          hpTrack.appendChild(hpTxt);
+
+          var stRow = document.createElement('div');
+          stRow.className = 'status-row';
+          if (en.vuln > 0) { var s1 = document.createElement('span'); s1.className = 'st-badge st-vuln'; s1.textContent = '易伤 ' + en.vuln; stRow.appendChild(s1); }
+          if (en.weak > 0) { var s2 = document.createElement('span'); s2.className = 'st-badge st-weak'; s2.textContent = '虚弱 ' + en.weak; stRow.appendChild(s2); }
+          if (en.overload > 0) { var s3 = document.createElement('span'); s3.className = 'st-badge st-over'; s3.textContent = '过载 +' + en.overload; stRow.appendChild(s3); }
+          if (en.burn > 0) { var s4 = document.createElement('span'); s4.className = 'st-badge st-burn'; s4.textContent = '🔥 烧伤 ' + en.burn; stRow.appendChild(s4); }
+
+          box.appendChild(intentDiv);
+          box.appendChild(art);
+          box.appendChild(nameRow);
+          box.appendChild(hpTrack);
+          box.appendChild(stRow);
+
+          box.addEventListener('click', function () {
+            if (en.hp > 0) {
+              cb.targetIdx = idx;
+              renderCombat();
+            }
+          });
+          el.enemiesPanel.appendChild(box);
+        });
+
+        el.energyOrb.textContent = '⚡ ' + cb.energy + ' / ' + cb.maxEnergy;
+        el.turnCounter.textContent = '第 ' + cb.turn + ' 回合';
+        el.btnPileDraw.textContent = '抽牌 (' + cb.draw.length + ')';
+        el.btnPileDiscard.textContent = '弃牌 (' + cb.discard.length + ')';
+        el.btnPileExhaust.textContent = '消耗 (' + cb.exhaust.length + ')';
+
+        el.handArea.innerHTML = '';
+        cb.hand.forEach(function (cardInst, idx) {
+          var canPlay = !cb.busy && cb.energy >= getCardCost(cardInst);
+          var hint = idx < 9 ? String(idx + 1) : '';
+          var node = renderCardElement(cardInst, hint, canPlay, function () {
+            playCard(idx);
+          });
+          el.handArea.appendChild(node);
+        });
+      }
+
+      /* 战后奖励 */
+      function grantRelicToRun(rid) {
+        var run = appState.run;
+        if (!rid || hasRelic(run, rid)) return null;
+        run.relics.push(rid);
+        if (run.relics.length >= 4) {
+          triggerAch('spire-relic-4', '义体满载', '单局持有至少 4 件赛博遗物');
+        }
+        return RELICS[rid];
+      }
+
+      function pickUnownedRelic(forceBossCore) {
+        var run = appState.run;
+        if (forceBossCore && !hasRelic(run, 'energy_core')) return 'energy_core';
+        var avail = RELIC_POOL.filter(function (id) { return !hasRelic(run, id); });
+        return avail.length ? appState.rng.pick(avail) : null;
+      }
+
+      function openReward(nodeType) {
+        var run = appState.run;
+        var creditsGain = nodeType === 'boss' ? 85 : (nodeType === 'elite' ? 45 : 24) + appState.rng.int(0, 10);
+        run.credits += creditsGain;
+
+        var relicEarned = null;
+        if (nodeType === 'boss') {
+          relicEarned = grantRelicToRun(pickUnownedRelic(true));
+        } else if (nodeType === 'elite' || appState.rng.next() < 0.22) {
+          relicEarned = grantRelicToRun(pickUnownedRelic(false));
+        }
+
+        // 3 选 1 卡牌
+        var poolCopy = appState.rng.shuffle(POOL_IDS);
+        var choices = poolCopy.slice(0, 3).map(function (cid) {
+          var upg = nodeType === 'boss' || (run.act >= 2 && appState.rng.next() < 0.35);
+          return { uid: run.nextCardUid++, id: cid, upgraded: upg };
+        });
+
+        appState.reward = {
+          nodeType: nodeType,
+          picked: false,
+          choices: choices
+        };
+
+        el.rewardTitle.textContent = nodeType === 'boss' ? ('第 ' + run.act + ' 层 BOSS 击破！') : '节点突破战利品';
+        el.rewardLootInfo.textContent = '获得 ◈ ' + creditsGain + ' 信用点' + (relicEarned ? (' ｜ 获得遗物：' + relicEarned.icon + ' ' + relicEarned.name + '（' + relicEarned.desc + '）') : '');
+        el.btnSkipReward.classList.remove('hidden');
+        el.btnRewardDone.classList.add('hidden');
+
+        el.rewardCards.innerHTML = '';
+        choices.forEach(function (cardInst) {
+          var cardEl = renderCardElement(cardInst, '', true, function () {
+            if (appState.reward.picked) return;
+            appState.reward.picked = true;
+            run.deck.push(cardInst);
+            playSfx('card');
+            showToast('已加入牌库：' + CARDS[cardInst.id].name);
+            proceedAfterReward();
+          });
+          el.rewardCards.appendChild(cardEl);
+        });
+
+        updateHud();
+        showScreen('reward');
+      }
+
+      function proceedAfterReward() {
+        var run = appState.run;
+        if (appState.reward && appState.reward.nodeType === 'boss' && run.act < 3) {
+          run.act += 1;
+          run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * 0.35));
+          run.currentRow = -1;
+          run.currentNodeId = null;
+          run.map = generateActMap(run.act, appState.rng);
+          showToast('进入 ' + ACT_NAMES[run.act] + '！生命恢复 35%');
+        }
+        persistRun();
+        renderMap();
+        showScreen('map');
+      }
+
+      /* 暗网黑市 */
+      function shopPrice(base) {
+        return hasRelic(appState.run, 'vip_card') ? Math.round(base * 0.75) : base;
+      }
+
+      function openShop() {
+        var run = appState.run;
+        var cardIds = appState.rng.shuffle(POOL_IDS).slice(0, 4);
+        var cardOffers = cardIds.map(function (cid) {
+          var def = CARDS[cid];
+          var base = def.rarity === 'rare' ? 110 : (def.rarity === 'uncommon' ? 75 : 50);
+          return {
+            kind: 'card',
+            inst: { uid: run.nextCardUid++, id: cid, upgraded: appState.rng.next() < 0.2 },
+            price: shopPrice(base),
+            sold: false
+          };
+        });
+        var relOffers = [];
+        for (var i = 0; i < 2; i++) {
+          var rid = pickUnownedRelic(false);
+          if (rid && !relOffers.some(function (x) { return x.rid === rid; })) {
+            relOffers.push({ kind: 'relic', rid: rid, price: shopPrice(135), sold: false });
+          }
+        }
+        appState.shop = { items: cardOffers.concat(relOffers), removedUsed: false };
+        renderShop();
+        showScreen('shop');
+      }
+
+      function renderShop() {
+        var run = appState.run;
+        var sh = appState.shop;
+        el.shopGoldText.textContent = '◈ ' + run.credits;
+        var remPrice = shopPrice(50 + run.shopRemovals * 25);
+        el.btnShopRemove.textContent = sh.removedUsed ? '本黑市已使用净化服务' : ('净化牌库（移除 1 张牌 · ◈ ' + remPrice + '）');
+        el.btnShopRemove.disabled = sh.removedUsed || run.credits < remPrice || run.deck.length <= 5;
+
+        el.shopGrid.innerHTML = '';
+        sh.items.forEach(function (item) {
+          var box = document.createElement('div');
+          box.className = 'shop-item';
+          if (item.kind === 'card') {
+            var cardNode = renderCardElement(item.inst, '', !item.sold && run.credits >= item.price, null);
+            box.appendChild(cardNode);
+          } else {
+            var rel = RELICS[item.rid];
+            var icon = document.createElement('div');
+            icon.style.fontSize = '26px';
+            icon.textContent = rel.icon;
+            var nm = document.createElement('strong');
+            nm.style.fontSize = '12px';
+            nm.textContent = rel.name;
+            var ds = document.createElement('div');
+            ds.style.fontSize = '10px';
+            ds.style.color = 'var(--ng-fg2)';
+            ds.style.textAlign = 'center';
+            ds.textContent = rel.desc;
+            box.appendChild(icon);
+            box.appendChild(nm);
+            box.appendChild(ds);
+          }
+
+          var buyBtn = document.createElement('button');
+          buyBtn.type = 'button';
+          buyBtn.className = 'hud-btn';
+          buyBtn.textContent = item.sold ? '已售罄' : ('◈ ' + item.price + ' 购买');
+          buyBtn.disabled = item.sold || run.credits < item.price;
+          buyBtn.addEventListener('click', function () {
+            if (item.sold || run.credits < item.price) return;
+            run.credits -= item.price;
+            item.sold = true;
+            if (item.kind === 'card') {
+              run.deck.push(item.inst);
+              showToast('购入卡牌：' + CARDS[item.inst.id].name);
+            } else {
+              grantRelicToRun(item.rid);
+              showToast('购入遗物：' + RELICS[item.rid].name);
+            }
+            playSfx('card');
+            updateHud();
+            renderShop();
+          });
+          box.appendChild(buyBtn);
+          el.shopGrid.appendChild(box);
+        });
+      }
+
+      /* 安全屋 */
+      function openRest() {
+        var run = appState.run;
+        var healAmt = Math.round(run.maxHp * (hasRelic(run, 'nano_pod') ? 0.45 : 0.30));
+        el.btnRestHeal.textContent = '系统修复（恢复 ' + healAmt + ' HP）';
+        var upgradable = run.deck.some(function (c) { return !c.upgraded; });
+        el.btnRestUpgrade.disabled = !upgradable;
+        el.restDesc.textContent = hasRelic(run, 'nano_pod') ? '纳米维修舱生效：回血量 +50%，升级额外恢复 5 HP！' : '接入临时隔离节点，选择一项整备操作：';
+        showScreen('rest');
+      }
+
+      /* 随机事件 */
+      function openEvent() {
+        var run = appState.run;
+        var ev = appState.rng.pick(EVENTS);
+        appState.eventData = ev;
+        el.eventTitle.textContent = ev.title;
+        el.eventDesc.textContent = ev.desc;
+        el.eventResult.classList.add('hidden');
+        el.btnEventContinue.classList.add('hidden');
+        el.eventChoices.innerHTML = '';
+
+        var ctx = {
+          run: run,
+          addCredits: function (d) { run.credits = Math.max(0, run.credits + d); },
+          heal: function (a) { run.hp = Math.min(run.maxHp, run.hp + a); },
+          damage: function (a) { run.hp = Math.max(1, run.hp - a); },
+          grantRandomRelic: function () { return grantRelicToRun(pickUnownedRelic(false)); },
+          upgradeRandomCard: function () {
+            var cands = run.deck.filter(function (c) { return !c.upgraded; });
+            if (!cands.length) { run.credits += 30; return null; }
+            var pick = appState.rng.pick(cands);
+            pick.upgraded = true;
+            return CARDS[pick.id];
+          },
+          removeStarterCard: function () {
+            var idx = -1;
+            for (var i = 0; i < run.deck.length; i++) {
+              if (CARDS[run.deck[i].id].rarity === 'starter') { idx = i; break; }
+            }
+            if (idx < 0 || run.deck.length <= 5) { run.credits += 35; return null; }
+            var removed = run.deck.splice(idx, 1)[0];
+            return CARDS[removed.id];
+          },
+          addRareCard: function () {
+            var rares = POOL_IDS.filter(function (id) { return CARDS[id].rarity === 'rare'; });
+            var cid = appState.rng.pick(rares);
+            run.deck.push({ uid: run.nextCardUid++, id: cid, upgraded: false });
+            return CARDS[cid];
+          },
+          addUpgradedCard: function () {
+            var cid = appState.rng.pick(POOL_IDS);
+            run.deck.push({ uid: run.nextCardUid++, id: cid, upgraded: true });
+            return CARDS[cid];
+          }
+        };
+
+        ev.choices.forEach(function (ch) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'btn';
+          b.textContent = ch.text;
+          if (ch.needCredits && run.credits < ch.needCredits) b.disabled = true;
+          b.addEventListener('click', function () {
+            var msg = ch.act(ctx);
+            el.eventChoices.innerHTML = '';
+            el.eventResult.textContent = msg;
+            el.eventResult.classList.remove('hidden');
+            el.btnEventContinue.classList.remove('hidden');
+            playSfx('card');
+            updateHud();
+            persistRun();
+          });
+          el.eventChoices.appendChild(b);
+        });
+
+        showScreen('event');
+      }
+
+      /* 通用模态窗：查看牌堆 / 升级 / 删牌 / 地图 / 图鉴 */
+      function openDeckModal(title, list, onPick) {
+        el.modalTitle.textContent = title + ' (' + list.length + ')';
+        el.modalBody.innerHTML = '';
+        if (!list.length) {
+          var emp = document.createElement('p');
+          emp.textContent = '当前牌堆为空。';
+          el.modalBody.appendChild(emp);
+        } else {
+          list.forEach(function (inst) {
+            var clickable = typeof onPick === 'function';
+            var node = renderCardElement(inst, '', clickable, function () {
+              if (typeof onPick === 'function') {
+                onPick(inst);
+              }
+            });
+            if (!clickable) node.classList.remove('unplayable');
+            el.modalBody.appendChild(node);
+          });
+        }
+        appState.modalOpen = true;
+        el.modalOverlay.classList.remove('hidden');
+      }
+
+      function openMapPreviewModal() {
+        if (!appState.run) return;
+        el.modalTitle.textContent = ACT_NAMES[appState.run.act] + '（路线预览）';
+        el.modalBody.innerHTML = '';
+        var wrap = document.createElement('div');
+        wrap.className = 'map-board';
+        wrap.style.width = '600px';
+        wrap.style.height = '320px';
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', '0 0 600 320');
+        svg.style.position = 'absolute';
+        svg.style.inset = '0';
+        svg.style.width = '100%';
+        svg.style.height = '100%';
+        var nodesDiv = document.createElement('div');
+        nodesDiv.className = 'map-nodes';
+        wrap.appendChild(svg);
+        wrap.appendChild(nodesDiv);
+        el.modalBody.appendChild(wrap);
+        renderMap(svg, nodesDiv, true);
+        appState.modalOpen = true;
+        el.modalOverlay.classList.remove('hidden');
+      }
+
+      function openCompendiumModal() {
+        el.modalTitle.textContent = '赛博卡牌（28张）与义体遗物（12件）图鉴';
+        el.modalBody.innerHTML = '';
+        Object.keys(RELICS).forEach(function (rid) {
+          var r = RELICS[rid];
+          var tag = document.createElement('div');
+          tag.className = 'pill';
+          tag.style.padding = '5px 8px';
+          tag.textContent = r.icon + ' ' + r.name + '：' + r.desc;
+          el.modalBody.appendChild(tag);
+        });
+        Object.keys(CARDS).forEach(function (cid) {
+          var node = renderCardElement({ uid: 0, id: cid, upgraded: false }, '', false, null);
+          node.classList.remove('unplayable');
+          el.modalBody.appendChild(node);
+        });
+        appState.modalOpen = true;
+        el.modalOverlay.classList.remove('hidden');
+      }
+
+      function closeModal() {
+        appState.modalOpen = false;
+        el.modalOverlay.classList.add('hidden');
+      }
+
+      /* 局末结算 */
+      function finishRun(victory, summaryText) {
+        var run = appState.run;
+        if (!run || run.ended) return;
+        run.ended = true;
+        var runDurMs = Math.round(appState.elapsedMs + (appState.runStartMs ? (performance.now() - appState.runStartMs) : 0));
+        var finalScore = computeScore(run, victory);
+        var dailyMode = isDailyActive();
+        var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
+
+        clearCurrentSave();
+
+        if (dailyMode && typeof NeonGame.daily.submit === 'function') {
+          NeonGame.daily.submit(finalScore, { durationMs: runDurMs }).catch(function () {});
+        } else if (typeof NeonGame.submitScore === 'function') {
+          NeonGame.submitScore(finalScore, { mode: 'default', durationMs: runDurMs }).catch(function () {});
+        }
+
+        NeonGame.gameOver({
+          score: finalScore,
+          mode: scoreMode,
+          durationMs: runDurMs,
+          summary: (dailyMode ? '⚡ 今日挑战 · ' : '') + (victory ? '🏆 通关黑墙核心！' : '💀 止步第 ' + run.act + ' 层 · ') + '积分 ' + finalScore
+        });
+
+        el.endKicker.textContent = victory ? 'BLACKWALL BREACHED // VICTORY' : 'SIGNAL LOST // DEFEAT';
+        el.endTitle.textContent = victory ? '黑墙破壁通关！' : '潜入行动中止';
+        el.endSummary.textContent = summaryText + ' 最终积分：' + finalScore + '（突破节点 ' + run.floorsCleared + '，持有遗物 ' + run.relics.length + ' 件）';
+        showScreen('end');
+      }
+
+      /* 主题与每日挑战 Banner 同步 */
+      function refreshDailyBanner() {
+        if (isDailyActive()) {
+          el.dailyBanner.textContent = '⚡ 今日固定种子挑战已激活（' + NeonGame.daily.date + ' · 种子 ' + NeonGame.daily.seed + '）';
+          el.dailyBanner.classList.remove('hidden');
+          el.btnNewRun.textContent = '开始今日黑墙挑战';
+        } else {
+          el.dailyBanner.classList.add('hidden');
+          el.btnNewRun.textContent = '开始新潜入';
+        }
+        updateHud();
+        if (appState.screen === 'title') {
+          checkSavedRun();
+        }
+      }
+
+      function togglePause(force) {
+        if (appState.screen === 'title' || appState.screen === 'end') return;
+        var next = typeof force === 'boolean' ? force : !appState.paused;
+        if (next === appState.paused) return;
+        appState.paused = next;
+        if (next) {
+          appState.elapsedMs += performance.now() - appState.runStartMs;
+          el.pauseModeInfo.textContent = isDailyActive()
+            ? ('每日挑战（' + NeonGame.daily.date + '）独立存档保护中')
+            : '常规模式进度已同步至本地/云端存档';
+          el.pauseOverlay.classList.remove('hidden');
+        } else {
+          appState.runStartMs = performance.now();
+          el.pauseOverlay.classList.add('hidden');
+        }
+      }
+
+      /* 背景粒子 Canvas（低动态时自动关闭） */
+      function drawBgFx() {
+        var ctx = el.bgFx.getContext('2d');
+        var t = 0;
+        function tick() {
+          if (!appState.paused && NeonGame.settings && !NeonGame.settings.reducedMotion && !NeonGame.settings.lowFx) {
+            t += 0.015;
+            ctx.clearRect(0, 0, 640, 360);
+            ctx.strokeStyle = (NeonGame.settings.theme && NeonGame.settings.theme.primary) || '#00F3FF';
+            ctx.globalAlpha = 0.06;
+            ctx.lineWidth = 1;
+            for (var x = 0; x < 640; x += 40) {
+              ctx.beginPath();
+              ctx.moveTo(x, 0);
+              ctx.lineTo(x, 360);
+              ctx.stroke();
+            }
+            var scanY = ((t * 40) % 360);
+            ctx.globalAlpha = 0.08;
+            ctx.fillStyle = ctx.strokeStyle;
+            ctx.fillRect(0, scanY, 640, 2);
+            ctx.globalAlpha = 1;
+          }
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      /* 事件绑定 */
+      el.btnNewRun.addEventListener('click', startNewRun);
+      el.btnContinueRun.addEventListener('click', continueSavedRun);
+      el.btnCompendium.addEventListener('click', openCompendiumModal);
+      el.btnPlayAgain.addEventListener('click', startNewRun);
+
+      el.btnEndTurn.addEventListener('click', endTurn);
+      el.btnSkipReward.addEventListener('click', function () {
+        if (!appState.run) return;
+        appState.run.credits += 10;
+        proceedAfterReward();
+      });
+      el.btnRewardDone.addEventListener('click', proceedAfterReward);
+
+      el.btnShopLeave.addEventListener('click', function () {
+        persistRun();
+        renderMap();
+        showScreen('map');
+      });
+      el.btnShopRemove.addEventListener('click', function () {
+        var run = appState.run;
+        var price = shopPrice(50 + run.shopRemovals * 25);
+        if (appState.shop.removedUsed || run.credits < price || run.deck.length <= 5) return;
+        openDeckModal('选择 1 张要从牌库永久移除的卡牌', run.deck, function (inst) {
+          var idx = run.deck.indexOf(inst);
+          if (idx >= 0) {
+            run.deck.splice(idx, 1);
+            run.credits -= price;
+            run.shopRemovals += 1;
+            appState.shop.removedUsed = true;
+            closeModal();
+            updateHud();
+            renderShop();
+            showToast('已净化移除【' + CARDS[inst.id].name + '】');
+          }
+        });
+      });
+
+      el.btnRestHeal.addEventListener('click', function () {
+        var run = appState.run;
+        var healAmt = Math.round(run.maxHp * (hasRelic(run, 'nano_pod') ? 0.45 : 0.30));
+        run.hp = Math.min(run.maxHp, run.hp + healAmt);
+        playSfx('block');
+        showToast('恢复了 ' + healAmt + ' 点生命值！');
+        persistRun();
+        renderMap();
+        showScreen('map');
+      });
+
+      el.btnRestUpgrade.addEventListener('click', function () {
+        var run = appState.run;
+        var cands = run.deck.filter(function (c) { return !c.upgraded; });
+        openDeckModal('选择 1 张要超频升级的卡牌', cands, function (inst) {
+          inst.upgraded = true;
+          if (hasRelic(run, 'nano_pod')) {
+            run.hp = Math.min(run.maxHp, run.hp + 5);
+          }
+          closeModal();
+          playSfx('win');
+          showToast('已升级为【' + CARDS[inst.id].name + '+】！');
+          persistRun();
+          renderMap();
+          showScreen('map');
+        });
+      });
+
+      el.btnEventContinue.addEventListener('click', function () {
+        persistRun();
+        renderMap();
+        showScreen('map');
+      });
+
+      el.btnDeckTop.addEventListener('click', function () {
+        if (!appState.run) return;
+        openDeckModal('当前完整牌库', appState.run.deck, null);
+      });
+      el.btnMapTop.addEventListener('click', function () {
+        if (!appState.run) return;
+        if (appState.screen === 'map') {
+          showToast('当前已在三层分支地图界面');
+        } else if (appState.modalOpen) {
+          closeModal();
+        } else {
+          openMapPreviewModal();
+        }
+      });
+      el.btnPauseTop.addEventListener('click', function () { togglePause(); });
+      el.btnResume.addEventListener('click', function () { togglePause(false); });
+      el.btnRestartConfirm.addEventListener('click', startNewRun);
+      el.btnModalClose.addEventListener('click', closeModal);
+
+      el.btnPileDraw.addEventListener('click', function () {
+        if (appState.combat) openDeckModal('抽牌堆（乱序预览）', appState.combat.draw.slice().sort(function (a, b) { return a.id.localeCompare(b.id); }), null);
+      });
+      el.btnPileDiscard.addEventListener('click', function () {
+        if (appState.combat) openDeckModal('弃牌堆', appState.combat.discard, null);
+      });
+      el.btnPileExhaust.addEventListener('click', function () {
+        if (appState.combat) openDeckModal('消耗堆', appState.combat.exhaust, null);
+      });
+
+      /* 键盘快捷键 */
+      window.addEventListener('keydown', function (ev) {
+        var k = ev.key;
+        if (k === 'Escape' || k === 'p' || k === 'P') {
+          if (appState.modalOpen) {
+            closeModal();
+          } else {
+            togglePause();
+          }
+          return;
+        }
+        if (appState.paused || appState.modalOpen) return;
+
+        if (k === 'm' || k === 'M') {
+          if (appState.run && appState.screen !== 'map') {
+            openMapPreviewModal();
+          }
+          return;
+        }
+        if (k === 'd' || k === 'D') {
+          if (appState.run) {
+            openDeckModal('当前完整牌库', appState.run.deck, null);
+          }
+          return;
+        }
+        if (appState.screen === 'combat' && appState.combat) {
+          if (k >= '1' && k <= '9') {
+            playCard(Number(k) - 1);
+            return;
+          }
+          if (k === 'e' || k === 'E' || k === ' ') {
+            ev.preventDefault();
+            endTurn();
+            return;
+          }
+          if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Tab') {
+            ev.preventDefault();
+            var livingIdx = [];
+            appState.combat.enemies.forEach(function (e, i) { if (e.hp > 0) livingIdx.push(i); });
+            if (livingIdx.length > 1) {
+              var curPos = livingIdx.indexOf(appState.combat.targetIdx);
+              var nextPos = (curPos + (k === 'ArrowLeft' ? -1 : 1) + livingIdx.length) % livingIdx.length;
+              appState.combat.targetIdx = livingIdx[nextPos];
+              renderCombat();
+            }
+          }
+        }
+      });
+
+      /* NeonGame SDK 生命周期接入 */
+      NeonGame.on('settings', function () {
+        refreshDailyBanner();
+        if (appState.screen === 'combat') renderCombat();
+      });
+      NeonGame.on('pause', function () {
+        togglePause(true);
+      });
+      NeonGame.on('resume', function () {
+        togglePause(false);
+      });
+      NeonGame.on('restart', function () {
+        startNewRun();
+      });
+
+      refreshDailyBanner();
+      checkSavedRun();
+      drawBgFx();
+      NeonGame.ready({ title: '黑墙爬塔', version: '1.0.0' });
+    })();
+  </script>
+</body>
+</html>

@@ -183,12 +183,12 @@ export function computeFeaturedTop5(games) {
   const pool = published.length ? published : games;
   return [...pool]
     .sort((a, b) => {
-      const playDiff = Number(b.play_count || 0) - Number(a.play_count || 0);
-      if (playDiff !== 0) return playDiff;
-      const featDiff = Number(b.featured || 0) - Number(a.featured || 0);
+      const featDiff = Number(Boolean(b.featured)) - Number(Boolean(a.featured));
       if (featDiff !== 0) return featDiff;
       const orderDiff = Number(a.sort_order ?? 100) - Number(b.sort_order ?? 100);
       if (orderDiff !== 0) return orderDiff;
+      const playDiff = Number(b.play_count || 0) - Number(a.play_count || 0);
+      if (playDiff !== 0) return playDiff;
       return Number(b.id || 0) - Number(a.id || 0);
     })
     .slice(0, 5);

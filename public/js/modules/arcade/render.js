@@ -66,7 +66,7 @@ export function renderFeaturedStage(restartTimer = true) {
     ? `<img class="arcade-hero-img" src="${escapeHtml(g.cover_url)}" alt="${escapeHtml(g.title)}" decoding="async" />`
     : `
       <div class="arcade-cover-placeholder arcade-hero-placeholder">
-        <span class="arcade-placeholder-code">MOST PLAYED // #0${rankNo}</span>
+        <span class="arcade-placeholder-code">FEATURED // #0${rankNo}</span>
         <strong>${escapeHtml(g.title)}</strong>
       </div>
     `;
@@ -100,7 +100,7 @@ export function renderFeaturedStage(restartTimer = true) {
   stage.style.display = 'block';
   stage.innerHTML = `
     <div class="arcade-featured-head">
-      <div class="arcade-sub-kicker">MOST PLAYED // 最常玩精选</div>
+      <div class="arcade-sub-kicker">FEATURED // 主打街机舞台</div>
       <div class="arcade-featured-meta-right">
         <span class="arcade-featured-hint">悬停大封面查看玩法详情</span>
         <span class="arcade-featured-counter">${String(rankNo).padStart(2, '0')} / ${String(st.featuredGamesCache.length).padStart(2, '0')}</span>
@@ -127,7 +127,7 @@ export function renderFeaturedStage(restartTimer = true) {
       <!-- 默认极简角标：不遮挡大封面画面 -->
       <div class="arcade-hero-minimal">
         <div class="arcade-hero-minimal-badges">
-          <span class="arcade-rank-pill">🔥 最常玩 #${rankNo}</span>
+          <span class="arcade-rank-pill">🔥 主打精选 #${rankNo}</span>
           ${mpBadge ? `<span class="arcade-hero-mp-pill">${escapeHtml(mpBadge)}</span>` : ''}
           <span class="arcade-hero-play-pill">▶ ${Number(g.play_count || 0)} 次游玩</span>
         </div>
@@ -137,7 +137,7 @@ export function renderFeaturedStage(restartTimer = true) {
       <!-- 悬停 / 聚焦浮现的赛博毛玻璃详情层 -->
       <div class="arcade-hero-hover-card">
         <div class="arcade-hero-hover-top">
-          <span class="arcade-rank-pill">🔥 最常玩 #${rankNo}</span>
+          <span class="arcade-rank-pill">🔥 主打精选 #${rankNo}</span>
           <span class="arcade-hero-genre-tag">${escapeHtml(GENRE_LABELS[g.genre] || g.genre)}</span>
           <button class="arcade-creator-chip" type="button" data-filter-creator="${escapeHtml(creator)}" title="按创建者筛选">✦ 创建者：${escapeHtml(creator)}</button>
         </div>

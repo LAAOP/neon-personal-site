@@ -1,0 +1,2776 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>暗网卧底 // DARKNET WEREWOLF</title>
+<script src="/games/_sdk/neon-game-sdk.js"></script>
+<style>
+:root {
+  --ng-primary: #00F3FF;
+  --ng-accent: #FF00FF;
+  --ng-highlight: #FCEE0A;
+  --ng-danger: #FF003C;
+  --ng-success: #00FF9D;
+  --ng-private: #B26BFF;
+  --ng-bg0: #05050A;
+  --ng-bg1: #0b101e;
+  --ng-fg1: #E2F1F8;
+  --ng-fg2: #9fb8cc;
+  --ng-font-display: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --ng-font-mono: 'Consolas', 'Courier New', ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ng-bg0);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--ng-bg0);
+}
+
+#bgCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app.night-tint::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(178, 107, 255, 0.08), rgba(5, 5, 12, 0.42));
+  pointer-events: none;
+  z-index: 1;
+}
+
+@keyframes shakeHit {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-4px, 2px); }
+  40% { transform: translate(4px, -2px); }
+  60% { transform: translate(-3px, -1px); }
+  80% { transform: translate(3px, 1px); }
+}
+.app.shake { animation: shakeHit 0.36s ease-out; }
+.app.reduced-motion.shake,
+.app.low-fx.shake { animation: none; }
+
+/* 顶部 HUD */
+.hud-top {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  min-height: 46px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ng-bg1) 96%, transparent), color-mix(in srgb, var(--ng-bg0) 78%, transparent));
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-primary) 34%, transparent);
+  flex-shrink: 0;
+}
+
+.hud-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-title {
+  font-size: clamp(13px, 1.5vw, 17px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--ng-primary);
+  text-shadow: 0 0 12px color-mix(in srgb, var(--ng-primary) 50%, transparent);
+  white-space: nowrap;
+}
+
+.mode-pill {
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 48%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 12%, var(--ng-bg1));
+  color: var(--ng-fg1);
+  white-space: nowrap;
+}
+.mode-pill.mp {
+  border-color: color-mix(in srgb, var(--ng-success) 72%, transparent);
+  color: var(--ng-success);
+}
+.mode-pill.daily {
+  border-color: color-mix(in srgb, var(--ng-highlight) 72%, transparent);
+  color: var(--ng-highlight);
+}
+
+.phase-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phase-pill {
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--ng-primary);
+  background: color-mix(in srgb, var(--ng-bg1) 92%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 55%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.phase-pill.night {
+  color: var(--ng-private);
+  border-color: var(--ng-private);
+  background: color-mix(in srgb, var(--ng-private) 14%, var(--ng-bg1));
+}
+.phase-pill.dawn {
+  color: var(--ng-highlight);
+  border-color: var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-highlight) 12%, var(--ng-bg1));
+}
+.phase-pill.vote {
+  color: var(--ng-danger);
+  border-color: var(--ng-danger);
+  background: color-mix(in srgb, var(--ng-danger) 14%, var(--ng-bg1));
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.timer-chip {
+  min-width: 50px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-family: var(--ng-font-mono);
+  font-size: 12px;
+  font-weight: 900;
+  text-align: center;
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 52%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 86%, transparent);
+  color: var(--ng-primary);
+}
+.timer-chip.urgent {
+  border-color: var(--ng-danger);
+  color: var(--ng-danger);
+}
+
+.solo-size-group {
+  display: inline-flex;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 35%, transparent);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.size-btn {
+  border: none;
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  color: var(--ng-fg2);
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+.size-btn.active {
+  background: var(--ng-primary);
+  color: var(--ng-bg0);
+}
+
+.icon-btn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 88%, transparent);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.icon-btn:hover {
+  border-color: var(--ng-primary);
+}
+
+/* 主工作区：左侧 4-6 人节点席位 + 右侧加密身份/行动/日志 */
+.workspace {
+  position: relative;
+  z-index: 4;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 1220px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(300px, 0.98fr);
+  gap: 10px;
+  padding: 8px 12px 10px;
+}
+
+.seats-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 8px;
+}
+
+.dawn-banner {
+  display: none;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--ng-highlight);
+  background: color-mix(in srgb, var(--ng-highlight) 12%, var(--ng-bg1));
+  color: var(--ng-highlight);
+  font-size: 12px;
+  font-weight: 800;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dawn-banner.show { display: flex; }
+
+.seats-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 8px;
+}
+.seats-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.seat-card {
+  position: relative;
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--ng-fg2) 26%, transparent);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  transition: border-color 0.16s, transform 0.14s, box-shadow 0.16s, opacity 0.2s;
+}
+.seat-card.is-me {
+  border-color: color-mix(in srgb, var(--ng-primary) 70%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 9%, var(--ng-bg1));
+}
+.seat-card.is-wolf-mate {
+  border-color: color-mix(in srgb, var(--ng-danger) 68%, transparent);
+}
+.seat-card.selectable {
+  cursor: pointer;
+  border-color: color-mix(in srgb, var(--ng-highlight) 68%, transparent);
+}
+.seat-card.selectable:hover {
+  transform: translateY(-2px);
+  border-color: var(--ng-highlight);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ng-highlight) 35%, transparent);
+}
+.seat-card.selected-target {
+  border-color: var(--ng-danger);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--ng-danger) 50%, transparent);
+}
+.seat-card.eliminated {
+  opacity: 0.6;
+  border-color: color-mix(in srgb, var(--ng-danger) 38%, transparent);
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--ng-bg0) 92%, var(--ng-danger)) 0 8px,
+    color-mix(in srgb, var(--ng-bg1) 92%, transparent) 8px 16px
+  );
+}
+
+.seat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.seat-id-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.seat-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--ng-font-mono);
+  font-size: 13px;
+  font-weight: 900;
+  color: var(--ng-bg0);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-accent));
+}
+.seat-card.eliminated .seat-num {
+  background: color-mix(in srgb, var(--ng-danger) 42%, var(--ng-bg0));
+  color: var(--ng-fg2);
+}
+
+.seat-name-wrap { min-width: 0; }
+.seat-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ng-fg1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.seat-sub {
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  color: var(--ng-fg2);
+}
+
+.seat-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.badge {
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.badge.ready { color: var(--ng-success); border: 1px solid var(--ng-success); background: color-mix(in srgb, var(--ng-success) 16%, transparent); }
+.badge.voted { color: var(--ng-highlight); border: 1px solid var(--ng-highlight); background: color-mix(in srgb, var(--ng-highlight) 16%, transparent); }
+.badge.wolf { color: var(--ng-danger); border: 1px solid var(--ng-danger); background: color-mix(in srgb, var(--ng-danger) 20%, transparent); }
+.badge.seer { color: var(--ng-primary); border: 1px solid var(--ng-primary); background: color-mix(in srgb, var(--ng-primary) 18%, transparent); }
+.badge.guard { color: var(--ng-success); border: 1px solid var(--ng-success); background: color-mix(in srgb, var(--ng-success) 18%, transparent); }
+.badge.villager { color: var(--ng-fg2); border: 1px solid var(--ng-fg2); background: color-mix(in srgb, var(--ng-fg2) 14%, transparent); }
+.badge.offline { color: var(--ng-highlight); border: 1px solid var(--ng-highlight); }
+
+.speech-bubble {
+  flex: 1;
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--ng-bg0) 76%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 18%, transparent);
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: var(--ng-fg1);
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  word-break: break-word;
+}
+.speech-bubble.empty {
+  color: color-mix(in srgb, var(--ng-fg2) 55%, transparent);
+  font-style: italic;
+}
+
+.seat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--ng-font-mono);
+  font-size: 10px;
+}
+
+/* 右侧栏 */
+.side-column {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 8px;
+}
+
+.role-card {
+  position: relative;
+  padding: 9px 11px;
+  border-radius: 11px;
+  border: 1.5px solid color-mix(in srgb, var(--ng-private) 65%, transparent);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--ng-private) 16%, var(--ng-bg1)),
+    color-mix(in srgb, var(--ng-bg0) 90%, var(--ng-primary)));
+  flex-shrink: 0;
+}
+.role-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--ng-font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ng-private);
+}
+.role-main {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ng-bg0) 80%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--ng-private) 50%, transparent);
+}
+.role-title {
+  font-size: 17px;
+  font-weight: 900;
+  color: var(--ng-highlight);
+}
+.role-title.masked {
+  color: var(--ng-fg2);
+  filter: blur(4px);
+}
+.role-desc {
+  font-size: 11px;
+  color: var(--ng-fg2);
+  margin-top: 5px;
+  line-height: 1.38;
+}
+.mini-btn {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 50%, transparent);
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  color: var(--ng-primary);
+  font-family: var(--ng-font-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.mini-btn:hover { background: color-mix(in srgb, var(--ng-primary) 18%, var(--ng-bg1)); }
+.mini-btn.danger { border-color: var(--ng-danger); color: var(--ng-danger); }
+.mini-btn.success { border-color: var(--ng-success); color: var(--ng-success); }
+.mini-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* 行动面板（夜间密令 / 狼人私聊 / 白天战术芯片 / 投票操作） */
+.action-panel {
+  padding: 9px 10px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ng-bg1) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 34%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.action-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--ng-primary);
+}
+.action-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tac-chip {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 80%, transparent);
+  color: var(--ng-fg1);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tac-chip:hover { border-color: var(--ng-primary); color: var(--ng-primary); }
+.tac-chip:disabled { opacity: 0.35; cursor: not-allowed; }
+.tac-chip.warn { border-color: color-mix(in srgb, var(--ng-danger) 55%, transparent); color: var(--ng-danger); }
+.tac-chip.ok { border-color: color-mix(in srgb, var(--ng-success) 55%, transparent); color: var(--ng-success); }
+
+.wolf-box {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--ng-danger) 48%, transparent);
+  background: color-mix(in srgb, var(--ng-danger) 10%, var(--ng-bg0));
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+}
+.wolf-box.show { display: flex; }
+.wolf-chat-log {
+  max-height: 58px;
+  overflow-y: auto;
+  font-size: 11px;
+  color: var(--ng-fg1);
+  line-height: 1.38;
+}
+.wolf-input-row {
+  display: flex;
+  gap: 5px;
+}
+
+/* 公共频道日志 + 输入框 */
+.feed-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ng-bg1) 90%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-primary) 28%, transparent);
+  overflow: hidden;
+}
+.feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--ng-primary);
+  border-bottom: 1px solid color-mix(in srgb, var(--ng-fg2) 18%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 48%, transparent);
+}
+.feed-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 7px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.feed-item {
+  padding: 5px 8px;
+  border-radius: 7px;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--ng-bg0) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ng-fg2) 14%, transparent);
+  word-break: break-word;
+}
+.feed-item.sys {
+  color: var(--ng-primary);
+  border-color: color-mix(in srgb, var(--ng-primary) 32%, transparent);
+  background: color-mix(in srgb, var(--ng-primary) 9%, var(--ng-bg0));
+  font-weight: 700;
+}
+.feed-item.alert {
+  color: var(--ng-highlight);
+  border-color: color-mix(in srgb, var(--ng-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--ng-danger) 14%, var(--ng-bg0));
+  font-weight: 800;
+}
+.feed-sender {
+  font-weight: 800;
+  color: var(--ng-accent);
+  margin-right: 4px;
+}
+
+.input-row {
+  display: flex;
+  gap: 6px;
+  padding: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--ng-fg2) 18%, transparent);
+  background: color-mix(in srgb, var(--ng-bg0) 68%, transparent);
+}
+.text-input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1.5px solid color-mix(in srgb, var(--ng-primary) 42%, transparent);
+  background: var(--ng-bg1);
+  color: var(--ng-fg1);
+  font-family: var(--ng-font-display);
+  font-size: 12px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.text-input:focus { border-color: var(--ng-primary); }
+.text-input:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.send-btn {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  border: 1.5px solid var(--ng-primary);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  color: var(--ng-bg0);
+  font-weight: 900;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* 弹窗 & Toast */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: color-mix(in srgb, var(--ng-bg0) 78%, transparent);
+  backdrop-filter: blur(5px);
+}
+.modal-backdrop.open { display: flex; }
+
+.modal-panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ng-bg1) 96%, var(--ng-primary)), var(--ng-bg0));
+  border: 1.5px solid var(--ng-primary);
+  box-shadow: 0 0 32px color-mix(in srgb, var(--ng-primary) 32%, transparent);
+  text-align: center;
+}
+.modal-title { font-size: 20px; font-weight: 900; color: var(--ng-highlight); margin: 0 0 6px; }
+.modal-sub { font-size: 12.5px; color: var(--ng-fg2); margin: 0 0 12px; }
+.rules-list { text-align: left; font-size: 12.5px; line-height: 1.58; padding-left: 18px; margin: 10px 0 14px; }
+.rules-list li { margin-bottom: 5px; }
+.score-table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 12.5px; }
+.score-table th, .score-table td { padding: 6px; border-bottom: 1px solid color-mix(in srgb, var(--ng-fg2) 20%, transparent); text-align: left; }
+.score-table th { color: var(--ng-fg2); font-size: 11px; }
+.btn-primary {
+  min-height: 36px;
+  padding: 0 18px;
+  border-radius: 9px;
+  border: 1.5px solid var(--ng-primary);
+  background: linear-gradient(135deg, var(--ng-primary), var(--ng-success));
+  color: var(--ng-bg0);
+  font-weight: 900;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.toast {
+  position: fixed;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  z-index: 60;
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ng-bg1) 96%, transparent);
+  border: 1.5px solid var(--ng-danger);
+  color: var(--ng-fg1);
+  font-size: 12px;
+  font-weight: 800;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s, transform 0.18s;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 820px) {
+  .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1.05fr) minmax(240px, 1fr);
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .mode-pill, .solo-size-group { display: none; }
+  .seats-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <canvas id="bgCanvas"></canvas>
+
+  <header class="hud-top">
+    <div class="hud-left">
+      <div class="brand-title">暗网卧底</div>
+      <div class="mode-pill" id="modePill">单人推理 vs AI</div>
+      <div class="solo-size-group" id="soloSizeGroup">
+        <button class="size-btn" id="btnSize4" type="button">4人</button>
+        <button class="size-btn" id="btnSize5" type="button">5人</button>
+        <button class="size-btn active" id="btnSize6" type="button">6人</button>
+      </div>
+    </div>
+
+    <div class="phase-center">
+      <div class="phase-pill night" id="phasePill">第 1 夜 · 天黑密令</div>
+    </div>
+
+    <div class="hud-right">
+      <div class="timer-chip" id="timerChip">--s</div>
+      <button class="icon-btn" id="btnSoloRestart" type="button" title="重开对局">↻ 重开</button>
+      <button class="icon-btn" id="btnMute" type="button" title="音效开关">🔊</button>
+      <button class="icon-btn" id="btnRules" type="button" title="规则说明">?</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="seats-panel">
+      <div class="dawn-banner" id="dawnBanner">
+        <span id="dawnText">天亮通报</span>
+        <span id="daySummaryTag">存活 6/6</span>
+      </div>
+      <div class="seats-grid cols-3" id="seatsGrid"></div>
+    </section>
+
+    <aside class="side-column">
+      <div class="role-card" id="roleCard">
+        <div class="role-head">
+          <span id="roleHeadLabel">🔐 加密身份协议（防窥）</span>
+          <button class="mini-btn" id="btnToggleRoleMask" type="button">隐藏身份</button>
+        </div>
+        <div class="role-main">
+          <div>
+            <div class="role-title" id="roleTitleDisplay">身份加密中</div>
+            <div class="role-desc" id="roleDescDisplay">等待主机分发加密密钥...</div>
+          </div>
+          <div style="text-align:right;font-family:var(--ng-font-mono);font-size:11px;color:var(--ng-fg2)">
+            <div id="mySeatTag">SEAT --</div>
+            <div id="myStatusTag">ONLINE</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-panel" id="actionPanel">
+        <div class="action-title">
+          <span id="actionTitleText">⚡ 阶段行动控制台</span>
+          <span id="actionHintText" style="font-family:var(--ng-font-mono);font-size:10.5px;color:var(--ng-fg2)">等待阶段指令</span>
+        </div>
+        <div class="action-body" id="actionBody"></div>
+
+        <div class="wolf-box" id="wolfBox">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:800;color:var(--ng-danger)">
+            <span>🐺 暗网卧底加密频道（仅狼人可见）</span>
+            <span id="wolfMateHint"></span>
+          </div>
+          <div class="wolf-chat-log" id="wolfChatLog"></div>
+          <div class="wolf-input-row">
+            <input class="text-input" id="wolfInput" type="text" maxlength="48" placeholder="向狼队友发送加密密令..." />
+            <button class="mini-btn danger" id="btnWolfSend" type="button">密传</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="feed-card">
+        <div class="feed-head">
+          <span>PUBLIC LOG // 公共情报流</span>
+          <span id="roundMetaText" style="font-family:var(--ng-font-mono)">DAY 1</span>
+        </div>
+        <div class="feed-list" id="feedList"></div>
+        <div class="input-row">
+          <input class="text-input" id="chatInput" type="text" maxlength="64" placeholder="白天辩论阶段可发言..." />
+          <button class="send-btn" id="btnChatSend" type="button">发言</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-panel" id="modalPanel"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+   * 1. 基础常量、RNG 与 Web Audio 合成器
+   * ========================================================= */
+  var NIGHT_SEC = 25;
+  var DAWN_MS = 2600;
+  var DISCUSS_SEC = 40;
+  var VOTE_SEC = 25;
+
+  var ROLE_META = {
+    wolf: {
+      name: '暗网卧底',
+      camp: 'wolf',
+      badge: 'wolf',
+      desc: '夜间与其他卧底协商并切断 1 名节点信号；白天伪装身份避免被投票放逐。'
+    },
+    seer: {
+      name: '安全审计员',
+      camp: 'good',
+      badge: 'seer',
+      desc: '每夜可查验 1 名存活节点的真实阵营（结果仅私密回传给你），引导好人抓出卧底。'
+    },
+    guard: {
+      name: '节点守卫',
+      camp: 'good',
+      badge: 'guard',
+      desc: '每夜可守护 1 名节点免遭卧底袭击（不可连续两夜守护同一人）。'
+    },
+    villager: {
+      name: '协议节点',
+      camp: 'good',
+      badge: 'villager',
+      desc: '暂无夜间主动技能，通过白天辩论发言与投票推理放逐所有暗网卧底。'
+    }
+  };
+
+  function makeSeededRng(hexSeed) {
+    var h = parseInt(String(hexSeed || '').slice(0, 8), 16) >>> 0;
+    if (!h) h = 0x9e3779b9;
+    return function () {
+      h = (h + 0x6D2B79F5) >>> 0;
+      var t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function isDailyActive() {
+    return !!(typeof NeonGame !== 'undefined' && NeonGame && NeonGame.daily && NeonGame.daily.available && NeonGame.daily.seed && !(NeonGame.room && NeonGame.room.isMultiplayer));
+  }
+
+  var runRng = Math.random;
+
+  var SFX = (function () {
+    var ac = null;
+    function ctx() {
+      if (settings.muted) return null;
+      if (!ac && (window.AudioContext || window.webkitAudioContext)) {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (ac && ac.state === 'suspended') ac.resume().catch(function () {});
+      return ac;
+    }
+    function tone(freq, dur, type, endFreq, volMul) {
+      if (settings.muted) return;
+      var c = ctx();
+      if (!c) return;
+      var v = Math.min(1, Math.max(0.05, Number(settings.volume || 0.7))) * (volMul || 0.14);
+      var now = c.currentTime;
+      var o = c.createOscillator();
+      var g = c.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, now);
+      if (endFreq) o.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), now + dur);
+      g.gain.setValueAtTime(v, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      o.connect(g);
+      g.connect(c.destination);
+      o.start(now);
+      o.stop(now + dur + 0.02);
+    }
+    return {
+      unlock: function () { ctx(); },
+      night: function () { tone(240, 0.28, 'sine', 120, 0.12); },
+      dawn: function () { tone(440, 0.14, 'triangle', 660, 0.12); },
+      inspect: function () { tone(760, 0.12, 'sine', 1080, 0.11); },
+      guard: function () { tone(360, 0.16, 'triangle', 520, 0.12); },
+      chat: function () { tone(520, 0.06, 'sine', 640, 0.08); },
+      vote: function () { tone(620, 0.08, 'square', 420, 0.09); },
+      exile: function () { tone(220, 0.26, 'sawtooth', 85, 0.14); },
+      win: function () {
+        tone(523, 0.12, 'triangle', 659, 0.14);
+        setTimeout(function () { tone(659, 0.14, 'triangle', 784, 0.14); }, 95);
+        setTimeout(function () { tone(784, 0.25, 'triangle', 1046, 0.16); }, 190);
+      }
+    };
+  })();
+
+  /* =========================================================
+   * 2. 全局状态（公共态与私密态严格分离）
+   * ========================================================= */
+  var settings = {
+    muted: false,
+    volume: 0.7,
+    reducedMotion: false,
+    lowFx: false,
+    touch: false,
+    theme: { primary: '#00F3FF', accent: '#FF00FF', highlight: '#FCEE0A', danger: '#FF003C', success: '#00FF9D', private: '#B26BFF', bg0: '#05050A', bg1: '#0b101e', fg1: '#E2F1F8', fg2: '#9fb8cc' },
+    player: { nickname: '特工 01', isGuest: true, loggedIn: false }
+  };
+
+  var isMultiplayer = false;
+  var soloPlayerCount = 6;
+  var roomClosedReason = '';
+  var isPaused = false;
+  var rulesOpen = false;
+  var roleMasked = false;
+  var soloBootTimer = null;
+  var matchStartMs = Date.now();
+  var unlockedAchs = {};
+  var soloSettled = false;
+
+  var roomInfo = {
+    roomCode: '',
+    status: 'playing',
+    roundNo: 1,
+    mySeat: 0,
+    hostSeat: 0,
+    isHost: true,
+    seats: [],
+    snapshot: null
+  };
+
+  // 客户端仅持有 publicState + 己方私密状态 myPrivate
+  var publicState = null;
+  var myPrivate = null;
+  var selectedTargetSeat = -1;
+  var lastFeedCount = 0;
+
+  // 房主权威私有状态（绝不写入 publicState！）
+  var hostState = null;
+  var hostStateSeq = 0;
+  var mpInitializedRound = -1;
+  var matchFinishSentRound = 0;
+  var hostPhaseTimer = null;
+  var hostBotTimers = [];
+
+  // 本地成就追踪（基于真实经历）
+  var myAchTracker = {
+    votedExiledWolf: false,
+    guardSavedNight: false,
+    night1SavedMe: false
+  };
+
+  function hasSDK() { return typeof NeonGame !== 'undefined' && NeonGame; }
+  function safeCall(fn) { try { return fn(); } catch (_) { return undefined; } }
+  function isSpectator() { return isMultiplayer && Number(roomInfo.mySeat) < 0; }
+
+  function unlockAch(id, title, desc) {
+    if (!id || unlockedAchs[id]) return;
+    unlockedAchs[id] = true;
+    if (hasSDK() && typeof NeonGame.achievement === 'function') {
+      safeCall(function () { NeonGame.achievement(id, { title: title, desc: desc }); });
+    }
+  }
+
+  function clearHostTimers() {
+    if (hostPhaseTimer) { clearTimeout(hostPhaseTimer); hostPhaseTimer = null; }
+    while (hostBotTimers.length) clearTimeout(hostBotTimers.pop());
+  }
+
+  var toastTimer = null;
+  function showToast(msg) {
+    var el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2400);
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function getSeatName(seat) {
+    if (publicState && Array.isArray(publicState.players)) {
+      for (var i = 0; i < publicState.players.length; i++) {
+        if (publicState.players[i].seat === seat) return publicState.players[i].name;
+      }
+    }
+    var list = roomInfo.seats || [];
+    for (var j = 0; j < list.length; j++) {
+      if (Number(list[j].seat) === seat) return list[j].nickname || ('节点 #' + (seat + 1));
+    }
+    return '节点 #' + (seat + 1);
+  }
+
+  function buildRolePool(n) {
+    if (n <= 4) return ['wolf', 'seer', 'guard', 'villager'];
+    if (n === 5) return ['wolf', 'wolf', 'seer', 'guard', 'villager'];
+    return ['wolf', 'wolf', 'seer', 'guard', 'villager', 'villager'];
+  }
+
+  function shuffleArray(arr, rngFn) {
+    var copy = arr.slice();
+    for (var i = copy.length - 1; i > 0; i--) {
+      var j = Math.floor(rngFn() * (i + 1));
+      var tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  /* =========================================================
+   * 3. 房主权威引擎（严格隐私隔离 + Bot AI + 掉线超时兜底）
+   * ========================================================= */
+  function buildPrivateStatesMap() {
+    var map = {};
+    if (!publicState || !hostState) return map;
+    var roles = hostState.roles || {};
+    var night = hostState.night || {};
+    var wolfMatesAll = [];
+    Object.keys(roles).forEach(function (k) {
+      if (roles[k] === 'wolf') wolfMatesAll.push(Number(k));
+    });
+
+    publicState.players.forEach(function (p) {
+      var s = p.seat;
+      var role = roles[s] || 'villager';
+      var isWolf = role === 'wolf';
+      var isSeer = role === 'seer';
+      var isGuard = role === 'guard';
+
+      var myNightDone = false;
+      var myNightTarget = -1;
+      if (publicState.phase === 'NIGHT') {
+        if (isWolf && night.wolfTargets && night.wolfTargets[s] !== undefined) {
+          myNightDone = true;
+          myNightTarget = night.wolfTargets[s];
+        } else if (isSeer && night.seerDone) {
+          myNightDone = true;
+          myNightTarget = night.seerTarget;
+        } else if (isGuard && night.guardDone) {
+          myNightDone = true;
+          myNightTarget = night.guardTarget;
+        } else if (role === 'villager') {
+          myNightDone = true;
+        }
+      }
+
+      map[String(s)] = {
+        seat: s,
+        role: role,
+        wolfMates: isWolf ? wolfMatesAll.slice() : [],
+        wolfChat: isWolf ? (hostState.wolfChat || []).slice(-24) : [],
+        wolfIntents: isWolf ? Object.assign({}, night.wolfTargets || {}) : {},
+        inspectLog: isSeer ? (hostState.inspectLogs || []).slice() : [],
+        lastGuardedSeat: isGuard ? Number(hostState.lastGuardedSeat != null ? hostState.lastGuardedSeat : -1) : -1,
+        myNightDone: myNightDone,
+        myNightTarget: myNightTarget,
+        myVote: (hostState.votes && hostState.votes[s] !== undefined) ? hostState.votes[s] : null
+      };
+    });
+    return map;
+  }
+
+  async function hostBroadcastAndSave(sendAllPrivates) {
+    if (!roomInfo.isHost || !publicState || !hostState) return;
+    hostStateSeq += 1;
+    publicState.stateSeq = hostStateSeq;
+
+    // 强守卫：非 FINISHED 阶段绝不在 publicState 暴露任何存活或未揭示身份
+    if (publicState.phase !== 'FINISHED') {
+      publicState.players.forEach(function (p) { p.revealedRole = null; });
+    }
+
+    var pubCopy = JSON.parse(JSON.stringify(publicState));
+    var privMap = buildPrivateStatesMap();
+    var hostSnap = JSON.parse(JSON.stringify(hostState));
+
+    if (!isSpectator() && privMap[String(roomInfo.mySeat)]) {
+      myPrivate = privMap[String(roomInfo.mySeat)];
+    }
+
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      await safeCall(function () {
+        return NeonGame.room.saveSnapshot({
+          publicState: pubCopy,
+          privateStates: privMap,
+          hostState: hostSnap
+        });
+      });
+      if (sendAllPrivates) {
+        for (var i = 0; i < publicState.players.length; i++) {
+          var seat = publicState.players[i].seat;
+          if (seat !== roomInfo.mySeat) {
+            await safeCall(function () {
+              return NeonGame.room.sendTo(seat, 'private_sync', privMap[String(seat)]);
+            });
+          }
+        }
+      }
+      await safeCall(function () {
+        return NeonGame.room.broadcast('sync', { publicState: pubCopy });
+      });
+    }
+
+    applyPublicState(pubCopy);
+    hostSchedulePhaseAndBots();
+  }
+
+  function hostPushLog(kind, sender, text) {
+    if (!publicState) return;
+    publicState.chatLog.push({
+      id: publicState.chatLog.length + 1,
+      day: publicState.day,
+      phase: publicState.phase,
+      kind: kind || 'sys',
+      sender: sender || '',
+      text: String(text || '').slice(0, 120)
+    });
+    if (publicState.chatLog.length > 80) publicState.chatLog.shift();
+  }
+
+  function isSeatOnline(seat) {
+    if (!isMultiplayer) return true;
+    var list = roomInfo.seats || [];
+    for (var i = 0; i < list.length; i++) {
+      if (Number(list[i].seat) === seat) {
+        return list[i].isBot ? true : (list[i].online !== false);
+      }
+    }
+    return true;
+  }
+
+  function hostStartNewRound(roundNo) {
+    if (!roomInfo.isHost) return;
+    clearHostTimers();
+
+    var rNo = Math.max(1, Number(roundNo || 1));
+    mpInitializedRound = rNo;
+    matchStartMs = Date.now();
+    soloSettled = false;
+    selectedTargetSeat = -1;
+    roleMasked = false;
+    myAchTracker = { votedExiledWolf: false, guardSavedNight: false, night1SavedMe: false };
+
+    if (!isMultiplayer) {
+      if (isDailyActive()) {
+        runRng = makeSeededRng(NeonGame.daily.seed);
+        soloPlayerCount = 6;
+      } else {
+        runRng = Math.random;
+      }
+    } else {
+      runRng = Math.random;
+    }
+
+    var rawSeats = [];
+    if (isMultiplayer) {
+      rawSeats = (roomInfo.seats || []).slice().sort(function (a, b) { return Number(a.seat) - Number(b.seat); });
+    }
+    if (rawSeats.length < 4) {
+      var botNames = ['CIPHER-Bot', 'PROXY-Bot', 'AEGIS-Bot', 'GHOST-Bot', 'NEXUS-Bot'];
+      rawSeats = [{ seat: 0, nickname: (settings.player && settings.player.nickname) || '特工 01', isBot: false, online: true }];
+      for (var bi = 1; bi < soloPlayerCount; bi++) {
+        rawSeats.push({ seat: bi, nickname: botNames[bi - 1], isBot: true, online: true });
+      }
+    }
+    if (rawSeats.length > 6) rawSeats = rawSeats.slice(0, 6);
+
+    var n = rawSeats.length;
+    var pool = shuffleArray(buildRolePool(n), runRng);
+    var rolesMap = {};
+    var players = rawSeats.map(function (s, idx) {
+      var sid = Number(s.seat);
+      rolesMap[sid] = pool[idx];
+      return {
+        seat: sid,
+        name: s.nickname || ('节点 #' + (sid + 1)),
+        alive: true,
+        isBot: !!s.isBot,
+        online: s.online !== false,
+        readyVote: false,
+        hasVoted: false,
+        lastSpeech: '',
+        revealedRole: null
+      };
+    });
+
+    var wolfCount = pool.filter(function (r) { return r === 'wolf'; }).length;
+
+    hostState = {
+      roles: rolesMap,
+      night: {
+        wolfTargets: {},
+        seerTarget: -1,
+        seerDone: false,
+        guardTarget: -1,
+        guardDone: false
+      },
+      wolfChat: [],
+      inspectLogs: [],
+      lastGuardedSeat: -1,
+      votes: {},
+      readyVoteSeats: {},
+      claimedSeerSeats: {},
+      botSuspects: {},
+      night1KillTarget: -1,
+      night1Saved: false,
+      guardSavedSeat: -1,
+      voteHistory: [],
+      goodMisvoteCount: 0
+    };
+
+    publicState = {
+      roundNo: rNo,
+      stateSeq: hostStateSeq,
+      phase: 'NIGHT',
+      day: 1,
+      deadline: Date.now() + NIGHT_SEC * 1000,
+      playerCount: n,
+      wolfTotal: wolfCount,
+      players: players,
+      dawnReport: null,
+      chatLog: [{
+        id: 1,
+        day: 1,
+        phase: 'NIGHT',
+        kind: 'sys',
+        sender: '',
+        text: '🌙 第 1 夜降临！共 ' + n + ' 名节点接入（' + wolfCount + ' 名暗网卧底），请按角色执行夜间密令。'
+      }],
+      voteResult: null,
+      result: null
+    };
+
+    SFX.night();
+    hostBroadcastAndSave(true);
+  }
+
+  function hostCheckNightReady() {
+    if (!publicState || !hostState || publicState.phase !== 'NIGHT') return false;
+    var aliveWolves = publicState.players.filter(function (p) { return p.alive && hostState.roles[p.seat] === 'wolf'; });
+    var aliveSeer = publicState.players.find(function (p) { return p.alive && hostState.roles[p.seat] === 'seer'; });
+    var aliveGuard = publicState.players.find(function (p) { return p.alive && hostState.roles[p.seat] === 'guard'; });
+
+    var wolvesDone = aliveWolves.every(function (w) {
+      return hostState.night.wolfTargets[w.seat] !== undefined || !isSeatOnline(w.seat);
+    });
+    var seerDone = !aliveSeer || hostState.night.seerDone || !isSeatOnline(aliveSeer.seat);
+    var guardDone = !aliveGuard || hostState.night.guardDone || !isSeatOnline(aliveGuard.seat);
+    return wolvesDone && seerDone && guardDone;
+  }
+
+  function hostPickWolfFinalTarget() {
+    var targets = hostState.night.wolfTargets || {};
+    var counts = {};
+    var bestSeat = -1;
+    var bestCount = 0;
+    Object.keys(targets).forEach(function (wSeat) {
+      var t = Number(targets[wSeat]);
+      if (t >= 0) {
+        counts[t] = (counts[t] || 0) + 1;
+        if (counts[t] >= bestCount) {
+          bestCount = counts[t];
+          bestSeat = t;
+        }
+      }
+    });
+    return bestSeat;
+  }
+
+  function hostResolveNight() {
+    if (!publicState || !hostState || publicState.phase !== 'NIGHT') return;
+    clearHostTimers();
+
+    var killTarget = hostPickWolfFinalTarget();
+    var guardTarget = hostState.night.guardDone ? Number(hostState.night.guardTarget) : -1;
+    hostState.lastGuardedSeat = guardTarget;
+
+    var saved = killTarget >= 0 && guardTarget === killTarget;
+    var deadSeat = -1;
+
+    if (publicState.day === 1) {
+      hostState.night1KillTarget = killTarget;
+      hostState.night1Saved = saved;
+    }
+
+    if (killTarget >= 0 && !saved) {
+      var victim = publicState.players.find(function (p) { return p.seat === killTarget && p.alive; });
+      if (victim) {
+        victim.alive = false;
+        deadSeat = victim.seat;
+      }
+    }
+
+    // 检查守护成功通知（仅向守卫私密通知，绝不泄露给其他人）
+    if (saved) {
+      var guardP = publicState.players.find(function (p) { return hostState.roles[p.seat] === 'guard'; });
+      if (guardP) {
+        hostState.guardSavedSeat = guardP.seat;
+        if (guardP.seat === roomInfo.mySeat && !isSpectator()) {
+          myAchTracker.guardSavedNight = true;
+          unlockAch('dw-guard-save', '铜墙铁壁', '作为节点守卫在夜间成功保下遭袭节点迎来平安夜');
+        } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+          safeCall(function () { return NeonGame.room.sendTo(guardP.seat, 'guard_saved', { night: publicState.day }); });
+        }
+      }
+      if (publicState.day === 1 && !isSpectator() && killTarget === roomInfo.mySeat) {
+        myAchTracker.night1SavedMe = true;
+      }
+    }
+
+    var dawnText = deadSeat >= 0
+      ? ('☠ 昨夜 ' + getSeatName(deadSeat) + ' [#' + (deadSeat + 1) + '] 节点信号被切断（已出局）！')
+      : '🛡️ 昨夜风平浪静，是一个平安夜！';
+
+    publicState.dawnReport = {
+      night: publicState.day,
+      deadSeat: deadSeat,
+      saved: false, // 不在公共状态泄露是否被守卫救下（平夜与空刀表现一致）
+      text: dawnText
+    };
+    hostPushLog(deadSeat >= 0 ? 'alert' : 'sys', '', dawnText);
+
+    // 夜间出局后立即判胜负
+    var winSide = hostComputeWinner();
+    if (winSide) {
+      hostFinishMatch(winSide);
+      return;
+    }
+
+    publicState.phase = 'DAWN';
+    publicState.deadline = Date.now() + DAWN_MS;
+    SFX.dawn();
+    hostBroadcastAndSave(true);
+  }
+
+  function hostEnterDayDiscuss() {
+    if (!publicState || !hostState) return;
+    clearHostTimers();
+    publicState.phase = 'DAY_DISCUSS';
+    publicState.deadline = Date.now() + DISCUSS_SEC * 1000;
+    hostState.readyVoteSeats = {};
+    publicState.players.forEach(function (p) {
+      p.readyVote = false;
+      p.hasVoted = false;
+      p.lastSpeech = '';
+    });
+    hostPushLog('sys', '', '☀️ 第 ' + publicState.day + ' 天白天辩论开始！请使用战术芯片或公屏发言，准备后点击「准备投票」。');
+    hostBroadcastAndSave(false);
+  }
+
+  function hostEnterDayVote() {
+    if (!publicState || !hostState) return;
+    clearHostTimers();
+    publicState.phase = 'DAY_VOTE';
+    publicState.deadline = Date.now() + VOTE_SEC * 1000;
+    hostState.votes = {};
+    publicState.players.forEach(function (p) { p.hasVoted = false; });
+    hostPushLog('alert', '', '⚖️ 进入投票放逐阶段！请在右侧或点击席位卡锁定放逐目标（或弃票）。');
+    hostBroadcastAndSave(true);
+  }
+
+  function hostResolveVotes() {
+    if (!publicState || !hostState || publicState.phase !== 'DAY_VOTE') return;
+    clearHostTimers();
+
+    var tally = {};
+    var votesList = [];
+    publicState.players.forEach(function (p) {
+      if (!p.alive) return;
+      var target = hostState.votes[p.seat];
+      if (target === undefined) target = -1;
+      votesList.push({ from: p.seat, to: target });
+      if (target >= 0) {
+        tally[target] = (tally[target] || 0) + 1;
+      }
+    });
+
+    var maxVotes = 0;
+    var topSeats = [];
+    Object.keys(tally).forEach(function (k) {
+      var cnt = tally[k];
+      if (cnt > maxVotes) { maxVotes = cnt; topSeats = [Number(k)]; }
+      else if (cnt === maxVotes) topSeats.push(Number(k));
+    });
+
+    var exiledSeat = -1;
+    if (topSeats.length === 1 && maxVotes > 0) {
+      exiledSeat = topSeats[0];
+      var targetP = publicState.players.find(function (p) { return p.seat === exiledSeat; });
+      if (targetP) targetP.alive = false;
+      var exiledRole = hostState.roles[exiledSeat];
+      if (exiledRole !== 'wolf') {
+        hostState.goodMisvoteCount = (hostState.goodMisvoteCount || 0) + 1;
+      } else if (!isSpectator()) {
+        var myVote = hostState.votes[roomInfo.mySeat];
+        if (myVote === exiledSeat && hostState.roles[roomInfo.mySeat] !== 'wolf') {
+          myAchTracker.votedExiledWolf = true;
+          unlockAch('dw-vote-wolf', '精准断网', '好人阵营白天投票命中并放逐一名暗网卧底');
+        }
+      }
+      SFX.exile();
+      hostPushLog('alert', '', '⚡ 投票结果：' + getSeatName(exiledSeat) + ' [#' + (exiledSeat + 1) + '] 以 ' + maxVotes + ' 票被放逐切断！');
+    } else {
+      hostPushLog('sys', '', '⚖️ 投票平票或全员弃票，本轮无人被放逐。');
+    }
+
+    publicState.voteResult = {
+      day: publicState.day,
+      exiledSeat: exiledSeat,
+      tally: tally,
+      votes: votesList
+    };
+    hostState.voteHistory.push({ day: publicState.day, exiledSeat: exiledSeat, votes: votesList });
+
+    var winSide = hostComputeWinner();
+    if (winSide) {
+      hostFinishMatch(winSide);
+      return;
+    }
+
+    // 进入下一夜
+    publicState.day += 1;
+    publicState.phase = 'NIGHT';
+    publicState.deadline = Date.now() + NIGHT_SEC * 1000;
+    publicState.dawnReport = null;
+    hostState.night = {
+      wolfTargets: {},
+      seerTarget: -1,
+      seerDone: false,
+      guardTarget: -1,
+      guardDone: false
+    };
+    hostPushLog('sys', '', '🌙 第 ' + publicState.day + ' 夜降临！请各节点再次执行夜间密令。');
+    SFX.night();
+    hostBroadcastAndSave(true);
+  }
+
+  function hostComputeWinner() {
+    var alive = publicState.players.filter(function (p) { return p.alive; });
+    var aliveWolves = alive.filter(function (p) { return hostState.roles[p.seat] === 'wolf'; }).length;
+    var aliveGood = alive.length - aliveWolves;
+    if (aliveWolves === 0) return 'good';
+    if (aliveWolves >= aliveGood) return 'wolf';
+    return '';
+  }
+
+  function hostFinishMatch(winnerSide) {
+    clearHostTimers();
+    var winnerSeats = [];
+    var scores = {};
+    var rolesReveal = {};
+
+    publicState.players.forEach(function (p) {
+      var role = hostState.roles[p.seat] || 'villager';
+      p.revealedRole = role;
+      rolesReveal[p.seat] = role;
+      var isWolf = role === 'wolf';
+      var won = (winnerSide === 'wolf' && isWolf) || (winnerSide === 'good' && !isWolf);
+      if (won) winnerSeats.push(p.seat);
+      var sc = 200 + (won ? 1200 : 0) + (p.alive ? 500 : 0) + Math.max(0, 6 - publicState.day) * 60;
+      scores[String(p.seat)] = Math.min(20000, sc);
+    });
+
+    var summary = winnerSide === 'good'
+      ? ('🛡️ 安全防线胜利！全部暗网卧底已被清理（共 ' + publicState.day + ' 天）')
+      : ('🐺 暗网卧底胜利！卧底成功接管网络节点（共 ' + publicState.day + ' 天）');
+
+    publicState.phase = 'FINISHED';
+    publicState.deadline = 0;
+    publicState.result = {
+      winnerSide: winnerSide,
+      winnerSeats: winnerSeats,
+      rolesMap: rolesReveal,
+      scores: scores,
+      voteHistory: (hostState.voteHistory || []).slice(),
+      night1SavedSeat: hostState.night1Saved ? hostState.night1KillTarget : -1,
+      goodMisvoteCount: hostState.goodMisvoteCount || 0,
+      summary: summary
+    };
+
+    hostPushLog('alert', '', '🏆 ' + summary);
+    SFX.win();
+    hostBroadcastAndSave(true);
+
+    if (isMultiplayer && hasSDK() && NeonGame.room && matchFinishSentRound !== publicState.roundNo) {
+      matchFinishSentRound = publicState.roundNo;
+      safeCall(function () {
+        return NeonGame.room.finishMatch({
+          winnerSeats: winnerSeats,
+          scores: scores,
+          summary: summary
+        });
+      });
+    }
+  }
+
+  /* =========================================================
+   * 4. 房主接收客机指令（含严格权限校验与私密通道隔离）
+   * ========================================================= */
+  function hostSendReject(seat, msg) {
+    if (seat === roomInfo.mySeat) { showToast(msg); return; }
+    if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendTo(seat, 'reject', { reason: msg }); });
+    }
+  }
+
+  function hostRelayWolfChat(fromSeat, targetSeat, text) {
+    if (!publicState || !hostState) return;
+    var entry = {
+      seat: fromSeat,
+      name: getSeatName(fromSeat),
+      targetSeat: targetSeat,
+      text: text
+    };
+    hostState.wolfChat.push(entry);
+    if (hostState.wolfChat.length > 30) hostState.wolfChat.shift();
+
+    var privMap = buildPrivateStatesMap();
+    Object.keys(hostState.roles).forEach(function (k) {
+      var ws = Number(k);
+      if (hostState.roles[ws] !== 'wolf') return;
+      if (ws === roomInfo.mySeat) {
+        myPrivate = privMap[String(ws)];
+      } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+        safeCall(function () {
+          return NeonGame.room.sendTo(ws, 'wolf_chat', {
+            wolfChat: privMap[String(ws)].wolfChat,
+            wolfIntents: privMap[String(ws)].wolfIntents,
+            entry: entry
+          });
+        });
+      }
+    });
+    renderActionPanel();
+  }
+
+  function hostHandleWolfIntent(fromSeat, data) {
+    if (!roomInfo.isHost || !publicState || !hostState || publicState.phase !== 'NIGHT') return;
+    var actor = publicState.players.find(function (p) { return p.seat === fromSeat && p.alive; });
+    if (!actor || hostState.roles[fromSeat] !== 'wolf') return;
+
+    var d = data || {};
+    var text = typeof d.text === 'string' ? d.text.trim().slice(0, 48) : '';
+    var hasTarget = d.targetSeat !== undefined && d.targetSeat !== null;
+    var targetSeat = hasTarget ? Number(d.targetSeat) : -1;
+
+    if (hasTarget && targetSeat >= 0) {
+      var targetP = publicState.players.find(function (p) { return p.seat === targetSeat && p.alive; });
+      if (!targetP) { hostSendReject(fromSeat, '无效袭击目标'); return; }
+      hostState.night.wolfTargets[fromSeat] = targetSeat;
+      hostRelayWolfChat(fromSeat, targetSeat, text || ('锁定袭击 #' + (targetSeat + 1) + ' ' + targetP.name));
+    } else if (text) {
+      hostRelayWolfChat(fromSeat, -1, text);
+      return;
+    }
+
+    if (hostCheckNightReady()) {
+      hostResolveNight();
+    } else {
+      hostBroadcastAndSave(false);
+    }
+  }
+
+  function hostHandleSeerInspect(fromSeat, targetSeat) {
+    if (!roomInfo.isHost || !publicState || !hostState || publicState.phase !== 'NIGHT') return;
+    var actor = publicState.players.find(function (p) { return p.seat === fromSeat && p.alive; });
+    if (!actor || hostState.roles[fromSeat] !== 'seer') return;
+    if (hostState.night.seerDone) { hostSendReject(fromSeat, '本夜已完成查验'); return; }
+
+    var t = Number(targetSeat);
+    var targetP = publicState.players.find(function (p) { return p.seat === t && p.alive && p.seat !== fromSeat; });
+    if (!targetP) { hostSendReject(fromSeat, '请选择存活的其他节点查验'); return; }
+
+    var isWolf = hostState.roles[t] === 'wolf';
+    hostState.night.seerTarget = t;
+    hostState.night.seerDone = true;
+    var record = { night: publicState.day, targetSeat: t, targetName: targetP.name, isWolf: isWolf };
+    hostState.inspectLogs.push(record);
+
+    var payload = {
+      night: publicState.day,
+      targetSeat: t,
+      targetName: targetP.name,
+      isWolf: isWolf,
+      inspectLog: hostState.inspectLogs.slice()
+    };
+
+    if (fromSeat === roomInfo.mySeat) {
+      SFX.inspect();
+      showToast('查验结果：#' + (t + 1) + ' ' + targetP.name + ' 为【' + (isWolf ? '暗网卧底' : '好人阵营') + '】');
+    } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendTo(fromSeat, 'inspect_result', payload); });
+    }
+
+    if (hostCheckNightReady()) {
+      hostResolveNight();
+    } else {
+      hostBroadcastAndSave(true);
+    }
+  }
+
+  function hostHandleGuardProtect(fromSeat, targetSeat) {
+    if (!roomInfo.isHost || !publicState || !hostState || publicState.phase !== 'NIGHT') return;
+    var actor = publicState.players.find(function (p) { return p.seat === fromSeat && p.alive; });
+    if (!actor || hostState.roles[fromSeat] !== 'guard') return;
+    if (hostState.night.guardDone) { hostSendReject(fromSeat, '本夜已守护完毕'); return; }
+
+    var t = Number(targetSeat);
+    if (t >= 0) {
+      if (t === hostState.lastGuardedSeat) {
+        hostSendReject(fromSeat, '⚠️ 规则限制：不可连续两夜守护同一节点！');
+        return;
+      }
+      var targetP = publicState.players.find(function (p) { return p.seat === t && p.alive; });
+      if (!targetP) { hostSendReject(fromSeat, '请选择存活节点'); return; }
+    } else {
+      t = -1;
+    }
+
+    hostState.night.guardTarget = t;
+    hostState.night.guardDone = true;
+    if (fromSeat === roomInfo.mySeat) {
+      SFX.guard();
+      showToast(t >= 0 ? ('已部署护盾守护 #' + (t + 1)) : '本夜选择空守');
+    }
+
+    if (hostCheckNightReady()) {
+      hostResolveNight();
+    } else {
+      hostBroadcastAndSave(true);
+    }
+  }
+
+  function hostHandleDayChat(fromSeat, rawText) {
+    if (!roomInfo.isHost || !publicState || !hostState || publicState.phase !== 'DAY_DISCUSS') return;
+    var actor = publicState.players.find(function (p) { return p.seat === fromSeat && p.alive; });
+    if (!actor) return;
+    var text = String(rawText || '').trim().slice(0, 80);
+    if (!text) return;
+    actor.lastSpeech = text;
+    if (text.indexOf('安全审计员') >= 0 || text.indexOf('查验') >= 0) {
+      hostState.claimedSeerSeats[fromSeat] = true;
+    }
+    hostPushLog('chat', getSeatName(fromSeat) + ' [#' + (fromSeat + 1) + ']', text);
+    SFX.chat();
+    hostBroadcastAndSave(false);
+  }
+
+  function hostHandleReadyVote(fromSeat) {
+    if (!roomInfo.isHost || !publicState || !hostState || publicState.phase !== 'DAY_DISCUSS') return;
+    var actor = publicState.players.find(function (p) { return p.seat === fromSeat && p.alive; });
+    if (!actor || actor.readyVote) return;
+    actor.readyVote = true;
+    hostState.readyVoteSeats[fromSeat] = true;
+
+    var aliveHumans = publicState.players.filter(function (p) { return p.alive && !p.isBot && isSeatOnline(p.seat); });
+    var allHumansReady = aliveHumans.every(function (p) { return p.readyVote; });
+    var allReady = publicState.players.every(function (p) { return !p.alive || p.readyVote || !isSeatOnline(p.seat); });
+
+    if (allReady) {
+      hostEnterDayVote();
+    } else if (aliveHumans.length > 0 && allHumansReady && !isMultiplayer) {
+      hostEnterDayVote();
+    } else {
+      hostBroadcastAndSave(false);
+    }
+  }
+
+  function hostHandleDayVote(fromSeat, targetSeat) {
+    if (!roomInfo.isHost || !publicState || !hostState || publicState.phase !== 'DAY_VOTE') return;
+    var actor = publicState.players.find(function (p) { return p.seat === fromSeat && p.alive; });
+    if (!actor || hostState.votes[fromSeat] !== undefined) return;
+
+    var t = Number(targetSeat);
+    if (t >= 0) {
+      var targetP = publicState.players.find(function (p) { return p.seat === t && p.alive; });
+      if (!targetP) { hostSendReject(fromSeat, '只能投票给存活节点'); return; }
+    } else {
+      t = -1;
+    }
+
+    hostState.votes[fromSeat] = t;
+    actor.hasVoted = true;
+
+    var allVoted = publicState.players.every(function (p) {
+      return !p.alive || hostState.votes[p.seat] !== undefined || !isSeatOnline(p.seat);
+    });
+    if (allVoted) {
+      hostResolveVotes();
+    } else {
+      hostBroadcastAndSave(true);
+    }
+  }
+
+  /* =========================================================
+   * 5. AI Bot 决策与阶段超时防卡死调度
+   * ========================================================= */
+  function hostSchedulePhaseAndBots() {
+    clearHostTimers();
+    if (!roomInfo.isHost || !publicState || !hostState || isPaused || roomClosedReason) return;
+    if (publicState.phase === 'FINISHED') return;
+
+    var rem = Math.max(400, (publicState.deadline || Date.now() + 5000) - Date.now());
+
+    if (publicState.phase === 'NIGHT') {
+      // Bot 夜间行动（逐个推进待行动 Bot，避免互清定时器）
+      var pendingBots = publicState.players.filter(function (p) {
+        if (!p.alive || !p.isBot) return false;
+        var r = hostState.roles[p.seat];
+        if (r === 'wolf') return hostState.night.wolfTargets[p.seat] === undefined;
+        if (r === 'seer') return !hostState.night.seerDone;
+        if (r === 'guard') return !hostState.night.guardDone;
+        return false;
+      });
+      if (pendingBots.length > 0) {
+        var bot = pendingBots[0];
+        var t = setTimeout(function () {
+          if (!publicState || publicState.phase !== 'NIGHT') return;
+          var role = hostState.roles[bot.seat];
+          var alive = publicState.players.filter(function (p) { return p.alive; });
+          if (role === 'wolf' && hostState.night.wolfTargets[bot.seat] === undefined) {
+            var goodTargets = alive.filter(function (p) { return hostState.roles[p.seat] !== 'wolf'; });
+            var seerClaimed = goodTargets.filter(function (p) { return hostState.claimedSeerSeats[p.seat]; });
+            var pool = seerClaimed.length ? seerClaimed : goodTargets;
+            var pick = pool[Math.floor(runRng() * pool.length)];
+            if (pick) {
+              hostHandleWolfIntent(bot.seat, {
+                targetSeat: pick.seat,
+                text: '建议今晚切断 #' + (pick.seat + 1) + ' ' + pick.name
+              });
+            }
+          } else if (role === 'seer' && !hostState.night.seerDone) {
+            var checked = {};
+            (hostState.inspectLogs || []).forEach(function (x) { checked[x.targetSeat] = true; });
+            var candidates = alive.filter(function (p) { return p.seat !== bot.seat && !checked[p.seat]; });
+            if (!candidates.length) candidates = alive.filter(function (p) { return p.seat !== bot.seat; });
+            var spick = candidates[Math.floor(runRng() * candidates.length)];
+            if (spick) hostHandleSeerInspect(bot.seat, spick.seat);
+          } else if (role === 'guard' && !hostState.night.guardDone) {
+            var gCandidates = alive.filter(function (p) { return p.seat !== hostState.lastGuardedSeat; });
+            var gpick = gCandidates[Math.floor(runRng() * gCandidates.length)];
+            hostHandleGuardProtect(bot.seat, gpick ? gpick.seat : -1);
+          }
+        }, 420);
+        hostBotTimers.push(t);
+      }
+
+      if (hostCheckNightReady()) {
+        hostPhaseTimer = setTimeout(hostResolveNight, 500);
+      } else {
+        hostPhaseTimer = setTimeout(hostResolveNight, rem + 250);
+      }
+    } else if (publicState.phase === 'DAWN') {
+      hostPhaseTimer = setTimeout(hostEnterDayDiscuss, rem);
+    } else if (publicState.phase === 'DAY_DISCUSS') {
+      var pendingDiscussBots = publicState.players.filter(function (p) { return p.alive && p.isBot && !p.readyVote; });
+      if (pendingDiscussBots.length > 0) {
+        var dBot = pendingDiscussBots[0];
+        var dt = setTimeout(function () {
+          if (!publicState || publicState.phase !== 'DAY_DISCUSS') return;
+          var role = hostState.roles[dBot.seat];
+          var aliveOthers = publicState.players.filter(function (p) { return p.alive && p.seat !== dBot.seat; });
+          var line = '';
+          if (role === 'seer' && hostState.inspectLogs.length > 0) {
+            var wolfLog = hostState.inspectLogs.find(function (l) {
+              return l.isWolf && publicState.players.some(function (p) { return p.seat === l.targetSeat && p.alive; });
+            });
+            if (wolfLog) {
+              line = '我是安全审计员！查验 #' + (wolfLog.targetSeat + 1) + ' ' + wolfLog.targetName + ' 为暗网卧底，建议放逐！';
+            } else {
+              var lastL = hostState.inspectLogs[hostState.inspectLogs.length - 1];
+              line = '我是安全审计员，已核验 #' + (lastL.targetSeat + 1) + ' ' + lastL.targetName + ' 为安全节点。';
+            }
+          } else if (role === 'wolf') {
+            var nonWolves = aliveOthers.filter(function (p) { return hostState.roles[p.seat] !== 'wolf'; });
+            var scapegoat = nonWolves[Math.floor(runRng() * nonWolves.length)] || aliveOthers[0];
+            line = scapegoat
+              ? ('我是协议节点，#' + (scapegoat.seat + 1) + ' ' + scapegoat.name + ' 发言逻辑有点可疑。')
+              : '我是协议节点，先听听大家怎么盘。';
+          } else {
+            var susp = aliveOthers[Math.floor(runRng() * aliveOthers.length)];
+            line = susp
+              ? ('目前暂未发现确凿证据，重点关注 #' + (susp.seat + 1) + ' ' + susp.name + ' 的投票去向。')
+              : '暂且过麦，等待审计员给信息。';
+          }
+          hostHandleDayChat(dBot.seat, line);
+          hostHandleReadyVote(dBot.seat);
+        }, 520);
+        hostBotTimers.push(dt);
+      }
+
+      hostPhaseTimer = setTimeout(hostEnterDayVote, rem + 250);
+    } else if (publicState.phase === 'DAY_VOTE') {
+      var pendingVoteBots = publicState.players.filter(function (p) { return p.alive && p.isBot && hostState.votes[p.seat] === undefined; });
+      if (pendingVoteBots.length > 0) {
+        var vBot = pendingVoteBots[0];
+        var vt = setTimeout(function () {
+          if (!publicState || publicState.phase !== 'DAY_VOTE') return;
+          var role = hostState.roles[vBot.seat];
+          var aliveOthers = publicState.players.filter(function (p) { return p.alive && p.seat !== vBot.seat; });
+          var pick = -1;
+          if (role === 'seer') {
+            var found = (hostState.inspectLogs || []).find(function (l) {
+              return l.isWolf && publicState.players.some(function (p) { return p.seat === l.targetSeat && p.alive; });
+            });
+            if (found) pick = found.targetSeat;
+          }
+          if (pick < 0) {
+            var pool = role === 'wolf'
+              ? aliveOthers.filter(function (p) { return hostState.roles[p.seat] !== 'wolf'; })
+              : aliveOthers;
+            if (!pool.length) pool = aliveOthers;
+            if (pool.length) pick = pool[Math.floor(runRng() * pool.length)].seat;
+          }
+          hostHandleDayVote(vBot.seat, pick);
+        }, 420);
+        hostBotTimers.push(vt);
+      }
+
+      hostPhaseTimer = setTimeout(hostResolveVotes, rem + 250);
+    }
+  }
+
+  /* =========================================================
+   * 6. 状态应用、成就触发与单机结算
+   * ========================================================= */
+  function evaluateEndAchievements() {
+    if (!publicState || publicState.phase !== 'FINISHED' || !publicState.result || isSpectator()) return;
+    var r = publicState.result;
+    var mySeat = roomInfo.mySeat;
+    var myRole = (r.rolesMap && r.rolesMap[mySeat]) || (myPrivate && myPrivate.role) || 'villager';
+    var me = publicState.players.find(function (p) { return p.seat === mySeat; });
+    var won = r.winnerSeats.indexOf(mySeat) >= 0;
+
+    if (won) {
+      unlockAch('dw-first-win', '协议初胜', '赢得一局《暗网卧底》推理对局');
+    }
+    if (myRole !== 'wolf' && Array.isArray(r.voteHistory)) {
+      var hitWolf = r.voteHistory.some(function (vh) {
+        return vh.exiledSeat >= 0 && r.rolesMap && r.rolesMap[vh.exiledSeat] === 'wolf' &&
+          Array.isArray(vh.votes) && vh.votes.some(function (v) { return v.from === mySeat && v.to === vh.exiledSeat; });
+      });
+      if (hitWolf) {
+        unlockAch('dw-vote-wolf', '精准断网', '好人阵营白天投票命中并放逐一名暗网卧底');
+      }
+    }
+    if (won && myRole === 'wolf' && me && me.alive) {
+      unlockAch('dw-wolf-stealth', '暗网潜行', '作为暗网卧底隐匿存活并带领卧底阵营获胜');
+    }
+    if (myRole === 'seer' && myPrivate && Array.isArray(myPrivate.inspectLog)) {
+      var logs = myPrivate.inspectLog;
+      if (logs.length >= 2 && logs.some(function (x) { return x.isWolf; })) {
+        unlockAch('dw-seer-double', '火眼金睛', '作为安全审计员单局连续两夜完成查验并锁定卧底线索');
+      }
+    }
+    if (won && (myAchTracker.night1SavedMe || r.night1SavedSeat === mySeat || (r.winnerSide === 'good' && Number(r.goodMisvoteCount || 0) === 0))) {
+      unlockAch('dw-hidden-miracle', '逆天改命', '首夜遭卧底袭击却被守卫保下并逆转获胜，或好人零误投全歼卧底');
+    }
+  }
+
+  function submitSoloMatchScore() {
+    if (isMultiplayer || soloSettled || !publicState || publicState.phase !== 'FINISHED' || !publicState.result) return;
+    soloSettled = true;
+    var r = publicState.result;
+    var mySeat = 0;
+    var finalScore = Number((r.scores && r.scores[String(mySeat)]) || 200);
+    var runDurMs = Math.max(3200, Date.now() - matchStartMs);
+    var dailyMode = isDailyActive();
+    var scoreMode = dailyMode ? ('daily:' + NeonGame.daily.date) : 'default';
+
+    if (dailyMode && hasSDK() && NeonGame.daily && typeof NeonGame.daily.submit === 'function') {
+      safeCall(function () { return NeonGame.daily.submit(finalScore, { durationMs: runDurMs }).catch(function () {}); });
+    } else if (hasSDK() && typeof NeonGame.submitScore === 'function') {
+      safeCall(function () { return NeonGame.submitScore(finalScore, { mode: 'default', durationMs: runDurMs }).catch(function () {}); });
+    }
+    if (hasSDK() && typeof NeonGame.gameOver === 'function') {
+      safeCall(function () {
+        NeonGame.gameOver({
+          score: finalScore,
+          mode: scoreMode,
+          durationMs: runDurMs,
+          summary: r.summary
+        });
+      });
+    }
+  }
+
+  function applyPublicState(nextPub) {
+    if (!nextPub) return;
+    if (publicState && nextPub.roundNo === publicState.roundNo && Number(nextPub.stateSeq || 0) < Number(publicState.stateSeq || 0)) {
+      return;
+    }
+    var prevPhase = publicState ? publicState.phase : '';
+    publicState = nextPub;
+
+    if (publicState.phase === 'FINISHED' && prevPhase !== 'FINISHED') {
+      evaluateEndAchievements();
+      if (!isMultiplayer) {
+        setTimeout(submitSoloMatchScore, 450);
+      }
+    }
+
+    renderAll();
+  }
+
+  /* =========================================================
+   * 7. UI 渲染
+   * ========================================================= */
+  function renderHud() {
+    var app = document.getElementById('app');
+    var modePill = document.getElementById('modePill');
+    var sizeGroup = document.getElementById('soloSizeGroup');
+    var btnRestart = document.getElementById('btnSoloRestart');
+    var phasePill = document.getElementById('phasePill');
+    var roundMeta = document.getElementById('roundMetaText');
+
+    if (app) app.classList.toggle('night-tint', !!(publicState && publicState.phase === 'NIGHT'));
+
+    if (isMultiplayer) {
+      if (sizeGroup) sizeGroup.style.display = 'none';
+      if (btnRestart) btnRestart.style.display = 'none';
+      if (modePill) {
+        modePill.className = 'mode-pill mp';
+        modePill.textContent = 'ROOM ' + (roomInfo.roomCode || '----') + ' · ' + (publicState ? publicState.playerCount : (roomInfo.seats ? roomInfo.seats.length : 0)) + '人';
+      }
+    } else {
+      if (btnRestart) btnRestart.style.display = '';
+      if (isDailyActive()) {
+        if (sizeGroup) sizeGroup.style.display = 'none';
+        if (modePill) {
+          modePill.className = 'mode-pill daily';
+          modePill.textContent = '📅 每日挑战 · ' + NeonGame.daily.date;
+        }
+      } else {
+        if (sizeGroup) sizeGroup.style.display = 'inline-flex';
+        if (modePill) {
+          modePill.className = 'mode-pill';
+          modePill.textContent = '单人推理 vs ' + (soloPlayerCount - 1) + ' AI';
+        }
+      }
+    }
+
+    [4, 5, 6].forEach(function (n) {
+      var b = document.getElementById('btnSize' + n);
+      if (b) b.classList.toggle('active', soloPlayerCount === n);
+    });
+
+    if (publicState && roundMeta) {
+      roundMeta.textContent = 'DAY ' + publicState.day + ' · ' + publicState.phase;
+    }
+
+    if (phasePill) {
+      phasePill.className = 'phase-pill';
+      if (roomClosedReason) {
+        phasePill.textContent = '联机房间已关闭';
+      } else if (!publicState) {
+        phasePill.textContent = '等待房主开启对局...';
+      } else if (publicState.phase === 'NIGHT') {
+        phasePill.classList.add('night');
+        phasePill.textContent = '🌙 第 ' + publicState.day + ' 夜 · 天黑密令';
+      } else if (publicState.phase === 'DAWN') {
+        phasePill.classList.add('dawn');
+        phasePill.textContent = '🌅 第 ' + publicState.day + ' 天 · 天亮通报';
+      } else if (publicState.phase === 'DAY_DISCUSS') {
+        phasePill.textContent = '☀️ 第 ' + publicState.day + ' 天 · 白天辩论';
+      } else if (publicState.phase === 'DAY_VOTE') {
+        phasePill.classList.add('vote');
+        phasePill.textContent = '⚖️ 第 ' + publicState.day + ' 天 · 投票放逐';
+      } else {
+        phasePill.textContent = '🏆 对局已结束';
+      }
+    }
+  }
+
+  function renderSeats() {
+    var grid = document.getElementById('seatsGrid');
+    var dawnBanner = document.getElementById('dawnBanner');
+    var dawnText = document.getElementById('dawnText');
+    var daySummaryTag = document.getElementById('daySummaryTag');
+    if (!grid || !publicState) return;
+
+    var players = publicState.players || [];
+    var aliveCount = players.filter(function (p) { return p.alive; }).length;
+    if (daySummaryTag) daySummaryTag.textContent = '存活 ' + aliveCount + '/' + players.length + ' · 卧底 ' + publicState.wolfTotal;
+
+    if (dawnBanner) {
+      var showBanner = !!(publicState.dawnReport && publicState.dawnReport.text && publicState.phase !== 'NIGHT');
+      dawnBanner.classList.toggle('show', showBanner);
+      if (showBanner && dawnText) dawnText.textContent = publicState.dawnReport.text;
+    }
+
+    grid.className = 'seats-grid' + (players.length >= 5 ? ' cols-3' : '');
+
+    var mySeat = roomInfo.mySeat;
+    var me = !isSpectator() ? players.find(function (p) { return p.seat === mySeat; }) : null;
+    var myRole = myPrivate ? myPrivate.role : '';
+    var wolfMates = myPrivate && Array.isArray(myPrivate.wolfMates) ? myPrivate.wolfMates : [];
+
+    var canPickSeat = !!(me && me.alive && !isPaused && !roomClosedReason && (
+      (publicState.phase === 'NIGHT' && (myRole === 'wolf' || myRole === 'seer' || myRole === 'guard')) ||
+      (publicState.phase === 'DAY_VOTE' && !me.hasVoted)
+    ));
+
+    grid.innerHTML = players.map(function (p) {
+      var isMe = !isSpectator() && p.seat === mySeat;
+      var isWolfMate = !isSpectator() && myRole === 'wolf' && wolfMates.indexOf(p.seat) >= 0;
+      var selectable = false;
+      if (canPickSeat && p.alive) {
+        if (publicState.phase === 'DAY_VOTE') selectable = true;
+        else if (publicState.phase === 'NIGHT') {
+          if (myRole === 'seer' && p.seat !== mySeat) selectable = true;
+          else if (myRole === 'guard' && p.seat !== (myPrivate ? myPrivate.lastGuardedSeat : -1)) selectable = true;
+          else if (myRole === 'wolf') selectable = true;
+        }
+      }
+      var isSelected = selectedTargetSeat === p.seat;
+
+      var cls = 'seat-card' +
+        (isMe ? ' is-me' : '') +
+        (isWolfMate ? ' is-wolf-mate' : '') +
+        (selectable ? ' selectable' : '') +
+        (isSelected ? ' selected-target' : '') +
+        (!p.alive ? ' eliminated' : '');
+
+      var badges = '';
+      if (p.isBot) badges += '<span class="badge villager">BOT</span>';
+      if (!p.online && !p.isBot) badges += '<span class="badge offline">离线</span>';
+      if (publicState.phase === 'DAY_DISCUSS' && p.readyVote && p.alive) badges += '<span class="badge ready">✓ 准备</span>';
+      if (publicState.phase === 'DAY_VOTE' && p.hasVoted && p.alive) badges += '<span class="badge voted">✓ 已投</span>';
+      if (publicState.phase === 'FINISHED' && p.revealedRole && ROLE_META[p.revealedRole]) {
+        var rm = ROLE_META[p.revealedRole];
+        badges += '<span class="badge ' + rm.badge + '">' + rm.name + '</span>';
+      } else if (isWolfMate && publicState.phase !== 'FINISHED') {
+        badges += '<span class="badge wolf">🐺 队友</span>';
+      }
+
+      var speechHtml = p.lastSpeech
+        ? '<div class="speech-bubble">“' + escapeHtml(p.lastSpeech) + '”</div>'
+        : '<div class="speech-bubble empty">' + (p.alive ? (publicState.phase === 'NIGHT' ? '夜间加密静默中...' : '等待发言...') : 'SIGNAL LOST // 已出局') + '</div>';
+
+      return '<div class="' + cls + '" data-seat-card="' + p.seat + '">' +
+        '<div class="seat-head">' +
+          '<div class="seat-id-group">' +
+            '<div class="seat-num">' + (p.seat + 1) + '</div>' +
+            '<div class="seat-name-wrap">' +
+              '<div class="seat-name">' + escapeHtml(p.name) + (isMe ? ' (我)' : '') + '</div>' +
+              '<div class="seat-sub">SEAT 0' + (p.seat + 1) + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="seat-badges">' + badges + '</div>' +
+        '</div>' +
+        speechHtml +
+        '<div class="seat-foot">' +
+          '<span style="color:' + (p.alive ? 'var(--ng-success)' : 'var(--ng-danger)') + '">' + (p.alive ? '● ONLINE' : '✕ OFFLINE') + '</span>' +
+          '<span style="color:var(--ng-highlight)">' + (selectable ? '点击锁定 [#' + (p.seat + 1) + ']' : '') + '</span>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  function renderRoleCard() {
+    var titleEl = document.getElementById('roleTitleDisplay');
+    var descEl = document.getElementById('roleDescDisplay');
+    var btnMask = document.getElementById('btnToggleRoleMask');
+    var mySeatTag = document.getElementById('mySeatTag');
+    var myStatusTag = document.getElementById('myStatusTag');
+    if (!titleEl || !descEl) return;
+
+    if (isSpectator()) {
+      titleEl.className = 'role-title masked';
+      titleEl.textContent = '旁观隔离视角';
+      descEl.textContent = '旁观者仅可见公共频道，无法查看任何玩家底牌或夜间密令。';
+      if (btnMask) btnMask.style.display = 'none';
+      if (mySeatTag) mySeatTag.textContent = 'SPECTATOR';
+      if (myStatusTag) myStatusTag.textContent = 'READONLY';
+      return;
+    }
+
+    if (btnMask) {
+      btnMask.style.display = '';
+      btnMask.textContent = roleMasked ? '显示身份' : '防窥隐藏';
+    }
+    if (mySeatTag) mySeatTag.textContent = 'SEAT 0' + (roomInfo.mySeat + 1);
+
+    var me = publicState && publicState.players ? publicState.players.find(function (p) { return p.seat === roomInfo.mySeat; }) : null;
+    if (myStatusTag) myStatusTag.textContent = me && !me.alive ? 'ELIMINATED' : 'ONLINE';
+
+    if (!myPrivate || !ROLE_META[myPrivate.role]) {
+      titleEl.className = 'role-title masked';
+      titleEl.textContent = '身份加密中';
+      descEl.textContent = '等待发牌...';
+      return;
+    }
+
+    var rm = ROLE_META[myPrivate.role];
+    if (roleMasked) {
+      titleEl.className = 'role-title masked';
+      titleEl.textContent = '██████';
+      descEl.textContent = '点击「显示身份」查看你的阵营与技能说明。';
+    } else {
+      titleEl.className = 'role-title';
+      titleEl.textContent = rm.name;
+      descEl.textContent = rm.desc;
+    }
+  }
+
+  function renderActionPanel() {
+    var titleEl = document.getElementById('actionTitleText');
+    var hintEl = document.getElementById('actionHintText');
+    var bodyEl = document.getElementById('actionBody');
+    var wolfBox = document.getElementById('wolfBox');
+    var wolfChatLog = document.getElementById('wolfChatLog');
+    var wolfMateHint = document.getElementById('wolfMateHint');
+    if (!bodyEl || !publicState) return;
+
+    var myRole = myPrivate ? myPrivate.role : '';
+    var me = !isSpectator() ? publicState.players.find(function (p) { return p.seat === roomInfo.mySeat; }) : null;
+    var showWolf = !isSpectator() && myRole === 'wolf' && publicState.phase === 'NIGHT';
+
+    if (wolfBox) wolfBox.classList.toggle('show', showWolf);
+    if (showWolf && myPrivate) {
+      var mates = (myPrivate.wolfMates || []).map(function (s) { return '#' + (s + 1); }).join(' ');
+      if (wolfMateHint) wolfMateHint.textContent = '狼队: ' + mates;
+      if (wolfChatLog) {
+        var logs = myPrivate.wolfChat || [];
+        wolfChatLog.innerHTML = logs.length
+          ? logs.map(function (c) { return '<div><b>[' + escapeHtml(c.name) + ']</b> ' + escapeHtml(c.text) + '</div>'; }).join('')
+          : '<div style="color:var(--ng-fg2)">双狼可在此私密协商刀口（不走公共广播）</div>';
+        wolfChatLog.scrollTop = wolfChatLog.scrollHeight;
+      }
+    }
+
+    if (isSpectator() || !me) {
+      titleEl.textContent = '👁️ 旁观模式';
+      hintEl.textContent = '仅公开频道';
+      bodyEl.innerHTML = '<div style="font-size:11.5px;color:var(--ng-fg2)">你当前为旁观视角，正在等待局势推进...</div>';
+      return;
+    }
+
+    if (!me.alive && publicState.phase !== 'FINISHED') {
+      titleEl.textContent = '💀 节点已离线';
+      hintEl.textContent = '等待终局';
+      bodyEl.innerHTML = '<div style="font-size:11.5px;color:var(--ng-fg2)">你的信号已被切断，可继续观战剩余玩家推理。</div>';
+      return;
+    }
+
+    if (publicState.phase === 'NIGHT') {
+      if (myRole === 'villager') {
+        titleEl.textContent = '🌙 夜间休眠';
+        hintEl.textContent = '无夜间技能';
+        bodyEl.innerHTML = '<div style="font-size:11.5px;color:var(--ng-fg2)">协议节点夜间自动静默，等待其他角色完成密令...</div>';
+      } else if (myRole === 'wolf') {
+        titleEl.textContent = '🐺 卧底夜间密令';
+        hintEl.textContent = myPrivate.myNightDone ? ('已锁定 #' + (myPrivate.myNightTarget + 1)) : '点击左侧或下方节点袭击';
+        var chips = publicState.players.filter(function (p) { return p.alive; }).map(function (p) {
+          var active = myPrivate.myNightTarget === p.seat ? ' warn' : '';
+          return '<button class="tac-chip' + active + '" data-act="wolf-kill" data-seat="' + p.seat + '" type="button">袭击 #' + (p.seat + 1) + ' ' + escapeHtml(p.name) + '</button>';
+        }).join('');
+        bodyEl.innerHTML = '<div class="chip-row">' + chips + '</div>';
+      } else if (myRole === 'seer') {
+        titleEl.textContent = '🔍 安全审计查验';
+        hintEl.textContent = myPrivate.myNightDone ? '本夜已查验' : '每夜限查 1 人';
+        var sChips = publicState.players.filter(function (p) { return p.alive && p.seat !== roomInfo.mySeat; }).map(function (p) {
+          return '<button class="tac-chip" data-act="seer-inspect" data-seat="' + p.seat + '" type="button"' + (myPrivate.myNightDone ? ' disabled' : '') + '>查验 #' + (p.seat + 1) + '</button>';
+        }).join('');
+        var historyHtml = (myPrivate.inspectLog || []).map(function (x) {
+          return '<span class="badge ' + (x.isWolf ? 'wolf' : 'ready') + '">夜' + x.night + ' #' + (x.targetSeat + 1) + ':' + (x.isWolf ? '卧底' : '好人') + '</span>';
+        }).join(' ');
+        bodyEl.innerHTML = '<div class="chip-row">' + sChips + '</div><div style="display:flex;flex-wrap:wrap;gap:4px">' + historyHtml + '</div>';
+      } else if (myRole === 'guard') {
+        var lastG = Number(myPrivate.lastGuardedSeat != null ? myPrivate.lastGuardedSeat : -1);
+        titleEl.textContent = '🛡️ 节点守卫护盾';
+        hintEl.textContent = lastG >= 0 ? ('上夜守过 #' + (lastG + 1) + ' (禁连守)') : '可守任意存活节点';
+        var gChips = publicState.players.filter(function (p) { return p.alive; }).map(function (p) {
+          var disabled = myPrivate.myNightDone || p.seat === lastG;
+          return '<button class="tac-chip ok" data-act="guard-protect" data-seat="' + p.seat + '" type="button"' + (disabled ? ' disabled' : '') + '>守护 #' + (p.seat + 1) + '</button>';
+        }).join('');
+        gChips += '<button class="tac-chip" data-act="guard-protect" data-seat="-1" type="button"' + (myPrivate.myNightDone ? ' disabled' : '') + '>空守</button>';
+        bodyEl.innerHTML = '<div class="chip-row">' + gChips + '</div>';
+      }
+    } else if (publicState.phase === 'DAWN') {
+      titleEl.textContent = '🌅 天亮通报';
+      hintEl.textContent = '即将进入辩论';
+      bodyEl.innerHTML = '<div style="font-size:11.5px;color:var(--ng-highlight)">' + escapeHtml((publicState.dawnReport && publicState.dawnReport.text) || '天亮了') + '</div>';
+    } else if (publicState.phase === 'DAY_DISCUSS') {
+      titleEl.textContent = '💬 白天战术发言';
+      hintEl.textContent = me.readyVote ? '已准备投票' : '发言后点准备投票';
+      var tSeat = selectedTargetSeat >= 0 ? selectedTargetSeat : ((publicState.players.find(function (p) { return p.alive && p.seat !== roomInfo.mySeat; }) || {}).seat || 0);
+      var targetChips = publicState.players.filter(function (p) { return p.alive && p.seat !== roomInfo.mySeat; }).map(function (p) {
+        return '<button class="tac-chip' + (tSeat === p.seat ? ' warn' : '') + '" data-act="pick-target" data-seat="' + p.seat + '" type="button">#' + (p.seat + 1) + '</button>';
+      }).join('');
+      var quickChips =
+        '<button class="tac-chip" data-act="quick-say" data-text="我是安全审计员，重点怀疑 #' + (tSeat + 1) + '！" type="button">🔍 报查验 #' + (tSeat + 1) + '</button>' +
+        '<button class="tac-chip" data-act="quick-say" data-text="我是好人节点，#' + (tSeat + 1) + ' 发言有破绽。" type="button">🎯 怀疑 #' + (tSeat + 1) + '</button>' +
+        '<button class="tac-chip" data-act="quick-say" data-text="本轮先听信息，过麦。" type="button">⏭ 过麦</button>' +
+        '<button class="tac-chip ok" data-act="ready-vote" type="button"' + (me.readyVote ? ' disabled' : '') + '>' + (me.readyVote ? '✓ 已准备投票' : '⚖️ 准备投票') + '</button>';
+      bodyEl.innerHTML = '<div class="chip-row">' + targetChips + '</div><div class="chip-row">' + quickChips + '</div>';
+    } else if (publicState.phase === 'DAY_VOTE') {
+      titleEl.textContent = '⚖️ 白天放逐投票';
+      hintEl.textContent = me.hasVoted ? '已投票，等待结算' : '选择要放逐的节点';
+      var vChips = publicState.players.filter(function (p) { return p.alive; }).map(function (p) {
+        var votedMe = myPrivate && myPrivate.myVote === p.seat;
+        return '<button class="tac-chip' + (votedMe ? ' warn' : '') + '" data-act="day-vote" data-seat="' + p.seat + '" type="button"' + (me.hasVoted ? ' disabled' : '') + '>投 #' + (p.seat + 1) + '</button>';
+      }).join('');
+      vChips += '<button class="tac-chip" data-act="day-vote" data-seat="-1" type="button"' + (me.hasVoted ? ' disabled' : '') + '>弃票</button>';
+      bodyEl.innerHTML = '<div class="chip-row">' + vChips + '</div>';
+    } else {
+      titleEl.textContent = '🏆 对局结束';
+      hintEl.textContent = '全部身份已揭晓';
+      bodyEl.innerHTML = '<div style="font-size:11.5px;color:var(--ng-success)">' + escapeHtml((publicState.result && publicState.result.summary) || '本局已结束') + '</div>';
+    }
+  }
+
+  function renderFeed() {
+    var list = document.getElementById('feedList');
+    var chatInput = document.getElementById('chatInput');
+    var btnSend = document.getElementById('btnChatSend');
+    if (!list || !publicState) return;
+
+    var logs = publicState.chatLog || [];
+    if (logs.length !== lastFeedCount || list.childElementCount === 0) {
+      lastFeedCount = logs.length;
+      list.innerHTML = logs.map(function (item) {
+        var cls = item.kind === 'alert' ? 'feed-item alert' : (item.kind === 'sys' ? 'feed-item sys' : 'feed-item');
+        var sender = item.sender ? '<span class="feed-sender">' + escapeHtml(item.sender) + ':</span>' : '';
+        return '<div class="' + cls + '">' + sender + escapeHtml(item.text) + '</div>';
+      }).join('');
+      list.scrollTop = list.scrollHeight;
+    }
+
+    var me = !isSpectator() ? publicState.players.find(function (p) { return p.seat === roomInfo.mySeat; }) : null;
+    var canChat = !!(me && me.alive && !isPaused && !roomClosedReason && publicState.phase === 'DAY_DISCUSS');
+    if (chatInput && btnSend) {
+      chatInput.disabled = !canChat;
+      btnSend.disabled = !canChat;
+      chatInput.placeholder = canChat ? '输入白天推理发言（Enter 发送）...' : '仅白天辩论阶段可公开发言...';
+    }
+  }
+
+  function renderModals() {
+    var backdrop = document.getElementById('modalBackdrop');
+    var panel = document.getElementById('modalPanel');
+    if (!backdrop || !panel) return;
+
+    if (rulesOpen) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">暗网卧底 // 规则说明</h2>' +
+        '<p class="modal-sub">4–6 人赛博狼人杀推理派对 · 支持联机 Bot 补位与每日挑战</p>' +
+        '<ul class="rules-list">' +
+          '<li><b>阵营人数</b>：4人局(1狼1审计1守卫1民) · 5人局(2狼1审计1守卫1民) · 6人局(2狼1审计1守卫2民)。</li>' +
+          '<li><b>天黑密令</b>：暗网卧底袭击节点（双狼拥有专属加密频道）；安全审计员查验阵营（仅自己可见）；节点守卫守护目标（不可连守同一人）。</li>' +
+          '<li><b>白天辩论与放逐</b>：天亮公布平安夜或断线节点后，通过战术芯片/公屏发言并投票放逐可疑节点。</li>' +
+          '<li><b>胜负条件</b>：卧底全灭则好人胜；存活卧底人数 ≥ 存活好人人数则卧底胜。</li>' +
+        '</ul>' +
+        '<button class="btn-primary" data-modal="close-rules" type="button">返回对局</button>';
+      return;
+    }
+
+    if (roomClosedReason) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">房间已关闭</h2><p class="modal-sub">' + escapeHtml(roomClosedReason) + '</p>';
+      return;
+    }
+
+    if (isPaused) {
+      backdrop.classList.add('open');
+      panel.innerHTML = '<h2 class="modal-title">PAUSED // 协议暂停</h2><p class="modal-sub">对局已暂停，点击恢复后继续。</p><button class="btn-primary" data-modal="resume" type="button">继续对局</button>';
+      return;
+    }
+
+    if (isMultiplayer && !publicState) {
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">联机大厅 · 等待开局</h2>' +
+        '<p class="modal-sub">房间号：' + escapeHtml(roomInfo.roomCode || '---') + '（4–6 人，支持房主一键 Bot 补位）</p>' +
+        '<p class="modal-sub">' + (roomInfo.isHost ? '请在大厅点击「开始游戏」进入第 1 夜。' : '等待房主点击开始游戏...') + '</p>';
+      return;
+    }
+
+    if (publicState && publicState.phase === 'FINISHED' && publicState.result && !isMultiplayer) {
+      var r = publicState.result;
+      var rows = publicState.players.map(function (p) {
+        var role = (r.rolesMap && r.rolesMap[p.seat]) || 'villager';
+        var rm = ROLE_META[role] || ROLE_META.villager;
+        return '<tr><td>#' + (p.seat + 1) + ' ' + escapeHtml(p.name) + '</td><td>' + rm.name + '</td><td>' + (p.alive ? '存活' : '出局') + '</td></tr>';
+      }).join('');
+      backdrop.classList.add('open');
+      panel.innerHTML =
+        '<h2 class="modal-title">' + (r.winnerSide === 'good' ? '🛡️ 好人阵营胜利' : '🐺 暗网卧底胜利') + '</h2>' +
+        '<p class="modal-sub">' + escapeHtml(r.summary) + '</p>' +
+        '<table class="score-table"><thead><tr><th>节点</th><th>真实身份</th><th>状态</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+        '<button class="btn-primary" data-modal="solo-rematch" type="button">再来一局</button>';
+      return;
+    }
+
+    backdrop.classList.remove('open');
+  }
+
+  function renderAll() {
+    renderHud();
+    renderSeats();
+    renderRoleCard();
+    renderActionPanel();
+    renderFeed();
+    renderModals();
+  }
+
+  /* =========================================================
+   * 8. 客户端指令派发（客机 sendToHost / 房主直接处理）
+   * ========================================================= */
+  function dispatchAction(type, data) {
+    if (roomInfo.isHost) {
+      var s = roomInfo.mySeat;
+      if (type === 'wolf_intent') hostHandleWolfIntent(s, data);
+      else if (type === 'seer_inspect') hostHandleSeerInspect(s, data && data.targetSeat);
+      else if (type === 'guard_protect') hostHandleGuardProtect(s, data && data.targetSeat);
+      else if (type === 'day_chat') hostHandleDayChat(s, data && data.text);
+      else if (type === 'ready_vote') hostHandleReadyVote(s);
+      else if (type === 'day_vote') hostHandleDayVote(s, data && data.targetSeat);
+    } else if (isMultiplayer && hasSDK() && NeonGame.room) {
+      safeCall(function () { return NeonGame.room.sendToHost(type, data); });
+    }
+  }
+
+  function handleSeatPick(seat) {
+    if (!publicState || isSpectator() || isPaused || roomClosedReason) return;
+    var myRole = myPrivate ? myPrivate.role : '';
+    if (publicState.phase === 'NIGHT') {
+      if (myRole === 'wolf') dispatchAction('wolf_intent', { targetSeat: seat });
+      else if (myRole === 'seer') dispatchAction('seer_inspect', { targetSeat: seat });
+      else if (myRole === 'guard') dispatchAction('guard_protect', { targetSeat: seat });
+    } else if (publicState.phase === 'DAY_DISCUSS') {
+      selectedTargetSeat = seat;
+      renderSeats();
+      renderActionPanel();
+    } else if (publicState.phase === 'DAY_VOTE') {
+      SFX.vote();
+      dispatchAction('day_vote', { targetSeat: seat });
+    }
+  }
+
+  /* =========================================================
+   * 9. 背景 Canvas 绘制（双主题 + 低特效自适应）
+   * ========================================================= */
+  var bgCanvas = document.getElementById('bgCanvas');
+  var bgCtx = bgCanvas ? bgCanvas.getContext('2d') : null;
+  var bgNodes = [];
+  for (var ni = 0; ni < 18; ni++) {
+    bgNodes.push({
+      x: (ni * 73) % 100 / 100,
+      y: (ni * 41) % 100 / 100,
+      vx: ((ni % 5) - 2) * 0.004,
+      vy: (((ni + 2) % 5) - 2) * 0.004
+    });
+  }
+
+  function resizeBg() {
+    if (!bgCanvas) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    bgCanvas.width = Math.max(320, Math.floor(bgCanvas.clientWidth * dpr));
+    bgCanvas.height = Math.max(200, Math.floor(bgCanvas.clientHeight * dpr));
+  }
+
+  var lastTick = 0;
+  function loop(ts) {
+    var dt = lastTick ? Math.min(0.1, (ts - lastTick) / 1000) : 0.016;
+    lastTick = ts;
+
+    if (bgCtx && bgCanvas) {
+      var w = bgCanvas.width;
+      var h = bgCanvas.height;
+      var t = settings.theme || {};
+      var lowFx = settings.lowFx || settings.reducedMotion;
+      bgCtx.fillStyle = t.bg0 || '#05050A';
+      bgCtx.fillRect(0, 0, w, h);
+
+      if (!lowFx) {
+        var lineCol = (publicState && publicState.phase === 'NIGHT') ? (t.private || '#B26BFF') : (t.primary || '#00F3FF');
+        bgCtx.strokeStyle = lineCol;
+        bgCtx.globalAlpha = 0.14;
+        bgCtx.lineWidth = 1;
+        for (var i = 0; i < bgNodes.length; i++) {
+          var n = bgNodes[i];
+          n.x = (n.x + n.vx * dt + 1) % 1;
+          n.y = (n.y + n.vy * dt + 1) % 1;
+          var nx = n.x * w, ny = n.y * h;
+          for (var j = i + 1; j < bgNodes.length; j++) {
+            var m = bgNodes[j];
+            var mx = m.x * w, my = m.y * h;
+            if (Math.hypot(nx - mx, ny - my) < w * 0.22) {
+              bgCtx.beginPath();
+              bgCtx.moveTo(nx, ny);
+              bgCtx.lineTo(mx, my);
+              bgCtx.stroke();
+            }
+          }
+        }
+        bgCtx.globalAlpha = 1;
+      }
+    }
+
+    var chip = document.getElementById('timerChip');
+    if (chip) {
+      if (publicState && publicState.deadline && publicState.phase !== 'FINISHED' && !isPaused) {
+        var sec = Math.ceil(Math.max(0, publicState.deadline - Date.now()) / 1000);
+        chip.textContent = sec + 's';
+        chip.classList.toggle('urgent', sec > 0 && sec <= 5);
+      } else {
+        chip.textContent = '--s';
+        chip.classList.remove('urgent');
+      }
+    }
+
+    requestAnimationFrame(loop);
+  }
+
+  /* =========================================================
+   * 10. 交互绑定与 SDK v1/v2 生命周期
+   * ========================================================= */
+  function setupInteractions() {
+    [4, 5, 6].forEach(function (n) {
+      var btn = document.getElementById('btnSize' + n);
+      if (btn) {
+        btn.addEventListener('click', function () {
+          if (isMultiplayer || isDailyActive()) return;
+          soloPlayerCount = n;
+          hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+        });
+      }
+    });
+
+    document.getElementById('btnSoloRestart').addEventListener('click', function () {
+      if (isMultiplayer) return;
+      SFX.unlock();
+      hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+    });
+
+    document.getElementById('btnMute').addEventListener('click', function () {
+      settings.muted = !settings.muted;
+      document.getElementById('btnMute').textContent = settings.muted ? '🔇' : '🔊';
+    });
+
+    document.getElementById('btnRules').addEventListener('click', function () {
+      SFX.unlock();
+      rulesOpen = !rulesOpen;
+      renderModals();
+    });
+
+    document.getElementById('btnToggleRoleMask').addEventListener('click', function () {
+      roleMasked = !roleMasked;
+      renderRoleCard();
+    });
+
+    document.getElementById('seatsGrid').addEventListener('click', function (e) {
+      var card = e.target.closest('.seat-card.selectable');
+      if (!card) return;
+      SFX.unlock();
+      handleSeatPick(Number(card.getAttribute('data-seat-card')));
+    });
+
+    document.getElementById('actionBody').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-act]');
+      if (!btn || btn.disabled) return;
+      SFX.unlock();
+      var act = btn.getAttribute('data-act');
+      var seat = Number(btn.getAttribute('data-seat'));
+      if (act === 'wolf-kill') dispatchAction('wolf_intent', { targetSeat: seat });
+      else if (act === 'seer-inspect') dispatchAction('seer_inspect', { targetSeat: seat });
+      else if (act === 'guard-protect') dispatchAction('guard_protect', { targetSeat: seat });
+      else if (act === 'pick-target') { selectedTargetSeat = seat; renderSeats(); renderActionPanel(); }
+      else if (act === 'quick-say') dispatchAction('day_chat', { text: btn.getAttribute('data-text') || '' });
+      else if (act === 'ready-vote') dispatchAction('ready_vote', {});
+      else if (act === 'day-vote') { SFX.vote(); dispatchAction('day_vote', { targetSeat: seat }); }
+    });
+
+    function sendPublicChat() {
+      var inp = document.getElementById('chatInput');
+      if (!inp || inp.disabled) return;
+      var txt = inp.value.trim();
+      if (!txt) return;
+      SFX.unlock();
+      inp.value = '';
+      dispatchAction('day_chat', { text: txt });
+    }
+    document.getElementById('btnChatSend').addEventListener('click', sendPublicChat);
+    document.getElementById('chatInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); sendPublicChat(); }
+    });
+
+    function sendWolfChat() {
+      var inp = document.getElementById('wolfInput');
+      if (!inp) return;
+      var txt = inp.value.trim();
+      if (!txt) return;
+      SFX.unlock();
+      inp.value = '';
+      dispatchAction('wolf_intent', { text: txt });
+    }
+    document.getElementById('btnWolfSend').addEventListener('click', sendWolfChat);
+    document.getElementById('wolfInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); sendWolfChat(); }
+    });
+
+    document.getElementById('modalPanel').addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-modal]');
+      if (!btn) return;
+      var act = btn.getAttribute('data-modal');
+      if (act === 'close-rules') { rulesOpen = false; renderModals(); }
+      else if (act === 'resume') { isPaused = false; renderModals(); if (roomInfo.isHost) hostSchedulePhaseAndBots(); }
+      else if (act === 'solo-rematch' && !isMultiplayer) {
+        hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+      }
+    });
+
+    window.addEventListener('keydown', function (e) {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.key >= '1' && e.key <= '6') {
+        var idx = Number(e.key) - 1;
+        if (publicState && publicState.players[idx] && publicState.players[idx].alive) {
+          handleSeatPick(publicState.players[idx].seat);
+        }
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        roleMasked = !roleMasked;
+        renderRoleCard();
+      } else if ((e.key === 'r' || e.key === 'R') && !isMultiplayer) {
+        hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+      } else if (e.key === 'm' || e.key === 'M') {
+        settings.muted = !settings.muted;
+        document.getElementById('btnMute').textContent = settings.muted ? '🔇' : '🔊';
+      } else if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+        if (rulesOpen) { rulesOpen = false; renderModals(); }
+        else { isPaused = !isPaused; renderModals(); }
+      }
+    });
+
+    window.addEventListener('resize', resizeBg);
+  }
+
+  function applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    settings = Object.assign({}, settings, s);
+    if (s.theme && typeof s.theme === 'object') {
+      var root = document.documentElement.style;
+      var map = {
+        primary: '--ng-primary', accent: '--ng-accent', highlight: '--ng-highlight',
+        danger: '--ng-danger', success: '--ng-success', private: '--ng-private',
+        bg0: '--ng-bg0', bg1: '--ng-bg1', fg1: '--ng-fg1', fg2: '--ng-fg2'
+      };
+      Object.keys(map).forEach(function (k) {
+        if (s.theme[k]) root.setProperty(map[k], s.theme[k]);
+      });
+    }
+    var app = document.getElementById('app');
+    if (app) {
+      app.classList.toggle('reduced-motion', !!settings.reducedMotion);
+      app.classList.toggle('low-fx', !!settings.lowFx);
+    }
+    document.getElementById('btnMute').textContent = settings.muted ? '🔇' : '🔊';
+    if (publicState) renderAll();
+  }
+
+  function enterSoloMode() {
+    if (isMultiplayer) return;
+    roomInfo = {
+      roomCode: '',
+      status: 'playing',
+      roundNo: 1,
+      mySeat: 0,
+      hostSeat: 0,
+      isHost: true,
+      seats: [],
+      snapshot: null
+    };
+    hostStartNewRound(1);
+  }
+
+  function syncRoomInfo(info) {
+    if (!info || !info.roomCode) return;
+    if (soloBootTimer) { clearTimeout(soloBootTimer); soloBootTimer = null; }
+
+    var switching = !isMultiplayer;
+    isMultiplayer = true;
+    roomClosedReason = '';
+
+    if (switching) {
+      clearHostTimers();
+      publicState = null;
+      myPrivate = null;
+      hostState = null;
+      hostStateSeq = 0;
+      mpInitializedRound = -1;
+    }
+
+    roomInfo = Object.assign({}, roomInfo, info);
+    isPaused = false;
+
+    var snap = info.snapshot || null;
+    var snapPub = snap && snap.publicState ? snap.publicState : null;
+    var snapPriv = snap && snap.privateState ? snap.privateState : null;
+    var snapHost = roomInfo.isHost && snap && snap.hostState ? snap.hostState : null;
+
+    if (snapHost) hostState = snapHost;
+    if (snapPriv && snapPriv.role) myPrivate = snapPriv;
+
+    if (snapPub && (!info.roundNo || Number(snapPub.roundNo) === Number(info.roundNo))) {
+      mpInitializedRound = Number(snapPub.roundNo || info.roundNo || 1);
+      if (roomInfo.isHost && Number(snapPub.stateSeq || 0) >= hostStateSeq) {
+        hostStateSeq = Number(snapPub.stateSeq || 0);
+      }
+      applyPublicState(snapPub);
+      if (roomInfo.isHost && hostState) hostSchedulePhaseAndBots();
+      return;
+    }
+
+    if (info.status === 'playing' && info.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+      hostStartNewRound(info.roundNo || 1);
+      return;
+    }
+
+    renderAll();
+  }
+
+  function initSDK() {
+    if (hasSDK()) {
+      if (NeonGame.settings) applySettings(NeonGame.settings);
+      safeCall(function () { NeonGame.on('settings', applySettings); });
+      safeCall(function () { NeonGame.on('pause', function () { isPaused = true; clearHostTimers(); renderModals(); }); });
+      safeCall(function () { NeonGame.on('resume', function () { isPaused = false; renderModals(); if (roomInfo.isHost) hostSchedulePhaseAndBots(); }); });
+      safeCall(function () {
+        NeonGame.on('restart', function () {
+          isPaused = false;
+          rulesOpen = false;
+          if (!isMultiplayer) hostStartNewRound((publicState ? publicState.roundNo : 1) + 1);
+        });
+      });
+
+      if (NeonGame.room) {
+        safeCall(function () { NeonGame.room.on('state', syncRoomInfo); });
+        safeCall(function () {
+          NeonGame.room.on('start', function (info) {
+            clearHostTimers();
+            publicState = null; myPrivate = null; hostState = null; hostStateSeq = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('rematch', function (info) {
+            clearHostTimers();
+            publicState = null; myPrivate = null; hostState = null; hostStateSeq = 0;
+            matchFinishSentRound = 0; mpInitializedRound = -1;
+            syncRoomInfo(info);
+            if (roomInfo.isHost && mpInitializedRound !== Number(info.roundNo || 1)) {
+              hostStartNewRound(info.roundNo || 1);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('event', function (ev) {
+            if (!ev) return;
+            var t = ev.type;
+            var d = ev.data || {};
+            if (t === 'sync' && d.publicState) {
+              applyPublicState(d.publicState);
+            } else if (t === 'private_sync' && d && d.role) {
+              myPrivate = d;
+              renderAll();
+            } else if (t === 'wolf_chat' && d) {
+              if (!myPrivate) myPrivate = { role: 'wolf' };
+              if (Array.isArray(d.wolfChat)) myPrivate.wolfChat = d.wolfChat;
+              if (d.wolfIntents) myPrivate.wolfIntents = d.wolfIntents;
+              renderActionPanel();
+            } else if (t === 'inspect_result' && d) {
+              if (!myPrivate) myPrivate = { role: 'seer' };
+              if (Array.isArray(d.inspectLog)) myPrivate.inspectLog = d.inspectLog;
+              SFX.inspect();
+              showToast('审计结果：#' + (Number(d.targetSeat) + 1) + ' ' + (d.targetName || '') + ' 为【' + (d.isWolf ? '暗网卧底' : '好人阵营') + '】');
+              renderActionPanel();
+            } else if (t === 'guard_saved') {
+              myAchTracker.guardSavedNight = true;
+              unlockAch('dw-guard-save', '铜墙铁壁', '作为节点守卫在夜间成功保下遭袭节点迎来平安夜');
+            } else if (t === 'reject' && d.reason) {
+              showToast(d.reason);
+            } else if (roomInfo.isHost) {
+              var fs = Number(ev.fromSeat);
+              if (t === 'wolf_intent') hostHandleWolfIntent(fs, d);
+              else if (t === 'seer_inspect') hostHandleSeerInspect(fs, d.targetSeat);
+              else if (t === 'guard_protect') hostHandleGuardProtect(fs, d.targetSeat);
+              else if (t === 'day_chat') hostHandleDayChat(fs, d.text);
+              else if (t === 'ready_vote') hostHandleReadyVote(fs);
+              else if (t === 'day_vote') hostHandleDayVote(fs, d.targetSeat);
+            }
+          });
+        });
+        safeCall(function () {
+          NeonGame.room.on('closed', function (p) {
+            clearHostTimers();
+            roomClosedReason = (p && p.reason) ? ('房间已关闭（' + p.reason + '）') : '联机房间已关闭';
+            renderAll();
+          });
+        });
+      }
+
+      safeCall(function () { NeonGame.ready({ title: '暗网卧底', version: '1.0.0' }); });
+
+      if (NeonGame.room && NeonGame.room.isMultiplayer && NeonGame.room.info) {
+        syncRoomInfo(NeonGame.room.info);
+      } else if (NeonGame.isStandalone) {
+        enterSoloMode();
+      } else {
+        soloBootTimer = setTimeout(function () {
+          soloBootTimer = null;
+          if (!isMultiplayer && !publicState) enterSoloMode();
+        }, 180);
+      }
+    } else {
+      enterSoloMode();
+    }
+  }
+
+  resizeBg();
+  setupInteractions();
+  initSDK();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
