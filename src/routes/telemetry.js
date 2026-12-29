@@ -22,6 +22,7 @@ const ALLOWED_TOP_ROUTES = new Set([
   'works',
   'oss',
   'arcade',
+  'retro',
   'trpg',
   'lounge',
   'todos',

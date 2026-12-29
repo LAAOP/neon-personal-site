@@ -36,6 +36,14 @@ import {
   updateRetroRoomMeta,
 } from './signaling.js';
 import {
+  bindRetroHallEvents,
+  loadRetroCatalog,
+  refreshRetroHallRooms,
+  renderRetroCatalogList,
+  renderRetroHallLicenseBar,
+  renderRetroHallLiveRooms,
+} from './lobby.js';
+import {
   copyRetroText,
   getRetroInviteUrl,
   renderRetroAll,
@@ -373,7 +381,7 @@ function attachRetroRoomStream(code) {
   });
 }
 
-async function loadRomBytesAsHost(bytes, fileName) {
+async function loadRomBytesAsHost(bytes, fileName, catalogItem = null) {
   if (!rst.isHost) {
     showToast('仅房主主机可插拔卡带', 'err');
     return;
@@ -381,6 +389,7 @@ async function loadRomBytesAsHost(bytes, fileName) {
   try {
     const engine = ensureHostEngine();
     const meta = await engine.loadRom(bytes, fileName);
+    rst.activeCatalogItem = catalogItem || null;
     rst.paused = false;
     showRetroNotice('', false);
     showToast(`📼 已插入卡带：${meta.name} (${meta.mapper})`, 'ok');
@@ -403,17 +412,37 @@ async function loadRomFileObject(file) {
     return;
   }
   const buf = await file.arrayBuffer();
-  await loadRomBytesAsHost(new Uint8Array(buf), file.name);
+  await loadRomBytesAsHost(new Uint8Array(buf), file.name, null);
+}
+
+async function loadCatalogCartridge(item) {
+  if (!item?.romUrl) return;
+  try {
+    const res = await fetch(assetUrl(item.romUrl, window.location.origin), {
+      credentials: 'same-origin',
+    });
+    if (!res.ok) throw new Error(`卡带加载失败 (${res.status})`);
+    const buf = await res.arrayBuffer();
+    await loadRomBytesAsHost(new Uint8Array(buf), item.title, item);
+  } catch (err) {
+    showRetroNotice(err.message || '加载开源卡带失败', true);
+    showToast(err.message || '加载开源卡带失败', 'err');
+  }
 }
 
 async function loadBuiltinDemoRom() {
+  const builtin = rst.catalogItems.find((x) => x.id === 'neon-pong-2p');
+  if (builtin) {
+    await loadCatalogCartridge(builtin);
+    return;
+  }
   try {
     const res = await fetch(assetUrl(BUILTIN_DEMO_ROM_URL, window.location.origin), {
       credentials: 'same-origin',
     });
     if (!res.ok) throw new Error(`内置测试卡带加载失败 (${res.status})`);
     const buf = await res.arrayBuffer();
-    await loadRomBytesAsHost(new Uint8Array(buf), BUILTIN_DEMO_ROM_NAME);
+    await loadRomBytesAsHost(new Uint8Array(buf), BUILTIN_DEMO_ROM_NAME, null);
   } catch (err) {
     showRetroNotice(err.message || '加载内置测试卡带失败', true);
   }
@@ -472,7 +501,7 @@ async function upgradeOrCreateOnlineRoom(isPrivate = false) {
     rst.isHost = true;
     rst.swappedPorts = false;
 
-    const nextUrl = `${window.location.pathname}#arcade/retro/${res.room.code}`;
+    const nextUrl = `${window.location.pathname}#retro/room/${res.room.code}`;
     history.replaceState(null, '', nextUrl);
 
     attachRetroRoomStream(res.room.code);
@@ -511,6 +540,7 @@ export async function openRetroPod(options = {}) {
   rst.isHost = true;
   rst.swappedPorts = false;
   rst.remoteRomName = '';
+  rst.activeCatalogItem = null;
   rst.paused = false;
   showRetroNotice('', false);
 
@@ -518,11 +548,11 @@ export async function openRetroPod(options = {}) {
   switchRetroSideTab('room');
   renderRetroAll();
 
-  if (window.location.hash !== '#arcade/retro') {
-    history.replaceState(null, '', `${window.location.pathname}#arcade/retro`);
-  }
-
-  if (options.autoDemo) {
+  if (options.catalogItem) {
+    await loadCatalogCartridge(options.catalogItem);
+  } else if (options.romFile) {
+    await loadRomFileObject(options.romFile);
+  } else if (options.autoDemo) {
     await loadBuiltinDemoRom();
   }
   if (options.autoCreateRoom) {
@@ -573,7 +603,7 @@ export async function openRetroRoom(roomCode) {
   const qs = new URLSearchParams(window.location.search);
   qs.delete('retroRoom');
   const qsStr = qs.toString();
-  history.replaceState(null, '', `${window.location.pathname}${qsStr ? `?${qsStr}` : ''}#arcade/retro/${code}`);
+  history.replaceState(null, '', `${window.location.pathname}${qsStr ? `?${qsStr}` : ''}#retro/room/${code}`);
 
   if (rst.isHost) {
     ensureHostEngine();
@@ -644,10 +674,39 @@ export async function closeRetroPod(skipLeaveApi = false) {
     document.exitFullscreen().catch(() => {});
   }
 
-  if (window.location.hash.startsWith('#arcade/retro')) {
-    history.replaceState(null, '', `${window.location.pathname}#arcade`);
+  if (window.location.hash.startsWith('#retro/room/') || window.location.hash.startsWith('#arcade/retro')) {
+    history.replaceState(null, '', `${window.location.pathname}#retro`);
   }
   rst.depsRef.onRoomsChanged?.();
+}
+
+export { refreshRetroHallRooms };
+
+export async function loadRetroHall(_user, options = {}) {
+  bindRetroHallEvents({
+    onOpenPod: (opts) => openRetroPod(opts),
+    onOpenRoom: (code) => openRetroRoom(code),
+  });
+
+  try {
+    await Promise.all([loadRetroCatalog(), refreshRetroHallRooms()]);
+    renderRetroHallLicenseBar();
+    renderRetroCatalogList();
+    renderRetroHallLiveRooms();
+
+    if (options.deepLinkRoomCode) {
+      await openRetroRoom(options.deepLinkRoomCode);
+    } else if (options.deepLinkCartId) {
+      const target = rst.catalogItems.find((x) => x.id === options.deepLinkCartId);
+      if (target) {
+        rst.previewCartId = target.id;
+        renderRetroCatalogList();
+        await openRetroPod({ catalogItem: target });
+      }
+    }
+  } catch (err) {
+    showToast(err.message || '加载复古卡带馆失败', 'err');
+  }
 }
 
 export function initRetroPod(getUser, deps = {}) {

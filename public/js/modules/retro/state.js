@@ -124,9 +124,19 @@ export function formatKeyCodeLabel(code) {
 
 export const rst = {
   initialized: false,
+  hallEventsBound: false,
   open: false,
   getUserFn: () => null,
   depsRef: {},
+
+  // 独立复古卡带馆大厅状态
+  catalogItems: [],
+  hallLiveRooms: [],
+  hallFilter: 'all',
+  hallLicense: '',
+  hallSearch: '',
+  previewCartId: '',
+  activeCatalogItem: null,
 
   // 模式：'solo'（本地插卡单人/同屏）| 'online'（房间联机）
   mode: 'solo',

@@ -1,0 +1,70 @@
+<div class="container page-pad">
+  <div class="section-head arcade-section-head">
+    <div>
+      <span class="section-kicker">NEON RETRO // 复古卡带馆 · FC / NES</span>
+      <h2>📼 复古卡带馆</h2>
+    </div>
+    <div class="section-tools">
+      <span class="arcade-stats-mono" id="retroHallStatsText">正在扫描开源卡带架…</span>
+      <button class="btn btn-ghost btn-sm" id="retroHallJoinCodeBtn" type="button">🔑 房间码加入</button>
+      <button class="btn btn-ghost-accent btn-sm" id="retroHallDropBtn" type="button">📂 拖入本地 .nes</button>
+    </div>
+  </div>
+
+  <!-- 正在等人的复古联机房横条（无活跃房自动整块隐藏） -->
+  <div class="arcade-live-rooms-wrap" id="retroHallLiveWrap" style="display:none;">
+    <div class="arcade-live-rooms-head">
+      <div class="arcade-sub-kicker">LIVE RETRO ROOMS // 正在等人的复古联机房</div>
+      <button class="btn btn-ghost btn-sm" id="retroHallRefreshRoomsBtn" type="button" aria-label="刷新复古联机房">↻ 刷新</button>
+    </div>
+    <div class="arcade-live-rooms-strip" id="retroHallLiveStrip"></div>
+  </div>
+
+  <!-- 自备卡带空插槽快启条（支持直接拖放本地 .nes，全程不上传服务器） -->
+  <section class="retro-custom-slot cyber-card" id="retroHallDropBar" aria-label="本地 .nes 卡带插槽">
+    <div class="retro-custom-slot-main">
+      <div class="retro-custom-slot-info">
+        <div class="arcade-sub-kicker">OPEN CARTRIDGE SLOT // 自备卡带本地插槽 · WEBRTC 60FPS P2P</div>
+        <h3>直接拖入个人 <code>.nes</code> 文件即可单机试玩或拉群友 2P 异地联机</h3>
+        <p class="gb-time">
+          下方卡带架精选 <strong>10 款经许可证核验的开源自制 NES 作品</strong>（均完整标注作者、协议与原项目仓库）+ 1 款本站原创 2P 测试卡；拖入的个人卡带仅驻留房主浏览器内存，绝不上传服务器。
+        </p>
+      </div>
+      <div class="retro-custom-slot-actions">
+        <input id="retroHallFileInput" type="file" accept=".nes,application/octet-stream" hidden />
+        <button class="btn btn-ghost-accent btn-sm" id="retroHallPickFileBtn" type="button">📂 选择本地 .nes 开玩</button>
+        <button class="btn btn-ghost btn-sm" id="retroHallEmptyRoomBtn" type="button">🌐 开设空卡双人房</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Steam 商店风筛选栏：玩法 Tab + 开源协议芯片 + 搜索 -->
+  <div class="arcade-catalog-controls">
+    <div class="arcade-sort-tabs" id="retroHallTabs" role="tablist" aria-label="复古卡带玩法筛选">
+      <button class="arcade-sort-tab active" type="button" role="tab" aria-selected="true" data-retro-filter="all">📼 全部卡带</button>
+      <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="multiplayer">👥 双人联机推荐</button>
+      <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="action">⚔ 动作射击</button>
+      <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="platform">🏃 平台冒险</button>
+      <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="strategy">🧩 策略益智</button>
+      <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="arcade">🏎 街机竞速</button>
+    </div>
+
+    <div class="arcade-filter-panel">
+      <div class="arcade-filter-group">
+        <span class="arcade-filter-label">开源协议</span>
+        <div class="arcade-genre-bar" id="retroHallLicenseBar" role="tablist" aria-label="按开源协议筛选"></div>
+      </div>
+      <div class="arcade-search-wrap">
+        <input id="retroHallSearchInput" type="search" maxlength="60" placeholder="🔍 搜卡带名、英文名、作者、开源协议、Mapper…" aria-label="搜索复古卡带" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Steam 商店双栏主体：左侧卡带列表 | 右侧实时悬停详情与开源溯源面板 -->
+  <div class="arcade-steam-layout" id="retroSteamLayout">
+    <div class="arcade-list-col">
+      <div class="arcade-list-rows retro-catalog-rows" id="retroCatalogList" aria-live="polite"></div>
+    </div>
+    <aside class="arcade-hover-preview cyber-card retro-hover-preview" id="retroHoverPreview" aria-label="卡带详情与开源来源溯源"></aside>
+  </div>
+</div>

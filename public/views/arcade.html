@@ -7,7 +7,7 @@
         <div class="section-tools">
           <span class="arcade-stats-mono" id="arcadeStatsText"></span>
           <button class="btn btn-ghost btn-sm" id="arcadeJoinCodeBtn" type="button">🔑 房间码加入</button>
-          <button class="btn btn-ghost-accent btn-sm" id="arcadeRetroPodBtn" type="button">📼 复古联机舱</button>
+          <button class="btn btn-ghost-accent btn-sm" id="arcadeRetroPodBtn" type="button">📼 复古卡带馆</button>
           <button class="btn btn-ghost-accent btn-sm" id="arcadeCreateRoomBtn" type="button">🌐 开设联机房</button>
           <button class="btn btn-ghost-accent btn-sm" id="arcadeAddGameBtn" type="button" style="display:none;">+ 接入新游戏</button>
         </div>
@@ -40,18 +40,17 @@
         <div class="arcade-live-rooms-strip" id="arcadeLiveRoomsStrip"></div>
       </div>
 
-      <!-- 复古联机舱专属入口卡片（FC/NES 红白机异地双人 P2P 推流） -->
-      <section class="arcade-retro-banner cyber-card" id="arcadeRetroPodBanner" aria-label="复古联机舱">
+      <!-- 独立模块快捷入口：复古卡带馆（10 款开源 FC 卡带库 + WebRTC 异地双人联机） -->
+      <section class="arcade-retro-banner cyber-card" id="arcadeRetroPodBanner" aria-label="复古卡带馆入口">
         <div class="arcade-retro-banner-main">
           <div class="arcade-retro-banner-info">
-            <div class="arcade-sub-kicker">NEON RETRO POD // 红白机异地联机舱 (FC / NES)</div>
-            <h3>📼 拖入本地 <code>.nes</code> 卡带 · 60fps 像素推流异地双人开黑</h3>
-            <p class="gb-time">房主浏览器运行纯本地 <code>jsnes</code> 模拟器，通过 WebRTC P2P 推送 60fps 像素画面与立体声给 2P，永不同步，群友无需找 ROM 点链接即可免注册入座。</p>
+            <div class="arcade-sub-kicker">NEON RETRO // 独立模块 · 开源红白机卡带库</div>
+            <h3>📼 复古卡带馆 · 10 款开源免费 FC 卡带 &amp; 异地双人 P2P 联机</h3>
+            <p class="gb-time">独立卡带库已收录 10 款经许可证核验的开源 NES 作品（附完整作者/协议/仓库溯源），同时支持本地拖入任意 <code>.nes</code> 零上传开黑。</p>
           </div>
           <div class="arcade-retro-banner-actions">
-            <button class="btn btn-ghost-accent btn-sm" id="arcadeRetroCreateBtn" type="button">🌐 开设复古双人房</button>
-            <button class="btn btn-ghost btn-sm" id="arcadeRetroSoloBtn" type="button">📂 本地插卡试玩</button>
-            <button class="btn btn-ghost btn-sm" id="arcadeRetroDemoBtn" type="button">⚡ 试玩内置 2P 测试卡</button>
+            <button class="btn btn-ghost-accent btn-sm" id="arcadeGoRetroHallBtn" type="button">📼 进入复古卡带馆 →</button>
+            <button class="btn btn-ghost btn-sm" id="arcadeRetroSoloBtn" type="button">📂 直接拖卡试玩</button>
           </div>
         </div>
         <div class="arcade-retro-rooms-wrap" id="arcadeRetroRoomsWrap" style="display:none;">

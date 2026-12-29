@@ -430,7 +430,7 @@ router.post('/rooms', requireUser, (req, res) => {
 
   return res.status(201).json({
     room: buildRoomPayloadForViewer(room, req.user.id),
-    inviteUrl: `/#arcade/retro/${code}`,
+    inviteUrl: `/#retro/room/${code}`,
   });
 });
 

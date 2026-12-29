@@ -1,6 +1,6 @@
-# NEON RETRO POD // 复古联机舱架构与运维手册
+# NEON RETRO // 复古卡带馆架构与运维手册
 
-本手册说明「霓虹游戏厅 // NEON ARCADE」下 **复古联机舱（`#arcade/retro`）** 的工作原理、玩家上手指南、自建 Coturn TURN 中继配置，以及 Phase 2 演进接口约定。
+本手册说明独立一级模块 **「📼 复古卡带馆（`#retro`）」** 的工作原理、10 款开源免费 NES 卡带架的来源溯源规范、自建 Coturn TURN 中继配置，以及 Phase 2 演进接口约定。
 
 ---
 
@@ -12,14 +12,14 @@
   - 客机（P2）无需下载 ROM，打开分享链接输入昵称即可免注册入座 2P，通过不可靠乱序 **DataChannel (`input`, `ordered: false, maxRetransmits: 0`)** 发送 5 字节全量按键位掩码（含 50ms 心跳与房主侧 500ms 断线清零防卡键），并经可靠通道 `ctrl` 同步延迟 RTT、插卡名称、互换 1P/2P 与快捷气泡。
 - **路由与安全隔离**：
   - 独立后端模块：`src/routes/arcade-retro.js`（挂载于 `/api/arcade/retro/*`），采用纯内存房间池，SDP/ICE 候选永不落盘且严格按座位定向投递（未入座旁观者零接收）；
-  - 独立前端懒加载模块：`public/js/modules/retro/*` + `public/views/retro-overlays.html` + `public/css/modules/retro.css`，不放宽普通第三方游戏 `/play/*` 的零联网沙箱，且 Phase 1 纯 JS 模拟器**零放宽主站全局 CSP**；
-  - **版权与隐私红线**：站点仅提供“空卡带槽”及 1 款原创 24 KB 2P 霓虹乒乓测试卡带（`public/vendor/jsnes/neon-pong-2p.nes`）。玩家自行拖入的 `.nes` 卡带仅驻留房主浏览器内存，绝不上传至服务器。
+  - **独立前端懒加载模块**：`#view-retro`（顶栏「互动 ▾ → 📼 复古卡带馆」）、`public/views/retro.html` + `retro-overlays.html`、`public/js/modules/retro/*`、`public/css/modules/retro.css`，同时兼容 `#arcade/retro` 旧路径自动跳转，不放宽普通第三方游戏 `/play/*` 的零联网沙箱，且 Phase 1 纯 JS 模拟器**零放宽主站全局 CSP**；
+  - **版权与隐私红线**：站内开源卡带架（`public/vendor/retro-roms/`）仅收录 **10 款经许可证核验的开源免费自制 NES 作品**（`MIT / GPL-3.0 / Zlib / CC-BY-4.0 / GNU All-Permissive`）与 1 款本站原创 24 KB《霓虹乒乓 2P》测试卡带，全部在站内卡片、悬停面板、联机舱内及 `public/vendor/retro-roms/CREDITS.md` 中完整标注作者、开源协议与原项目仓库链接。玩家自行拖入的 `.nes` 卡带仅驻留房主浏览器内存，绝不上传至服务器。
 
 ---
 
 ## 2. 玩家使用与按键说明
 
-- **快捷入口**：游戏厅顶栏 `📼 复古联机舱`、大厅入口横幅，或直接访问 `#arcade/retro` / `#arcade/retro/<6位房间码>` / `/?retroRoom=<6位房间码>`。
+- **快捷入口**：顶栏「互动 ▾ → `📼 复古卡带馆`」、游戏厅入口横幅、`Ctrl+K` 命令面板，或直接访问 `#retro` / `#retro/room/<6位房间码>` / `/?retroRoom=<6位房间码>`（同时兼容 `#arcade/retro` 旧链）。
 - **默认键位（支持侧栏「⌨ 键位与存档」逐键自定义，自动落 `localStorage`）**：
   - 方向：`W/A/S/D` 或 `↑/↓/←/→`
   - `A / B`：`J / K`（或 `X / Z`）

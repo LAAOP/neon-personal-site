@@ -286,10 +286,9 @@ export function initArcade(getUser, deps = {}) {
     const btn = e.target.closest('[data-join-live-room]');
     if (btn) openArcadeRoom(btn.dataset.joinLiveRoom);
   });
-  $('#arcadeRetroPodBtn')?.addEventListener('click', () => st.depsRef.onOpenRetroPod?.({}));
+  $('#arcadeRetroPodBtn')?.addEventListener('click', () => st.depsRef.switchView?.('retro'));
+  $('#arcadeGoRetroHallBtn')?.addEventListener('click', () => st.depsRef.switchView?.('retro'));
   $('#arcadeRetroSoloBtn')?.addEventListener('click', () => st.depsRef.onOpenRetroPod?.({}));
-  $('#arcadeRetroDemoBtn')?.addEventListener('click', () => st.depsRef.onOpenRetroPod?.({ autoDemo: true }));
-  $('#arcadeRetroCreateBtn')?.addEventListener('click', () => st.depsRef.onOpenRetroPod?.({ autoCreateRoom: true }));
   $('#arcadeRetroRoomsStrip')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-join-retro-room]');
     if (btn) st.depsRef.onOpenRetroRoom?.(btn.dataset.joinRetroRoom);

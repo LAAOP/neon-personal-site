@@ -15,8 +15,8 @@ let emoteTimer = null;
 
 export function getRetroInviteUrl(code) {
   const clean = String(code || '').trim().toUpperCase();
-  if (!clean) return `${window.location.origin}/#arcade/retro`;
-  return `${window.location.origin}/?retroRoom=${encodeURIComponent(clean)}#arcade/retro/${encodeURIComponent(clean)}`;
+  if (!clean) return `${window.location.origin}/#retro`;
+  return `${window.location.origin}/?retroRoom=${encodeURIComponent(clean)}#retro/room/${encodeURIComponent(clean)}`;
 }
 
 export function copyRetroText(text, successMsg = '📋 已复制到剪贴板') {
@@ -294,6 +294,27 @@ export function renderRetroSidebarRoom() {
   $$('#retroQualitySeg [data-retro-quality]').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.retroQuality === rst.qualityId);
   });
+
+  // 开源卡带溯源卡片（卡带架作品加载时展示作者、协议与原项目仓库）
+  const attrCard = $('#retroPodAttrCard');
+  const attrLic = $('#retroPodAttrLicense');
+  const attrBody = $('#retroPodAttrBody');
+  const cat = rst.activeCatalogItem;
+  if (attrCard && attrBody) {
+    if (cat) {
+      attrCard.style.display = 'block';
+      if (attrLic) attrLic.textContent = cat.license || 'Open Source';
+      attrBody.innerHTML = `
+        <div class="retro-diag-row"><span>作者</span><strong>${escapeHtml(cat.author)}</strong></div>
+        <div class="retro-diag-row"><span>来源</span><strong>${escapeHtml(cat.sourceName)}</strong></div>
+        <div class="retro-diag-row"><span>芯片</span><strong>${escapeHtml(cat.mapper)}</strong></div>
+        <a class="btn btn-sm btn-ghost retro-repo-link" href="${escapeHtml(cat.repoUrl)}" target="_blank" rel="noopener noreferrer" style="margin-top:6px;">🔗 查看原项目仓库 ↗</a>
+      `;
+    } else {
+      attrCard.style.display = 'none';
+      attrBody.innerHTML = '';
+    }
+  }
 
   renderRetroDiagnostics();
 }

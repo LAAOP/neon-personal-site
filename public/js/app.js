@@ -49,8 +49,8 @@ let currentView = 'home';
 let pendingWorkDeepLinkId = null;
 let pendingArcadeDeepLinkSlug = null;
 let pendingArcadeRoomCode = null;
-let pendingRetroMode = false;
 let pendingRetroRoomCode = null;
+let pendingRetroCartId = null;
 let pendingOssDeepLinkSlug = null;
 let pendingPlayerUsername = '';
 let currentProfile = null;
@@ -95,6 +95,7 @@ const VIEW_MODULE_LABELS = {
   trpg: '剧本杀跑团',
   works: '成果展示',
   arcade: '霓虹游戏厅',
+  retro: '复古卡带馆',
   oss: '开源推荐',
   lounge: '赛博聊天室',
   player: '玩家档案',
@@ -126,7 +127,7 @@ const VIEW_TEMPLATE_DEPS = {
   trpg: { viewId: 'trpg', template: '/views/trpg.html', overlays: '/views/trpg-overlays.html' },
   arcade: { viewId: 'arcade', template: '/views/arcade.html', overlays: '/views/arcade-overlays.html' },
   'arcade-studio': { overlays: '/views/arcade-overlays.html' },
-  retro: { overlays: '/views/retro-overlays.html' },
+  retro: { viewId: 'retro', template: '/views/retro.html', overlays: '/views/retro-overlays.html' },
   oss: { viewId: 'oss', template: '/views/oss.html', overlays: '/views/oss-overlays.html' },
   lounge: { viewId: 'lounge', template: '/views/lounge.html' },
   garden: { viewId: 'garden', template: '/views/garden.html' },
@@ -383,6 +384,7 @@ async function ensureModuleInitialized(name) {
     });
   } else if (name === 'retro') {
     mod.initRetroPod(getUser, {
+      switchView,
       openAuthLoginModal,
       onGuestAuth: (guestUser) => {
         currentUser = guestUser;
@@ -393,6 +395,7 @@ async function ensureModuleInitialized(name) {
         if (arcMod && initializedLazyModules.has('arcade')) {
           arcMod.refreshLiveRooms?.();
         }
+        mod.refreshRetroHallRooms?.();
       },
     });
   } else if (name === 'arcade-studio') {
@@ -528,6 +531,7 @@ const NAV_GROUPS = {
     kicker: 'INTERACTIVE // 娱乐与频道',
     items: [
       { view: 'arcade', icon: '🕹', label: '游戏厅', shortLabel: '游戏厅', desc: '霓虹街机单机与多人联机沙箱' },
+      { view: 'retro', icon: '📼', label: '复古卡带馆', shortLabel: '复古卡带', desc: '10 款开源 FC 卡带库与异地双人联机' },
       { view: 'trpg', icon: '🎲', label: '剧本杀跑团', shortLabel: '跑团', desc: 'SSE 实时桌面与 AI KP 多 NPC' },
       { view: 'lounge', icon: '💬', label: '赛博聊天室', shortLabel: '聊天室', desc: '正式注册成员实时加密公共频道' },
     ],
@@ -1259,32 +1263,60 @@ function parseHashRoute(rawHash) {
   if (cleaned.startsWith('oss?')) {
     return { view: 'oss', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, playerUsername: '', keepHash: true };
   }
-  const arcadeRetroRoomMatch = /^arcade\/retro\/([a-z0-9]{6})(?:$|[/?])/i.exec(cleaned);
-  if (arcadeRetroRoomMatch) {
+  // 独立复古卡带馆路由：#retro / #retro/room/<CODE> / #retro/<CODE> / #retro/<cartId>（并兼容旧 #arcade/retro* 重定向）
+  const retroRoomMatch = /^(?:retro\/room|arcade\/retro)\/([a-z0-9]{6})(?:$|[/?])/i.exec(cleaned);
+  if (retroRoomMatch) {
     return {
-      view: 'arcade',
+      view: 'retro',
       workId: null,
       arcadeSlug: null,
       arcadeRoomCode: null,
-      retroMode: true,
-      retroRoomCode: arcadeRetroRoomMatch[1].toUpperCase(),
+      retroRoomCode: retroRoomMatch[1].toUpperCase(),
+      retroCartId: null,
       ossSlug: null,
       playerUsername: '',
       keepHash: true,
     };
   }
-  const arcadeRetroMatch = /^arcade\/retro(?:$|[/?])/i.exec(cleaned);
-  if (arcadeRetroMatch) {
+  const retroDirectRoomMatch = /^retro\/([ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6})(?:$|[/?])/.exec(cleaned);
+  if (retroDirectRoomMatch) {
     return {
-      view: 'arcade',
+      view: 'retro',
       workId: null,
       arcadeSlug: null,
       arcadeRoomCode: null,
-      retroMode: true,
-      retroRoomCode: null,
+      retroRoomCode: retroDirectRoomMatch[1].toUpperCase(),
+      retroCartId: null,
       ossSlug: null,
       playerUsername: '',
       keepHash: true,
+    };
+  }
+  const retroCartMatch = /^retro\/([a-z0-9-]{2,40})(?:$|[/?])/i.exec(cleaned);
+  if (retroCartMatch && retroCartMatch[1].toLowerCase() !== 'room') {
+    return {
+      view: 'retro',
+      workId: null,
+      arcadeSlug: null,
+      arcadeRoomCode: null,
+      retroRoomCode: null,
+      retroCartId: retroCartMatch[1].toLowerCase(),
+      ossSlug: null,
+      playerUsername: '',
+      keepHash: true,
+    };
+  }
+  if (/^(?:retro|arcade\/retro)(?:$|[/?])/i.test(cleaned)) {
+    return {
+      view: 'retro',
+      workId: null,
+      arcadeSlug: null,
+      arcadeRoomCode: null,
+      retroRoomCode: null,
+      retroCartId: null,
+      ossSlug: null,
+      playerUsername: '',
+      keepHash: false,
     };
   }
   const arcadeRoomMatch = /^arcade\/room\/([a-z0-9]{6})(?:$|[/?])/i.exec(cleaned);
@@ -1350,18 +1382,23 @@ async function refreshCurrentView() {
   } else if (currentView === 'arcade') {
     const deepSlug = pendingArcadeDeepLinkSlug;
     const deepRoom = pendingArcadeRoomCode;
-    const deepRetro = pendingRetroMode;
-    const deepRetroRoom = pendingRetroRoomCode;
     pendingArcadeDeepLinkSlug = null;
     pendingArcadeRoomCode = null;
-    pendingRetroMode = false;
-    pendingRetroRoomCode = null;
     await runLazyView('arcade', (mod) =>
       mod.loadArcade(currentUser, {
         deepLinkSlug: deepSlug,
         deepLinkRoomCode: deepRoom,
-        deepLinkRetro: deepRetro,
-        deepLinkRetroRoomCode: deepRetroRoom,
+      })
+    );
+  } else if (currentView === 'retro') {
+    const deepRetroRoom = pendingRetroRoomCode;
+    const deepRetroCart = pendingRetroCartId;
+    pendingRetroRoomCode = null;
+    pendingRetroCartId = null;
+    await runLazyView('retro', (mod) =>
+      mod.loadRetroHall(currentUser, {
+        deepLinkRoomCode: deepRetroRoom,
+        deepLinkCartId: deepRetroCart,
       })
     );
   } else if (currentView === 'todos') {
@@ -1387,7 +1424,7 @@ async function refreshCurrentView() {
 }
 
 export function switchView(view, options = {}) {
-  const valid = ['today', 'home', 'works', 'oss', 'todos', 'chat', 'sparks', 'trpg', 'arcade', 'lounge', 'player', 'garden'];
+  const valid = ['today', 'home', 'works', 'oss', 'todos', 'chat', 'sparks', 'trpg', 'arcade', 'retro', 'lounge', 'player', 'garden'];
   let target = valid.includes(view) ? view : 'home';
   if (target === 'today' && !currentUser) target = 'home';
   if (currentView === 'lounge' && target !== 'lounge') {
@@ -1404,12 +1441,11 @@ export function switchView(view, options = {}) {
   if (options.arcadeRoomCode) {
     pendingArcadeRoomCode = String(options.arcadeRoomCode).trim().toUpperCase();
   }
-  if (options.retroMode) {
-    pendingRetroMode = true;
-  }
   if (options.retroRoomCode) {
-    pendingRetroMode = true;
     pendingRetroRoomCode = String(options.retroRoomCode).trim().toUpperCase();
+  }
+  if (options.retroCartId) {
+    pendingRetroCartId = String(options.retroCartId).trim().toLowerCase();
   }
   if (options.ossSlug) {
     pendingOssDeepLinkSlug = String(options.ossSlug).toLowerCase();
@@ -1433,10 +1469,10 @@ export function switchView(view, options = {}) {
           ? `#works/${pendingWorkDeepLinkId}`
           : currentView === 'oss' && pendingOssDeepLinkSlug
             ? `#oss/${pendingOssDeepLinkSlug}`
-            : currentView === 'arcade' && pendingRetroRoomCode
-              ? `#arcade/retro/${pendingRetroRoomCode}`
-              : currentView === 'arcade' && pendingRetroMode
-                ? '#arcade/retro'
+            : currentView === 'retro' && pendingRetroRoomCode
+              ? `#retro/room/${pendingRetroRoomCode}`
+              : currentView === 'retro' && pendingRetroCartId
+                ? `#retro/${pendingRetroCartId}`
                 : currentView === 'arcade' && pendingArcadeRoomCode
                   ? `#arcade/room/${pendingArcadeRoomCode}`
               : currentView === 'arcade' && pendingArcadeDeepLinkSlug
@@ -2662,8 +2698,8 @@ async function bootstrap() {
             ossSlug: parsed.ossSlug,
             arcadeSlug: parsed.arcadeSlug,
             arcadeRoomCode: parsed.arcadeRoomCode,
-            retroMode: parsed.retroMode,
             retroRoomCode: parsed.retroRoomCode,
+            retroCartId: parsed.retroCartId,
             playerUsername: parsed.playerUsername,
           });
         }
@@ -2710,7 +2746,7 @@ async function bootstrap() {
   }
   const retroRoomParam = String(urlParams.get('retroRoom') || '').trim().toUpperCase();
   if (/^[A-Z2-9]{6}$/.test(retroRoomParam)) {
-    switchView('arcade', { retroMode: true, retroRoomCode: retroRoomParam, keepHash: true });
+    switchView('retro', { retroRoomCode: retroRoomParam, keepHash: true });
     return;
   }
 
@@ -2723,10 +2759,10 @@ async function bootstrap() {
       switchView('works', { workId: parsed.workId, keepHash: true });
     } else if (parsed.view === 'oss' && parsed.ossSlug) {
       switchView('oss', { ossSlug: parsed.ossSlug, keepHash: true });
-    } else if (parsed.view === 'arcade' && parsed.retroRoomCode) {
-      switchView('arcade', { retroMode: true, retroRoomCode: parsed.retroRoomCode, keepHash: true });
-    } else if (parsed.view === 'arcade' && parsed.retroMode) {
-      switchView('arcade', { retroMode: true, keepHash: true });
+    } else if (parsed.view === 'retro' && parsed.retroRoomCode) {
+      switchView('retro', { retroRoomCode: parsed.retroRoomCode, keepHash: true });
+    } else if (parsed.view === 'retro' && parsed.retroCartId) {
+      switchView('retro', { retroCartId: parsed.retroCartId, keepHash: true });
     } else if (parsed.view === 'arcade' && parsed.arcadeRoomCode) {
       switchView('arcade', { arcadeRoomCode: parsed.arcadeRoomCode, keepHash: true });
     } else if (parsed.view === 'arcade' && parsed.arcadeSlug) {
@@ -2743,8 +2779,8 @@ async function bootstrap() {
       ossSlug: parsedInit.ossSlug,
       arcadeSlug: parsedInit.arcadeSlug,
       arcadeRoomCode: parsedInit.arcadeRoomCode,
-      retroMode: parsedInit.retroMode,
       retroRoomCode: parsedInit.retroRoomCode,
+      retroCartId: parsedInit.retroCartId,
       playerUsername: parsedInit.playerUsername,
       keepHash: parsedInit.keepHash,
     });

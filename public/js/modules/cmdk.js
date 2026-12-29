@@ -37,6 +37,7 @@ export function initCommandPalette(
       { icon: '📦', title: '前往：开源软件推荐 // OPEN SOURCE', sub: 'GitHub 精选开源项目、简介、截图与外链', run: () => onSwitchView('oss') },
       { icon: '🌱', title: '前往：数字花园 // DIGITAL GARDEN', sub: '站长公开灵感流、标签云与 RSS 订阅', run: () => onSwitchView('garden') },
       { icon: '🕹', title: '前往：游戏厅 // NEON ARCADE', sub: '街机大厅、娱乐排行榜与隔离沙箱游戏舱', run: () => onSwitchView('arcade') },
+      { icon: '📼', title: '前往：复古卡带馆 // NEON RETRO', sub: '10 款开源 FC 卡带库、协议溯源与 WebRTC 异地双人联机', run: () => onSwitchView('retro') },
       { icon: '🎲', title: '前往：剧本杀 / 跑团大厅', sub: 'SSE 实时联机推演桌面与防作弊掷骰', run: () => onSwitchView('trpg') },
       { icon: '💬', title: '前往：赛博聊天室 // CYBER LOUNGE', sub: '正式注册成员实时加密公共频道', run: () => onSwitchView('lounge') },
       { icon: '📋', title: '前往：日常待办工作台', sub: '智能清单、看板拖拽、子任务与番茄钟', run: () => onSwitchView('todos') },

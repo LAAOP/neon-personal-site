@@ -2,7 +2,7 @@
 <div class="retro-pod" id="retroPodOverlay" role="dialog" aria-modal="true" aria-label="NEON 复古联机舱" style="display:none;">
   <header class="arcade-player-bar retro-pod-bar">
     <div class="arcade-player-left">
-      <button class="btn btn-sm btn-ghost" id="retroBackBtn" type="button">← 返回游戏厅</button>
+      <button class="btn btn-sm btn-ghost" id="retroBackBtn" type="button">← 返回卡带馆</button>
       <span class="badge badge-primary">RETRO · FC</span>
       <span class="badge badge-primary" id="retroRoleBadge">单机插卡</span>
       <strong class="arcade-player-title" id="retroTitle">NEON RETRO POD</strong>
@@ -157,6 +157,15 @@
           <button class="btn btn-sm btn-danger-outline" id="retroLeaveRoomBtn" type="button" style="width:100%;margin-top:8px;">🚪 离开 / 关闭复古房</button>
         </div>
 
+        <!-- 开源卡带溯源信息（加载卡带架作品时自动显示作者、协议与原仓库） -->
+        <div class="arcade-side-section" id="retroPodAttrCard" style="display:none;">
+          <div class="arcade-side-head">
+            <strong>📜 卡带来源与开源协议</strong>
+            <span class="badge badge-highlight" id="retroPodAttrLicense">MIT</span>
+          </div>
+          <div class="retro-pod-attr-body" id="retroPodAttrBody"></div>
+        </div>
+
         <!-- 快捷气泡互动 -->
         <div class="arcade-side-section" id="retroEmoteCard" style="display:none;">
           <div class="arcade-side-head"><strong>💬 快捷战局气泡</strong></div>
@@ -203,5 +212,26 @@
         </div>
       </div>
     </aside>
+  </div>
+</div>
+
+<!-- 复古卡带馆 6 位房间码加入弹窗 -->
+<div class="modal-backdrop" id="retroJoinCodeModal" role="dialog" aria-modal="true" aria-label="输入复古房间码加入">
+  <div class="modal-panel sm">
+    <div class="modal-head">
+      <h3>🔑 输入复古房间码加入 2P</h3>
+      <button class="modal-close-x" data-close-modal="retroJoinCodeModal" type="button" aria-label="关闭">×</button>
+    </div>
+    <form class="modal-body" id="retroJoinCodeForm">
+      <div class="form-field">
+        <label for="retroJcRoomCodeInput">输入 6 位复古房间码（如 NX7K2P）</label>
+        <input id="retroJcRoomCodeInput" class="arcade-room-code-input" type="text" maxlength="6" placeholder="XXXXXX" autocomplete="off" required />
+      </div>
+      <div class="form-notice" id="retroJcNotice"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+        <button class="btn btn-sm btn-ghost" data-close-modal="retroJoinCodeModal" type="button">取消</button>
+        <button class="btn btn-sm btn-primary" type="submit">→ 进入复古联机舱</button>
+      </div>
+    </form>
   </div>
 </div>

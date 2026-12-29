@@ -210,7 +210,7 @@ test('2. 建房、公开/私密过滤、游客一键入座 2P、满员 409 与�
   assert.equal(createRes.status, 201);
   const code = createRes.data.room.code;
   assert.match(code, /^[A-Z2-9]{6}$/);
-  assert.equal(createRes.data.inviteUrl, `/#arcade/retro/${code}`);
+  assert.equal(createRes.data.inviteUrl, `/#retro/room/${code}`);
   assert.equal(createRes.data.room.mySeat, 0);
   assert.equal(createRes.data.room.isHost, true);
   assert.equal(createRes.data.room.romMeta.name, '魂斗罗 测试版');
@@ -458,4 +458,63 @@ test('5. 自托管 jsnes ESM 与内置 2P 测试卡带安全与真机模拟烟�
   // 继续模拟触发球拍撞墙/得分音效
   for (let i = 0; i < 180; i += 1) nes.frame();
   assert.ok(audioSamples > 100, 'APU 应输出真实音频采样');
+});
+
+test('6. 独立模块「复古卡带馆」10 款开源卡带 + 原创卡完整溯源、封面魔数与全量 jsnes 真机兼容测试', async () => {
+  const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'public', 'index.html'), 'utf8');
+  assert.ok(indexHtml.includes('id="view-retro"'), 'index.html 必须挂载 #view-retro 独立视图');
+  assert.ok(indexHtml.includes('data-nav="retro"'), '导航菜单必须包含复古卡带馆入口');
+  assert.ok(fs.existsSync(path.join(ROOT_DIR, 'public', 'views', 'retro.html')), '缺少 public/views/retro.html');
+
+  const catalogPath = path.join(ROOT_DIR, 'public', 'vendor', 'retro-roms', 'catalog.json');
+  const creditsPath = path.join(ROOT_DIR, 'public', 'vendor', 'retro-roms', 'CREDITS.md');
+  assert.ok(fs.existsSync(catalogPath), '缺少 retro-roms/catalog.json');
+  assert.ok(fs.existsSync(creditsPath), '缺少 retro-roms/CREDITS.md');
+
+  const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
+  const creditsMd = fs.readFileSync(creditsPath, 'utf8');
+  assert.ok(Array.isArray(catalog.items) && catalog.items.length >= 11, '应至少收录 10 款开源卡带 + 1 款原创测试卡');
+
+  const openSourceItems = catalog.items.filter((x) => !x.builtinOriginal);
+  assert.ok(openSourceItems.length >= 10, `开源卡带应至少 10 款，当前 ${openSourceItems.length}`);
+
+  const jsnesPath = path.join(ROOT_DIR, 'public', 'vendor', 'jsnes', 'jsnes.esm.min.js');
+  const { NES } = await import(`file:///${jsnesPath.replace(/\\/g, '/')}`);
+
+  for (const item of catalog.items) {
+    assert.ok(item.id && item.title && item.author && item.license && item.sourceName, `${item.id} 缺少溯源字段`);
+    assert.match(String(item.repoUrl || ''), /^https:\/\//, `${item.id} repoUrl 必须为 https 链接`);
+    assert.ok(creditsMd.includes(item.repoUrl), `CREDITS.md 必须记录 ${item.id} 的原项目仓库`);
+
+    const romAbs = path.join(ROOT_DIR, 'public', item.romUrl.replace(/^\/+/, ''));
+    const coverAbs = path.join(ROOT_DIR, 'public', item.coverUrl.replace(/^\/+/, ''));
+    assert.ok(fs.existsSync(romAbs), `缺少卡带文件: ${item.romUrl}`);
+    assert.ok(fs.existsSync(coverAbs), `缺少封面文件: ${item.coverUrl}`);
+
+    // PNG 魔数校验
+    const covBytes = fs.readFileSync(coverAbs);
+    assert.equal(covBytes[0], 0x89, `${item.id} 封面非 PNG`);
+    assert.equal(covBytes[1], 0x50);
+    assert.equal(covBytes[2], 0x4e);
+    assert.equal(covBytes[3], 0x47);
+
+    // 真实加载到 jsnes 跑 45 帧确保 Mapper 兼容不崩溃
+    const romBytes = new Uint8Array(fs.readFileSync(romAbs));
+    assert.equal(romBytes[0], 0x4e);
+    assert.equal(romBytes[1], 0x45);
+    assert.equal(romBytes[2], 0x53);
+    assert.equal(romBytes[3], 0x1a);
+
+    let frames = 0;
+    const nes = new NES({
+      sampleRate: 44100,
+      emulateSound: false,
+      onFrame: () => {
+        frames += 1;
+      },
+    });
+    nes.loadROM(romBytes);
+    for (let i = 0; i < 45; i += 1) nes.frame();
+    assert.equal(frames, 45, `${item.id} 未完整输出 45 帧`);
+  }
 });
