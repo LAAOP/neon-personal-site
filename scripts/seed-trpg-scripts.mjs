@@ -21,6 +21,12 @@ const ORDERED_FILES = [
   'rain-clinic.json',
   'submerged-line-4.json',
   'orbital-ark-9.json',
+  'snowbound-server.json',
+  'chrono-loop-09.json',
+  'crimson-opera.json',
+  'abyss-rig-7.json',
+  'paper-bride-2099.json',
+  'titan-mutiny.json',
 ];
 
 const forceUpdate = process.argv.includes('--update');

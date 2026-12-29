@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <radialGradient id="sky" cx="55%" cy="42%" r="78%">
+      <stop offset="0%" stop-color="#141b44"/>
+      <stop offset="48%" stop-color="#070c22"/>
+      <stop offset="100%" stop-color="#02030b"/>
+    </radialGradient>
+    <radialGradient id="loopGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38e8ff" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#7c3aed" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#02030b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="towerGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22355c"/>
+      <stop offset="50%" stop-color="#111b36"/>
+      <stop offset="100%" stop-color="#060a18"/>
+    </linearGradient>
+    <linearGradient id="chamberGlass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38f0ff" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#183868" stop-opacity="0.14"/>
+      <stop offset="80%" stop-color="#b26bff" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#6ef4ff" stop-opacity="0.38"/>
+    </linearGradient>
+    <linearGradient id="seaGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0a1632"/>
+      <stop offset="100%" stop-color="#02040d"/>
+    </linearGradient>
+    <linearGradient id="ringStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00f0ff"/>
+      <stop offset="50%" stop-color="#9d5cff"/>
+      <stop offset="100%" stop-color="#ff3366"/>
+    </linearGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset="52%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.78"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowStrong" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <ellipse cx="420" cy="155" rx="225" ry="155" fill="url(#loopGlow)"/>
+
+  <!-- Stars -->
+  <g fill="#d8efff" opacity="0.7">
+    <circle cx="42" cy="36" r="0.9"/><circle cx="96" cy="24" r="0.7"/><circle cx="152" cy="64" r="1"/>
+    <circle cx="218" cy="32" r="0.8"/><circle cx="288" cy="48" r="0.7"/><circle cx="520" cy="34" r="1"/>
+    <circle cx="578" cy="66" r="0.8"/><circle cx="604" cy="112" r="0.7"/><circle cx="68" cy="116" r="0.8"/>
+    <circle cx="184" cy="138" r="0.7"/><circle cx="556" cy="154" r="0.9"/><circle cx="122" cy="176" r="0.7"/>
+  </g>
+
+  <!-- Stormy Sea Horizon &amp; Island Rock -->
+  <rect x="0" y="256" width="640" height="104" fill="url(#seaGrad)"/>
+  <line x1="0" y1="256" x2="640" y2="256" stroke="#3b82c4" stroke-width="1" opacity="0.45"/>
+  <g stroke="#38e8ff" stroke-width="0.9" opacity="0.22">
+    <line x1="280" y1="272" x2="540" y2="272"/>
+    <line x1="315" y1="288" x2="510" y2="288"/>
+    <line x1="340" y1="306" x2="495" y2="306"/>
+  </g>
+  <polygon points="300,264 352,238 486,238 548,264 565,286 284,286" fill="#060b19" stroke="#28426e" stroke-width="1"/>
+
+  <!-- Giant Tilted Quantum Time Loop Rings -->
+  <g transform="rotate(-14 420 154)">
+    <ellipse cx="420" cy="154" rx="164" ry="52" fill="none" stroke="url(#ringStroke)" stroke-width="2.6" opacity="0.9" filter="url(#glow)"/>
+    <ellipse cx="420" cy="154" rx="146" ry="44" fill="none" stroke="#53e6ff" stroke-width="1" stroke-dasharray="10 8 3 8" opacity="0.75"/>
+    <ellipse cx="420" cy="154" rx="184" ry="62" fill="none" stroke="#8b5cf6" stroke-width="1.2" stroke-dasharray="28 14" opacity="0.5"/>
+    <!-- Loop Clock Tick Marks -->
+    <g stroke="#a8f4ff" stroke-width="1.6" filter="url(#glow)">
+      <line x1="256" y1="154" x2="268" y2="154"/>
+      <line x1="572" y1="154" x2="584" y2="154"/>
+      <line x1="420" y1="102" x2="420" y2="112"/>
+      <line x1="420" y1="196" x2="420" y2="206"/>
+    </g>
+    <circle cx="578" cy="144" r="4" fill="#ff3366" filter="url(#glowStrong)"/>
+    <circle cx="268" cy="166" r="3.5" fill="#00f0ff" filter="url(#glowStrong)"/>
+  </g>
+
+  <!-- Observatory Tower &amp; Central Faraday Chamber -->
+  <g>
+    <!-- Tower Base Shaft -->
+    <polygon points="384,244 396,192 444,192 456,244" fill="url(#towerGrad)" stroke="#4f88bd" stroke-width="1.1"/>
+    <line x1="408" y1="194" x2="404" y2="244" stroke="#38e8ff" stroke-width="0.9" opacity="0.5"/>
+    <line x1="432" y1="194" x2="436" y2="244" stroke="#9d5cff" stroke-width="0.9" opacity="0.5"/>
+    <!-- Observatory Deck -->
+    <polygon points="344,194 360,180 480,180 496,194 484,202 356,202" fill="#132347" stroke="#5edcff" stroke-width="1.2"/>
+    <line x1="358" y1="192" x2="482" y2="192" stroke="#00f0ff" stroke-width="1.8" filter="url(#glow)"/>
+
+    <!-- Central Faraday Cylindrical Shielded Chamber -->
+    <rect x="382" y="92" width="76" height="88" rx="4" fill="url(#chamberGlass)" stroke="#7ceeff" stroke-width="1.5"/>
+    <ellipse cx="420" cy="92" rx="38" ry="8" fill="#10254a" stroke="#7ceeff" stroke-width="1.2"/>
+    <ellipse cx="420" cy="180" rx="38" ry="8" fill="#0a1632" stroke="#53d6ff" stroke-width="1.1"/>
+    <!-- Faraday Cage Vertical Ribs -->
+    <line x1="398" y1="95" x2="398" y2="180" stroke="#7eeeff" stroke-width="0.8" opacity="0.55"/>
+    <line x1="420" y1="98" x2="420" y2="180" stroke="#a67eff" stroke-width="0.8" opacity="0.5"/>
+    <line x1="442" y1="95" x2="442" y2="180" stroke="#7eeeff" stroke-width="0.8" opacity="0.55"/>
+
+    <!-- Glitch Hologram Silhouette &amp; Cryo Probe Glow Inside -->
+    <g opacity="0.85" filter="url(#glow)">
+      <ellipse cx="420" cy="128" rx="8" ry="10" fill="#58f2ff" opacity="0.5"/>
+      <path d="M406 172 L410 142 Q420 136 430 142 L434 172 Z" fill="#38d9ff" opacity="0.35"/>
+      <line x1="402" y1="146" x2="442" y2="146" stroke="#ff3366" stroke-width="1.6"/>
+      <line x1="420" y1="138" x2="432" y2="154" stroke="#ff3366" stroke-width="2.4"/>
+    </g>
+
+    <!-- Observatory Crown Spire -->
+    <polygon points="396,86 420,44 444,86" fill="#162952" stroke="#6eeaff" stroke-width="1.1"/>
+    <line x1="420" y1="44" x2="420" y2="20" stroke="#9beeff" stroke-width="1.4"/>
+    <circle cx="420" cy="20" r="3" fill="#ff3366" filter="url(#glowStrong)"/>
+  </g>
+
+  <!-- Left Background Giant Ghost Clock Dial -->
+  <g transform="translate(152 138)" opacity="0.45">
+    <circle r="76" fill="none" stroke="#53d6ff" stroke-width="1.2" stroke-dasharray="4 6"/>
+    <circle r="60" fill="none" stroke="#9d5cff" stroke-width="1.5"/>
+    <circle r="44" fill="none" stroke="#ff3366" stroke-width="1" stroke-dasharray="12 10"/>
+    <!-- Hands pointing 23:51 -> 00:00 -->
+    <line x1="0" y1="0" x2="0" y2="-48" stroke="#00f0ff" stroke-width="2" filter="url(#glow)"/>
+    <line x1="0" y1="0" x2="-34" y2="-32" stroke="#ff3366" stroke-width="2.2" filter="url(#glow)"/>
+    <path d="M-28 -26 A40 40 0 0 1 0 -40" fill="none" stroke="#ff4d79" stroke-width="3" opacity="0.8"/>
+    <circle r="3.5" fill="#ffffff"/>
+  </g>
+
+  <!-- Vignette &amp; HUD -->
+  <rect width="640" height="360" fill="url(#vig)"/>
+  <g fill="none" stroke="#5ce8ff" stroke-width="1.2" opacity="0.6">
+    <path d="M22 36 V20 H44"/>
+    <path d="M618 36 V20 H596"/>
+    <path d="M22 324 V340 H44"/>
+    <path d="M618 324 V340 H596"/>
+  </g>
+
+  <!-- Top HUD Readouts -->
+  <text x="36" y="42" font-family="'Consolas','Courier New',monospace" font-size="10" fill="#82eaff" letter-spacing="2">QUANTUM TOWER // 23:51 - 00:00</text>
+  <rect x="466" y="28" width="138" height="24" rx="2" fill="#16071c" opacity="0.8" stroke="#ff3366" stroke-width="1"/>
+  <text x="535" y="44" text-anchor="middle" font-family="'Consolas','Courier New',monospace" font-size="11" fill="#ff5580" letter-spacing="2" filter="url(#glow)">CYCLE // 09</text>
+
+  <!-- Main Title Block (Bottom Left) -->
+  <g>
+    <rect x="34" y="246" width="268" height="82" rx="3" fill="#050817" opacity="0.72" stroke="#8b5cf6" stroke-width="1"/>
+    <rect x="34" y="246" width="4" height="82" fill="url(#ringStroke)"/>
+    <text x="50" y="268" font-family="'Consolas','Courier New',monospace" font-size="9.5" fill="#6ef0ff" letter-spacing="2.4">CASE 04 // CHRONO LOOP 09</text>
+    <text x="48" y="304" font-family="'PingFang SC','Microsoft YaHei','SimHei',sans-serif" font-size="30" font-weight="700" fill="#f4f8ff" letter-spacing="3.5" filter="url(#glowStrong)">九号时间环</text>
+    <text x="50" y="320" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#bfa6ff" letter-spacing="1.8">观测塔午夜回溯谋杀案</text>
+  </g>
+</svg>

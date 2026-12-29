@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="ocean" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#02131c"/>
+      <stop offset="50%" stop-color="#020b12"/>
+      <stop offset="100%" stop-color="#010408"/>
+    </linearGradient>
+    <radialGradient id="abyssGlow" cx="62%" cy="86%" r="55%">
+      <stop offset="0%" stop-color="#14f1c9" stop-opacity="0.5"/>
+      <stop offset="45%" stop-color="#5b21b6" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#010408" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hullMetal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#335b6b"/>
+      <stop offset="45%" stop-color="#17303c"/>
+      <stop offset="100%" stop-color="#08131a"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8fffe8" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#14f1c9" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="accentBar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#14f1c9"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <radialGradient id="vig" cx="50%" cy="46%" r="76%">
+      <stop offset="50%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#000408" stop-opacity="0.82"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3.2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowStrong" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="6.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#ocean)"/>
+  <ellipse cx="400" cy="310" rx="250" ry="155" fill="url(#abyssGlow)"/>
+
+  <!-- Mariana Trench Basalt Cliff Walls -->
+  <polygon points="0,0 105,0 78,124 128,238 190,360 0,360" fill="#040d14" stroke="#13313f" stroke-width="1"/>
+  <polygon points="640,0 538,0 572,118 524,234 484,360 640,360" fill="#040d14" stroke="#13313f" stroke-width="1"/>
+
+  <!-- Non-Euclidean 4.2Hz Abyssal Sonar Rings Rising from Borehole -->
+  <g fill="none" opacity="0.72">
+    <ellipse cx="400" cy="312" rx="48" ry="14" stroke="#14f1c9" stroke-width="2" filter="url(#glow)"/>
+    <ellipse cx="400" cy="306" rx="92" ry="26" stroke="#14f1c9" stroke-width="1.3" stroke-dasharray="12 6"/>
+    <ellipse cx="400" cy="296" rx="144" ry="42" stroke="#7c3aed" stroke-width="1.3" stroke-dasharray="18 8 4 8" filter="url(#glow)"/>
+    <ellipse cx="400" cy="284" rx="198" ry="58" stroke="#22d3ee" stroke-width="0.9" stroke-dasharray="6 10" opacity="0.5"/>
+  </g>
+
+  <!-- Drilling Riser Pipe Descending into Abyssal Vent -->
+  <g>
+    <rect x="394" y="198" width="12" height="126" fill="#0d222c" stroke="#2cb8a8" stroke-width="1"/>
+    <line x1="400" y1="200" x2="400" y2="324" stroke="#14f1c9" stroke-width="2" stroke-dasharray="6 6" filter="url(#glow)"/>
+    <!-- Glowing Borehole Fracture -->
+    <polygon points="366,322 400,308 434,322 414,334 386,334" fill="#14f1c9" opacity="0.45" filter="url(#glowStrong)"/>
+  </g>
+
+  <!-- Deep-Sea Pressure Station "ABYSS RIG 07" -->
+  <g>
+    <!-- Support Struts &amp; Legs -->
+    <path d="M350 184 L318 254 M450 184 L482 254 M332 162 H468" stroke="#2d5b6d" stroke-width="3.5"/>
+    <!-- Left &amp; Right Habitat Pods -->
+    <rect x="306" y="148" width="46" height="32" rx="10" fill="url(#hullMetal)" stroke="#4cc9d8" stroke-width="1.1"/>
+    <rect x="448" y="148" width="46" height="32" rx="10" fill="url(#hullMetal)" stroke="#4cc9d8" stroke-width="1.1"/>
+    <circle cx="322" cy="164" r="5" fill="#14f1c9" opacity="0.85" filter="url(#glow)"/>
+    <circle cx="478" cy="164" r="5" fill="#ff3b5c" opacity="0.85" filter="url(#glow)"/>
+
+    <!-- Central Titanium Pressure Sphere -->
+    <circle cx="400" cy="162" r="44" fill="url(#hullMetal)" stroke="#62e8e0" stroke-width="1.6"/>
+    <circle cx="400" cy="162" r="34" fill="#071922" stroke="#28899c" stroke-width="1"/>
+    <!-- Observation Viewport Grid -->
+    <circle cx="400" cy="162" r="22" fill="#0d3b46" stroke="#14f1c9" stroke-width="1.4" filter="url(#glow)"/>
+    <path d="M378 162 H422 M400 140 V184" stroke="#081a24" stroke-width="2.2"/>
+    <circle cx="400" cy="162" r="10" fill="none" stroke="#8fffe8" stroke-width="1" stroke-dasharray="4 3"/>
+    <!-- Top Docking Airlock &amp; Beacon -->
+    <rect x="384" y="106" width="32" height="14" rx="2" fill="#142d38" stroke="#4fd1dc" stroke-width="1"/>
+    <circle cx="400" cy="100" r="3" fill="#ff3b5c" filter="url(#glowStrong)"/>
+  </g>
+
+  <!-- Approaching Emergency Submersible &amp; Spotlight Cone -->
+  <g>
+    <polygon points="228,118 368,144 360,188 228,128" fill="url(#beam)"/>
+    <ellipse cx="206" cy="122" rx="24" ry="12" fill="#183644" stroke="#62e8e0" stroke-width="1.2"/>
+    <circle cx="223" cy="121" r="4.5" fill="#bffef2" filter="url(#glowStrong)"/>
+    <line x1="178" y1="122" x2="184" y2="122" stroke="#14f1c9" stroke-width="3" filter="url(#glow)"/>
+  </g>
+
+  <!-- Bioluminescent Deep-Sea Particles &amp; Hydrothermal Bubbles -->
+  <g fill="#5efce8" opacity="0.72" filter="url(#glow)">
+    <circle cx="152" cy="84" r="1.5"/><circle cx="264" cy="72" r="1.8"/><circle cx="312" cy="212" r="1.4"/>
+    <circle cx="496" cy="96" r="1.7"/><circle cx="526" cy="218" r="1.5"/><circle cx="366" cy="256" r="1.6"/>
+    <circle cx="436" cy="244" r="1.8"/><circle cx="288" cy="286" r="1.4"/><circle cx="468" cy="292" r="1.5"/>
+  </g>
+  <g fill="#a78bfa" opacity="0.65" filter="url(#glow)">
+    <circle cx="378" cy="282" r="2"/><circle cx="424" cy="276" r="1.7"/><circle cx="348" cy="316" r="1.5"/>
+  </g>
+
+  <!-- Vignette &amp; HUD Frame -->
+  <rect width="640" height="360" fill="url(#vig)"/>
+  <g fill="none" stroke="#14f1c9" stroke-width="1.2" opacity="0.65">
+    <path d="M22 36 V20 H44"/>
+    <path d="M618 36 V20 H596"/>
+    <path d="M22 324 V340 H44"/>
+    <path d="M618 324 V340 H596"/>
+  </g>
+
+  <!-- Top Telemetry HUD -->
+  <circle cx="36" cy="40" r="2.8" fill="#14f1c9" filter="url(#glow)"/>
+  <text x="46" y="44" font-family="'Consolas','Courier New',monospace" font-size="10" fill="#8fffe8" letter-spacing="2">DEPTH -9820M // MARIANA TRENCH</text>
+  <rect x="468" y="26" width="136" height="24" rx="2" fill="#04151c" opacity="0.82" stroke="#14f1c9" stroke-width="1"/>
+  <text x="536" y="42" text-anchor="middle" font-family="'Consolas','Courier New',monospace" font-size="10.5" fill="#5efce8" letter-spacing="1.8" filter="url(#glow)">SONAR 4.2 HZ</text>
+
+  <!-- Main Title Block (Bottom Left) -->
+  <g>
+    <rect x="34" y="246" width="268" height="82" rx="3" fill="#020c12" opacity="0.76" stroke="#14f1c9" stroke-width="1"/>
+    <rect x="34" y="246" width="4" height="82" fill="url(#accentBar)"/>
+    <text x="50" y="268" font-family="'Consolas','Courier New',monospace" font-size="9.5" fill="#14f1c9" letter-spacing="2.4">TRPG // ABYSS RIG 07</text>
+    <text x="48" y="304" font-family="'PingFang SC','Microsoft YaHei','SimHei',sans-serif" font-size="30" font-weight="700" fill="#edfffb" letter-spacing="3.5" filter="url(#glowStrong)">深渊七号井</text>
+    <text x="50" y="320" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#80e2db" letter-spacing="1.8">马里亚纳海沟理智漂移</text>
+  </g>
+</svg>

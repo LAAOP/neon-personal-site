@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#020814"/>
+      <stop offset="48%" stop-color="#071a2f"/>
+      <stop offset="100%" stop-color="#0b2840"/>
+    </linearGradient>
+    <linearGradient id="mtnFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#173854"/>
+      <stop offset="100%" stop-color="#071525"/>
+    </linearGradient>
+    <linearGradient id="mtnNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0e253a"/>
+      <stop offset="100%" stop-color="#040b14"/>
+    </linearGradient>
+    <linearGradient id="vaultBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#061524"/>
+      <stop offset="100%" stop-color="#02060c"/>
+    </linearGradient>
+    <linearGradient id="iceCyan" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#b6f6ff"/>
+      <stop offset="50%" stop-color="#38d9ff"/>
+      <stop offset="100%" stop-color="#0b77b5"/>
+    </linearGradient>
+    <radialGradient id="frostGlow" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#5be8ff" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#1a76a8" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#020814" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="redAlert" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ff3355" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ff3355" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fogLayer" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8ce8ff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#bfefff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#030a14" stop-opacity="0.88"/>
+    </linearGradient>
+    <radialGradient id="vig" cx="50%" cy="45%" r="76%">
+      <stop offset="52%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#00040a" stop-opacity="0.78"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowStrong" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#sky)"/>
+  <ellipse cx="420" cy="145" rx="230" ry="125" fill="url(#frostGlow)"/>
+
+  <!-- Distant Snow Peaks -->
+  <polygon points="0,210 75,112 152,164 248,74 345,152 435,88 538,148 640,95 640,260 0,260" fill="url(#mtnFar)" opacity="0.82"/>
+  <polyline points="248,74 276,104 294,100 322,135" fill="none" stroke="#9beeff" stroke-width="1" opacity="0.35"/>
+  <polyline points="435,88 468,116 492,110 530,144" fill="none" stroke="#9beeff" stroke-width="1" opacity="0.35"/>
+
+  <!-- Near Ridge &amp; Underground Cutaway -->
+  <polygon points="0,242 118,176 232,198 310,166 565,166 640,210 640,360 0,360" fill="url(#mtnNear)"/>
+  <line x1="275" y1="166" x2="580" y2="166" stroke="#62ddff" stroke-width="1.2" opacity="0.55"/>
+
+  <!-- Snowbound Brutalist Manor Silhouette -->
+  <g>
+    <polygon points="315,166 325,118 478,108 545,124 552,166" fill="#09192a" stroke="#53c8eb" stroke-width="1.2"/>
+    <polygon points="348,116 356,92 460,88 474,110" fill="#0d2236" stroke="#7de4ff" stroke-width="1"/>
+    <!-- Panoramic Frozen Windows -->
+    <rect x="336" y="130" width="54" height="14" fill="#184766" stroke="#7ee8ff" stroke-width="0.9"/>
+    <rect x="400" y="128" width="70" height="16" fill="#22688e" stroke="#a6f4ff" stroke-width="1" filter="url(#glow)"/>
+    <rect x="480" y="130" width="48" height="14" fill="#11344d" stroke="#5bc6e8" stroke-width="0.8"/>
+    <rect x="368" y="97" width="80" height="10" fill="#1e587a" stroke="#90eeff" stroke-width="0.8"/>
+    <!-- Severed Satellite Dish on Roof -->
+    <line x1="510" y1="115" x2="510" y2="86" stroke="#7ad9f5" stroke-width="1.8"/>
+    <path d="M494 76 Q510 92 528 74" fill="none" stroke="#a4eeff" stroke-width="2.2"/>
+    <circle cx="512" cy="74" r="3" fill="#ff3355" filter="url(#glow)"/>
+    <circle cx="512" cy="74" r="26" fill="url(#redAlert)"/>
+    <!-- Broken Signal Arcs -->
+    <path d="M522 65 Q535 55 546 62" fill="none" stroke="#ff4d6d" stroke-width="1.2" stroke-dasharray="3 4" opacity="0.85"/>
+    <path d="M526 55 Q545 42 562 52" fill="none" stroke="#ff4d6d" stroke-width="1" stroke-dasharray="2 6" opacity="0.55"/>
+  </g>
+
+  <!-- Subterranean Cold Data Vault Cutaway -->
+  <g>
+    <rect x="322" y="182" width="226" height="126" rx="3" fill="url(#vaultBg)" stroke="#38d9ff" stroke-width="1.3" opacity="0.95"/>
+    <!-- Cooling Pipes -->
+    <path d="M322 204 H284 V278 H322" fill="none" stroke="#38d9ff" stroke-width="3" opacity="0.65" filter="url(#glow)"/>
+    <path d="M548 204 H582 V278 H548" fill="none" stroke="#38d9ff" stroke-width="2.5" opacity="0.5"/>
+    <!-- Server Racks -->
+    <g fill="#0c263b" stroke="#46c8eb" stroke-width="0.9">
+      <rect x="336" y="196" width="32" height="92" rx="1"/>
+      <rect x="378" y="196" width="32" height="92" rx="1"/>
+      <rect x="462" y="196" width="32" height="92" rx="1"/>
+      <rect x="504" y="196" width="32" height="92" rx="1"/>
+    </g>
+    <!-- Glowing Rack Telemetry LEDs -->
+    <g filter="url(#glow)">
+      <line x1="342" y1="208" x2="362" y2="208" stroke="#62f2ff" stroke-width="2"/>
+      <line x1="342" y1="220" x2="358" y2="220" stroke="#62f2ff" stroke-width="2"/>
+      <line x1="342" y1="234" x2="362" y2="234" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="384" y1="212" x2="404" y2="212" stroke="#62f2ff" stroke-width="2"/>
+      <line x1="384" y1="226" x2="400" y2="226" stroke="#ff3d60" stroke-width="2"/>
+      <line x1="468" y1="208" x2="488" y2="208" stroke="#62f2ff" stroke-width="2"/>
+      <line x1="468" y1="224" x2="484" y2="224" stroke="#62f2ff" stroke-width="2"/>
+      <line x1="510" y1="214" x2="530" y2="214" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="510" y1="230" x2="526" y2="230" stroke="#ff3d60" stroke-width="2"/>
+    </g>
+    <!-- Locked Cold Vault Door Center -->
+    <rect x="418" y="196" width="36" height="92" rx="2" fill="#081a2a" stroke="#9beeff" stroke-width="1.4"/>
+    <circle cx="436" cy="242" r="10" fill="none" stroke="#38d9ff" stroke-width="1.6" filter="url(#glow)"/>
+    <path d="M436 232 V252 M426 242 H446" stroke="#b6f6ff" stroke-width="1.2"/>
+    <rect x="424" y="203" width="24" height="8" fill="#2c0912" stroke="#ff3355" stroke-width="0.8"/>
+    <text x="436" y="209.5" text-anchor="middle" font-family="'Consolas','Courier New',monospace" font-size="5.5" fill="#ff5e78">LOCKED</text>
+    <!-- Frost Crystal Shards at Vault Floor -->
+    <polygon points="324,308 350,286 382,300 415,288 452,304 498,289 546,308" fill="#8ceeff" opacity="0.22"/>
+  </g>
+
+  <!-- Driving Blizzard Snow &amp; Mist -->
+  <rect x="0" y="160" width="640" height="200" fill="url(#fogLayer)"/>
+  <g stroke="#d2f6ff" stroke-linecap="round" opacity="0.45">
+    <line x1="40" y1="30" x2="10" y2="62" stroke-width="1.2"/>
+    <line x1="125" y1="18" x2="90" y2="54" stroke-width="1"/>
+    <line x1="210" y1="45" x2="178" y2="79" stroke-width="1.3"/>
+    <line x1="312" y1="22" x2="275" y2="60" stroke-width="1.1"/>
+    <line x1="420" y1="35" x2="386" y2="72" stroke-width="1.2"/>
+    <line x1="560" y1="26" x2="522" y2="68" stroke-width="1.3"/>
+    <line x1="620" y1="88" x2="584" y2="128" stroke-width="1.1"/>
+    <line x1="92" y1="120" x2="54" y2="162" stroke-width="1.2"/>
+    <line x1="240" y1="138" x2="205" y2="178" stroke-width="1"/>
+    <line x1="170" y1="210" x2="132" y2="250" stroke-width="1.2"/>
+    <line x1="600" y1="210" x2="562" y2="254" stroke-width="1.1"/>
+  </g>
+  <g fill="#e6fbff" opacity="0.68">
+    <circle cx="64" cy="84" r="1.4"/><circle cx="155" cy="96" r="1.1"/><circle cx="268" cy="52" r="1.5"/>
+    <circle cx="384" cy="64" r="1.2"/><circle cx="485" cy="48" r="1.3"/><circle cx="595" cy="146" r="1.5"/>
+    <circle cx="118" cy="182" r="1.6"/><circle cx="255" cy="230" r="1.2"/><circle cx="585" cy="296" r="1.4"/>
+  </g>
+
+  <!-- Vignette &amp; HUD Frame -->
+  <rect width="640" height="360" fill="url(#vig)"/>
+  <g fill="none" stroke="#53dcff" stroke-width="1.2" opacity="0.65">
+    <path d="M22 36 V20 H44"/>
+    <path d="M618 36 V20 H596"/>
+    <path d="M22 324 V340 H44"/>
+    <path d="M618 324 V340 H596"/>
+  </g>
+
+  <!-- Top Telemetry HUD -->
+  <g>
+    <circle cx="36" cy="44" r="2.8" fill="#ff3355" filter="url(#glow)"/>
+    <text x="46" y="48" font-family="'Consolas','Courier New',monospace" font-size="10" fill="#a8f0ff" letter-spacing="2">ALT 3400M // NET OFFLINE</text>
+    <rect x="468" y="32" width="136" height="24" rx="2" fill="#04111e" opacity="0.72" stroke="#38d9ff" stroke-width="0.9"/>
+    <text x="536" y="48" text-anchor="middle" font-family="'Consolas','Courier New',monospace" font-size="11" fill="#7eeeff" letter-spacing="1.6" filter="url(#glow)">VAULT -14.2 C</text>
+  </g>
+
+  <!-- Main Title Block (Bottom Left, Well Inset) -->
+  <g>
+    <rect x="34" y="246" width="248" height="82" rx="3" fill="#030b16" opacity="0.66" stroke="#38d9ff" stroke-width="0.9"/>
+    <rect x="34" y="246" width="4" height="82" fill="url(#iceCyan)"/>
+    <text x="50" y="268" font-family="'Consolas','Courier New',monospace" font-size="9.5" fill="#6be5ff" letter-spacing="2.4">CASE 03 // SNOWBOUND VAULT</text>
+    <text x="48" y="304" font-family="'PingFang SC','Microsoft YaHei','SimHei',sans-serif" font-size="31" font-weight="700" fill="#f2fbff" letter-spacing="4" filter="url(#glowStrong)">白雾断网</text>
+    <text x="50" y="320" font-family="'PingFang SC','Microsoft YaHei',sans-serif" font-size="9.5" fill="#9bd8f0" letter-spacing="2">雪山冷库数据庄园密室案</text>
+  </g>
+</svg>
