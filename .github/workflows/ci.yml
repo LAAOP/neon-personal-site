@@ -24,7 +24,7 @@ jobs:
       - name: Syntax check all JS modules
         run: |
           node --check public/sw.js
-          for f in $(find src public/js public/games/_sdk -name '*.js'); do
+          for f in $(find src public/js public/games/_sdk scripts/foundry -type f \( -name '*.js' -o -name '*.mjs' \)); do
             echo "Checking $f"
             node --check "$f"
           done
@@ -44,13 +44,13 @@ jobs:
         run: |
           node scripts/verify-arcade-games.mjs
 
-      - name: Run Arcade Stage 1-5, Multiplayer, Sprint 15 Steam UI, Player System & Built-in Games E2E tests
+      - name: Run Arcade Stage 1-5, Multiplayer, Sprint 15 Steam UI, Flagship Games, Player System & Built-in Games E2E tests
         run: |
-          node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs scripts/test-player-system.mjs
+          node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs scripts/test-arcade-flagship.mjs scripts/test-player-system.mjs
 
-      - name: Run Core Auth, Security Hardening, Perf, UI Polish, Ops Growth, PWA, Works, Todos/Sparks/Undo & Chat security & E2E regression tests
+      - name: Run Core Auth, Security Hardening, Perf, UI Polish, Ops Growth, PWA, Works, Todos/Sparks/Undo, Chat & Foundry security & E2E regression tests
         run: |
-          node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-works-showcase.mjs scripts/test-chat.mjs
+          node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-works-showcase.mjs scripts/test-chat.mjs scripts/test-foundry.mjs
 
       - name: Verify OSS Seed 16 curated items & idempotency
         run: |

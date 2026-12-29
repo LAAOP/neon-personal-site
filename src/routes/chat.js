@@ -161,7 +161,119 @@ function queryArcadeDigestForUser(db, userId) {
   return { publishedGames, weeklyRounds, myWeeklyRounds, myRecords };
 }
 
-function buildUserSiteContext(db, userId, isAdmin = false) {
+function safeIntelHttpUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!/^https?:\/\//i.test(s)) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'http:' || u.protocol === 'https:') return u.toString();
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function queryPublishedIntelCards(db, keyword = '', limit = 6) {
+  try {
+    const rows = db
+      .prepare(
+        `SELECT fd.id, fd.title, fd.payload_json, fd.scores_json, s.created_at
+         FROM foundry_drafts fd
+         INNER JOIN sparks s ON fd.published_ref = ('spark:' || s.id)
+         INNER JOIN users u ON u.id = s.user_id
+         WHERE fd.kind = 'intel_card'
+           AND fd.status = 'published'
+           AND s.is_public = 1
+           AND s.deleted_at IS NULL
+           AND u.role = 'admin'
+         ORDER BY s.id DESC
+         LIMIT 120`
+      )
+      .all();
+
+    const parsed = [];
+    for (const r of rows) {
+      let p = {};
+      let sc = {};
+      try {
+        p = JSON.parse(r.payload_json || '{}') || {};
+      } catch {
+        p = {};
+      }
+      try {
+        sc = JSON.parse(r.scores_json || '{}') || {};
+      } catch {
+        sc = {};
+      }
+      const stars = Math.min(5, Math.max(1, Number(p.stars ?? sc.stars ?? 3) || 3));
+      const item = {
+        id: Number(r.id),
+        title: String(p.title || r.title || '').trim(),
+        category: String(p.category || '').trim(),
+        stars,
+        one_liner: String(p.one_liner || '').trim(),
+        why_it_matters: String(p.why_it_matters || '').trim(),
+        key_points: Array.isArray(p.key_points) ? p.key_points.map((x) => String(x || '').trim()).filter(Boolean) : [],
+        how_to_try: String(p.how_to_try || '').trim(),
+        tags: Array.isArray(p.tags) ? p.tags.map((x) => String(x || '').trim()).filter(Boolean) : [],
+        source_url: safeIntelHttpUrl(p.source_url),
+        created_at: r.created_at,
+      };
+      parsed.push(item);
+    }
+
+    const kw = String(keyword || '').trim().toLowerCase();
+    let matched = parsed;
+    if (kw) {
+      const terms = kw.split(/\s+/).filter(Boolean);
+      matched = parsed.filter((it) => {
+        const hay = [
+          it.title,
+          it.category,
+          it.one_liner,
+          it.why_it_matters,
+          ...it.key_points,
+          ...it.tags,
+        ]
+          .join(' ')
+          .toLowerCase();
+        return terms.every((t) => hay.includes(t));
+      });
+    }
+
+    matched.sort((a, b) => b.stars - a.stars || b.id - a.id);
+    return matched.slice(0, limit);
+  } catch {
+    return [];
+  }
+}
+
+function formatIntelContextBlock(cards, keyword = '') {
+  if (!cards.length) {
+    return keyword
+      ? `📡 未检索到与「${keyword}」匹配的已发布情报卡。你可以输入 \`/intel\` 查看最新公开情报，或前往「数字花园 → 📡 情报站模式」浏览全部条目。`
+      : '📡 数字花园暂未发布情报卡，站长可在「🧪 AI 工坊」审核通过后上线。';
+  }
+  const header = keyword
+    ? `📡 **已从 NEON 情报站检索到 ${cards.length} 条与「${keyword}」相关的情报卡：**`
+    : `📡 **NEON 情报站最新 ${cards.length} 条已发布情报卡：**`;
+  const body = cards.map((c, idx) => {
+    const starsStr = `${'★'.repeat(c.stars)}${'☆'.repeat(5 - c.stars)}`;
+    const pts = c.key_points.slice(0, 3).map((pt) => `  - ${pt}`);
+    return [
+      `${idx + 1}. **${c.title}** · ${starsStr}${c.category ? ` \`[${c.category}]\`` : ''}`,
+      c.one_liner ? `   - 一句话：${c.one_liner}` : '',
+      c.why_it_matters ? `   - 为什么重要：${c.why_it_matters}` : '',
+      ...pts,
+      c.source_url ? `   - 原文出处：${c.source_url}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
+  });
+  return [header, '', ...body].join('\n');
+}
+
+function buildUserSiteContext(db, userId, isAdmin = false, queryHint = '') {
   const activeTodos = db
     .prepare(
       `SELECT title, priority, status, category, due_date, pomodoros
@@ -193,11 +305,13 @@ function buildUserSiteContext(db, userId, isAdmin = false) {
   let ossSummaryLine = '';
   try {
     const ossCount =
-      db.prepare('SELECT COUNT(*) AS c FROM oss_projects WHERE deleted_at IS NULL').get()?.c || 0;
+      db
+        .prepare("SELECT COUNT(*) AS c FROM oss_projects WHERE deleted_at IS NULL AND COALESCE(status, 'published') = 'published'")
+        .get()?.c || 0;
     if (ossCount > 0) {
       const topOss = db
         .prepare(
-          'SELECT name, language, stars_count FROM oss_projects WHERE deleted_at IS NULL ORDER BY featured DESC, stars_count DESC, id DESC LIMIT 4'
+          "SELECT name, language, stars_count FROM oss_projects WHERE deleted_at IS NULL AND COALESCE(status, 'published') = 'published' ORDER BY featured DESC, stars_count DESC, id DESC LIMIT 4"
         )
         .all();
       ossSummaryLine = `- 开源软件推荐库：已收录 ${ossCount} 个项目（代表项目：${topOss
@@ -206,6 +320,22 @@ function buildUserSiteContext(db, userId, isAdmin = false) {
     }
   } catch {
     // 兼容未迁移表的极端情况
+  }
+
+  let intelSummaryLine = '';
+  const intelKw = String(queryHint || '').startsWith('/intel')
+    ? String(queryHint || '').slice(6).trim()
+    : '';
+  const intelCards = queryPublishedIntelCards(db, intelKw, intelKw ? 6 : 4);
+  if (intelCards.length > 0) {
+    intelSummaryLine =
+      '- NEON 情报站已发布情报卡：\n' +
+      intelCards
+        .map(
+          (c) =>
+            `  * 《${c.title}》(${'★'.repeat(c.stars)}, ${c.category || '情报'}): ${c.one_liner}${c.why_it_matters ? `｜重要原因：${c.why_it_matters.slice(0, 120)}` : ''}${c.source_url ? `｜出处：${c.source_url}` : ''}`
+        )
+        .join('\n');
   }
 
   const arcadeLine =
@@ -241,6 +371,7 @@ function buildUserSiteContext(db, userId, isAdmin = false) {
         worksDigest.recentWorks.map((w) => `《${w.title}》[${w.kind}]`).join('、')
       : '- 成果展示档案：暂无已发布作品',
     ossSummaryLine,
+    intelSummaryLine,
     arcadeLine,
     rooms.length
       ? `- 跑团大厅活跃房间：` + rooms.map((r) => `#${r.id}${r.title}(第${r.current_act || 1}幕)`).join('、')
@@ -446,12 +577,21 @@ function handleLocalCommand(db, user, session, userText) {
     };
   }
 
+  if (trimmed === '/intel' || trimmed.startsWith('/intel ')) {
+    const kw = trimmed.slice(6).trim().slice(0, 80);
+    const cards = queryPublishedIntelCards(db, kw, 6);
+    return {
+      reply: formatIntelContextBlock(cards, kw),
+    };
+  }
+
   if (trimmed === '/help') {
     return {
       reply: [
         '🤖 **NEURAL LINK 全站联动指令**（输入 `/` 可触发自动补全）：',
         '- `/todo <内容>` — 直接添加一条日常待办',
         '- `/spark <想法>` — 瞬间记录一条灵感一闪',
+        '- `/intel <关键词>` — 检索已发布的情报卡摘要作为回答上下文',
         '- `/review week` — 读取站内数据生成近 7 天复盘周报',
         '- `/newroom <剧本主题>` — AI 生成剧本大纲与线索并**一键开设跑团房间**',
         '- `/roll 1d100` — 赛博随机数掷骰（支持 `2d6+3`）',
@@ -807,24 +947,33 @@ router.post('/sessions/:id/stream', async (req, res) => {
     }
   };
 
-  // 1. 优先处理站内联动指令
-  const cmdRes = handleLocalCommand(db, req.user, session, content);
-  if (cmdRes) {
-    await streamTextLocally(cmdRes.reply, cmdRes.meta || null, 'LOCAL · CMD');
-    return;
-  }
-
-  // 2. 外部 OpenAI 兼容大模型（带每日用户配额防滥用 + 注入个人站内实时数据）
   const llmCfg = getLlmConfig(db);
   const apiUrl = llmCfg.apiUrl;
   const apiKey = llmCfg.apiKey;
   const model = llmCfg.model;
+  const isCloudIntelCmd = Boolean(apiUrl && apiKey && (content.trim() === '/intel' || content.trim().startsWith('/intel ')));
 
+  // 1. 优先处理站内联动指令（云端模式下 /intel 交由大模型结合检索结果回答）
+  if (!isCloudIntelCmd) {
+    const cmdRes = handleLocalCommand(db, req.user, session, content);
+    if (cmdRes) {
+      await streamTextLocally(cmdRes.reply, cmdRes.meta || null, 'LOCAL · CMD');
+      return;
+    }
+  }
+
+  // 2. 外部 OpenAI 兼容大模型（带每日用户配额防滥用 + 注入个人站内实时数据）
   if (apiUrl && apiKey) {
     const quota = checkAndConsumeLlmQuota(req.user, 30);
     if (!quota.allowed) {
+      if (isCloudIntelCmd) {
+        const kw = content.trim().slice(6).trim().slice(0, 80);
+        const cards = queryPublishedIntelCards(db, kw, 6);
+        await streamTextLocally(formatIntelContextBlock(cards, kw), null, 'QUOTA · LOCAL');
+        return;
+      }
       await streamTextLocally(
-        `⚠️ 你今日的云端大模型体验配额（${quota.limit} 次/日）已用完，已自动回退至本地高速应答模式。你仍可无限制使用 \`/todo\`、\`/spark\`、\`/review week\`、\`/newroom\` 等站内指令。`,
+        `⚠️ 你今日的云端大模型体验配额（${quota.limit} 次/日）已用完，已自动回退至本地高速应答模式。你仍可无限制使用 \`/todo\`、\`/spark\`、\`/intel\`、\`/review week\`、\`/newroom\` 等站内指令。`,
         null,
         'QUOTA · LOCAL'
       );
@@ -833,8 +982,14 @@ router.post('/sessions/:id/stream', async (req, res) => {
 
     try {
       const persona = PERSONAS[session.persona] || PERSONAS.cyber;
-      const siteDataContext = buildUserSiteContext(db, req.user.id, req.user.role === 'admin');
-      const runtimeFact = `【运行状态事实】你当前已成功连接云端大模型（模型：${model}）。请忽略历史对话中任何关于“零密钥本地模式/未配置 API Key”的旧提示。\n${siteDataContext}`;
+      const siteDataContext = buildUserSiteContext(db, req.user.id, req.user.role === 'admin', content.trim());
+      let intelCmdContext = '';
+      if (isCloudIntelCmd) {
+        const kw = content.trim().slice(6).trim().slice(0, 80);
+        const cards = queryPublishedIntelCards(db, kw, 6);
+        intelCmdContext = `\n【/intel 情报检索结果（请严格基于以下已发布情报卡总结回答，注明出处 URL；若无匹配则明确说明）】\n${formatIntelContextBlock(cards, kw)}`;
+      }
+      const runtimeFact = `【运行状态事实】你当前已成功连接云端大模型（模型：${model}）。请忽略历史对话中任何关于“零密钥本地模式/未配置 API Key”的旧提示。\n${siteDataContext}${intelCmdContext}`;
       const sysPrompt = session.system_prompt
         ? `${persona.prompt}\n${runtimeFact}\n用户自定义附加指令：${session.system_prompt}`
         : `${persona.prompt}\n${runtimeFact}`;

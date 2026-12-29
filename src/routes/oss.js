@@ -15,6 +15,7 @@ import {
   OSS_CATEGORIES,
   OSS_CATEGORY_SET,
   OSS_SLUG_RE,
+  fetchGithubRepoMeta,
   normalizeSlug,
   parseGithubRepoUrl,
   parseOssGallery,
@@ -75,6 +76,7 @@ function formatProjectRow(row, likedSet = null, includeDetail = false) {
     views: Number(row.views || 0),
     likes: Number(row.likes || 0),
     liked_by_me: likedSet ? likedSet.has(row.id) : false,
+    status: row.status === 'draft' ? 'draft' : 'published',
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -146,6 +148,16 @@ function validateProjectPayload(body, existing = null) {
   const rawSort = body?.sort_order !== undefined ? Number(body.sort_order) : Number(existing?.sort_order ?? 100);
   const sort_order = Number.isFinite(rawSort) ? Math.max(0, Math.min(99999, Math.round(rawSort))) : 100;
 
+  const statusRaw =
+    body?.status !== undefined
+      ? String(body.status || '').trim()
+      : existing?.status === 'draft'
+        ? 'draft'
+        : 'published';
+  if (statusRaw !== 'published' && statusRaw !== 'draft') {
+    throw new Error("项目状态仅支持 'published' 或 'draft'");
+  }
+
   return {
     slug,
     name,
@@ -162,6 +174,7 @@ function validateProjectPayload(body, existing = null) {
     stars_count,
     featured,
     sort_order,
+    status: statusRaw,
   };
 }
 
@@ -197,8 +210,20 @@ router.get('/', (req, res) => {
   const limit = Math.max(1, Math.min(60, Number.parseInt(req.query.limit ?? '24', 10) || 24));
   const offset = Math.max(0, Number.parseInt(req.query.offset ?? '0', 10) || 0);
 
+  const isAdmin = Boolean(req.admin);
+  const includeDrafts = isAdmin && req.query.includeDrafts === '1';
+  const onlyDrafts = isAdmin && req.query.status === 'draft';
+
   const where = ['deleted_at IS NULL'];
   const params = [];
+
+  if (onlyDrafts) {
+    where.push("COALESCE(status, 'published') = 'draft'");
+  } else if (includeDrafts) {
+    where.push("COALESCE(status, 'published') IN ('published', 'draft')");
+  } else {
+    where.push("COALESCE(status, 'published') = 'published'");
+  }
 
   if (category && OSS_CATEGORY_SET.has(category)) {
     where.push('category = ?');
@@ -235,7 +260,7 @@ router.get('/', (req, res) => {
     .prepare(
       `SELECT id, slug, name, tagline, repo_url, homepage_url, cover_url, gallery_json,
               category, tags, language, license, stars_count, featured, sort_order,
-              views, likes, created_at, updated_at
+              views, likes, status, created_at, updated_at
        FROM oss_projects
        WHERE ${whereSql}
        ORDER BY ${orderBy}
@@ -243,14 +268,14 @@ router.get('/', (req, res) => {
     )
     .all(...params, limit, offset);
 
-  // 顶部 Steam 精选横屏舞台数据（Top 5 精选/高星，不受当前分页影响）
+  // 顶部 Steam 精选横屏舞台数据（Top 5 精选/高星，不受当前分页影响，绝不下发草稿）
   const featuredRows = db
     .prepare(
       `SELECT id, slug, name, tagline, repo_url, homepage_url, cover_url, gallery_json,
               category, tags, language, license, stars_count, featured, sort_order,
-              views, likes, created_at, updated_at
+              views, likes, status, created_at, updated_at
        FROM oss_projects
-       WHERE deleted_at IS NULL
+       WHERE deleted_at IS NULL AND COALESCE(status, 'published') = 'published'
        ORDER BY featured DESC, stars_count DESC, likes DESC, id DESC
        LIMIT 5`
     )
@@ -267,10 +292,21 @@ router.get('/', (req, res) => {
     for (const lr of likedRows) likedSet.add(lr.project_id);
   }
 
-  // 全量活跃项目的分类计数、语言、热门标签与总星数
+  // 全量公开活跃项目的分类计数、语言、热门标签与总星数
   const allActive = db
-    .prepare('SELECT category, language, tags, stars_count FROM oss_projects WHERE deleted_at IS NULL')
+    .prepare(
+      "SELECT category, language, tags, stars_count FROM oss_projects WHERE deleted_at IS NULL AND COALESCE(status, 'published') = 'published'"
+    )
     .all();
+  const draftCount = isAdmin
+    ? Number(
+        db
+          .prepare(
+            "SELECT COUNT(*) AS c FROM oss_projects WHERE deleted_at IS NULL AND COALESCE(status, 'published') = 'draft'"
+          )
+          .get()?.c || 0
+      )
+    : 0;
 
   const catCountMap = new Map(OSS_CATEGORIES.map((c) => [c, 0]));
   const langCountMap = new Map();
@@ -293,6 +329,7 @@ router.get('/', (req, res) => {
   const facets = {
     totalAll: allActive.length,
     totalStars,
+    ...(isAdmin ? { draftCount } : {}),
     categories: OSS_CATEGORIES.map((name) => ({ name, count: catCountMap.get(name) || 0 })),
     languages: Array.from(langCountMap.entries())
       .map(([name, count]) => ({ name, count }))
@@ -334,87 +371,11 @@ router.post('/fetch-github', requireAdmin, async (req, res) => {
     return res.status(429).json({ error: `抓取请求过于频繁，请 ${rate.waitSec} 秒后再试` });
   }
 
-  const parsed = parseGithubRepoUrl(req.body?.repoUrl);
-  if (!parsed) {
-    return res.status(400).json({
-      error: '仅支持标准 GitHub 仓库地址（如 https://github.com/owner/repo），已拒绝非 GitHub 或非法链接',
-    });
+  const result = await fetchGithubRepoMeta(req.body?.repoUrl);
+  if (!result.ok) {
+    return res.status(result.status || 502).json({ error: result.error });
   }
-
-  // 严格锁定唯一上游主机 api.github.com，绝不请求用户输入域名
-  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(parsed.owner)}/${encodeURIComponent(parsed.repo)}`;
-  const headers = {
-    Accept: 'application/vnd.github+json',
-    'User-Agent': 'personal-site-oss-radar/1.0',
-    'X-GitHub-Api-Version': '2022-11-28',
-  };
-  if (process.env.GITHUB_TOKEN) {
-    headers.Authorization = `Bearer ${String(process.env.GITHUB_TOKEN).trim()}`;
-  }
-
-  let upstream;
-  try {
-    upstream = await fetch(apiUrl, {
-      method: 'GET',
-      headers,
-      redirect: 'error',
-      signal: AbortSignal.timeout(8000),
-    });
-  } catch (err) {
-    return res.status(502).json({
-      error: `无法连接 GitHub API（${err?.name === 'TimeoutError' ? '请求超时' : '网络异常'}），请手动填写项目信息`,
-    });
-  }
-
-  if (upstream.status === 404) {
-    return res.status(404).json({ error: `GitHub 仓库 ${parsed.repoPath} 不存在或为私有仓库，请检查地址或手动填写` });
-  }
-  if (upstream.status === 403 || upstream.status === 429) {
-    return res.status(429).json({
-      error: 'GitHub API 当前触发匿名速率限制（可在服务端配置 GITHUB_TOKEN 提升额度），你可先手动填写项目信息',
-    });
-  }
-  if (!upstream.ok) {
-    return res.status(502).json({ error: `GitHub API 返回异常状态 (${upstream.status})，请稍后重试或手动填写` });
-  }
-
-  let data;
-  try {
-    data = await upstream.json();
-  } catch {
-    return res.status(502).json({ error: 'GitHub API 响应解析失败，请手动填写' });
-  }
-
-  let safeHomepage = '';
-  if (typeof data.homepage === 'string' && data.homepage.trim()) {
-    try {
-      safeHomepage = validateSafeHttpUrl(data.homepage.trim(), { required: false });
-    } catch {
-      safeHomepage = '';
-    }
-  }
-
-  const spdx = data.license?.spdx_id && data.license.spdx_id !== 'NOASSERTION'
-    ? String(data.license.spdx_id)
-    : data.license?.name && data.license.name !== 'Other'
-      ? String(data.license.name)
-      : '';
-
-  const tags = parseTags(Array.isArray(data.topics) ? data.topics : []);
-
-  return res.json({
-    meta: {
-      name: sliceChars(data.name || parsed.repo, 80),
-      slug: normalizeSlug(data.name || parsed.repo, `${parsed.owner}-${parsed.repo}`),
-      tagline: sliceChars(data.description || '', 160),
-      repo_url: parsed.canonicalUrl,
-      homepage_url: safeHomepage,
-      language: sliceChars(data.language || '', 40),
-      license: sliceChars(spdx, 40),
-      stars_count: Math.max(0, Number(data.stargazers_count || 0)),
-      tags,
-    },
-  });
+  return res.json({ meta: result.meta });
 });
 
 /* ==================== 4. 项目详情（支持数字 id 或 slug） GET /api/oss/:idOrSlug ==================== */
@@ -433,19 +394,22 @@ router.get('/:idOrSlug', (req, res) => {
     return res.status(400).json({ error: '无效的项目标识' });
   }
 
-  if (!row) {
+  const isDraft = row && String(row.status || 'published') === 'draft';
+  if (!row || (isDraft && !req.admin)) {
     return res.status(404).json({ error: '开源项目不存在或已下架' });
   }
 
-  // 按天 + 指纹去重记录浏览量
+  // 按天 + 指纹去重记录浏览量（草稿预览不计入公开浏览量）
   const fp = clientFingerprint(req);
-  const day = currentShDay();
-  const inserted = db
-    .prepare('INSERT OR IGNORE INTO oss_views (project_id, fingerprint, day) VALUES (?, ?, ?)')
-    .run(row.id, fp, day).changes;
-  if (inserted > 0) {
-    db.prepare('UPDATE oss_projects SET views = views + 1 WHERE id = ?').run(row.id);
-    row.views = Number(row.views || 0) + 1;
+  if (!isDraft) {
+    const day = currentShDay();
+    const inserted = db
+      .prepare('INSERT OR IGNORE INTO oss_views (project_id, fingerprint, day) VALUES (?, ?, ?)')
+      .run(row.id, fp, day).changes;
+    if (inserted > 0) {
+      db.prepare('UPDATE oss_projects SET views = views + 1 WHERE id = ?').run(row.id);
+      row.views = Number(row.views || 0) + 1;
+    }
   }
 
   const liked = db
@@ -471,7 +435,9 @@ router.post('/:id/like', (req, res) => {
 
   const db = getDb();
   const existing = db
-    .prepare('SELECT id, likes FROM oss_projects WHERE id = ? AND deleted_at IS NULL')
+    .prepare(
+      "SELECT id, likes FROM oss_projects WHERE id = ? AND deleted_at IS NULL AND COALESCE(status, 'published') = 'published'"
+    )
     .get(id);
   if (!existing) {
     return res.status(404).json({ error: '开源项目不存在' });
@@ -521,8 +487,8 @@ router.post('/', requireAdmin, (req, res) => {
     .prepare(
       `INSERT INTO oss_projects (
          slug, name, tagline, description_md, repo_url, homepage_url, cover_url,
-         gallery_json, category, tags, language, license, stars_count, featured, sort_order
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         gallery_json, category, tags, language, license, stars_count, featured, sort_order, status
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       payload.slug,
@@ -539,7 +505,8 @@ router.post('/', requireAdmin, (req, res) => {
       payload.license,
       payload.stars_count,
       payload.featured,
-      payload.sort_order
+      payload.sort_order,
+      payload.status
     );
 
   const row = db.prepare('SELECT * FROM oss_projects WHERE id = ?').get(info.lastInsertRowid);
@@ -578,7 +545,7 @@ router.put('/:id', requireAdmin, (req, res) => {
     `UPDATE oss_projects
      SET slug = ?, name = ?, tagline = ?, description_md = ?, repo_url = ?, homepage_url = ?,
          cover_url = ?, gallery_json = ?, category = ?, tags = ?, language = ?, license = ?,
-         stars_count = ?, featured = ?, sort_order = ?, updated_at = datetime('now', '+8 hours')
+         stars_count = ?, featured = ?, sort_order = ?, status = ?, updated_at = datetime('now', '+8 hours')
      WHERE id = ?`
   ).run(
     payload.slug,
@@ -596,6 +563,7 @@ router.put('/:id', requireAdmin, (req, res) => {
     payload.stars_count,
     payload.featured,
     payload.sort_order,
+    payload.status,
     id
   );
 

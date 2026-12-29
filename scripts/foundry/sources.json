@@ -1,0 +1,46 @@
+{
+  "userAgent": "neon-foundry-intel/1.0 (+personal-site)",
+  "github": {
+    "enabled": true,
+    "lookbackDays": 7,
+    "perQuery": 8,
+    "rateLimitMs": 900,
+    "queries": [
+      "topic:llm",
+      "topic:ai-agent",
+      "topic:webgl",
+      "topic:game-engine",
+      "topic:self-hosted"
+    ]
+  },
+  "hackerNews": {
+    "enabled": true,
+    "minPoints": 150,
+    "lookbackHours": 24,
+    "hitsPerPage": 20,
+    "rateLimitMs": 400
+  },
+  "arxiv": {
+    "enabled": true,
+    "categories": ["cs.AI", "cs.CL", "cs.HC", "cs.GR"],
+    "maxResults": 24,
+    "lookbackDays": 2,
+    "rateLimitMs": 1200
+  },
+  "feeds": [
+    {
+      "name": "HuggingFace Blog",
+      "url": "https://huggingface.co/blog/feed.xml",
+      "enabled": true,
+      "maxItems": 8,
+      "rateLimitMs": 500
+    },
+    {
+      "name": "GitHub Engineering",
+      "url": "https://github.blog/engineering/feed/",
+      "enabled": true,
+      "maxItems": 8,
+      "rateLimitMs": 500
+    }
+  ]
+}

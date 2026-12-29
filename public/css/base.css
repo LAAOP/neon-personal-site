@@ -3252,3 +3252,382 @@ input[type="file"]::file-selector-button:hover {
     min-width: 44px;
   }
 }
+
+/* ==========================================================================
+   NEON FOUNDRY (F0): 站长控制台「🧪 AI 工坊」样式（全量 :root 语义变量）
+   ========================================================================== */
+.foundry-submodal-backdrop {
+  z-index: 1300;
+}
+
+.foundry-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.foundry-disabled-box {
+  border-color: var(--border-strong);
+  margin: 0;
+}
+
+.foundry-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.foundry-kpi-card {
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.foundry-kpi-card strong {
+  font-family: var(--font-display);
+  font-size: 1.28rem;
+  color: var(--c-primary);
+}
+
+.foundry-overview-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.foundry-kind-rates-box,
+.foundry-trend-box {
+  margin: 0;
+}
+
+.foundry-kind-rate-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.foundry-kind-rate-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-1);
+  font-size: 0.78rem;
+  color: var(--fg-2);
+}
+
+.foundry-kind-rate-chip strong {
+  color: var(--c-success);
+  font-family: var(--font-mono);
+}
+
+.foundry-legend {
+  display: flex;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.foundry-legend .is-added {
+  color: var(--c-primary);
+}
+
+.foundry-legend .is-approved {
+  color: var(--c-success);
+}
+
+.foundry-trend-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.foundry-svg-grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+}
+
+.foundry-svg-axis {
+  fill: var(--fg-3);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.foundry-svg-bar-added {
+  fill: var(--c-primary);
+  opacity: 0.85;
+}
+
+.foundry-svg-bar-approved {
+  fill: var(--c-success);
+  opacity: 0.9;
+}
+
+.foundry-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+}
+
+.foundry-filter-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(110px, 140px)) 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.foundry-batch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.foundry-select-all-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--fg-2);
+  cursor: pointer;
+}
+
+.foundry-batch-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.foundry-drafts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.foundry-draft-card {
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.foundry-draft-card:hover,
+.foundry-draft-card.is-selected {
+  border-color: var(--border-strong);
+}
+
+.foundry-draft-card.is-selected {
+  box-shadow: inset 3px 0 0 var(--c-primary);
+}
+
+.foundry-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.foundry-card-check {
+  padding-top: 4px;
+  cursor: pointer;
+}
+
+.foundry-card-title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.foundry-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.foundry-card-title {
+  font-size: 0.95rem;
+  color: var(--fg-1);
+  word-break: break-word;
+}
+
+.foundry-card-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.foundry-card-snippet {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--fg-2);
+  line-height: 1.5;
+}
+
+.foundry-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--fg-3);
+}
+
+.foundry-card-reject-note {
+  padding: 6px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--c-danger);
+  background: color-mix(in srgb, var(--c-danger) 10%, var(--bg-1));
+  color: var(--c-danger);
+  font-size: 0.8rem;
+}
+
+.foundry-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.foundry-provenance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  font-size: 0.82rem;
+}
+
+.foundry-mono-break {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--fg-2);
+  word-break: break-all;
+}
+
+.foundry-preview-card {
+  padding: 12px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.foundry-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.foundry-preview-oneliner {
+  margin: 0;
+  color: var(--c-primary);
+  font-size: 0.9rem;
+}
+
+.foundry-preview-block p,
+.foundry-preview-block ul {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: var(--fg-2);
+}
+
+.foundry-preview-block ul {
+  padding-left: 18px;
+}
+
+.foundry-preview-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.foundry-json-preview,
+.foundry-json-editor {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.foundry-json-preview {
+  margin: 0;
+  padding: 10px;
+  border-radius: 4px;
+  background: var(--bg-1);
+  border: 1px solid var(--border-subtle);
+  max-height: 220px;
+  overflow-y: auto;
+  color: var(--fg-2);
+}
+
+.foundry-modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.foundry-reject-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+[data-fx="low"] .foundry-draft-card,
+[data-fx="low"] .foundry-kpi-card {
+  box-shadow: none;
+}
+
+@media (max-width: 900px) {
+  .foundry-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .foundry-overview-row {
+    grid-template-columns: 1fr;
+  }
+  .foundry-filter-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .foundry-card-top {
+    flex-wrap: wrap;
+  }
+  .foundry-card-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  .foundry-card-actions .btn-sm,
+  .foundry-batch-btns .btn-sm,
+  .foundry-reject-presets .chip-btn {
+    min-height: 44px;
+  }
+  .foundry-provenance-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -39,6 +39,7 @@ import {
   closeOssPublishDrawer,
   handleImageFiles,
   handleLike,
+  handlePublishDraft,
   handleSoftDelete,
 } from './api.js';
 
@@ -115,16 +116,26 @@ export function initOss(getUser) {
     fetchProjects({ resetPage: true });
   });
 
-  // 分类芯片筛选 & 更多分类展开
+  // 分类芯片筛选、草稿快捷筛选 & 更多分类展开
   $('#ossCategoryChips')?.addEventListener('click', (e) => {
     if (e.target.closest('[data-oss-toggle-cats]')) {
       state.showAllCats = !state.showAllCats;
       renderHeaderAndFacets();
       return;
     }
+    const draftBtn = e.target.closest('[data-oss-draft-filter]');
+    if (draftBtn) {
+      state.statusFilter = state.statusFilter === 'draft' ? '' : 'draft';
+      state.category = '';
+      state.page = 1;
+      syncFilterHashToUrl();
+      fetchProjects({ resetPage: true });
+      return;
+    }
     const btn = e.target.closest('[data-oss-cat]');
     if (!btn) return;
     state.category = btn.dataset.ossCat || '';
+    if (state.category === '') state.statusFilter = '';
     state.page = 1;
     syncFilterHashToUrl();
     fetchProjects({ resetPage: true });
@@ -173,11 +184,13 @@ export function initOss(getUser) {
     if (kind === 'category') state.category = '';
     else if (kind === 'tag') state.tag = '';
     else if (kind === 'lang') state.lang = '';
+    else if (kind === 'status') state.statusFilter = '';
     else {
       state.category = '';
       state.tag = '';
       state.lang = '';
       state.q = '';
+      state.statusFilter = '';
     }
     state.page = 1;
     syncFilterHashToUrl();
@@ -284,6 +297,13 @@ export function initOss(getUser) {
       return;
     }
 
+    const pubBtn = e.target.closest('[data-oss-publish]');
+    if (pubBtn) {
+      e.stopPropagation();
+      handlePublishDraft(Number(pubBtn.dataset.ossPublish));
+      return;
+    }
+
     const delBtn = e.target.closest('[data-oss-delete]');
     if (delBtn) {
       e.stopPropagation();
@@ -374,6 +394,12 @@ export function initOss(getUser) {
       const id = Number(editBtn.dataset.ossEdit);
       closeOssDetail();
       openOssPublishDrawer(id);
+      return;
+    }
+
+    const pubBtn = e.target.closest('[data-oss-publish]');
+    if (pubBtn) {
+      handlePublishDraft(Number(pubBtn.dataset.ossPublish));
       return;
     }
 
@@ -539,6 +565,7 @@ export function initOss(getUser) {
       tagline: $('#ossFormTagline').value.trim(),
       description_md: $('#ossFormDescMd').value,
       featured: $('#ossFormFeatured').checked ? 1 : 0,
+      status: $('#ossFormStatus')?.value || 'published',
       cover_url: state.drawerCoverUrl,
       gallery: state.drawerGallery,
     };

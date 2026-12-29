@@ -5,7 +5,41 @@
           <h2>🌱 数字花园</h2>
         </div>
         <div class="section-tools">
+          <button class="btn btn-sm btn-ghost" id="gardenIntelModeBtn" type="button" aria-pressed="false">📡 情报站模式</button>
           <a class="btn btn-sm btn-ghost" href="/feed.xml" target="_blank" rel="noopener noreferrer">📡 RSS 订阅</a>
+        </div>
+      </div>
+
+      <div class="cyber-card garden-intel-bar" id="gardenIntelBar" style="display:none;">
+        <div class="garden-intel-bar-head">
+          <span class="bento-code">NEON_INTEL // 情报站筛选</span>
+          <span class="gb-time">双模型交叉核验 · 站长审核发布</span>
+        </div>
+        <div class="garden-intel-filters">
+          <label class="garden-intel-field">
+            <span>星级</span>
+            <select id="gardenIntelStars" aria-label="按情报星级筛选">
+              <option value="">全部星级</option>
+              <option value="3">≥ ★★★ (3星+)</option>
+              <option value="4">≥ ★★★★ (4星+)</option>
+              <option value="5">★★★★★ (5星精选)</option>
+            </select>
+          </label>
+          <label class="garden-intel-field">
+            <span>分类</span>
+            <select id="gardenIntelCategory" aria-label="按情报分类筛选">
+              <option value="">全部分类</option>
+            </select>
+          </label>
+          <label class="garden-intel-field">
+            <span>时间</span>
+            <select id="gardenIntelRange" aria-label="按时间范围筛选">
+              <option value="all">全部时间</option>
+              <option value="7d">近 7 天</option>
+              <option value="30d">近 30 天</option>
+            </select>
+          </label>
+          <button class="btn btn-sm btn-ghost" id="gardenIntelResetBtn" type="button">重置情报筛选</button>
         </div>
       </div>
 

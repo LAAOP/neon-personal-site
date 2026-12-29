@@ -22,6 +22,7 @@ export const state = {
   lang: '',
   tag: '',
   q: '',
+  statusFilter: '',
   sort: 'featured',
   page: 1,
   pageSize: (() => {
@@ -154,6 +155,7 @@ export function readFiltersFromHash() {
   state.lang = String(params.get('lang') || '').trim();
   state.tag = String(params.get('tag') || '').trim();
   state.q = String(params.get('q') || '').trim();
+  state.statusFilter = params.get('status') === 'draft' ? 'draft' : '';
   const s = params.get('sort') || 'featured';
   state.sort = VALID_SORTS.has(s) ? s : 'featured';
   const p = Number.parseInt(params.get('page') || '1', 10);
@@ -167,6 +169,7 @@ export function buildFilterHash() {
   if (state.lang) params.set('lang', state.lang);
   if (state.tag) params.set('tag', state.tag);
   if (state.q) params.set('q', state.q);
+  if (state.statusFilter === 'draft') params.set('status', 'draft');
   if (state.sort && state.sort !== 'featured') params.set('sort', state.sort);
   if (state.page > 1) params.set('page', String(state.page));
   const qs = params.toString();

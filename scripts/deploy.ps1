@@ -152,7 +152,7 @@ if (Test-Path $TempTar) { Remove-Item -Force $TempTar }
 Write-Host '[1/4] 打包项目代码（排除 .git / node_modules / data / logs / backups / .env*）...'
 Push-Location $ProjectRoot
 try {
-  & tar -czf $TempTar --exclude=.git --exclude=node_modules --exclude=data --exclude=logs --exclude=backups --exclude=.env --exclude=.env.deploy .
+  & tar -czf $TempTar --exclude=.git --exclude=node_modules --exclude=data --exclude=logs --exclude=backups --exclude=.env --exclude=.env.deploy --exclude=.env.foundry --exclude=scripts/foundry/.env.foundry --exclude=scripts/foundry/.env.foundry.* .
   if ($LASTEXITCODE -ne 0) { throw '本地打包代码失败' }
 } finally {
   Pop-Location

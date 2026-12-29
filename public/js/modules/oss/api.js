@@ -41,6 +41,9 @@ export async function fetchProjects({ resetPage = false } = {}) {
     if (state.lang) params.set('lang', state.lang);
     if (state.tag) params.set('tag', state.tag);
     if (state.q) params.set('q', state.q);
+    if (state.statusFilter === 'draft' && runtime.getUserFn()?.role === 'admin') {
+      params.set('status', 'draft');
+    }
     params.set('sort', state.sort);
     params.set('limit', String(state.pageSize));
     params.set('offset', String(offset));
@@ -144,6 +147,8 @@ export async function openOssPublishDrawer(editId = null) {
       $('#ossFormTagline').value = project.tagline || '';
       $('#ossFormDescMd').value = project.description_md || '';
       $('#ossFormFeatured').checked = Boolean(project.featured);
+      const statusSel = $('#ossFormStatus');
+      if (statusSel) statusSel.value = project.status === 'draft' ? 'draft' : 'published';
       renderDrawerImages();
     } catch (err) {
       showToast(err.message || '加载项目编辑数据失败', 'err');
@@ -228,6 +233,22 @@ export async function handleLike(id) {
     }
   } catch (err) {
     showToast(err.message || '点赞失败', 'err');
+  }
+}
+
+export async function handlePublishDraft(id) {
+  try {
+    await api(`/api/oss/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({ status: 'published' }),
+    });
+    showToast('🚀 已公开上线，所有访客现可浏览！', 'ok');
+    if (state.activeDetail?.id === id) {
+      closeOssDetail();
+    }
+    await fetchProjects({ resetPage: false });
+  } catch (err) {
+    showToast(err.message || '公开上线失败', 'err');
   }
 }
 

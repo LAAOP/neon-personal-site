@@ -294,6 +294,12 @@ async function loadLoungeModerationAdminLazy() {
   await mod.loadLoungeModerationAdmin();
 }
 
+async function loadAdminFoundryLazy() {
+  const mod = await import(assetUrl('./modules/admin-foundry.js', import.meta.url));
+  mod.initAdminFoundry?.();
+  await mod.loadAdminFoundry?.();
+}
+
 async function queueChatSummonPromptLazy(promptText) {
   const mod = await ensureModuleInitialized('chat');
   mod.queueChatSummonPrompt(promptText);
@@ -1400,12 +1406,14 @@ async function openAdminWithTab(tab) {
   }
   openModal('adminModal');
   $$('[data-admin-tab]').forEach((b) => b.classList.toggle('active', b.dataset.adminTab === tab));
-  ['slides', 'site', 'llm', 'lounge', 'analytics', 'backup'].forEach((t) => {
+  ['slides', 'foundry', 'site', 'llm', 'lounge', 'analytics', 'backup'].forEach((t) => {
     const pane = $(`#adminTab-${t}`);
     if (pane) pane.style.display = t === tab ? 'block' : 'none';
   });
 
-  if (tab === 'llm') {
+  if (tab === 'foundry') {
+    await loadAdminFoundryLazy();
+  } else if (tab === 'llm') {
     const { config } = await api('/api/chat/llm-config');
     $('#llmApiUrl').value = config.apiUrl || '';
     $('#llmModel').value = config.model || '';

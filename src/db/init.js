@@ -944,6 +944,7 @@ export function initDatabase() {
       sort_order INTEGER NOT NULL DEFAULT 100,
       views INTEGER NOT NULL DEFAULT 0,
       likes INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'published',
       created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
       deleted_at TEXT DEFAULT NULL
@@ -988,6 +989,7 @@ export function initDatabase() {
     ['sort_order', 'INTEGER NOT NULL DEFAULT 100'],
     ['views', 'INTEGER NOT NULL DEFAULT 0'],
     ['likes', 'INTEGER NOT NULL DEFAULT 0'],
+    ['status', "TEXT NOT NULL DEFAULT 'published'"],
     ['updated_at', "TEXT NOT NULL DEFAULT (datetime('now', '+8 hours'))"],
     ['deleted_at', 'TEXT DEFAULT NULL'],
   ];
@@ -996,6 +998,33 @@ export function initDatabase() {
       db.exec(`ALTER TABLE oss_projects ADD COLUMN ${col} ${def};`);
     }
   }
+
+  // NEON FOUNDRY (F0): AI 工坊草稿箱表与索引
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS foundry_drafts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kind TEXT NOT NULL CHECK(kind IN ('intel_card','oss_candidate','arena_report','game_pack','lab_game','lore_entry','trpg_script','ops_report','pet_lines')),
+      target TEXT NOT NULL DEFAULT '',
+      title TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      original_payload_json TEXT NOT NULL DEFAULT '',
+      source_json TEXT NOT NULL DEFAULT '{}',
+      scores_json TEXT NOT NULL DEFAULT '{}',
+      dedupe_key TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','published')),
+      reject_reason TEXT NOT NULL DEFAULT '',
+      published_ref TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now', '+8 hours')),
+      reviewed_at TEXT DEFAULT NULL
+    );
+
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_foundry_drafts_dedupe
+      ON foundry_drafts(dedupe_key);
+    CREATE INDEX IF NOT EXISTS idx_foundry_drafts_status_kind
+      ON foundry_drafts(status, kind, id DESC);
+    CREATE INDEX IF NOT EXISTS idx_foundry_drafts_pubref
+      ON foundry_drafts(published_ref);
+  `);
 
   // Sprint 14: 赛博聊天室 (CYBER LOUNGE) 消息、禁言与风控审计三表
   db.exec(`

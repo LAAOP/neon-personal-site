@@ -20,6 +20,7 @@ export function queueChatSummonPrompt(promptText) {
 }
 
 const SLASH_COMMANDS = [
+  { cmd: '/intel ', desc: '检索已发布情报卡并作为回答上下文（支持关键词）' },
   { cmd: '/todo ', desc: '快速添加日常待办（支持 #分类 !高 明天）' },
   { cmd: '/spark ', desc: '瞬间记录一条灵感一闪' },
   { cmd: '/review week', desc: '读取站内真实数据生成近 7 天周报' },

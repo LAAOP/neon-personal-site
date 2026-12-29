@@ -32,6 +32,7 @@ import playersRoutes from './routes/players.js';
 import notificationsRoutes from './routes/notifications.js';
 import telemetryRoutes, { flushPendingPageViews, scheduleTelemetryCleanup } from './routes/telemetry.js';
 import { gameOgRouter, gardenApiRouter, ossOgRouter, seoFeedRouter } from './routes/growth.js';
+import foundryRoutes, { foundryEnabledGuard, foundryJsonErrorHandler } from './routes/foundry.js';
 import { syncBuiltinGames } from './utils/arcade.js';
 
 export function createApp({
@@ -53,8 +54,6 @@ export function createApp({
   app.set('trust proxy', config.trustProxy);
   app.locals.assetVersion = assetVersion;
 
-  app.use(express.json({ limit: '8mb' }));
-
   // 安全响应头与 CSP（遵循评审 5.3 P0 & P2）
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -70,6 +69,18 @@ export function createApp({
     );
     next();
   });
+
+  // NEON FOUNDRY 底座路由（必须先于全局 8mb json 解析：未配置令牌返回 404、512KB 体限制与 413 提示、站长 Session 鉴权）
+  app.use(
+    '/api/foundry',
+    foundryEnabledGuard,
+    express.json({ limit: '512kb' }),
+    foundryJsonErrorHandler,
+    attachUserMiddleware,
+    foundryRoutes
+  );
+
+  app.use(express.json({ limit: '8mb' }));
 
   // 托管用户上传图片目录（静态资源，不经过 attachUser 鉴权与数据库查询）
   app.use(

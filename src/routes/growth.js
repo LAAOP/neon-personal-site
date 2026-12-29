@@ -53,21 +53,88 @@ function extractSparkTitle(content) {
   return Array.from(firstLine.trim()).slice(0, 48).join('');
 }
 
+function safeHttpUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!/^https?:\/\//i.test(s)) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'http:' || u.protocol === 'https:') return u.toString();
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function buildIntelMeta(payloadJson, scoresJson) {
+  if (!payloadJson) return null;
+  let payload;
+  try {
+    payload = JSON.parse(payloadJson);
+  } catch {
+    return null;
+  }
+  if (!payload || typeof payload !== 'object') return null;
+
+  let scores = {};
+  try {
+    scores = JSON.parse(scoresJson || '{}') || {};
+  } catch {
+    scores = {};
+  }
+
+  const starsRaw = Number(payload.stars ?? scores.stars ?? 0);
+  const stars = Number.isInteger(starsRaw) ? Math.min(5, Math.max(1, starsRaw)) : 3;
+  const quotes = Array.isArray(payload.quotes)
+    ? payload.quotes
+        .slice(0, 5)
+        .map((q) => ({
+          text: String(q?.text || '').slice(0, 400),
+          from: String(q?.from || '').slice(0, 120),
+        }))
+        .filter((q) => q.text)
+    : [];
+
+  return {
+    stars,
+    category: String(payload.category || '').slice(0, 32),
+    one_liner: String(payload.one_liner || '').slice(0, 240),
+    why_it_matters: String(payload.why_it_matters || '').slice(0, 600),
+    key_points: Array.isArray(payload.key_points)
+      ? payload.key_points.slice(0, 8).map((pt) => String(pt || '').slice(0, 200)).filter(Boolean)
+      : [],
+    how_to_try: String(payload.how_to_try || '').slice(0, 400),
+    quotes,
+    source_url: safeHttpUrl(payload.source_url),
+    is_weekly: Boolean(payload.is_weekly),
+    verifiedBadge: '🤖 AI 整理 · 已人工审核',
+  };
+}
+
 /* ==========================================================================
-   1. 公开数字花园接口：GET /api/garden（公开、分页、按标签筛选，仅限站长公开灵感）
+   1. 公开数字花园接口：GET /api/garden（公开、分页、按标签与情报元数据筛选）
    ========================================================================== */
 gardenApiRouter.get('/', (req, res) => {
   const db = getDb();
   const page = Math.max(1, Number.parseInt(req.query.page || '1', 10) || 1);
   const limit = Math.min(Math.max(Number.parseInt(req.query.limit || '20', 10) || 20, 1), 50);
   const tagFilter = String(req.query.tag || '').trim();
+  const minStarsRaw = Number.parseInt(String(req.query.minStars || ''), 10);
+  const minStars = Number.isInteger(minStarsRaw) && minStarsRaw >= 1 && minStarsRaw <= 5 ? minStarsRaw : 0;
+  const categoryFilter = String(req.query.category || '').trim();
+  const rangeRaw = String(req.query.range || 'all').trim().toLowerCase();
+  const range = rangeRaw === '7d' || rangeRaw === '30d' ? rangeRaw : 'all';
 
   const allPublic = db
     .prepare(
       `SELECT s.id, s.content, s.tags, s.color, s.image_url, s.created_at, s.updated_at,
-              u.nickname AS author_nickname, u.username AS author_username
+              u.nickname AS author_nickname, u.username AS author_username,
+              fd.payload_json AS intel_payload_json, fd.scores_json AS intel_scores_json
        FROM sparks s
        INNER JOIN users u ON u.id = s.user_id
+       LEFT JOIN foundry_drafts fd
+         ON fd.published_ref = ('spark:' || s.id)
+        AND fd.kind = 'intel_card'
+        AND fd.status = 'published'
        WHERE s.is_public = 1
          AND s.deleted_at IS NULL
          AND u.role = 'admin'
@@ -76,26 +143,57 @@ gardenApiRouter.get('/', (req, res) => {
     .all();
 
   const tagCounts = new Map();
-  for (const s of allPublic) {
+  const intelCategoryCounts = new Map();
+  const enriched = allPublic.map((s) => {
     String(s.tags || '')
       .split(/[,，]/)
       .map((t) => t.trim())
       .filter(Boolean)
       .forEach((t) => tagCounts.set(t, (tagCounts.get(t) || 0) + 1));
-  }
+
+    const intel = buildIntelMeta(s.intel_payload_json, s.intel_scores_json);
+    if (intel?.category) {
+      intelCategoryCounts.set(intel.category, (intelCategoryCounts.get(intel.category) || 0) + 1);
+    }
+    return { ...s, intel };
+  });
 
   const tags = Array.from(tagCounts.entries())
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 
-  let filtered = allPublic;
+  const intelCategories = Array.from(intelCategoryCounts.entries())
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+  let cutoffStr = '';
+  if (range === '7d' || range === '30d') {
+    const days = range === '7d' ? 7 : 30;
+    cutoffStr = new Date(Date.now() + (8 - days * 24) * 3600 * 1000)
+      .toISOString()
+      .replace('T', ' ')
+      .slice(0, 19);
+  }
+
+  let filtered = enriched;
   if (tagFilter) {
-    filtered = allPublic.filter((s) =>
+    filtered = filtered.filter((s) =>
       String(s.tags || '')
         .split(/[,，]/)
         .map((t) => t.trim())
         .some((t) => t === tagFilter || t.startsWith(`${tagFilter}/`))
     );
+  }
+  if (minStars > 0) {
+    filtered = filtered.filter((s) => s.intel && s.intel.stars >= minStars);
+  }
+  if (categoryFilter) {
+    filtered = filtered.filter(
+      (s) => s.intel && s.intel.category.toLowerCase() === categoryFilter.toLowerCase()
+    );
+  }
+  if (cutoffStr) {
+    filtered = filtered.filter((s) => String(s.created_at || '') >= cutoffStr);
   }
 
   const total = filtered.length;
@@ -113,11 +211,13 @@ gardenApiRouter.get('/', (req, res) => {
     author_username: s.author_username || '',
     created_at: s.created_at,
     updated_at: s.updated_at,
+    intel: s.intel || null,
   }));
 
   return res.json({
     sparks,
     tags,
+    intelCategories,
     pagination: {
       page,
       limit,
@@ -297,7 +397,7 @@ seoFeedRouter.get('/sitemap.xml', (req, res) => {
   const ossList = db
     .prepare(
       `SELECT slug, updated_at, created_at FROM oss_projects
-       WHERE deleted_at IS NULL
+       WHERE deleted_at IS NULL AND COALESCE(status, 'published') = 'published'
        ORDER BY sort_order ASC, id DESC`
     )
     .all();
@@ -417,7 +517,7 @@ ossOgRouter.get('/:slug', (req, res) => {
     .prepare(
       `SELECT slug, name, tagline, category, language, cover_url, stars_count
        FROM oss_projects
-       WHERE slug = ? AND deleted_at IS NULL`
+       WHERE slug = ? AND deleted_at IS NULL AND COALESCE(status, 'published') = 'published'`
     )
     .get(slug);
 

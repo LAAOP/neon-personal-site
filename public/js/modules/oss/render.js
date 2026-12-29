@@ -53,6 +53,14 @@ export function renderActiveFiltersBar() {
       </button>
     `);
   }
+  if (state.statusFilter === 'draft') {
+    pills.push(`
+      <button class="arcade-active-pill" type="button" data-oss-clear="status" aria-label="清除草稿筛选">
+        <span>状态: 待补图草稿</span>
+        <span class="arcade-pill-x" aria-hidden="true">×</span>
+      </button>
+    `);
+  }
 
   if (!pills.length) {
     bar.style.display = 'none';
@@ -283,8 +291,13 @@ export function renderHeaderAndFacets() {
     }
 
     const chips = [
-      `<button type="button" class="chip-btn oss-cat-chip ${state.category === '' ? 'active' : ''}" data-oss-cat=""><span>全部</span> <span class="arcade-chip-cnt">${facets.totalAll || 0}</span></button>`,
+      `<button type="button" class="chip-btn oss-cat-chip ${state.category === '' && state.statusFilter === '' ? 'active' : ''}" data-oss-cat=""><span>全部</span> <span class="arcade-chip-cnt">${facets.totalAll || 0}</span></button>`,
     ];
+    if (isAdmin && (Number(facets.draftCount || 0) > 0 || state.statusFilter === 'draft')) {
+      chips.push(
+        `<button type="button" class="chip-btn oss-cat-chip ${state.statusFilter === 'draft' ? 'active' : ''}" data-oss-draft-filter="1"><span>📦 待补图草稿</span> <span class="arcade-chip-cnt">${Number(facets.draftCount || 0)}</span></button>`
+      );
+    }
     for (const c of visible) {
       chips.push(
         `<button type="button" class="chip-btn oss-cat-chip ${state.category === c.name ? 'active' : ''}" data-oss-cat="${escapeHtml(c.name)}"><span>${escapeHtml(c.name)}</span> <span class="arcade-chip-cnt">${c.count || 0}</span></button>`
@@ -377,6 +390,7 @@ export function buildProjectRowHtml(p, isAdmin) {
       <div class="arcade-row-main">
         <div class="arcade-row-title-line">
           <h3 class="arcade-row-title">${escapeHtml(p.name)}</h3>
+          ${p.status === 'draft' ? '<span class="badge badge-highlight">草稿 · 仅站长</span>' : ''}
           ${p.featured ? '<span class="arcade-featured-star">⭐ 精选</span>' : ''}
           ${
             p.language
@@ -404,6 +418,11 @@ export function buildProjectRowHtml(p, isAdmin) {
 
       <div class="arcade-row-actions oss-row-actions" data-stop-open="1">
         <div class="arcade-row-btn-stack">
+          ${
+            isAdmin && p.status === 'draft'
+              ? `<button type="button" class="btn btn-sm btn-ghost-accent arcade-row-act-btn" data-oss-publish="${p.id}">🚀 公开</button>`
+              : ''
+          }
           <button type="button" class="btn btn-sm btn-ghost-accent arcade-row-act-btn" data-oss-open="${escapeHtml(p.slug)}">📖 详情</button>
           ${
             safeRepo
@@ -659,6 +678,7 @@ export function renderDetailModal(project) {
   const metaEl = $('#ossDetailMeta');
   if (metaEl) {
     metaEl.innerHTML = [
+      project.status === 'draft' ? '<span class="badge badge-highlight">草稿 · 仅站长可见</span>' : '',
       `<span class="badge">${escapeHtml(project.category)}</span>`,
       project.language
         ? `<span class="oss-lang-pill"><i class="oss-lang-dot" data-lang-tone="${escapeHtml(tone)}"></i>${escapeHtml(project.language)}</span>`
@@ -687,6 +707,7 @@ export function renderDetailModal(project) {
       }
       <button type="button" class="btn btn-sm btn-ghost" id="ossDetailCopyShareBtn">🔗 复制分享链接</button>
       <button type="button" class="like-btn oss-like-btn ${project.liked_by_me ? 'liked' : ''}" id="ossDetailLikeBtn" data-oss-like="${project.id}">♥ <span>${Number(project.likes || 0)}</span> 推荐点赞</button>
+      ${isAdmin && project.status === 'draft' ? `<button type="button" class="btn btn-sm btn-ghost-accent" id="ossDetailPublishBtn" data-oss-publish="${project.id}">🚀 公开上线</button>` : ''}
       ${isAdmin ? `<button type="button" class="btn btn-sm btn-ghost" id="ossDetailAdminEditBtn" data-oss-edit="${project.id}">✎ 编辑</button>` : ''}
     `;
   }
@@ -780,6 +801,8 @@ export function resetDrawerForm() {
   $('#ossFormTagline').value = '';
   $('#ossFormDescMd').value = '';
   $('#ossFormFeatured').checked = false;
+  const statusSel = $('#ossFormStatus');
+  if (statusSel) statusSel.value = 'published';
 
   switchDrawerMdTab('edit');
   renderDrawerImages();

@@ -49,7 +49,7 @@ router.get('/member-card', (req, res) => {
     worksByKind,
     gamesCount: safeScalar(db, "SELECT COUNT(*) AS c FROM games WHERE deleted_at IS NULL AND status = 'published'"),
     totalGamePlays: safeScalar(db, "SELECT COALESCE(SUM(play_count), 0) AS s FROM games WHERE deleted_at IS NULL AND status = 'published'"),
-    ossCount: safeScalar(db, 'SELECT COUNT(*) AS c FROM oss_projects WHERE deleted_at IS NULL'),
+    ossCount: safeScalar(db, "SELECT COUNT(*) AS c FROM oss_projects WHERE deleted_at IS NULL AND COALESCE(status, 'published') = 'published'"),
     roomsCount: safeScalar(db, 'SELECT COUNT(*) AS c FROM trpg_rooms'),
     membersCount: safeScalar(db, 'SELECT COUNT(*) AS c FROM users WHERE COALESCE(is_guest, 0) = 0'),
   };

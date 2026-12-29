@@ -11,6 +11,9 @@ backups/
 logs/
 .env
 .env.deploy
+scripts/foundry/.env.foundry
+scripts/foundry/.env.foundry.*
+neon-foundry-data/
 .DS_Store
 *.key
 *_ed25519

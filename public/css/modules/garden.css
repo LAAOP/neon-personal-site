@@ -87,3 +87,146 @@
   display: flex;
   justify-content: center;
 }
+
+/* 📡 NEON 情报站模式 */
+.garden-intel-bar {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: var(--border-strong);
+  background: var(--bg-1);
+}
+
+.garden-intel-bar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.garden-intel-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.garden-intel-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--fg-2);
+}
+
+.garden-intel-field select {
+  min-width: 140px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-2);
+  color: var(--fg-1);
+}
+
+.garden-intel-card {
+  gap: 12px;
+}
+
+.garden-intel-stars {
+  color: var(--c-highlight);
+  border-color: var(--border-strong);
+  background: var(--bg-2);
+}
+
+.garden-intel-source {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--fg-2);
+}
+
+.garden-intel-verified {
+  font-size: 0.74rem;
+}
+
+.garden-intel-summary-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.garden-intel-title-col {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.garden-intel-title {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+  color: var(--fg-1);
+}
+
+.garden-intel-oneliner {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: 0.92rem;
+}
+
+.garden-intel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.garden-intel-details {
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-0);
+}
+
+.garden-intel-block strong {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--c-primary);
+  margin-bottom: 4px;
+}
+
+.garden-intel-block p {
+  margin: 0;
+  color: var(--fg-1);
+  font-size: 0.9rem;
+}
+
+.garden-intel-points {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--fg-1);
+  font-size: 0.88rem;
+}
+
+.garden-intel-quotes blockquote {
+  margin: 4px 0;
+  padding: 6px 10px;
+  border-left: 2px solid var(--c-primary);
+  background: var(--bg-1);
+  color: var(--fg-2);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 768px) {
+  .garden-intel-field {
+    flex: 1 1 140px;
+  }
+  .garden-intel-actions .btn,
+  #gardenIntelModeBtn {
+    min-height: 44px;
+  }
+}
