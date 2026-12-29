@@ -3,7 +3,8 @@
   <header class="arcade-player-bar retro-pod-bar">
     <div class="arcade-player-left">
       <button class="btn btn-sm btn-ghost" id="retroBackBtn" type="button">← 返回卡带馆</button>
-      <span class="badge badge-primary">RETRO · FC</span>
+      <span class="badge badge-primary" id="retroPlatformBadge">RETRO · FC</span>
+      <span class="badge badge-highlight" id="retroSyncModeBadge" style="display:none;">📺 推流</span>
       <span class="badge badge-primary" id="retroRoleBadge">单机插卡</span>
       <strong class="arcade-player-title" id="retroTitle">NEON RETRO POD</strong>
       <button class="arcade-room-code-pill" id="retroRoomCodePill" type="button" style="display:none;" title="点击复制 6 位房间码">RETRO: ------</button>
@@ -60,21 +61,22 @@
         <!-- 快捷气泡弹窗 -->
         <div class="retro-emote-toast" id="retroEmoteToast" style="display:none;" aria-live="polite"></div>
 
-        <!-- 房主未插卡槽位引导遮罩 -->
+        <!-- 房主未插卡槽位引导遮罩（自适应 FC / Neo Geo / 帧同步客机同卡验证） -->
         <div class="retro-drop-overlay" id="retroDropOverlay">
           <div class="retro-drop-card">
-            <div class="arcade-go-kicker">CARTRIDGE SLOT // 红白机卡带插槽</div>
-            <h3>拖入本地 <code>.nes</code> 卡带即可开玩</h3>
-            <p class="retro-drop-desc">
-              采用纯本地 <code>jsnes</code> 模拟器 + 房主 WebRTC 60fps 像素推流，<strong>零不同步</strong>，2P 无需下载 ROM 即可点链直连。
+            <div class="arcade-go-kicker" id="retroDropKicker">CARTRIDGE SLOT // 红白机卡带插槽</div>
+            <h3 id="retroDropHeading">拖入本地 <code>.nes</code> 卡带即可开玩</h3>
+            <p class="retro-drop-desc" id="retroDropDesc">
+              采用纯本地模拟器 + WebRTC 联机引擎，支持 60fps 像素推流与 ~4 KB/s 帧同步双模式。
             </p>
-            <input id="retroRomFileInput" type="file" accept=".nes,application/octet-stream" hidden />
+            <div class="retro-bios-pill" id="retroPodBiosPill" style="display:none;"></div>
+            <input id="retroRomFileInput" type="file" accept=".nes,.zip,application/octet-stream,application/zip" multiple hidden />
             <div class="retro-drop-actions">
               <button class="btn btn-primary" id="retroPickRomBtn" type="button">📂 选择本地 .nes 文件</button>
               <button class="btn btn-ghost-accent" id="retroLoadDemoBtn" type="button">⚡ 一键试玩内置 2P 测试卡带</button>
             </div>
-            <div class="retro-privacy-note">
-              🔒 隐私与合规声明：卡带文件仅在你的浏览器内存中运行，绝不上传至服务器。支持 21 种主流 NES Mapper（NROM/MMC1/UxROM/CNROM/MMC3/MMC5 等）。
+            <div class="retro-privacy-note" id="retroDropPrivacyNote">
+              🔒 隐私与合规声明：卡带与 BIOS 文件仅在你的浏览器本地运行，绝不上传至服务器。
             </div>
           </div>
         </div>
@@ -102,12 +104,12 @@
           <button class="arcade-vbtn down" type="button" data-retro-action="down" aria-label="下">▼</button>
         </div>
         <div class="retro-vpad-center">
-          <button class="retro-vpill" type="button" data-retro-action="select">SELECT</button>
-          <button class="retro-vpill" type="button" data-retro-action="start">START</button>
+          <button class="retro-vpill" id="retroVbtnSelect" type="button" data-retro-action="select">SELECT</button>
+          <button class="retro-vpill" id="retroVbtnStart" type="button" data-retro-action="start">START</button>
         </div>
         <div class="retro-vpad-ab-grid">
-          <button class="arcade-vbtn retro-turbo-btn" type="button" data-retro-action="turboB" aria-label="连发B">TB</button>
-          <button class="arcade-vbtn retro-turbo-btn" type="button" data-retro-action="turboA" aria-label="连发A">TA</button>
+          <button class="arcade-vbtn retro-turbo-btn" id="retroVbtnTurboB" type="button" data-retro-action="turboB" aria-label="连发B/D键">TB</button>
+          <button class="arcade-vbtn retro-turbo-btn" id="retroVbtnTurboA" type="button" data-retro-action="turboA" aria-label="连发A/C键">TA</button>
           <button class="arcade-vbtn ab-b" type="button" data-retro-action="b" aria-label="B键">B</button>
           <button class="arcade-vbtn ab-a" type="button" data-retro-action="a" aria-label="A键">A</button>
         </div>
@@ -129,7 +131,23 @@
             <strong>🌐 邀请群友异地联机</strong>
             <span class="badge badge-primary">P2P 推流</span>
           </div>
-          <p class="gb-time" style="margin:0 0 8px;">房主推流 60fps 像素画面给 2P，永不同步，群友免找 ROM 点开链接即刻开黑。</p>
+          <p class="gb-time" style="margin:0 0 8px;">房主推流 60fps 像素画面给 2P（免下 ROM），FC 开源卡带还支持 ⚡ 帧同步（~4 KB/s 无损画质）。</p>
+          <div class="form-field" id="retroSyncModePickerWrap" style="margin:0 0 8px;">
+            <label>联机同步引擎</label>
+            <div class="segmented-ctrl" id="retroSyncModeSeg">
+              <button class="seg-btn active" type="button" data-sync-mode="stream">📺 画面推流</button>
+              <button class="seg-btn" type="button" data-sync-mode="lockstep">⚡ 帧同步</button>
+            </div>
+          </div>
+          <div class="form-field" id="retroInputDelayWrap" style="display:none;margin:0 0 8px;">
+            <label>帧同步输入缓冲（越低越跟手，跨省建议 3–4 帧）</label>
+            <div class="segmented-ctrl" id="retroDelaySeg">
+              <button class="seg-btn" type="button" data-input-delay="2">2 帧</button>
+              <button class="seg-btn active" type="button" data-input-delay="3">3 帧</button>
+              <button class="seg-btn" type="button" data-input-delay="4">4 帧</button>
+              <button class="seg-btn" type="button" data-input-delay="6">6 帧</button>
+            </div>
+          </div>
           <div class="form-field" id="retroHostGuestNickWrap" style="display:none;margin:0 0 8px;">
             <label for="retroHostGuestNickInput">免注册临时昵称（开房用）</label>
             <input id="retroHostGuestNickInput" type="text" maxlength="20" placeholder="输入临时昵称即可直接开房…" />

@@ -21,6 +21,12 @@ import {
   saveKeymap,
 } from './state.js';
 import { JsNesAdapter } from './nes-engine.js';
+import {
+  FbNeoAdapter,
+  loadCachedNeoGeoBios,
+  saveCachedNeoGeoBios,
+} from './neogeo-engine.js';
+import { RetroLockstepSession } from './lockstep.js';
 import { RetroInputController } from './input.js';
 import { RetroRtcTransport } from './rtc-transport.js';
 import {
@@ -38,10 +44,12 @@ import {
 import {
   bindRetroHallEvents,
   loadRetroCatalog,
+  refreshNeoGeoBiosStatusUi,
   refreshRetroHallRooms,
   renderRetroCatalogList,
   renderRetroHallLicenseBar,
   renderRetroHallLiveRooms,
+  switchHallPlatform,
 } from './lobby.js';
 import {
   copyRetroText,
@@ -72,11 +80,22 @@ function resetDiagnostics() {
     audioMode: rst.engine?.audioMode || 'pending',
     hasTurn: false,
     gamepadName: rst.diag.gamepadName || '',
+    lockstepFrame: 0,
+    lockstepStalls: 0,
+    lockstepResyncs: 0,
   };
+}
+
+function teardownLockstep() {
+  if (rst.lockstep) {
+    rst.lockstep.destroy();
+    rst.lockstep = null;
+  }
 }
 
 function teardownRtc() {
   hostRtcBooting = false;
+  teardownLockstep();
   if (rst.rtc) {
     rst.rtc.destroy();
     rst.rtc = null;
@@ -93,11 +112,17 @@ function teardownRtc() {
   resetDiagnostics();
 }
 
-function ensureHostEngine() {
-  if (rst.engine) return rst.engine;
+function ensureHostEngine(platform = rst.platform) {
+  const targetPlatform = platform === 'neogeo' ? 'neogeo' : 'nes';
+  if (rst.engine && rst.engine.platform === targetPlatform) return rst.engine;
+  if (rst.engine) {
+    teardownLockstep();
+    rst.engine.destroy();
+    rst.engine = null;
+  }
   const canvas = $('#retroNesCanvas');
   const preset = STREAM_QUALITY_PRESETS[rst.qualityId] || STREAM_QUALITY_PRESETS.standard;
-  rst.engine = new JsNesAdapter(canvas, {
+  const commonOpts = {
     streamScale: preset.scale,
     muted: rst.muted,
     onFpsUpdate: (fps) => {
@@ -110,7 +135,7 @@ function ensureHostEngine() {
       renderRetroDiagnostics();
     },
     onVisibilityPause: (hidden) => {
-      if (rst.mode === 'online' && rst.rtc) {
+      if (rst.mode === 'online' && rst.rtc && rst.syncMode === 'stream') {
         rst.rtc.sendCtrl({
           type: 'rom_state',
           romName: rst.engine?.romMeta?.name || '',
@@ -121,14 +146,49 @@ function ensureHostEngine() {
         });
       }
     },
-  });
+  };
+  rst.engine = targetPlatform === 'neogeo'
+    ? new FbNeoAdapter(canvas, commonOpts)
+    : new JsNesAdapter(canvas, commonOpts);
   return rst.engine;
+}
+
+function ensureLockstepSession(role) {
+  if (rst.syncMode !== 'lockstep' || rst.platform !== 'nes') return null;
+  if (rst.lockstep && rst.lockstep.role === role) return rst.lockstep;
+  teardownLockstep();
+  const engine = ensureHostEngine('nes');
+  const session = new RetroLockstepSession({
+    role,
+    engine,
+    inputDelay: rst.inputDelay,
+    getLocalMask: () => rst.inputCtrl?.getCurrentLocalMask() || { btn: 0, turbo: 0 },
+    sendInputPacket: (pkt) => {
+      rst.rtc?.sendRawInputPacket(pkt);
+    },
+    sendCtrl: (msg) => rst.rtc?.sendCtrl(msg) || false,
+    onStats: (st) => {
+      rst.diag.lockstepFrame = st.frame;
+      rst.diag.lockstepStalls = st.stallFrames;
+      rst.diag.lockstepResyncs = st.resyncCount;
+      renderRetroDiagnostics();
+    },
+    onResyncNotice: (text) => {
+      showToast(text, 'ok');
+    },
+  });
+  rst.lockstep = session;
+  return session;
 }
 
 function ensureInputController() {
   if (rst.inputCtrl) return rst.inputCtrl;
   rst.inputCtrl = new RetroInputController({
     onLocalInput: (btn, turbo) => {
+      if (rst.syncMode === 'lockstep' && rst.mode === 'online') {
+        // 帧同步模式下由 RetroLockstepSession 在每帧按缓冲延迟统一采样
+        return;
+      }
       if (rst.isHost) {
         rst.engine?.setHostInput(btn, turbo);
       } else if (rst.rtc) {
@@ -186,11 +246,10 @@ async function startHostRtcForPeer() {
   hostRtcBooting = true;
 
   try {
-    const engine = ensureHostEngine();
-    const [iceCfg, mediaStream] = await Promise.all([
-      fetchRetroIceConfig(),
-      engine.getCaptureStream(),
-    ]);
+    const engine = ensureHostEngine(rst.platform);
+    const isLockstep = rst.platform === 'nes' && rst.syncMode === 'lockstep';
+    const iceCfg = await fetchRetroIceConfig();
+    const mediaStream = isLockstep ? null : await engine.getCaptureStream();
     if (!rst.open || rst.mode !== 'online' || !rst.isHost) {
       hostRtcBooting = false;
       return;
@@ -198,10 +257,13 @@ async function startHostRtcForPeer() {
 
     rst.diag.hasTurn = Boolean(iceCfg?.hasTurn);
     const preset = STREAM_QUALITY_PRESETS[rst.qualityId] || STREAM_QUALITY_PRESETS.standard;
-    engine.setStreamScale(preset.scale);
+    if (!isLockstep) engine.setStreamScale(preset.scale);
+
+    const lockstepSession = isLockstep ? ensureLockstepSession('host') : null;
 
     const rtc = new RetroRtcTransport({
       role: 'host',
+      syncMode: isLockstep ? 'lockstep' : 'stream',
       iceServers: iceCfg?.iceServers || [],
       maxBitrate: preset.maxBitrate,
       sendSignal: async (kind, payload) => {
@@ -211,9 +273,18 @@ async function startHostRtcForPeer() {
       onRemoteInput: (btnMask, turboMask) => {
         rst.engine?.setGuestInput(btnMask, turboMask);
       },
-      onCtrlMessage: (msg) => {
+      onLockstepPacket: (pkt) => {
+        rst.lockstep?.handleRemoteInputPacket(pkt);
+      },
+      onCtrlMessage: async (msg) => {
         if (msg.type === '__ctrl_ready') {
           syncRomStateToPeer();
+          if (rst.lockstep && rst.engine?.romLoaded) {
+            rst.lockstep.start();
+          }
+          return;
+        }
+        if (rst.lockstep && (await rst.lockstep.handleCtrlMessage(msg))) {
           return;
         }
         if (msg.type === 'emote' && msg.text) {
@@ -231,7 +302,7 @@ async function startHostRtcForPeer() {
         rst.diag.iceState = stats.iceState || rst.diag.iceState;
         rst.diag.candidateType = stats.candidateType || rst.diag.candidateType;
         if (stats.rttMs != null) rst.diag.rttMs = stats.rttMs;
-        if (stats.fps) rst.diag.fps = stats.fps;
+        if (stats.fps && !isLockstep) rst.diag.fps = stats.fps;
         if (stats.bitrateKbps) rst.diag.bitrateKbps = stats.bitrateKbps;
         renderRetroNetPill();
         renderRetroDiagnostics();
@@ -239,10 +310,13 @@ async function startHostRtcForPeer() {
     });
 
     rst.rtc = rtc;
+    if (lockstepSession && rst.engine?.romLoaded) {
+      lockstepSession.start();
+    }
     await rtc.startAsHost(mediaStream);
     renderRetroAll();
   } catch (err) {
-    showRetroNotice(`建立 WebRTC 推流失败：${err.message || err}`, true);
+    showRetroNotice(`建立 WebRTC 联机通道失败：${err.message || err}`, true);
     teardownRtc();
   } finally {
     hostRtcBooting = false;
@@ -253,16 +327,25 @@ async function ensureGuestRtc() {
   if (rst.rtc) return rst.rtc;
   const iceCfg = await fetchRetroIceConfig();
   rst.diag.hasTurn = Boolean(iceCfg?.hasTurn);
+  const isLockstep = rst.platform === 'nes' && rst.syncMode === 'lockstep';
+  if (isLockstep) {
+    ensureLockstepSession('guest');
+  }
 
   const rtc = new RetroRtcTransport({
     role: 'guest',
+    syncMode: isLockstep ? 'lockstep' : 'stream',
     iceServers: iceCfg?.iceServers || [],
     getLocalMask: () => rst.inputCtrl?.getCurrentLocalMask() || { btn: 0, turbo: 0 },
     sendSignal: async (kind, payload) => {
       if (!rst.roomCode) return;
       await sendRetroSignalApi(rst.roomCode, { toSeat: 0, kind, payload });
     },
+    onLockstepPacket: (pkt) => {
+      rst.lockstep?.handleRemoteInputPacket(pkt);
+    },
     onRemoteStream: (stream) => {
+      if (isLockstep) return;
       const vid = $('#retroRemoteVideo');
       const audioOverlay = $('#retroGuestAudioOverlay');
       if (!vid) return;
@@ -274,7 +357,6 @@ async function ensureGuestRtc() {
           renderRetroStageOverlays();
         },
         () => {
-          // 浏览器拦截带声音自动播放：先静音起播让画面秒出，再展示一键解锁声音按钮
           vid.muted = true;
           vid.play().catch(() => {});
           if (audioOverlay) audioOverlay.style.display = 'flex';
@@ -283,7 +365,17 @@ async function ensureGuestRtc() {
       );
       vid.onloadeddata = () => renderRetroStageOverlays();
     },
-    onCtrlMessage: (msg) => {
+    onCtrlMessage: async (msg) => {
+      if (msg.type === '__ctrl_ready') {
+        if (isLockstep && rst.engine?.romLoaded) {
+          rst.lockstep?.start();
+          rst.rtc?.sendCtrl({ type: 'ls_ready' });
+        }
+        return;
+      }
+      if (rst.lockstep && (await rst.lockstep.handleCtrlMessage(msg))) {
+        return;
+      }
       if (msg.type === 'rom_state') {
         rst.remoteRomName = msg.romName || '';
         rst.swappedPorts = Boolean(msg.swappedPorts);
@@ -312,7 +404,7 @@ async function ensureGuestRtc() {
       rst.diag.iceState = stats.iceState || rst.diag.iceState;
       rst.diag.candidateType = stats.candidateType || rst.diag.candidateType;
       if (stats.rttMs != null) rst.diag.rttMs = stats.rttMs;
-      if (stats.fps) rst.diag.fps = stats.fps;
+      if (stats.fps && !isLockstep) rst.diag.fps = stats.fps;
       if (stats.bitrateKbps) rst.diag.bitrateKbps = stats.bitrateKbps;
       renderRetroNetPill();
       renderRetroDiagnostics();
@@ -382,31 +474,95 @@ function attachRetroRoomStream(code) {
 }
 
 async function loadRomBytesAsHost(bytes, fileName, catalogItem = null) {
-  if (!rst.isHost) {
+  const isLockstepGuest = !rst.isHost && rst.mode === 'online' && rst.syncMode === 'lockstep';
+  if (!rst.isHost && !isLockstepGuest) {
     showToast('仅房主主机可插拔卡带', 'err');
     return;
   }
   try {
-    const engine = ensureHostEngine();
+    const engine = ensureHostEngine(rst.platform);
     const meta = await engine.loadRom(bytes, fileName);
+    if (isLockstepGuest && rst.room?.romMeta?.hashShort && meta.hashShort !== rst.room.romMeta.hashShort) {
+      showToast('⚠ 检测到本地 ROM 哈希与房主不一致，将通过房主快照尝试对齐', 'ok');
+    }
     rst.activeCatalogItem = catalogItem || null;
     rst.paused = false;
     showRetroNotice('', false);
     showToast(`📼 已插入卡带：${meta.name} (${meta.mapper})`, 'ok');
 
-    if (rst.mode === 'online' && rst.roomCode) {
-      updateRetroRoomMeta(rst.roomCode, { romMeta: meta }).catch(() => {});
+    if (rst.isHost && rst.mode === 'online' && rst.roomCode) {
+      updateRetroRoomMeta(rst.roomCode, {
+        romMeta: meta,
+        catalogId: catalogItem?.id || '',
+      }).catch(() => {});
       syncRomStateToPeer();
+      if (rst.syncMode === 'lockstep' && rst.lockstep) {
+        rst.lockstep.start();
+        rst.lockstep.sendFullSnapshotSync('rom_change').catch(() => {});
+      }
+    } else if (isLockstepGuest) {
+      const ls = ensureLockstepSession('guest');
+      ls?.start();
+      rst.rtc?.sendCtrl({ type: 'ls_ready' });
     }
     renderRetroAll();
   } catch (err) {
-    showRetroNotice(err.message || '加载 .nes 卡带失败', true);
-    showToast(err.message || '加载 .nes 卡带失败', 'err');
+    showRetroNotice(err.message || '加载卡带失败', true);
+    showToast(err.message || '加载卡带失败', 'err');
   }
+}
+
+async function handleDroppedOrPickedFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+
+  // 若处于 Neo Geo 机种或拖入了 .zip，自动识别 neogeo.zip BIOS 与街机游戏包
+  const hasZip = files.some((f) => /\.zip$/i.test(f.name));
+  if (rst.platform === 'neogeo' || (hasZip && !files.some((f) => /\.nes$/i.test(f.name)))) {
+    if (rst.platform !== 'neogeo' && rst.mode !== 'online') {
+      rst.platform = 'neogeo';
+      rst.syncMode = 'stream';
+    }
+    let biosFile = null;
+    let gameFile = null;
+    for (const f of files) {
+      if (/^neogeo\.zip$/i.test(f.name)) biosFile = f;
+      else if (/\.zip$/i.test(f.name)) gameFile = f;
+    }
+    if (biosFile) {
+      try {
+        const biosBuf = new Uint8Array(await biosFile.arrayBuffer());
+        await saveCachedNeoGeoBios(biosBuf, biosFile.name);
+        rst.neogeoBiosReady = true;
+        rst.neogeoBiosName = biosFile.name;
+        refreshNeoGeoBiosStatusUi().catch(() => {});
+        showToast('✅ 已本地缓存 neogeo.zip BIOS（绝不上传服务器）', 'ok');
+        renderRetroAll();
+      } catch (err) {
+        showRetroNotice(err.message || '导入 neogeo.zip 失败', true);
+        return;
+      }
+    }
+    if (gameFile) {
+      if (gameFile.size > 160 * 1024 * 1024) {
+        showToast('ROM 压缩包超过 160 MB 限制', 'err');
+        return;
+      }
+      const buf = new Uint8Array(await gameFile.arrayBuffer());
+      await loadRomBytesAsHost(buf, gameFile.name, null);
+    }
+    return;
+  }
+
+  await loadRomFileObject(files[0]);
 }
 
 async function loadRomFileObject(file) {
   if (!file) return;
+  if (/\.zip$/i.test(file.name)) {
+    await handleDroppedOrPickedFiles([file]);
+    return;
+  }
   if (file.size > 8 * 1024 * 1024) {
     showToast('卡带文件过大（NES 卡带通常在 24KB–2MB 之间）', 'err');
     return;
@@ -492,11 +648,22 @@ async function upgradeOrCreateOnlineRoom(isPrivate = false) {
 
   try {
     const romMeta = rst.engine?.romMeta || null;
-    const res = await createRetroRoom({ isPrivate, romMeta });
+    const effectiveSync = rst.platform === 'neogeo' ? 'stream' : rst.syncMode;
+    const res = await createRetroRoom({
+      platform: rst.platform,
+      syncMode: effectiveSync,
+      inputDelay: rst.inputDelay,
+      catalogId: rst.platform === 'nes' ? (rst.activeCatalogItem?.id || '') : '',
+      isPrivate,
+      romMeta,
+    });
     rst.mode = 'online';
     rst.localCoop = false;
     rst.roomCode = res.room.code;
     rst.room = res.room;
+    rst.platform = res.room.platform || rst.platform;
+    rst.syncMode = res.room.syncMode || effectiveSync;
+    rst.inputDelay = Number(res.room.inputDelay || rst.inputDelay);
     rst.mySeat = 0;
     rst.isHost = true;
     rst.swappedPorts = false;
@@ -509,7 +676,8 @@ async function upgradeOrCreateOnlineRoom(isPrivate = false) {
     rst.depsRef.onRoomsChanged?.();
 
     const inviteUrl = getRetroInviteUrl(res.room.code);
-    copyRetroText(inviteUrl, `🌐 复古联机房 ${res.room.code} 已创建，邀请链接已复制！`);
+    const modeHint = rst.syncMode === 'lockstep' ? '⚡ 帧同步' : '📺 像素推流';
+    copyRetroText(inviteUrl, `🌐 复古联机房 ${res.room.code} (${modeHint}) 已创建，邀请链接已复制！`);
   } catch (err) {
     showToast(err.message || '创建复古联机房失败', 'err');
   }
@@ -533,6 +701,9 @@ export async function openRetroPod(options = {}) {
   disconnectRetroStream();
   teardownRtc();
 
+  const targetPlatform = options.platform === 'neogeo' ? 'neogeo' : 'nes';
+  rst.platform = targetPlatform;
+  rst.syncMode = targetPlatform === 'neogeo' ? 'stream' : (options.syncMode === 'lockstep' ? 'lockstep' : rst.syncMode || 'stream');
   rst.mode = 'solo';
   rst.roomCode = '';
   rst.room = null;
@@ -544,15 +715,21 @@ export async function openRetroPod(options = {}) {
   rst.paused = false;
   showRetroNotice('', false);
 
-  ensureHostEngine();
+  if (targetPlatform === 'neogeo') {
+    const cachedBios = await loadCachedNeoGeoBios();
+    rst.neogeoBiosReady = Boolean(cachedBios);
+    rst.neogeoBiosName = cachedBios?.name || '';
+  }
+
+  ensureHostEngine(targetPlatform);
   switchRetroSideTab('room');
   renderRetroAll();
 
-  if (options.catalogItem) {
+  if (options.catalogItem && targetPlatform === 'nes') {
     await loadCatalogCartridge(options.catalogItem);
   } else if (options.romFile) {
     await loadRomFileObject(options.romFile);
-  } else if (options.autoDemo) {
+  } else if (options.autoDemo && targetPlatform === 'nes') {
     await loadBuiltinDemoRom();
   }
   if (options.autoCreateRoom) {
@@ -593,10 +770,14 @@ export async function openRetroRoom(roomCode) {
   rst.localCoop = false;
   rst.roomCode = code;
   rst.room = data.room;
+  rst.platform = data.room?.platform === 'neogeo' ? 'neogeo' : 'nes';
+  rst.syncMode = rst.platform === 'neogeo' ? 'stream' : (data.room?.syncMode === 'lockstep' ? 'lockstep' : 'stream');
+  rst.inputDelay = Number(data.room?.inputDelay || 3);
   rst.mySeat = Number(data.room?.mySeat ?? -1);
   rst.isHost = rst.mySeat === 0;
   rst.swappedPorts = false;
   rst.remoteRomName = data.room?.romMeta?.name || '';
+  rst.activeCatalogItem = null;
   showRetroNotice('', false);
 
   // 清除 URL ?retroRoom= 避免刷新反复触发
@@ -606,9 +787,23 @@ export async function openRetroRoom(roomCode) {
   history.replaceState(null, '', `${window.location.pathname}${qsStr ? `?${qsStr}` : ''}#retro/room/${code}`);
 
   if (rst.isHost) {
-    ensureHostEngine();
+    ensureHostEngine(rst.platform);
+  } else if (rst.syncMode === 'lockstep' && rst.platform === 'nes') {
+    // 帧同步模式下 2P 本地也跑 JsNesAdapter，并自动按 catalogId 拉取同款开源卡带！
+    ensureHostEngine('nes');
+    if (data.room?.catalogId) {
+      try {
+        await loadRetroCatalog();
+        const matched = rst.catalogItems.find((x) => x.id === data.room.catalogId);
+        if (matched) {
+          await loadCatalogCartridge(matched);
+        }
+      } catch {
+        // fallback to manual drop prompt
+      }
+    }
   } else {
-    // 客机销毁本地模拟器释放资源
+    // 推流客机销毁本地模拟器释放资源
     if (rst.engine) {
       rst.engine.destroy();
       rst.engine = null;
@@ -689,7 +884,8 @@ export async function loadRetroHall(_user, options = {}) {
   });
 
   try {
-    await Promise.all([loadRetroCatalog(), refreshRetroHallRooms()]);
+    await Promise.all([loadRetroCatalog(), refreshRetroHallRooms(), refreshNeoGeoBiosStatusUi()]);
+    switchHallPlatform(rst.hallPlatform === 'neogeo' ? 'neogeo' : 'nes');
     renderRetroHallLicenseBar();
     renderRetroCatalogList();
     renderRetroHallLiveRooms();
@@ -763,15 +959,16 @@ export function initRetroPod(getUser, deps = {}) {
   $('#retroLoadDemoBtn')?.addEventListener('click', () => loadBuiltinDemoRom());
 
   romInput?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
+    const files = e.target.files;
+    if (files?.length) await handleDroppedOrPickedFiles(files);
     e.target.value = '';
-    if (file) await loadRomFileObject(file);
   });
 
   const stageShell = $('#retroStageShell');
   if (stageShell) {
     stageShell.addEventListener('dragover', (e) => {
-      if (!rst.isHost) return;
+      const canDrop = rst.isHost || (rst.mode === 'online' && rst.syncMode === 'lockstep');
+      if (!canDrop) return;
       e.preventDefault();
       stageShell.classList.add('is-dragover');
     });
@@ -780,12 +977,30 @@ export function initRetroPod(getUser, deps = {}) {
     });
     stageShell.addEventListener('drop', async (e) => {
       stageShell.classList.remove('is-dragover');
-      if (!rst.isHost) return;
+      const canDrop = rst.isHost || (rst.mode === 'online' && rst.syncMode === 'lockstep');
+      if (!canDrop) return;
       e.preventDefault();
-      const file = e.dataTransfer?.files?.[0];
-      if (file) await loadRomFileObject(file);
+      if (e.dataTransfer?.files?.length) {
+        await handleDroppedOrPickedFiles(e.dataTransfer.files);
+      }
     });
   }
+
+  // 同步模式与帧缓冲选择（单机开房前）
+  $('#retroSyncModeSeg')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sync-mode]');
+    if (!btn || rst.platform === 'neogeo') return;
+    rst.syncMode = btn.dataset.syncMode === 'lockstep' ? 'lockstep' : 'stream';
+    renderRetroSidebarRoom();
+  });
+
+  $('#retroDelaySeg')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-input-delay]');
+    if (!btn) return;
+    rst.inputDelay = Number(btn.dataset.inputDelay) || 3;
+    rst.lockstep?.setInputDelay(rst.inputDelay);
+    renderRetroSidebarRoom();
+  });
 
   $('#retroResetBtn')?.addEventListener('click', () => {
     if (!rst.isHost || !rst.engine?.romLoaded) return;
@@ -968,9 +1183,17 @@ export function initRetroPod(getUser, deps = {}) {
       rst.room = joinRes.room;
       rst.mySeat = Number(joinRes.room?.mySeat ?? 1);
       rst.isHost = rst.mySeat === 0;
+      if (!rst.isHost && rst.syncMode === 'lockstep' && rst.platform === 'nes') {
+        ensureHostEngine('nes');
+        if (joinRes.room?.catalogId) {
+          await loadRetroCatalog().catch(() => {});
+          const matched = rst.catalogItems.find((x) => x.id === joinRes.room.catalogId);
+          if (matched) await loadCatalogCartridge(matched);
+        }
+      }
       attachRetroRoomStream(rst.roomCode);
       renderRetroAll();
-      showToast(`🎮 欢迎 ${nick} 入座 2P，正在接入画面！`, 'ok');
+      showToast(`🎮 欢迎 ${nick} 入座 2P，正在建立联机信道！`, 'ok');
     } catch (err) {
       showToast(err.message || '游客入座失败', 'err');
     } finally {

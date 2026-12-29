@@ -77,11 +77,28 @@ export function syncRetroVirtualPad() {
 export function renderRetroTopbar() {
   const isOnline = rst.mode === 'online' && Boolean(rst.roomCode);
   const isHost = rst.isHost;
-  const romName = isHost ? rst.engine?.romMeta?.name : (rst.remoteRomName || rst.room?.romMeta?.name);
+  const isNeoGeo = rst.platform === 'neogeo';
+  const isLockstep = isOnline && rst.syncMode === 'lockstep';
+  const romName = isHost || isLockstep
+    ? rst.engine?.romMeta?.name
+    : (rst.remoteRomName || rst.room?.romMeta?.name);
+
+  const platBadge = $('#retroPlatformBadge');
+  if (platBadge) {
+    platBadge.textContent = isNeoGeo ? 'ARCADE · NEO GEO' : 'RETRO · FC';
+    platBadge.className = isNeoGeo ? 'badge badge-highlight' : 'badge badge-primary';
+  }
+
+  const syncBadge = $('#retroSyncModeBadge');
+  if (syncBadge) {
+    syncBadge.style.display = isOnline ? 'inline-flex' : 'none';
+    syncBadge.textContent = isLockstep ? `⚡ 帧同步 (${rst.inputDelay}f)` : '📺 像素推流';
+    syncBadge.className = isLockstep ? 'badge badge-success' : 'badge badge-highlight';
+  }
 
   const titleEl = $('#retroTitle');
   if (titleEl) {
-    titleEl.textContent = romName || 'NEON RETRO POD // 红白机联机舱';
+    titleEl.textContent = romName || (isNeoGeo ? 'NEON ARCADE // Neo Geo 街机舱' : 'NEON RETRO POD // 红白机联机舱');
   }
 
   const roleEl = $('#retroRoleBadge');
@@ -111,10 +128,18 @@ export function renderRetroTopbar() {
 
   setVis('#retroCreateRoomTopBtn', !isOnline);
   setVis('#retroInviteBtn', isOnline);
-  setVis('#retroSwapPortsBtn', isOnline && isHost);
-  setVis('#retroLoadRomTopBtn', isHost);
+  setVis('#retroSwapPortsBtn', isOnline && isHost && !isLockstep);
+  setVis('#retroLoadRomTopBtn', isHost || (isLockstep && !rst.engine?.romLoaded));
   setVis('#retroResetBtn', isHost && Boolean(rst.engine?.romLoaded));
   setVis('#retroPauseBtn', isHost && Boolean(rst.engine?.romLoaded));
+
+  // 虚拟手柄按机种切换按键标签（NES: SELECT/TB/TA vs Neo Geo: COIN/D/C）
+  const vSel = $('#retroVbtnSelect');
+  const vTb = $('#retroVbtnTurboB');
+  const vTa = $('#retroVbtnTurboA');
+  if (vSel) vSel.textContent = isNeoGeo ? 'COIN' : 'SELECT';
+  if (vTb) vTb.textContent = isNeoGeo ? 'D' : 'TB';
+  if (vTa) vTa.textContent = isNeoGeo ? 'C' : 'TA';
 
   const pauseBtn = $('#retroPauseBtn');
   if (pauseBtn) {
@@ -182,20 +207,74 @@ export function renderRetroStageOverlays() {
 
   const isOnline = rst.mode === 'online' && Boolean(rst.roomCode);
   const isHost = rst.isHost;
+  const isNeoGeo = rst.platform === 'neogeo';
+  const isLockstep = isOnline && rst.syncMode === 'lockstep';
+  const useLocalCanvas = isHost || isLockstep;
 
-  if (canvas) canvas.style.display = isHost ? 'block' : 'none';
-  if (video) video.style.display = !isHost ? 'block' : 'none';
+  if (canvas) canvas.style.display = useLocalCanvas ? 'block' : 'none';
+  if (video) video.style.display = !useLocalCanvas ? 'block' : 'none';
 
-  // 房主未插卡时显示拖卡引导槽
+  // 卡槽引导遮罩（适配 FC、Neo Geo 与帧同步客机加载同款自定义卡带）
   if (dropOverlay) {
-    dropOverlay.style.display = isHost && !rst.engine?.romLoaded ? 'flex' : 'none';
+    const needRom = useLocalCanvas && !rst.engine?.romLoaded;
+    const needGuestAuth = isOnline && !isHost && rst.mySeat < 0 && !rst.getUserFn();
+    dropOverlay.style.display = needRom && !needGuestAuth ? 'flex' : 'none';
+
+    const kicker = $('#retroDropKicker');
+    const heading = $('#retroDropHeading');
+    const desc = $('#retroDropDesc');
+    const biosPill = $('#retroPodBiosPill');
+    const pickBtn = $('#retroPickRomBtn');
+    const demoBtn = $('#retroLoadDemoBtn');
+    const note = $('#retroDropPrivacyNote');
+
+    if (isNeoGeo) {
+      if (kicker) kicker.textContent = 'NEO GEO MVS SLOT // FBNEO 单线程 WASM 街机插槽';
+      if (heading) heading.innerHTML = '拖入 <code>neogeo.zip</code> + 游戏 <code>.zip</code>（如 <code>mslug.zip</code>）';
+      if (desc) {
+        desc.innerHTML = '支持《合金弹头 1/2/X/3》《拳皇 97/98》《侍魂》等 FBNeo Neo Geo 标准压缩包。<code>neogeo.zip</code> 导入一次即本地缓存，2P 群友免下 ROM 点链直连！';
+      }
+      if (biosPill) {
+        biosPill.style.display = 'block';
+        biosPill.textContent = rst.neogeoBiosReady
+          ? `✅ BIOS 已就绪：${rst.neogeoBiosName || 'neogeo.zip'}（本地缓存）`
+          : '⚠ 尚未检测到本地 neogeo.zip BIOS，可与游戏包一并选择/拖入';
+        biosPill.classList.toggle('is-ready', rst.neogeoBiosReady);
+      }
+      if (pickBtn) pickBtn.textContent = '📂 选择本地 neogeo.zip / 游戏 .zip';
+      if (demoBtn) demoBtn.style.display = 'none';
+      if (note) note.textContent = '🔒 隐私与合规声明：BIOS 与街机 ROM 仅驻留你的浏览器本地，绝不上传服务器。';
+    } else if (isLockstep && !isHost) {
+      if (kicker) kicker.textContent = 'LOCKSTEP SYNC // 帧同步同款卡带核验';
+      const targetName = rst.room?.romMeta?.name || '房主本地卡带';
+      const targetHash = rst.room?.romMeta?.hashShort || '';
+      if (heading) heading.textContent = `请加载与房主一致的卡带：${targetName}`;
+      if (desc) {
+        desc.textContent = targetHash
+          ? `当前为 ⚡ 帧同步模式（仅 ~4 KB/s 无损画质），请拖入同款 .nes 文件（哈希前缀 ${targetHash}）以自动同步开局。`
+          : '正在等待房主插入卡带或自动拉取同款开源卡带…';
+      }
+      if (biosPill) biosPill.style.display = 'none';
+      if (pickBtn) pickBtn.textContent = '📂 拖入同款 .nes 卡带';
+      if (demoBtn) demoBtn.style.display = 'none';
+    } else {
+      if (kicker) kicker.textContent = 'CARTRIDGE SLOT // 红白机卡带插槽';
+      if (heading) heading.innerHTML = '拖入本地 <code>.nes</code> 卡带即可开玩';
+      if (desc) {
+        desc.innerHTML = '支持 <strong>📺 60fps 像素推流</strong>（2P 免下卡）与 <strong>⚡ 帧同步</strong>（原生无损画质、仅 ~4 KB/s）双联机模式。';
+      }
+      if (biosPill) biosPill.style.display = 'none';
+      if (pickBtn) pickBtn.textContent = '📂 选择本地 .nes 文件';
+      if (demoBtn) demoBtn.style.display = 'inline-flex';
+      if (note) note.textContent = '🔒 隐私与合规声明：卡带文件仅在你的浏览器内存中运行，绝不上传至服务器。支持 21 种主流 NES Mapper。';
+    }
   }
 
-  // 客机未收到视频流时显示等待提示
+  // 客机未收到视频流时显示等待提示（帧同步模式无视频流，不展示视频等待遮罩）
   if (waitPeerOverlay) {
     const hasVideo = Boolean(video?.srcObject && video.readyState >= 2);
     const needGuestAuth = isOnline && !isHost && rst.mySeat < 0 && !rst.getUserFn();
-    waitPeerOverlay.style.display = !isHost && !hasVideo && !needGuestAuth ? 'flex' : 'none';
+    waitPeerOverlay.style.display = !useLocalCanvas && !hasVideo && !needGuestAuth ? 'flex' : 'none';
     if (waitPeerText) {
       if (rst.diag.iceState === 'failed') {
         waitPeerText.textContent = 'P2P 穿透失败（可能处于严格对称 NAT），请尝试重连或配置 TURN 中继';
@@ -227,7 +306,22 @@ export function renderRetroSidebarRoom() {
 
   if (soloCard) soloCard.style.display = isOnline ? 'none' : 'block';
   if (onlineCard) onlineCard.style.display = isOnline ? 'block' : 'none';
-  if (qualityCard) qualityCard.style.display = rst.isHost ? 'block' : 'none';
+  if (qualityCard) qualityCard.style.display = rst.isHost && rst.syncMode === 'stream' ? 'block' : 'none';
+
+  const syncWrap = $('#retroSyncModePickerWrap');
+  const delayWrap = $('#retroInputDelayWrap');
+  if (syncWrap) {
+    syncWrap.style.display = rst.platform === 'nes' ? 'block' : 'none';
+  }
+  if (delayWrap) {
+    delayWrap.style.display = rst.platform === 'nes' && rst.syncMode === 'lockstep' ? 'block' : 'none';
+  }
+  $$('#retroSyncModeSeg [data-sync-mode]').forEach((b) =>
+    b.classList.toggle('active', b.dataset.syncMode === rst.syncMode)
+  );
+  $$('#retroDelaySeg [data-input-delay]').forEach((b) =>
+    b.classList.toggle('active', Number(b.dataset.inputDelay) === Number(rst.inputDelay))
+  );
 
   const localCoopToggle = $('#retroLocalCoopToggle');
   if (localCoopToggle) localCoopToggle.checked = Boolean(rst.localCoop);
@@ -348,13 +442,28 @@ export function renderRetroDiagnostics() {
               : '未启用';
 
   const qualityCfg = STREAM_QUALITY_PRESETS[rst.qualityId] || STREAM_QUALITY_PRESETS.standard;
+  const isLockstep = rst.mode === 'online' && rst.syncMode === 'lockstep';
+  const modeLabel =
+    rst.platform === 'neogeo'
+      ? 'Neo Geo · 像素推流'
+      : isLockstep
+        ? `FC · ⚡ 帧同步 (${rst.inputDelay}f 缓冲)`
+        : 'FC · 📺 像素推流';
+
+  const lockstepRows = isLockstep
+    ? `
+      <div class="retro-diag-row"><span>同步帧号</span><strong>#${d.lockstepFrame || 0} (纠偏 ${d.lockstepResyncs || 0} 次)</strong></div>
+    `
+    : '';
 
   box.innerHTML = `
+    <div class="retro-diag-row"><span>引擎模式</span><strong>${escapeHtml(modeLabel)}</strong></div>
     <div class="retro-diag-row"><span>信道状态</span><strong>${escapeHtml(d.iceState || 'idle')}</strong></div>
     <div class="retro-diag-row"><span>传输路径</span><strong>${escapeHtml(candLabel)}</strong></div>
     <div class="retro-diag-row"><span>实时延迟</span><strong>${d.rttMs != null ? `${d.rttMs} ms` : '—'}</strong></div>
     <div class="retro-diag-row"><span>画面帧率</span><strong>${d.fps ? `${d.fps} FPS` : '—'}</strong></div>
-    <div class="retro-diag-row"><span>实时码率</span><strong>${d.bitrateKbps ? `${d.bitrateKbps} kbps` : qualityCfg.label}</strong></div>
+    <div class="retro-diag-row"><span>实时带宽</span><strong>${d.bitrateKbps ? `${d.bitrateKbps} kbps` : isLockstep ? '~4 kbps (按键流)' : qualityCfg.label}</strong></div>
+    ${lockstepRows}
     <div class="retro-diag-row"><span>音频引擎</span><strong>${escapeHtml(audioLabel)}</strong></div>
     <div class="retro-diag-row"><span>中继兜底</span><strong>${d.hasTurn ? '已配置 TURN' : '仅 STUN 穿透'}</strong></div>
   `;
@@ -409,15 +518,17 @@ export function renderRetroKeymap() {
   }
   if (!list) return;
 
+  const isNeoGeo = rst.platform === 'neogeo';
   list.innerHTML = NES_ACTION_LIST.map((action) => {
     const codes = rst.keymap[action.id] || [];
     const isBinding = rst.rebindingAction === action.id;
     const keysText = isBinding
       ? '请按键盘任意键… (Esc 取消)'
       : codes.map(formatKeyCodeLabel).join(' / ') || '未绑定';
+    const labelText = isNeoGeo ? (action.neogeoLabel || action.label) : action.label;
     return `
       <div class="retro-key-row">
-        <span>${escapeHtml(action.label)}</span>
+        <span>${escapeHtml(labelText)}</span>
         <button class="btn btn-sm ${isBinding ? 'btn-primary' : 'btn-ghost'} retro-key-btn" type="button" data-rebind-action="${escapeHtml(action.id)}">${escapeHtml(keysText)}</button>
       </div>
     `;

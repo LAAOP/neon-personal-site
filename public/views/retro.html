@@ -1,17 +1,35 @@
 <div class="container page-pad">
   <div class="section-head arcade-section-head">
     <div>
-      <span class="section-kicker">NEON RETRO // 复古卡带馆 · FC / NES</span>
+      <span class="section-kicker">NEON RETRO // 复古卡带馆 · FC / NEO GEO 街机</span>
       <h2>📼 复古卡带馆</h2>
     </div>
     <div class="section-tools">
       <span class="arcade-stats-mono" id="retroHallStatsText">正在扫描开源卡带架…</span>
       <button class="btn btn-ghost btn-sm" id="retroHallJoinCodeBtn" type="button">🔑 房间码加入</button>
-      <button class="btn btn-ghost-accent btn-sm" id="retroHallDropBtn" type="button">📂 拖入本地 .nes</button>
+      <button class="btn btn-ghost-accent btn-sm" id="retroHallDropBtn" type="button">📂 拖入本地卡带</button>
     </div>
   </div>
 
-  <!-- 正在等人的复古联机房横条（无活跃房自动整块隐藏） -->
+  <!-- Phase 2 机种分区切换栏（FC 红白机开源卡带架 | Neo Geo 街机舱） -->
+  <div class="retro-platform-bar" id="retroPlatformTabs" role="tablist" aria-label="复古机种选择">
+    <button class="retro-plat-tab active" type="button" role="tab" aria-selected="true" data-hall-platform="nes">
+      <span class="retro-plat-ico">🕹</span>
+      <span>
+        <strong>FC / 红白机卡带架</strong>
+        <small>10 款开源免费卡带 + 自备 .nes · 支持推流 &amp; ⚡ 帧同步 (4KB/s)</small>
+      </span>
+    </button>
+    <button class="retro-plat-tab" type="button" role="tab" aria-selected="false" data-hall-platform="neogeo">
+      <span class="retro-plat-ico">🔥</span>
+      <span>
+        <strong>街机 Neo Geo 联机舱</strong>
+        <small>FBNeo 单线程 WASM · 支持合金弹头 / 拳皇等 .zip 异地双打</small>
+      </span>
+    </button>
+  </div>
+
+  <!-- 正在等人的复古联机房横条（覆盖 FC 与 Neo Geo，无活跃房自动整块隐藏） -->
   <div class="arcade-live-rooms-wrap" id="retroHallLiveWrap" style="display:none;">
     <div class="arcade-live-rooms-head">
       <div class="arcade-sub-kicker">LIVE RETRO ROOMS // 正在等人的复古联机房</div>
@@ -20,51 +38,121 @@
     <div class="arcade-live-rooms-strip" id="retroHallLiveStrip"></div>
   </div>
 
-  <!-- 自备卡带空插槽快启条（支持直接拖放本地 .nes，全程不上传服务器） -->
-  <section class="retro-custom-slot cyber-card" id="retroHallDropBar" aria-label="本地 .nes 卡带插槽">
-    <div class="retro-custom-slot-main">
-      <div class="retro-custom-slot-info">
-        <div class="arcade-sub-kicker">OPEN CARTRIDGE SLOT // 自备卡带本地插槽 · WEBRTC 60FPS P2P</div>
-        <h3>直接拖入个人 <code>.nes</code> 文件即可单机试玩或拉群友 2P 异地联机</h3>
-        <p class="gb-time">
-          下方卡带架精选 <strong>10 款经许可证核验的开源自制 NES 作品</strong>（均完整标注作者、协议与原项目仓库）+ 1 款本站原创 2P 测试卡；拖入的个人卡带仅驻留房主浏览器内存，绝不上传服务器。
-        </p>
+  <!-- ==================== 机种 1：FC / 红白机卡带架 ==================== -->
+  <div id="retroNesZone">
+    <!-- 自备卡带空插槽快启条（支持直接拖放本地 .nes，全程不上传服务器） -->
+    <section class="retro-custom-slot cyber-card" id="retroHallDropBar" aria-label="本地 .nes 卡带插槽">
+      <div class="retro-custom-slot-main">
+        <div class="retro-custom-slot-info">
+          <div class="arcade-sub-kicker">OPEN CARTRIDGE SLOT // 自备卡带本地插槽 · 推流 / 帧同步双引擎</div>
+          <h3>直接拖入个人 <code>.nes</code> 文件即可单机试玩或拉群友 2P 异地联机</h3>
+          <p class="gb-time">
+            下方卡带架精选 <strong>10 款经许可证核验的开源自制 NES 作品</strong>（完整标注作者、协议与原仓库）+ 1 款原创 2P 测试卡；支持 <strong>📺 画面推流（2P免下卡）</strong> 与 <strong>⚡ 帧同步（原生无损画质、仅 ~4 KB/s 带宽）</strong> 双联机模式。
+          </p>
+        </div>
+        <div class="retro-custom-slot-actions">
+          <input id="retroHallFileInput" type="file" accept=".nes,application/octet-stream" hidden />
+          <button class="btn btn-ghost-accent btn-sm" id="retroHallPickFileBtn" type="button">📂 选择本地 .nes 开玩</button>
+          <button class="btn btn-ghost btn-sm" id="retroHallEmptyRoomBtn" type="button">🌐 开设空卡双人房</button>
+        </div>
       </div>
-      <div class="retro-custom-slot-actions">
-        <input id="retroHallFileInput" type="file" accept=".nes,application/octet-stream" hidden />
-        <button class="btn btn-ghost-accent btn-sm" id="retroHallPickFileBtn" type="button">📂 选择本地 .nes 开玩</button>
-        <button class="btn btn-ghost btn-sm" id="retroHallEmptyRoomBtn" type="button">🌐 开设空卡双人房</button>
+    </section>
+
+    <!-- Steam 商店风筛选栏：玩法 Tab + 开源协议芯片 + 搜索 -->
+    <div class="arcade-catalog-controls">
+      <div class="arcade-sort-tabs" id="retroHallTabs" role="tablist" aria-label="复古卡带玩法筛选">
+        <button class="arcade-sort-tab active" type="button" role="tab" aria-selected="true" data-retro-filter="all">📼 全部卡带</button>
+        <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="multiplayer">👥 双人联机推荐</button>
+        <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="action">⚔ 动作射击</button>
+        <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="platform">🏃 平台冒险</button>
+        <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="strategy">🧩 策略益智</button>
+        <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="arcade">🏎 街机竞速</button>
+      </div>
+
+      <div class="arcade-filter-panel">
+        <div class="arcade-filter-group">
+          <span class="arcade-filter-label">开源协议</span>
+          <div class="arcade-genre-bar" id="retroHallLicenseBar" role="tablist" aria-label="按开源协议筛选"></div>
+        </div>
+        <div class="arcade-search-wrap">
+          <input id="retroHallSearchInput" type="search" maxlength="60" placeholder="🔍 搜卡带名、英文名、作者、开源协议、Mapper…" aria-label="搜索复古卡带" />
+        </div>
       </div>
     </div>
-  </section>
 
-  <!-- Steam 商店风筛选栏：玩法 Tab + 开源协议芯片 + 搜索 -->
-  <div class="arcade-catalog-controls">
-    <div class="arcade-sort-tabs" id="retroHallTabs" role="tablist" aria-label="复古卡带玩法筛选">
-      <button class="arcade-sort-tab active" type="button" role="tab" aria-selected="true" data-retro-filter="all">📼 全部卡带</button>
-      <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="multiplayer">👥 双人联机推荐</button>
-      <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="action">⚔ 动作射击</button>
-      <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="platform">🏃 平台冒险</button>
-      <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="strategy">🧩 策略益智</button>
-      <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="arcade">🏎 街机竞速</button>
-    </div>
-
-    <div class="arcade-filter-panel">
-      <div class="arcade-filter-group">
-        <span class="arcade-filter-label">开源协议</span>
-        <div class="arcade-genre-bar" id="retroHallLicenseBar" role="tablist" aria-label="按开源协议筛选"></div>
+    <!-- Steam 商店双栏主体：左侧卡带列表 | 右侧实时悬停详情与开源溯源面板 -->
+    <div class="arcade-steam-layout" id="retroSteamLayout">
+      <div class="arcade-list-col">
+        <div class="arcade-list-rows retro-catalog-rows" id="retroCatalogList" aria-live="polite"></div>
       </div>
-      <div class="arcade-search-wrap">
-        <input id="retroHallSearchInput" type="search" maxlength="60" placeholder="🔍 搜卡带名、英文名、作者、开源协议、Mapper…" aria-label="搜索复古卡带" />
-      </div>
+      <aside class="arcade-hover-preview cyber-card retro-hover-preview" id="retroHoverPreview" aria-label="卡带详情与开源来源溯源"></aside>
     </div>
   </div>
 
-  <!-- Steam 商店双栏主体：左侧卡带列表 | 右侧实时悬停详情与开源溯源面板 -->
-  <div class="arcade-steam-layout" id="retroSteamLayout">
-    <div class="arcade-list-col">
-      <div class="arcade-list-rows retro-catalog-rows" id="retroCatalogList" aria-live="polite"></div>
-    </div>
-    <aside class="arcade-hover-preview cyber-card retro-hover-preview" id="retroHoverPreview" aria-label="卡带详情与开源来源溯源"></aside>
+  <!-- ==================== 机种 2：街机 Neo Geo 联机舱 (FBNeo 单线程 WASM) ==================== -->
+  <div id="retroNeoGeoZone" style="display:none;">
+    <section class="retro-neogeo-hub cyber-card" id="retroNeoGeoDropZone" aria-label="Neo Geo 街机联机舱">
+      <div class="retro-neogeo-hero">
+        <div>
+          <span class="section-kicker">FBNEO SINGLE-THREAD WASM // NEO GEO MVS 街机联机舱</span>
+          <h3>🔥 网页直跑 Neo Geo 街机原版 ROM · 合金弹头 / 拳皇 / 侍魂 异地双打</h3>
+          <p class="gb-time">
+            内置自托管单线程开源 <code>FBNeo Neo Geo</code> WebAssembly 核心（仅 2.1 MB，无需 SharedArrayBuffer，纯 HTTP 与 HTTPS 均可运行）。房主加载本地 <code>neogeo.zip</code> + 游戏 <code>.zip</code> 后经 WebRTC 60fps 像素推流，<strong>2P 群友无需下载任何大体积 ROM 或 BIOS，点开链接直接投币开打！</strong>
+          </p>
+        </div>
+        <div class="retro-neogeo-actions">
+          <input id="retroNeoGeoFilesInput" type="file" accept=".zip,application/zip" multiple hidden />
+          <button class="btn btn-primary" id="retroNeoGeoOpenRoomBtn" type="button">🌐 开设 Neo Geo 街机联机房</button>
+          <button class="btn btn-ghost-accent" id="retroNeoGeoPickRomBtn" type="button">📂 拖入 / 选择 .zip 开玩</button>
+        </div>
+      </div>
+
+      <div class="retro-neogeo-grid">
+        <div class="retro-neogeo-step">
+          <div class="retro-step-head">
+            <span class="badge badge-primary">STEP 01</span>
+            <strong>Neo Geo BIOS 底座（<code>neogeo.zip</code>）</strong>
+          </div>
+          <div class="retro-bios-status" id="retroNeoGeoBiosStatus">正在检测浏览器本地 BIOS 缓存…</div>
+          <p class="gb-time">首次选择 <code>neogeo.zip</code> 后会自动缓存在你的浏览器本地 IndexedDB 中，<strong>绝不上传服务器</strong>，以后只需拖入游戏 ROM 即可秒开。</p>
+          <div class="retro-step-btns">
+            <input id="retroNeoGeoBiosInput" type="file" accept=".zip,application/zip" hidden />
+            <button class="btn btn-sm btn-ghost-accent" id="retroNeoGeoPickBiosBtn" type="button">📦 导入本地 neogeo.zip</button>
+            <button class="btn btn-sm btn-ghost" id="retroNeoGeoClearBiosBtn" type="button" style="display:none;">🗑 清除缓存</button>
+          </div>
+        </div>
+
+        <div class="retro-neogeo-step">
+          <div class="retro-step-head">
+            <span class="badge badge-highlight">STEP 02</span>
+            <strong>拖入 FBNeo 标准游戏 ROM（如 <code>mslug.zip</code>）</strong>
+          </div>
+          <p class="gb-time">支持一次性选中或直接拖拽 <code>neogeo.zip</code> + <code>mslug.zip</code> 到本卡片区域，自动识别 BIOS 与游戏包：</p>
+          <div class="retro-neogeo-chips">
+            <span class="retro-mini-tag">mslug.zip (合金弹头 1)</span>
+            <span class="retro-mini-tag">mslug2.zip (合金弹头 2)</span>
+            <span class="retro-mini-tag">mslugx.zip (合金弹头 X)</span>
+            <span class="retro-mini-tag">mslug3.zip (合金弹头 3)</span>
+            <span class="retro-mini-tag">kof97.zip (拳皇 97)</span>
+            <span class="retro-mini-tag">kof98.zip (拳皇 98)</span>
+            <span class="retro-mini-tag">samsho2.zip (真侍魂)</span>
+            <span class="retro-mini-tag">shocktro.zip (突击骑兵)</span>
+          </div>
+        </div>
+
+        <div class="retro-neogeo-step">
+          <div class="retro-step-head">
+            <span class="badge badge-success">CONTROLS</span>
+            <strong>街机按键与合规声明</strong>
+          </div>
+          <ul class="retro-neogeo-keys">
+            <li><kbd>WASD</kbd> / <kbd>方向键</kbd>：街机摇杆</li>
+            <li><kbd>J</kbd> / <kbd>K</kbd> / <kbd>U</kbd> / <kbd>I</kbd>：街机 <strong>A(射击) / B(跳跃) / C(手雷) / D(特殊)</strong></li>
+            <li><kbd>Right Shift</kbd> / <kbd>Backspace</kbd>：<strong>投币 (COIN)</strong> · <kbd>Enter</kbd>：<strong>开始 (START)</strong></li>
+          </ul>
+          <p class="gb-time" style="margin:6px 0 0;">🔒 开源引擎声明：本站仅托管开源 FBNeo WebAssembly 核心（来自 <code>@mantou/fbneo</code>），不托管任何商业 ROM 或 BIOS 文件。</p>
+        </div>
+      </div>
+    </section>
   </div>
 </div>

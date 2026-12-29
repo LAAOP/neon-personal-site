@@ -18,11 +18,21 @@ export async function fetchPublicRetroRooms() {
   }
 }
 
-export async function createRetroRoom({ isPrivate = false, romMeta = null } = {}) {
+export async function createRetroRoom({
+  platform = 'nes',
+  syncMode = 'stream',
+  inputDelay = 3,
+  catalogId = '',
+  isPrivate = false,
+  romMeta = null,
+} = {}) {
   return api('/api/arcade/retro/rooms', {
     method: 'POST',
     body: JSON.stringify({
-      platform: 'nes',
+      platform,
+      syncMode,
+      inputDelay,
+      catalogId,
       isPrivate: Boolean(isPrivate),
       romMeta: romMeta || null,
     }),

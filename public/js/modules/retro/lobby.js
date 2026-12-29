@@ -4,6 +4,11 @@
 
 import { $, $$, assetUrl, closeModal, escapeHtml, openModal, setNotice, showToast } from '../../api.js';
 import { fetchPublicRetroRooms } from './signaling.js';
+import {
+  clearCachedNeoGeoBios,
+  loadCachedNeoGeoBios,
+  saveCachedNeoGeoBios,
+} from './neogeo-engine.js';
 import { rst } from './state.js';
 
 const CATALOG_URL = '/vendor/retro-roms/catalog.json';
@@ -82,7 +87,11 @@ export function renderRetroHallLiveRooms() {
   wrap.style.display = 'block';
   strip.innerHTML = rooms
     .map((r) => {
-      const romTitle = r.romMeta?.name ? `📼 ${r.romMeta.name}` : '📼 等待房主插卡 (FC)';
+      const platTag = r.platform === 'neogeo' ? '🔥 NEO GEO' : '📼 FC';
+      const syncTag = r.syncMode === 'lockstep' ? '⚡ 帧同步' : '📺 推流';
+      const romTitle = r.romMeta?.name
+        ? `${r.platform === 'neogeo' ? '🔥' : '📼'} ${r.romMeta.name}`
+        : `${platTag} 等待房主插卡`;
       const isFull = Number(r.occupied || 0) >= 2 && !r.isMember;
       const statusText = isFull ? '对局中' : '等 2P 加入';
       const statusCls = isFull ? 'badge-highlight' : 'badge-success';
@@ -95,6 +104,7 @@ export function renderRetroHallLiveRooms() {
           </div>
           <div class="arcade-live-room-meta">
             <span class="arcade-live-room-code">RETRO ${escapeHtml(r.code)}</span>
+            <span>${syncTag}</span>
             <span>👥 ${Number(r.occupied || 0)}/2</span>
             <span>房主: ${escapeHtml(r.hostNickname || '房主')}</span>
           </div>
@@ -103,6 +113,44 @@ export function renderRetroHallLiveRooms() {
       `;
     })
     .join('');
+}
+
+export async function refreshNeoGeoBiosStatusUi() {
+  const statusEl = $('#retroNeoGeoBiosStatus');
+  const clearBtn = $('#retroNeoGeoClearBiosBtn');
+  const cached = await loadCachedNeoGeoBios();
+  rst.neogeoBiosReady = Boolean(cached);
+  rst.neogeoBiosName = cached?.name || '';
+  if (statusEl) {
+    if (cached) {
+      const kb = Math.round((cached.bytes?.byteLength || 0) / 1024);
+      statusEl.innerHTML = `✅ 已本地缓存 <strong>${escapeHtml(cached.name || 'neogeo.zip')}</strong>（${kb} KB · 仅存浏览器 IndexedDB）`;
+      statusEl.classList.add('is-ready');
+    } else {
+      statusEl.innerHTML = '⚠ 尚未导入 <code>neogeo.zip</code>（首次游玩 Neo Geo 街机需要导入一次）';
+      statusEl.classList.remove('is-ready');
+    }
+  }
+  if (clearBtn) {
+    clearBtn.style.display = cached ? 'inline-flex' : 'none';
+  }
+}
+
+export function switchHallPlatform(platform) {
+  const target = platform === 'neogeo' ? 'neogeo' : 'nes';
+  rst.hallPlatform = target;
+  $$('#retroPlatformTabs [data-hall-platform]').forEach((btn) => {
+    const active = btn.dataset.hallPlatform === target;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  const nesZone = $('#retroNesZone');
+  const ngZone = $('#retroNeoGeoZone');
+  if (nesZone) nesZone.style.display = target === 'nes' ? 'block' : 'none';
+  if (ngZone) ngZone.style.display = target === 'neogeo' ? 'block' : 'none';
+  if (target === 'neogeo') {
+    refreshNeoGeoBiosStatusUi().catch(() => {});
+  }
 }
 
 export function renderRetroHallLicenseBar() {
@@ -177,6 +225,14 @@ export function renderRetroHoverPreview() {
       <div class="retro-attr-row"><span>收录来源</span><strong>${escapeHtml(item.sourceName)}</strong></div>
       <div class="retro-attr-row"><span>卡带芯片</span><strong>${escapeHtml(item.mapper)} · ${escapeHtml(item.sizeKb)} KB</strong></div>
       <a class="btn btn-sm btn-ghost retro-repo-link" href="${escapeHtml(item.repoUrl)}" target="_blank" rel="noopener noreferrer">🔗 前往原项目仓库致谢 ↗</a>
+    </div>
+
+    <div class="retro-preview-sync-row">
+      <span class="gb-time">联机引擎：</span>
+      <div class="segmented-ctrl" id="retroPreviewSyncSeg">
+        <button class="seg-btn ${rst.syncMode === 'stream' ? 'active' : ''}" type="button" data-preview-sync="stream">📺 推流</button>
+        <button class="seg-btn ${rst.syncMode === 'lockstep' ? 'active' : ''}" type="button" data-preview-sync="lockstep">⚡ 帧同步</button>
+      </div>
     </div>
 
     <div class="retro-preview-actions">
@@ -304,17 +360,101 @@ export function bindRetroHallEvents({ onOpenPod, onOpenRoom }) {
     await onOpenRoom(code);
   });
 
+  // 顶栏机种分区切换（FC 红白机 | Neo Geo 街机舱）
+  $('#retroPlatformTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-hall-platform]');
+    if (btn) switchHallPlatform(btn.dataset.hallPlatform);
+  });
+
+  // Neo Geo 街机专区：导入 BIOS / 清除缓存 / 拖入或选 .zip / 开房
+  const handleNeoGeoFiles = async (fileList, autoCreateRoom = false) => {
+    const files = Array.from(fileList || []);
+    let biosFile = null;
+    let gameFile = null;
+    for (const f of files) {
+      if (/^neogeo\.zip$/i.test(f.name)) biosFile = f;
+      else if (/\.zip$/i.test(f.name)) gameFile = f;
+    }
+    if (biosFile) {
+      try {
+        const buf = new Uint8Array(await biosFile.arrayBuffer());
+        await saveCachedNeoGeoBios(buf, biosFile.name);
+        await refreshNeoGeoBiosStatusUi();
+        showToast('✅ 已将 neogeo.zip BIOS 缓存到本地浏览器', 'ok');
+      } catch (err) {
+        showToast(err.message || '导入 neogeo.zip 失败', 'err');
+      }
+    }
+    if (gameFile) {
+      onOpenPod({ platform: 'neogeo', romFile: gameFile, autoCreateRoom });
+    } else if (!biosFile && files.length) {
+      showToast('请拖入标准 Neo Geo .zip 压缩包（例如 neogeo.zip / mslug.zip）', 'err');
+    }
+  };
+
+  $('#retroNeoGeoPickBiosBtn')?.addEventListener('click', () => $('#retroNeoGeoBiosInput')?.click());
+  $('#retroNeoGeoBiosInput')?.addEventListener('change', async (e) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const buf = new Uint8Array(await f.arrayBuffer());
+      await saveCachedNeoGeoBios(buf, f.name);
+      await refreshNeoGeoBiosStatusUi();
+      showToast('✅ neogeo.zip BIOS 已缓存到本地，以后无需重复导入', 'ok');
+    } catch (err) {
+      showToast(err.message || '导入 BIOS 失败', 'err');
+    }
+  });
+  $('#retroNeoGeoClearBiosBtn')?.addEventListener('click', async () => {
+    await clearCachedNeoGeoBios();
+    await refreshNeoGeoBiosStatusUi();
+    showToast('🗑 已清除本地 neogeo.zip 缓存', 'ok');
+  });
+
+  $('#retroNeoGeoPickRomBtn')?.addEventListener('click', () => $('#retroNeoGeoFilesInput')?.click());
+  $('#retroNeoGeoFilesInput')?.addEventListener('change', (e) => {
+    const files = e.target.files;
+    if (files?.length) handleNeoGeoFiles(files, false);
+    e.target.value = '';
+  });
+  $('#retroNeoGeoOpenRoomBtn')?.addEventListener('click', () =>
+    onOpenPod({ platform: 'neogeo', autoCreateRoom: true })
+  );
+
+  const ngDrop = $('#retroNeoGeoDropZone');
+  if (ngDrop) {
+    ngDrop.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      ngDrop.classList.add('is-dragover');
+    });
+    ngDrop.addEventListener('dragleave', () => ngDrop.classList.remove('is-dragover'));
+    ngDrop.addEventListener('drop', (e) => {
+      ngDrop.classList.remove('is-dragover');
+      e.preventDefault();
+      if (e.dataTransfer?.files?.length) {
+        handleNeoGeoFiles(e.dataTransfer.files, false);
+      }
+    });
+  }
+
   // 本地拖卡 / 选卡 / 开空房
   const hallFileInput = $('#retroHallFileInput');
-  const pickLocalRom = () => hallFileInput?.click();
+  const pickLocalRom = () => {
+    if (rst.hallPlatform === 'neogeo') {
+      $('#retroNeoGeoFilesInput')?.click();
+    } else {
+      hallFileInput?.click();
+    }
+  };
   $('#retroHallDropBtn')?.addEventListener('click', pickLocalRom);
-  $('#retroHallPickFileBtn')?.addEventListener('click', pickLocalRom);
-  $('#retroHallEmptyRoomBtn')?.addEventListener('click', () => onOpenPod({ autoCreateRoom: true }));
+  $('#retroHallPickFileBtn')?.addEventListener('click', () => hallFileInput?.click());
+  $('#retroHallEmptyRoomBtn')?.addEventListener('click', () => onOpenPod({ platform: 'nes', autoCreateRoom: true }));
 
   hallFileInput?.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (file) onOpenPod({ romFile: file });
+    if (file) onOpenPod({ platform: 'nes', romFile: file });
   });
 
   const dropBar = $('#retroHallDropBar');
@@ -378,16 +518,22 @@ export function bindRetroHallEvents({ onOpenPod, onOpenRoom }) {
   });
 
   const handleLaunchClick = (e) => {
+    const syncBtn = e.target.closest('[data-preview-sync]');
+    if (syncBtn) {
+      rst.syncMode = syncBtn.dataset.previewSync === 'lockstep' ? 'lockstep' : 'stream';
+      renderRetroHoverPreview();
+      return true;
+    }
     const soloBtn = e.target.closest('[data-cart-play-solo]');
     if (soloBtn) {
       const item = rst.catalogItems.find((x) => x.id === soloBtn.dataset.cartPlaySolo);
-      if (item) onOpenPod({ catalogItem: item });
+      if (item) onOpenPod({ platform: 'nes', catalogItem: item });
       return true;
     }
     const onlineBtn = e.target.closest('[data-cart-play-online]');
     if (onlineBtn) {
       const item = rst.catalogItems.find((x) => x.id === onlineBtn.dataset.cartPlayOnline);
-      if (item) onOpenPod({ catalogItem: item, autoCreateRoom: true });
+      if (item) onOpenPod({ platform: 'nes', catalogItem: item, syncMode: rst.syncMode, autoCreateRoom: true });
       return true;
     }
     return false;

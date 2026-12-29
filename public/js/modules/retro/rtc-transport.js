@@ -16,10 +16,12 @@ const STATS_INTERVAL_MS = 2000;
 export class RetroRtcTransport {
   constructor(options) {
     this.role = options.role; // 'host' | 'guest'
+    this.syncMode = options.syncMode || 'stream'; // 'stream' | 'lockstep'
     this.iceServers = options.iceServers || [];
     this.sendSignal = options.sendSignal; // async (kind, payload) => void
     this.getLocalMask = options.getLocalMask || (() => ({ btn: 0, turbo: 0 }));
     this.onRemoteInput = options.onRemoteInput || (() => {});
+    this.onLockstepPacket = options.onLockstepPacket || (() => {});
     this.onRemoteStream = options.onRemoteStream || (() => {});
     this.onCtrlMessage = options.onCtrlMessage || (() => {});
     this.onStats = options.onStats || (() => {});
@@ -114,17 +116,20 @@ export class RetroRtcTransport {
     return pc;
   }
 
-  async startAsHost(mediaStream) {
+  async startAsHost(mediaStream = null) {
     if (this.destroyed) return;
     const pc = this._ensurePc();
 
-    for (const track of mediaStream.getTracks()) {
-      const sender = pc.addTrack(track, mediaStream);
-      if (track.kind === 'video') {
-        this.videoSender = sender;
+    // 仅画面推流模式挂载音视频轨道；帧同步模式零视频轨道，纯 DataChannel 极速握手
+    if (this.syncMode === 'stream' && mediaStream) {
+      for (const track of mediaStream.getTracks()) {
+        const sender = pc.addTrack(track, mediaStream);
+        if (track.kind === 'video') {
+          this.videoSender = sender;
+        }
       }
+      await this.setMaxBitrate(this.maxBitrate);
     }
-    await this.setMaxBitrate(this.maxBitrate);
 
     const inputDc = pc.createDataChannel('input', {
       ordered: false,
@@ -261,6 +266,18 @@ export class RetroRtcTransport {
     this.inputDc = dc;
     dc.binaryType = 'arraybuffer';
 
+    // 帧同步模式：双端互发 0x02 冗余按键帧，无需 50ms 推流心跳
+    if (this.syncMode === 'lockstep') {
+      dc.onmessage = (e) => {
+        if (!(e.data instanceof ArrayBuffer) || e.data.byteLength < 7) return;
+        const view = new Uint8Array(e.data);
+        if (view[0] === 0x02) {
+          this.onLockstepPacket(view);
+        }
+      };
+      return;
+    }
+
     if (this.role === 'guest') {
       dc.onopen = () => {
         const cur = this.getLocalMask();
@@ -312,6 +329,16 @@ export class RetroRtcTransport {
     }
   }
 
+  sendRawInputPacket(uint8Array) {
+    if (!this.inputDc || this.inputDc.readyState !== 'open') return false;
+    try {
+      this.inputDc.send(uint8Array);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   sendInputMask(btnMask, turboMask = 0) {
     if (this.role !== 'guest' || !this.inputDc || this.inputDc.readyState !== 'open') return;
     this.inputSeq = (this.inputSeq + 1) & 0xffff;
@@ -331,9 +358,7 @@ export class RetroRtcTransport {
   _setupCtrlChannel(dc) {
     this.ctrlDc = dc;
     dc.onopen = () => {
-      if (this.role === 'host') {
-        this.onCtrlMessage({ type: '__ctrl_ready' });
-      }
+      this.onCtrlMessage({ type: '__ctrl_ready' });
       if (!this.pingTimer) {
         this.pingTimer = setInterval(() => {
           this.sendCtrl({ type: 'ping', t: performance.now() });
@@ -405,6 +430,10 @@ export class RetroRtcTransport {
             if (localCand?.candidateType) {
               candidateType = localCand.candidateType;
             }
+          }
+          if (this.syncMode === 'lockstep' && stat.type === 'data-channel') {
+            bytes += (stat.bytesSent || 0) + (stat.bytesReceived || 0);
+            ts = Math.max(ts, stat.timestamp || 0);
           }
           if (this.role === 'host' && stat.type === 'outbound-rtp' && stat.kind === 'video') {
             if (typeof stat.framesPerSecond === 'number') fps = Math.round(stat.framesPerSecond);

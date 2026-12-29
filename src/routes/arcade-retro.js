@@ -7,9 +7,11 @@ const router = Router();
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const CODE_REGEX = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
-const VALID_PLATFORMS = new Set(['nes']);
-const VALID_SIGNAL_KINDS = new Set(['offer', 'answer', 'ice', 'ice_restart']);
+const VALID_PLATFORMS = new Set(['nes', 'neogeo']);
+const VALID_SYNC_MODES = new Set(['stream', 'lockstep']);
+const VALID_SIGNAL_KINDS = new Set(['offer', 'answer', 'ice', 'ice_restart', 'renegotiate']);
 const VALID_STATUSES = new Set(['waiting', 'playing']);
+const CATALOG_ID_REGEX = /^[a-z0-9-]{2,40}$/;
 
 const MAX_ROOMS = 80;
 const MAX_SIGNAL_BYTES = 16 * 1024; // 16 KB
@@ -56,6 +58,23 @@ function generateUniqueRoomCode() {
     if (!retroRooms.has(code)) return code;
   }
   throw new Error('无法生成唯一复古房间码，请稍后重试');
+}
+
+function sanitizeCatalogId(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  return CATALOG_ID_REGEX.test(s) ? s : '';
+}
+
+function clampInputDelay(raw, fallback = 3) {
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(Math.max(n, 1), 8);
+}
+
+function normalizeSyncMode(platform, rawMode) {
+  if (platform === 'neogeo') return 'stream';
+  const m = String(rawMode || 'stream').trim().toLowerCase();
+  return VALID_SYNC_MODES.has(m) ? m : 'stream';
 }
 
 function sanitizeRomMeta(input) {
@@ -164,6 +183,9 @@ function buildRoomPayloadForViewer(room, viewerUserId) {
   return {
     code: room.code,
     platform: room.platform,
+    syncMode: room.syncMode,
+    inputDelay: room.inputDelay,
+    catalogId: room.catalogId || '',
     status: room.status,
     isPrivate: room.isPrivate,
     maxPlayers: 2,
@@ -356,6 +378,9 @@ router.get('/rooms', (req, res) => {
     list.push({
       code: room.code,
       platform: room.platform,
+      syncMode: room.syncMode,
+      inputDelay: room.inputDelay,
+      catalogId: room.catalogId || '',
       status: room.status,
       romMeta: room.romMeta ? { ...room.romMeta } : null,
       hostNickname: hostSeat?.nickname || '房主',
@@ -382,8 +407,11 @@ router.get('/rooms', (req, res) => {
 router.post('/rooms', requireUser, (req, res) => {
   const platform = String(req.body?.platform || 'nes').trim().toLowerCase();
   if (!VALID_PLATFORMS.has(platform)) {
-    return res.status(400).json({ error: '当前复古联机舱仅支持 nes (红白机) 平台' });
+    return res.status(400).json({ error: '当前复古卡带馆仅支持 nes (红白机) 与 neogeo (街机) 平台' });
   }
+  const syncMode = normalizeSyncMode(platform, req.body?.syncMode);
+  const inputDelay = clampInputDelay(req.body?.inputDelay, 3);
+  const catalogId = platform === 'nes' ? sanitizeCatalogId(req.body?.catalogId) : '';
 
   cleanupHostDeadRooms(req.user.id);
 
@@ -406,6 +434,9 @@ router.post('/rooms', requireUser, (req, res) => {
   const room = {
     code,
     platform,
+    syncMode,
+    inputDelay,
+    catalogId,
     status: 'waiting',
     isPrivate: Boolean(req.body?.isPrivate),
     romMeta: sanitizeRomMeta(req.body?.romMeta),
@@ -541,6 +572,15 @@ router.patch('/rooms/:code/meta', requireUser, (req, res) => {
 
   if (Object.prototype.hasOwnProperty.call(req.body || {}, 'romMeta')) {
     room.romMeta = sanitizeRomMeta(req.body.romMeta);
+  }
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'catalogId')) {
+    room.catalogId = room.platform === 'nes' ? sanitizeCatalogId(req.body.catalogId) : '';
+  }
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'syncMode')) {
+    room.syncMode = normalizeSyncMode(room.platform, req.body.syncMode);
+  }
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'inputDelay')) {
+    room.inputDelay = clampInputDelay(req.body.inputDelay, room.inputDelay);
   }
   if (Object.prototype.hasOwnProperty.call(req.body || {}, 'status')) {
     const nextStatus = String(req.body.status || '').trim().toLowerCase();

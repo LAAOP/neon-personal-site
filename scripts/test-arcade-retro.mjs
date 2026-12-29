@@ -518,3 +518,333 @@ test('6. 独立模块「复古卡带馆」10 款开源卡带 + 原创卡完整�
     assert.equal(frames, 45, `${item.id} 未完整输出 45 帧`);
   }
 });
+
+test('7. Phase 2 后端多机种 (neogeo) 与双联机模式 (stream / lockstep) 房间及信令校验', async () => {
+  resetRetroRoomsForTest();
+  const host = createClient(baseUrl);
+  const guest2 = createClient(baseUrl);
+  await host.post('/api/auth/guest', { nickname: 'Phase2房主' });
+  await guest2.post('/api/auth/guest', { nickname: 'Phase2客机' });
+
+  // Neo Geo 房强制归并至 stream 推流模式，绝不进入 lockstep
+  const ngRes = await host.post('/api/arcade/retro/rooms', {
+    platform: 'neogeo',
+    syncMode: 'lockstep',
+    inputDelay: 4,
+    romMeta: { name: 'Metal Slug', mapper: 'Neo Geo MVS', hashShort: 'cafebabe' },
+  });
+  assert.equal(ngRes.status, 201);
+  assert.equal(ngRes.data.room.platform, 'neogeo');
+  assert.equal(ngRes.data.room.syncMode, 'stream');
+
+  // FC 帧同步房保存 syncMode / inputDelay / catalogId 并支持公开列表展示
+  const lsRes = await host.post('/api/arcade/retro/rooms', {
+    platform: 'nes',
+    syncMode: 'lockstep',
+    inputDelay: 4,
+    catalogId: 'rhde',
+    romMeta: { name: 'RHDE', mapper: 'NROM', hashShort: '11223344' },
+  });
+  assert.equal(lsRes.status, 201);
+  const lsCode = lsRes.data.room.code;
+  assert.equal(lsRes.data.room.syncMode, 'lockstep');
+  assert.equal(lsRes.data.room.inputDelay, 4);
+  assert.equal(lsRes.data.room.catalogId, 'rhde');
+
+  const pubList = await guest2.get('/api/arcade/retro/rooms');
+  const listed = pubList.data.rooms.find((r) => r.code === lsCode);
+  assert.ok(listed, '帧同步公开房应出现在大厅列表');
+  assert.equal(listed.syncMode, 'lockstep');
+  assert.equal(listed.inputDelay, 4);
+  assert.equal(listed.catalogId, 'rhde');
+
+  // 房主 PATCH /meta 切换同步模式、越界 inputDelay 自动钳位至 [1, 8]
+  const patchRes = await host.patch(`/api/arcade/retro/rooms/${lsCode}/meta`, {
+    syncMode: 'stream',
+    inputDelay: 99,
+    catalogId: 'thwaite',
+  });
+  assert.equal(patchRes.status, 200);
+  assert.equal(patchRes.data.room.syncMode, 'stream');
+  assert.equal(patchRes.data.room.inputDelay, 8);
+  assert.equal(patchRes.data.room.catalogId, 'thwaite');
+
+  // P2 加入后支持 renegotiate 信令类型
+  await guest2.post(`/api/arcade/retro/rooms/${lsCode}/join`, {});
+  const sseP2 = await openSse(port, `/api/arcade/retro/rooms/${lsCode}/stream`, guest2.getCookie());
+  try {
+    await waitForEvent(sseP2, (e) => e.event === 'room_state');
+    const renegRes = await host.post(`/api/arcade/retro/rooms/${lsCode}/signal`, {
+      toSeat: 1,
+      kind: 'renegotiate',
+      payload: { syncMode: 'lockstep' },
+    });
+    assert.equal(renegRes.status, 200);
+    const ev = await waitForEvent(sseP2, (e) => e.event === 'rtc_signal' && e.data.kind === 'renegotiate');
+    assert.equal(ev.data.payload.syncMode, 'lockstep');
+  } finally {
+    sseP2.close();
+  }
+});
+
+test('8. Phase 2 FC 帧同步确定性双端一致性、人为漂移检出与 gzip 压缩快照自动拉齐 E2E', async () => {
+  const jsnesPath = path.join(ROOT_DIR, 'public', 'vendor', 'jsnes', 'jsnes.esm.min.js');
+  const lockstepPath = path.join(ROOT_DIR, 'public', 'js', 'modules', 'retro', 'lockstep.js');
+  const romPath = path.join(ROOT_DIR, 'public', 'vendor', 'jsnes', 'neon-pong-2p.nes');
+
+  const { NES, Controller } = await import(`file:///${jsnesPath.replace(/\\/g, '/')}`);
+  const {
+    RetroLockstepSession,
+    encodeLockstepPacket,
+    decodeLockstepPacket,
+  } = await import(`file:///${lockstepPath.replace(/\\/g, '/')}`);
+
+  // 编解码往返校验（含 4 帧冗余包上限）
+  const sampleEntries = [
+    { frame: 100, btn: 0x11, turbo: 0x01 },
+    { frame: 101, btn: 0x22, turbo: 0x02 },
+    { frame: 102, btn: 0x44, turbo: 0x00 },
+    { frame: 103, btn: 0x88, turbo: 0x03 },
+    { frame: 104, btn: 0xff, turbo: 0x01 },
+  ];
+  const decoded = decodeLockstepPacket(encodeLockstepPacket(sampleEntries));
+  assert.equal(decoded.length, 4);
+  assert.equal(decoded[0].frame, 101);
+  assert.equal(decoded[3].frame, 104);
+  assert.equal(decoded[3].btn, 0xff);
+  assert.equal(decoded[3].turbo, 0x01);
+
+  const romBytes = new Uint8Array(fs.readFileSync(romPath));
+  const maskBits = [
+    [1 << 0, Controller.BUTTON_A],
+    [1 << 1, Controller.BUTTON_B],
+    [1 << 2, Controller.BUTTON_SELECT],
+    [1 << 3, Controller.BUTTON_START],
+    [1 << 4, Controller.BUTTON_UP],
+    [1 << 5, Controller.BUTTON_DOWN],
+    [1 << 6, Controller.BUTTON_LEFT],
+    [1 << 7, Controller.BUTTON_RIGHT],
+  ];
+
+  function createHeadlessNesEngine() {
+    const nes = new NES({ sampleRate: 44100, emulateSound: false, onFrame: () => {} });
+    nes.loadROM(romBytes);
+    const prev = { 1: 0, 2: 0 };
+    const apply = (portNum, mask) => {
+      const diff = prev[portNum] ^ mask;
+      if (!diff) return;
+      for (const [bit, btn] of maskBits) {
+        if (diff & bit) {
+          if (mask & bit) nes.buttonDown(portNum, btn);
+          else nes.buttonUp(portNum, btn);
+        }
+      }
+      prev[portNum] = mask;
+    };
+    return {
+      nes,
+      romLoaded: true,
+      setExternalClock() {},
+      stepDeterministicFrame(hostBtn, _ht, guestBtn, _gt) {
+        apply(1, hostBtn);
+        apply(2, guestBtn);
+        nes.frame();
+        return true;
+      },
+      computeStateChecksum() {
+        const mem = nes.cpu.mem;
+        let h = 0x811c9dc5;
+        for (let i = 0; i < 2048; i += 1) {
+          h ^= mem[i] & 0xff;
+          h = Math.imul(h, 0x01000193);
+        }
+        const regs = [
+          nes.cpu.REG_PC & 0xffff,
+          nes.cpu.REG_ACC & 0xff,
+          nes.cpu.REG_X & 0xff,
+          nes.cpu.REG_Y & 0xff,
+          nes.cpu.REG_SP & 0xff,
+        ];
+        for (const r of regs) {
+          h ^= r & 0xff;
+          h = Math.imul(h, 0x01000193);
+          h ^= (r >> 8) & 0xff;
+          h = Math.imul(h, 0x01000193);
+        }
+        return h >>> 0;
+      },
+      saveState() {
+        return { romHash: 'testpong', snapshot: nes.toJSON() };
+      },
+      loadState(obj) {
+        nes.fromJSON(obj.snapshot);
+        prev[1] = 0;
+        prev[2] = 0;
+        return true;
+      },
+    };
+  }
+
+  const hostEng = createHeadlessNesEngine();
+  const guestEng = createHeadlessNesEngine();
+  const ctrlQueue = [];
+  const resyncNotices = [];
+
+  let hostInput = { btn: 0, turbo: 0 };
+  let guestInput = { btn: 0, turbo: 0 };
+
+  let hostSession;
+  let guestSession;
+  hostSession = new RetroLockstepSession({
+    role: 'host',
+    engine: hostEng,
+    inputDelay: 3,
+    getLocalMask: () => hostInput,
+    sendInputPacket: (pkt) => guestSession.handleRemoteInputPacket(pkt),
+    sendCtrl: (msg) => {
+      ctrlQueue.push({ to: 'guest', msg });
+      return true;
+    },
+  });
+  guestSession = new RetroLockstepSession({
+    role: 'guest',
+    engine: guestEng,
+    inputDelay: 3,
+    getLocalMask: () => guestInput,
+    sendInputPacket: (pkt) => hostSession.handleRemoteInputPacket(pkt),
+    sendCtrl: (msg) => {
+      ctrlQueue.push({ to: 'host', msg });
+      return true;
+    },
+    onResyncNotice: (text) => resyncNotices.push(text),
+  });
+
+  async function drainCtrl() {
+    while (ctrlQueue.length) {
+      const item = ctrlQueue.shift();
+      if (item.to === 'guest') await guestSession.handleCtrlMessage(item.msg);
+      else await hostSession.handleCtrlMessage(item.msg);
+    }
+  }
+
+  // 双端各自输入不同方向按键连续推进 180 帧，应保持比特级完全一致
+  for (let f = 0; f < 180; f += 1) {
+    hostInput = { btn: f % 20 < 10 ? 1 << 4 : 1 << 5, turbo: 0 };
+    guestInput = { btn: f % 24 < 12 ? 1 << 5 : 1 << 4, turbo: 0 };
+    assert.equal(hostSession.stepOnce(), true);
+    assert.equal(guestSession.stepOnce(), true);
+    await drainCtrl();
+  }
+
+  assert.equal(hostSession.currentFrame, 180);
+  assert.equal(guestSession.currentFrame, 180);
+  assert.equal(
+    hostEng.computeStateChecksum(),
+    guestEng.computeStateChecksum(),
+    '180 帧确定性帧同步后主客机 WRAM+CPU 校验和必须完全一致'
+  );
+  assert.equal(guestSession.resyncCount, 0, '无漂移时不应触发多余重同步');
+
+  // 人为污染客机 WRAM 一字节模拟异常漂移，推进到第 360 帧应自动检出并通过 gzip 分片快照拉齐
+  guestEng.nes.cpu.mem[0x05] ^= 0x3c;
+  assert.notEqual(hostEng.computeStateChecksum(), guestEng.computeStateChecksum());
+
+  for (let f = 0; f < 180; f += 1) {
+    hostInput = { btn: 1 << 4, turbo: 0 };
+    guestInput = { btn: 1 << 5, turbo: 0 };
+    hostSession.stepOnce();
+    guestSession.stepOnce();
+    await drainCtrl();
+  }
+
+  assert.equal(guestSession.resyncCount, 1, '检出漂移后应完成 1 次 gzip 压缩快照纠偏');
+  assert.equal(hostSession.resyncCount, 1);
+  assert.equal(
+    hostEng.computeStateChecksum(),
+    guestEng.computeStateChecksum(),
+    '自动纠偏完成后主客机状态哈希应恢复比特级一致'
+  );
+  assert.ok(resyncNotices.some((s) => s.includes('拉齐')));
+
+  hostSession.destroy();
+  guestSession.destroy();
+});
+
+test('9. Phase 2 自托管 FBNeo Neo Geo 单线程 WASM 核心安全审计、真机实例化与 CSP 校验', async () => {
+  const fbneoJsPath = path.join(ROOT_DIR, 'public', 'vendor', 'fbneo', 'fbneo-neogeo.js');
+  const fbneoWasmPath = path.join(ROOT_DIR, 'public', 'vendor', 'fbneo', 'fbneo-neogeo.wasm');
+  assert.ok(fs.existsSync(fbneoJsPath), '缺少自托管 public/vendor/fbneo/fbneo-neogeo.js');
+  assert.ok(fs.existsSync(fbneoWasmPath), '缺少自托管 public/vendor/fbneo/fbneo-neogeo.wasm');
+
+  const jsSrc = fs.readFileSync(fbneoJsPath, 'utf8');
+  assert.equal(/\bSharedArrayBuffer\b/.test(jsSrc), false, '单线程 FBNeo 不得依赖 SharedArrayBuffer（保证纯 HTTP 兼容）');
+  assert.equal(/\bAtomics\b/.test(jsSrc), false, '单线程 FBNeo 不得依赖 Atomics');
+  assert.equal(/\beval\s*\(/.test(jsSrc), false, 'fbneo-neogeo.js 不得包含 eval()');
+  assert.equal(/new\s+Function\s*\(/.test(jsSrc), false, 'fbneo-neogeo.js 不得包含 new Function()');
+
+  const wasmBytes = fs.readFileSync(fbneoWasmPath);
+  assert.equal(wasmBytes[0], 0x00);
+  assert.equal(wasmBytes[1], 0x61);
+  assert.equal(wasmBytes[2], 0x73);
+  assert.equal(wasmBytes[3], 0x6d);
+
+  // 真实编译并实例化 WASM 核心，探针 mslug 驱动元信息
+  const wasmModule = await WebAssembly.compile(wasmBytes);
+  assert.ok(wasmModule instanceof WebAssembly.Module);
+
+  const { default: fbneoFactory } = await import(`file:///${fbneoJsPath.replace(/\\/g, '/')}`);
+  const props = [];
+  const probedFiles = [];
+  let mod = null;
+  mod = await fbneoFactory({
+    wasmBinary: wasmBytes,
+    noInitialRun: true,
+    print: () => {},
+    printErr: () => {},
+    setRomProps: (w, h, _rotate, _flipped, vidBits) => props.push({ w, h, vidBits }),
+    setVisibleSize: () => {},
+    setAspectRatio: () => {},
+    addFile: (namePtr, _type, ret) => {
+      if (mod?.UTF8ToString) {
+        probedFiles.push({ name: mod.UTF8ToString(namePtr), ret });
+      }
+    },
+    addInput: () => {},
+    addArchive: () => {},
+    audioCallback: () => {},
+    drawScreen: () => {},
+  });
+  assert.equal(typeof mod.cwrap, 'function');
+  assert.equal(typeof mod._collectGameInputs, 'function');
+  assert.equal(typeof mod._doLoop, 'function');
+  assert.equal(typeof mod._setEmInput, 'function');
+  assert.equal(typeof mod._saveAllState, 'function');
+
+  // 确认驱动列表内包含《合金弹头 mslug》并识别出 Neo Geo BIOS / mslug ROM 芯片表或 304×224 分辨率
+  try {
+    mod.FS.mkdir('roms');
+  } catch {
+    // exists
+  }
+  mod.FS.writeFile('roms/mslug.zip', new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+  const startMain = mod.cwrap('startMain', 'number', ['string']);
+  startMain('mslug');
+
+  const hasMslugOrBiosProbe =
+    props.some((p) => p.w === 304 && p.h === 224) ||
+    probedFiles.some((f) => /201-|sm1\.sm1|sfix\.sfix|000-lo\.lo/i.test(f.name));
+  assert.equal(
+    hasMslugOrBiosProbe,
+    true,
+    `FBNeo 应正确识别 mslug 驱动（props=${JSON.stringify(props)}, probed=${probedFiles.slice(0, 6).map((f) => f.name).join(',')})`
+  );
+
+  // 校验主站 CSP 仅开放 'wasm-unsafe-eval'，未放宽 'unsafe-eval'，且 /play/* 隔离沙箱零放宽
+  const serverSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'server.js'), 'utf8');
+  assert.ok(serverSrc.includes("script-src 'self' 'wasm-unsafe-eval'"), '主站 CSP 应允许同源 WASM 编译');
+  assert.equal(serverSrc.includes("'unsafe-eval'"), false, '严禁开启 unsafe-eval');
+
+  const arcadeUtilSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'utils', 'arcade.js'), 'utf8');
+  assert.ok(arcadeUtilSrc.includes("connect-src 'none'"), '/play/* 游戏沙箱必须继续保持 connect-src none');
+  assert.equal(arcadeUtilSrc.includes("'wasm-unsafe-eval'"), false, '/play/* 隔离沙箱不应放开 wasm-unsafe-eval');
+});

@@ -7,6 +7,51 @@ export const RETRO_GUEST_NICK_KEY = 'neon_arcade_guest_nick';
 export const BUILTIN_DEMO_ROM_URL = '/vendor/jsnes/neon-pong-2p.nes';
 export const BUILTIN_DEMO_ROM_NAME = '霓虹乒乓 2P (内置测试卡带)';
 
+export const SYNC_MODE_LABELS = {
+  stream: '📺 画面推流 (2P 免下卡带 · 永不同步)',
+  lockstep: '⚡ 帧同步 (无损画质 · 仅 ~4 KB/s)',
+};
+
+export const INPUT_DELAY_OPTIONS = [2, 3, 4, 6];
+
+export const NEOGEO_KNOWN_TITLES = {
+  mslug: '合金弹头 1 (Metal Slug)',
+  mslug2: '合金弹头 2 (Metal Slug 2)',
+  mslug2t: '合金弹头 2 Turbo',
+  mslugx: '合金弹头 X (Metal Slug X)',
+  mslug3: '合金弹头 3 (Metal Slug 3)',
+  mslug3h: '合金弹头 3',
+  mslug4: '合金弹头 4 (Metal Slug 4)',
+  mslug5: '合金弹头 5 (Metal Slug 5)',
+  kof94: '拳皇 94 (KOF 94)',
+  kof95: '拳皇 95 (KOF 95)',
+  kof96: '拳皇 96 (KOF 96)',
+  kof97: '拳皇 97 (KOF 97)',
+  kof98: '拳皇 98 (KOF 98)',
+  kof99: '拳皇 99 (KOF 99)',
+  kof2000: '拳皇 2000 (KOF 2000)',
+  kof2002: '拳皇 2002 (KOF 2002)',
+  samsho: '侍魂 (Samurai Shodown)',
+  samsho2: '真侍魂 (Samurai Shodown II)',
+  garou: '饿狼传说: 狼之印记',
+  rbffspec: '饿狼传说 特别版',
+  wjammers: '飞盘大师 (Windjammers)',
+  blazstar: '闪亮之星 (Blazing Star)',
+  pulstar: '脉冲星 (Pulstar)',
+  shocktro: '突击骑兵 (Shock Troopers)',
+  shocktr2: '突击骑兵 2',
+  sengoku3: '战国传承 3 (Sengoku 3)',
+  pbobblen: '泡泡龙 (Puzzle Bobble)',
+  spinmast: '强尼大冒险 (Spin Master)',
+  lastblad: '月华剑士 (The Last Blade)',
+  lastbld2: '月华剑士 2',
+  turfmast: '高尔夫大师 (Neo Turf Masters)',
+  sonicwi2: '音速战机 2 (Aero Fighters 2)',
+  sonicwi3: '音速战机 3',
+  aof: '龙虎之拳 (Art of Fighting)',
+  twinspri: '梦幻小妖精 (Twinkle Star Sprites)',
+};
+
 // 8-bit 主按键位掩码（顺序严格对应 jsnes Controller.BUTTON_* 0..7）
 export const BTN_A = 1 << 0;
 export const BTN_B = 1 << 1;
@@ -22,16 +67,16 @@ export const TURBO_A = 1 << 0;
 export const TURBO_B = 1 << 1;
 
 export const NES_ACTION_LIST = [
-  { id: 'up', label: '上 (UP)', bit: BTN_UP, turbo: false },
-  { id: 'down', label: '下 (DOWN)', bit: BTN_DOWN, turbo: false },
-  { id: 'left', label: '左 (LEFT)', bit: BTN_LEFT, turbo: false },
-  { id: 'right', label: '右 (RIGHT)', bit: BTN_RIGHT, turbo: false },
-  { id: 'a', label: 'A 键 (跳/确认)', bit: BTN_A, turbo: false },
-  { id: 'b', label: 'B 键 (攻/加速)', bit: BTN_B, turbo: false },
-  { id: 'turboA', label: '连发 A (Turbo)', bit: TURBO_A, turbo: true },
-  { id: 'turboB', label: '连发 B (Turbo)', bit: TURBO_B, turbo: true },
-  { id: 'start', label: 'START (开始)', bit: BTN_START, turbo: false },
-  { id: 'select', label: 'SELECT (选择)', bit: BTN_SELECT, turbo: false },
+  { id: 'up', label: '上 (UP)', neogeoLabel: '上 (UP)', bit: BTN_UP, turbo: false },
+  { id: 'down', label: '下 (DOWN)', neogeoLabel: '下 (DOWN)', bit: BTN_DOWN, turbo: false },
+  { id: 'left', label: '左 (LEFT)', neogeoLabel: '左 (LEFT)', bit: BTN_LEFT, turbo: false },
+  { id: 'right', label: '右 (RIGHT)', neogeoLabel: '右 (RIGHT)', bit: BTN_RIGHT, turbo: false },
+  { id: 'a', label: 'A 键 (跳/确认)', neogeoLabel: 'A 键 (射击/轻拳)', bit: BTN_A, turbo: false },
+  { id: 'b', label: 'B 键 (攻/加速)', neogeoLabel: 'B 键 (跳跃/轻脚)', bit: BTN_B, turbo: false },
+  { id: 'turboA', label: '连发 A (Turbo)', neogeoLabel: 'C 键 (手雷/重拳)', bit: TURBO_A, turbo: true },
+  { id: 'turboB', label: '连发 B (Turbo)', neogeoLabel: 'D 键 (特殊/重脚)', bit: TURBO_B, turbo: true },
+  { id: 'start', label: 'START (开始)', neogeoLabel: 'START (开始/1P/2P)', bit: BTN_START, turbo: false },
+  { id: 'select', label: 'SELECT (选择)', neogeoLabel: 'COIN (投币)', bit: BTN_SELECT, turbo: false },
 ];
 
 export const DEFAULT_KEYMAP = {
@@ -132,11 +177,19 @@ export const rst = {
   // 独立复古卡带馆大厅状态
   catalogItems: [],
   hallLiveRooms: [],
+  hallPlatform: 'all', // 'all' | 'nes' | 'neogeo'
   hallFilter: 'all',
   hallLicense: '',
   hallSearch: '',
   previewCartId: '',
   activeCatalogItem: null,
+
+  // 平台与联机同步模式（Phase 2 多机种 + 双联机模式）
+  platform: 'nes', // 'nes' | 'neogeo'
+  syncMode: 'stream', // 'stream' | 'lockstep'
+  inputDelay: 3,
+  neogeoBiosReady: false,
+  neogeoBiosName: '',
 
   // 模式：'solo'（本地插卡单人/同屏）| 'online'（房间联机）
   mode: 'solo',
@@ -159,6 +212,7 @@ export const rst = {
 
   // 引擎与网络实例
   engine: null,
+  lockstep: null,
   inputCtrl: null,
   rtc: null,
   sse: null,
@@ -175,5 +229,8 @@ export const rst = {
     audioMode: 'pending',
     hasTurn: false,
     gamepadName: '',
+    lockstepFrame: 0,
+    lockstepStalls: 0,
+    lockstepResyncs: 0,
   },
 };

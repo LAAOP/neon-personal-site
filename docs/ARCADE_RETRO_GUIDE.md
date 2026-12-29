@@ -1,33 +1,37 @@
 # NEON RETRO // 复古卡带馆架构与运维手册
 
-本手册说明独立一级模块 **「📼 复古卡带馆（`#retro`）」** 的工作原理、10 款开源免费 NES 卡带架的来源溯源规范、自建 Coturn TURN 中继配置，以及 Phase 2 演进接口约定。
+本手册说明独立一级模块 **「📼 复古卡带馆（`#retro`）」** 的 Phase 1 + Phase 2 完整架构、10 款开源免费 NES 卡带架溯源规范、FC 帧同步（Lockstep）与 Neo Geo 街机（FBNeo WASM）异地双打原理，以及自建 Coturn TURN 中继配置。
 
 ---
 
-## 1. 架构概览（Phase 1 · FC / NES 红白机异地联机）
+## 1. 架构概览（Phase 1 + Phase 2 · FC / NES & 街机 Neo Geo）
 
-- **零改原版、零服务器算力、零不同步**：
-  - 房主（P1）浏览器本地运行自托管纯 JS 模拟器 `jsnes` v3.1.0（Apache-2.0，位于 `public/vendor/jsnes/`），以 60Hz 固定步长渲染 `256×240` 像素画面与立体声音频；
-  - 建立联机后，房主将原生画面做 **2× (`512×480`) 或 3× (`768×720`) 最近邻整数放大**后经 **WebRTC MediaStream** 推送给 2P，避免低分辨率编码发糊；
-  - 客机（P2）无需下载 ROM，打开分享链接输入昵称即可免注册入座 2P，通过不可靠乱序 **DataChannel (`input`, `ordered: false, maxRetransmits: 0`)** 发送 5 字节全量按键位掩码（含 50ms 心跳与房主侧 500ms 断线清零防卡键），并经可靠通道 `ctrl` 同步延迟 RTT、插卡名称、互换 1P/2P 与快捷气泡。
+- **双机种统一模拟器适配器（零改原版、零服务器算力）**：
+  - **FC / NES 核心（`JsNesAdapter`）**：房主（P1）浏览器本地运行自托管纯 JS 模拟器 `jsnes` v3.1.0（Apache-2.0，位于 `public/vendor/jsnes/`），以 60Hz 固定步长渲染 `256×240` 像素画面与立体声音频，支持 **21 种主流 Mapper**。
+  - **街机 Neo Geo 核心（`FbNeoAdapter`，Phase 2）**：浏览器按需懒加载自托管单线程 `@mantou/fbneo` v0.0.4（位于 `public/vendor/fbneo/fbneo-neogeo.{js,wasm}`，~2.1 MB），**零 `SharedArrayBuffer` / 零 `Atomics` / 零 `eval`**，纯 HTTP 与 HTTPS 均可运行；原生支持《合金弹头 Metal Slug》系列、《拳皇 KOF 97/98》等 Neo Geo MVS/AES `.zip` 街机 ROM。玩家自行导入的 `neogeo.zip` BIOS 仅缓存在本地浏览器 `IndexedDB`（支持一键清除），绝不上传至服务器。
+- **双联机同步模式（Phase 2）**：
+  - **📺 像素推流模式（`stream`，FC / Neo Geo 通用）**：房主将画面做 **2× / 3× 最近邻整数放大**后经 **WebRTC MediaStream** 推送给 2P，2P 无需下载任何 ROM 或 BIOS 即可零门槛入座，通过不可靠乱序 DataChannel（`input`, `ordered: false, maxRetransmits: 0`）发送 12-bit 按键位掩码（含 50ms 心跳与房主侧 500ms 断线清零防卡键）。
+  - **⚡ 确定性帧同步模式（`lockstep`，FC 专属，Phase 2）**：主客机双方本地各自运行 `jsnes` 引擎（若选择站内开源卡带，客机凭 `catalogId` 自动静默拉取同款卡带，自备卡带则拖入同款 `.nes`），每帧仅通过不可靠 UDP DataChannel 交换 6 字节输入（附带 4 帧冗余包抗丢包，**带宽仅 ~4 KB/s**，可调 `2f/3f/4f/6f` 输入缓冲延迟），2P 享受 100% 本地无损像素画面与零延迟音频；每 180 帧比对 WRAM + CPU FNV-1a 哈希，发现漂移自动经 `CompressionStream('gzip')` 分片快照拉齐。
 - **路由与安全隔离**：
-  - 独立后端模块：`src/routes/arcade-retro.js`（挂载于 `/api/arcade/retro/*`），采用纯内存房间池，SDP/ICE 候选永不落盘且严格按座位定向投递（未入座旁观者零接收）；
-  - **独立前端懒加载模块**：`#view-retro`（顶栏「互动 ▾ → 📼 复古卡带馆」）、`public/views/retro.html` + `retro-overlays.html`、`public/js/modules/retro/*`、`public/css/modules/retro.css`，同时兼容 `#arcade/retro` 旧路径自动跳转，不放宽普通第三方游戏 `/play/*` 的零联网沙箱，且 Phase 1 纯 JS 模拟器**零放宽主站全局 CSP**；
-  - **版权与隐私红线**：站内开源卡带架（`public/vendor/retro-roms/`）仅收录 **10 款经许可证核验的开源免费自制 NES 作品**（`MIT / GPL-3.0 / Zlib / CC-BY-4.0 / GNU All-Permissive`）与 1 款本站原创 24 KB《霓虹乒乓 2P》测试卡带，全部在站内卡片、悬停面板、联机舱内及 `public/vendor/retro-roms/CREDITS.md` 中完整标注作者、开源协议与原项目仓库链接。玩家自行拖入的 `.nes` 卡带仅驻留房主浏览器内存，绝不上传至服务器。
+  - 独立后端模块：`src/routes/arcade-retro.js`（挂载于 `/api/arcade/retro/*`），支持 `platform: 'nes' | 'neogeo'`、`syncMode: 'stream' | 'lockstep'`（Neo Geo 自动锁定 `stream`）、`inputDelay`（1–8 帧）与 `catalogId`；纯内存房间池，SDP/ICE 候选永不落盘且严格按座位定向投递（未入座旁观者零接收）；
+  - **独立前端懒加载模块**：`#view-retro`（顶栏「互动 ▾ → 📼 复古卡带馆」）、`public/views/retro.html` + `retro-overlays.html`、`public/js/modules/retro/*`、`public/css/modules/retro.css`，同时兼容 `#arcade/retro` 旧路径自动跳转；主站 CSP 仅精准放开 `script-src 'self' 'wasm-unsafe-eval'` 用于编译同源 FBNeo WASM，绝不开 `unsafe-eval`，且**完全不放宽普通第三方游戏 `/play/*` 的零联网沙箱**；
+  - **版权与隐私红线**：站内开源卡带架（`public/vendor/retro-roms/`）仅收录 **10 款经许可证核验的开源免费自制 NES 作品**（`MIT / GPL-3.0 / Zlib / CC-BY-4.0 / GNU All-Permissive`）与 1 款本站原创 24 KB《霓虹乒乓 2P》测试卡带，全部在站内卡片、悬停面板、联机舱内及 `public/vendor/retro-roms/CREDITS.md` 中完整标注作者、开源协议与原项目仓库链接。玩家自备的 `.nes` / `.zip` 游戏 ROM 与 `neogeo.zip` BIOS 仅驻留本地浏览器内存或 `IndexedDB`，绝不上传或托管在服务器。
 
 ---
 
 ## 2. 玩家使用与按键说明
 
 - **快捷入口**：顶栏「互动 ▾ → `📼 复古卡带馆`」、游戏厅入口横幅、`Ctrl+K` 命令面板，或直接访问 `#retro` / `#retro/room/<6位房间码>` / `/?retroRoom=<6位房间码>`（同时兼容 `#arcade/retro` 旧链）。
+- **顶部双机种切换**：
+  - `🕹 FC / 红白机卡带架`：浏览 10 款开源卡带 + 原创测试卡，在右侧详情面板可一键切换 `📺 推流` 或 `⚡ 帧同步` 后开房；也可直接拖入本地 `.nes` 卡带。
+  - `🔥 街机 Neo Geo 联机舱`：首次使用先导入本地 `neogeo.zip` BIOS（自动写入浏览器 `IndexedDB`，下次免重复导入），再拖入《合金弹头 `mslug.zip`》等 Neo Geo ROM（支持同时多选拖入 `neogeo.zip + mslug.zip`），即可本地单/双打或一键开 2P 异地联机房（客机无需 ROM 与 BIOS）。
 - **默认键位（支持侧栏「⌨ 键位与存档」逐键自定义，自动落 `localStorage`）**：
   - 方向：`W/A/S/D` 或 `↑/↓/←/→`
-  - `A / B`：`J / K`（或 `X / Z`）
-  - **连发 `Turbo A / Turbo B`**：`U / I`（或 `C / V`）
-  - `START / SELECT`：`Enter` / `Right Shift`（或 `Backspace`）
-  - 物理手柄：接入 Xbox / PS / Switch / 复古 USB 手柄后按任意键自动生效；手机端自动展示红白机多点触控虚拟手柄。
+  - **FC 模式**：`A / B`（`J / K`）、连发 `Turbo A / Turbo B`（`U / I`）、`START / SELECT`（`Enter / Right Shift`）
+  - **Neo Geo 街机模式**：`A / B / C / D`（`J / K / U / I`）、**投币 `COIN`**（`Right Shift` / `Backspace`）、**开始 `START`**（`Enter`）
+  - 物理手柄：接入 Xbox / PS / Switch / 复古 USB 手柄后按任意键自动生效；手机端自动按当前机种切换 FC 或 Neo Geo 投币/ABCD 触控虚拟手柄。
 - **特色玩法**：
-  - **本地单人 / 本地双人同屏**：未开房时直接拖入 `.nes` 试玩，支持 4 槽即时存档/读档（SL），勾选「本地同屏双人」可用 `WASD+JK` 与 `方向键+小键盘1/2` 同屏双打；
+  - **本地单人 / 本地双人同屏**：未开房时直接拖入卡带试玩，支持 4 槽即时存档/读档（SL），勾选「本地同屏双人」可用 `WASD+JKUI` 与 `方向键+小键盘1/2` 同屏双打；
   - **一键互换 1P / 2P 端口**：联机中途房主点击顶栏 `⇄ 互换 1P/2P`，可随时把主机 1P 控制权交给远程群友（非常适合轮流玩的单人经典关卡）。
 
 ---
@@ -70,11 +74,11 @@ RETRO_TURN_URL=turn:turn.example.com:3478?transport=udp,turn:turn.example.com:34
 RETRO_TURN_SECRET=REPLACE_WITH_LONG_RANDOM_SECRET
 ```
 
-> 若仅使用静态账密，可改配 `RETRO_TURN_USER` 与 `RETRO_TURN_PASS`。带宽提示：1 路 60fps 像素推流约占 0.8–2.5 Mbps，如个人云服务器出口带宽有限，可将房主画质调至「流畅 800k」。
+> 若仅使用静态账密，可改配 `RETRO_TURN_USER` 与 `RETRO_TURN_PASS`。带宽提示：1 路 60fps 像素推流约占 0.8–2.5 Mbps；若使用 FC **⚡ 帧同步模式**，中继带宽仅 **~4 KB/s**，即使在 1 Mbps 小水管云主机中继下也能流畅双打。
 
 ---
 
-## 4. Phase 2 演进接口预留
+## 4. 常见问题与排错提示
 
-- **按键帧同步 / 回滚模式（Netplay）**：复用同一套 `/api/arcade/retro/rooms/*` 房间与 WebRTC DataChannel，新增 `LockstepTransport` 只同步每帧 2 字节按键与 `nes.toJSON()` 校验快照，将中继带宽从 Mbps 降至几 KB/s。
-- **Neo Geo（合金弹头）扩展**：前端模拟核心已抽象为适配器模式（当前为 `JsNesAdapter`），后续上线 HTTPS 后可按独立路由挂载裁剪后的单线程 `FbNeoWasmAdapter`（需在该路由单独允许 `script-src 'self' 'wasm-unsafe-eval'`），房间、联机与手柄系统 100% 复用。
+- **Neo Geo 提示缺少 `sm1.sm1` / `sfix.sfix` / `000-lo.lo`**：说明尚未导入完整的 `neogeo.zip`（FBNeo 兼容 BIOS 集合包），请确认 BIOS 与游戏 ROM 均为 FBNeo ROMset（支持直接把 `neogeo.zip` 与 `mslug.zip` 一起拖入）。
+- **FC 帧同步模式提示卡顿或偶发纠偏**：可在联机舱侧栏将「帧同步延迟缓冲」从 `3f (50ms)` 调大到 `4f (67ms)` 或 `6f (100ms)`；跨运营商波动较大时也可随时切回「📺 推流」模式（仅需房主侧运行，零帧同步等待）。

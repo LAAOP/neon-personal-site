@@ -135,9 +135,11 @@ export class JsNesAdapter {
     this.onVisibilityPause = options.onVisibilityPause || (() => {});
 
     this.nes = null;
+    this.platform = 'nes';
     this.romLoaded = false;
     this.romMeta = null;
     this.running = false;
+    this.externalClock = false;
     this.paused = false;
     this.muted = Boolean(options.muted);
     this.streamingActive = false;
@@ -515,7 +517,7 @@ export class JsNesAdapter {
       if (!this.running) return;
       this.rafId = requestAnimationFrame(loop);
 
-      if (this.paused || !this.nes) {
+      if (this.paused || this.externalClock || !this.nes) {
         this.lastTickMs = now;
         this.accumMs = 0;
         return;
@@ -629,6 +631,63 @@ export class JsNesAdapter {
       }
       prev.turbo = turboMask;
     }
+  }
+
+  setExternalClock(enabled) {
+    this.externalClock = Boolean(enabled);
+    if (!this.externalClock) {
+      this.lastTickMs = performance.now();
+      this.accumMs = 0;
+    }
+  }
+
+  /**
+   * 帧同步（Lockstep）专用：按确定性双端输入严格推进 1 帧
+   */
+  stepDeterministicFrame(hostBtn, hostTurbo, guestBtn, guestTurbo) {
+    if (!this.nes || !this.romLoaded) return false;
+    this.logicalMasks.host.btn = hostBtn & 0xff;
+    this.logicalMasks.host.turbo = hostTurbo & 0x03;
+    this.logicalMasks.guest.btn = guestBtn & 0xff;
+    this.logicalMasks.guest.turbo = guestTurbo & 0x03;
+    this._syncLogicalInputsToPorts();
+    this.nes.frame();
+    this.fpsFrames += 1;
+    const now = performance.now();
+    if (now - this.fpsLastCheck >= 1000) {
+      const fps = Math.round((this.fpsFrames * 1000) / (now - this.fpsLastCheck));
+      this.fpsFrames = 0;
+      this.fpsLastCheck = now;
+      this.onFpsUpdate(fps);
+    }
+    return true;
+  }
+
+  /**
+   * 轻量状态校验和（FNV-1a over 2KB NES WRAM + CPU 寄存器），用于帧同步防漂移检测
+   */
+  computeStateChecksum() {
+    if (!this.nes || !this.nes.cpu) return 0;
+    const mem = this.nes.cpu.mem;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < 2048; i += 1) {
+      h ^= mem[i] & 0xff;
+      h = Math.imul(h, 0x01000193);
+    }
+    const regs = [
+      this.nes.cpu.REG_PC & 0xffff,
+      this.nes.cpu.REG_ACC & 0xff,
+      this.nes.cpu.REG_X & 0xff,
+      this.nes.cpu.REG_Y & 0xff,
+      this.nes.cpu.REG_SP & 0xff,
+    ];
+    for (const r of regs) {
+      h ^= r & 0xff;
+      h = Math.imul(h, 0x01000193);
+      h ^= (r >> 8) & 0xff;
+      h = Math.imul(h, 0x01000193);
+    }
+    return h >>> 0;
   }
 
   saveState() {
