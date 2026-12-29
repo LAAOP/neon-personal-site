@@ -47,7 +47,9 @@ const MAX_SUMMARY_CHARS = 200;
 const MAX_TITLE_CHARS = 120;
 const MAX_BODY_MD_CHARS = 200000;
 
-export const WORKS_DATA_DIR = path.join(ROOT_DIR, 'data', 'works');
+export const WORKS_DATA_DIR = process.env.WORKS_DATA_DIR
+  ? path.resolve(process.env.WORKS_DATA_DIR)
+  : path.join(ROOT_DIR, 'data', 'works');
 const WORKS_TMP_DIR = path.join(WORKS_DATA_DIR, '.tmp');
 const STORAGE_NAME_RE = /^\d{4}\/(?:0[1-9]|1[0-2])\/[0-9a-f]{16,32}\.[a-z0-9]{1,8}$/;
 

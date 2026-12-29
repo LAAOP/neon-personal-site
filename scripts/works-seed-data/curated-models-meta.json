@@ -1,0 +1,98 @@
+{
+  "generated_at": "2026-12-29T06:43:13.731Z",
+  "generator": "scripts/works-seed-data/gen-curated-models.mjs",
+  "models": [
+    {
+      "slug": "cyber-eye-core",
+      "title": "赛博义眼核心 // OPTIC MATRIX K-09",
+      "file": "cyber-eye-core.glb",
+      "poster": "cyber-eye-core-poster.png",
+      "size_bytes": 709840,
+      "poster_size_bytes": 934542,
+      "poster_width": 1280,
+      "poster_height": 720,
+      "triangles": 23376,
+      "vertices": 17443,
+      "materials": 5,
+      "textures": 0,
+      "animations": 1,
+      "animation_duration_sec": 12,
+      "material_names": [
+        "Obsidian Titanium Chassis",
+        "Optic Cyan Iris Emissive",
+        "Crimson Laser Sensor Emissive",
+        "Forged Rose-Gold Gimbal",
+        "Gunmetal Optical Shutter"
+      ]
+    },
+    {
+      "slug": "neural-helix",
+      "title": "神经双螺旋 // QUANTUM SYNAPSE",
+      "file": "neural-helix.glb",
+      "poster": "neural-helix-poster.png",
+      "size_bytes": 932824,
+      "poster_size_bytes": 986821,
+      "poster_width": 1280,
+      "poster_height": 720,
+      "triangles": 33708,
+      "vertices": 21552,
+      "materials": 5,
+      "textures": 0,
+      "animations": 1,
+      "animation_duration_sec": 12,
+      "material_names": [
+        "Carbon Bio-Armor Backbone",
+        "Quantum Cyan Synapse Emissive",
+        "Magenta Genome Pulse Emissive",
+        "Champagne Gold Coupler",
+        "Obsidian Crystal Lattice"
+      ]
+    },
+    {
+      "slug": "holo-tesseract",
+      "title": "维度超立方体 // HYPERCUBE ARCHIVE",
+      "file": "holo-tesseract.glb",
+      "poster": "holo-tesseract-poster.png",
+      "size_bytes": 503356,
+      "poster_size_bytes": 956554,
+      "poster_width": 1280,
+      "poster_height": 720,
+      "triangles": 17056,
+      "vertices": 12000,
+      "materials": 5,
+      "textures": 0,
+      "animations": 1,
+      "animation_duration_sec": 12,
+      "material_names": [
+        "Void Obsidian Frame",
+        "Hyper-Cyan Conduit Emissive",
+        "Singularity Magenta Emissive",
+        "Gilded Tesseract Trim",
+        "Deep Slate Alloy"
+      ]
+    },
+    {
+      "slug": "mecha-reactor",
+      "title": "赤霄聚变炉 // MECHA CORE MK-IX",
+      "file": "mecha-reactor.glb",
+      "poster": "mecha-reactor-poster.png",
+      "size_bytes": 510020,
+      "poster_size_bytes": 745383,
+      "poster_width": 1280,
+      "poster_height": 720,
+      "triangles": 18368,
+      "vertices": 11680,
+      "materials": 5,
+      "textures": 0,
+      "animations": 1,
+      "animation_duration_sec": 12,
+      "material_names": [
+        "Heavy Mecha Tungsten Armor",
+        "Overdrive Crimson Plasma Emissive",
+        "Solar Gold Reactor Coil",
+        "Coolant Cyan Telemetry Emissive",
+        "Brushed Gunmetal Cooling Fin"
+      ]
+    }
+  ]
+}

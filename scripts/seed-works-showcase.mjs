@@ -17,8 +17,23 @@ import { buildMediaUrl } from '../src/routes/works.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SEED_DIR = path.join(__dirname, 'works-seed-data');
-const WORKS_DATA_DIR = path.join(ROOT_DIR, 'data', 'works');
+const WORKS_DATA_DIR = process.env.WORKS_DATA_DIR
+  ? path.resolve(process.env.WORKS_DATA_DIR)
+  : path.join(ROOT_DIR, 'data', 'works');
 const forceUpdate = process.argv.includes('--update');
+
+const CURATED_MODELS_META = JSON.parse(
+  fs.readFileSync(path.join(SEED_DIR, 'curated-models-meta.json'), 'utf8')
+);
+const CURATED_AUDIO_META = JSON.parse(
+  fs.readFileSync(path.join(SEED_DIR, 'curated-audio-meta.json'), 'utf8')
+);
+const curatedModelBySlug = Object.fromEntries(
+  (CURATED_MODELS_META.models || []).map((m) => [m.slug, m])
+);
+const curatedAudioBySlug = Object.fromEntries(
+  (CURATED_AUDIO_META.tracks || []).map((t) => [t.slug, t])
+);
 
 function readPngSize(buf) {
   if (buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
@@ -350,6 +365,443 @@ const SHOWCASE_ITEMS = [
       },
     ],
   },
+
+  /* ==================== Cyber Atelier 跨模态策展季：4 件程序化 3D 雕塑 ==================== */
+  {
+    kind: 'model',
+    title: '赛博义眼核心 // OPTIC MATRIX K-09',
+    summary: '精密程序化硬表面 3D 义眼装置：多层交错光学快门叶片、自发光青色虹膜光栅、双层反向旋转玫瑰金校准陀螺仪与后部 16 束神经光纤线缆，支持全息着色与线框拓扑检视。',
+    tags: ['3D模型', 'GLB', '赛博义眼', 'PBR材质', '策展季'],
+    ai_tool: 'Antigravity + Procedural glTF 2.0 Generator',
+    gen_meta: {
+      pipeline: 'Procedural glTF 2.0 Binary Generator (Node.js 24 ESM)',
+      materials: (curatedModelBySlug['cyber-eye-core']?.material_names || []).join(' / '),
+      animation: 'Embedded 12s dual-gimbal counter-rotation loop',
+      poster_renderer: '2x2 SSAA PBR Software Rasterizer + Multi-Scale Bloom',
+    },
+    stats_json: {
+      triangles: curatedModelBySlug['cyber-eye-core']?.triangles || 23376,
+      vertices: curatedModelBySlug['cyber-eye-core']?.vertices || 17443,
+      materials: curatedModelBySlug['cyber-eye-core']?.materials || 5,
+      textures: 0,
+      animations: 1,
+    },
+    duration_sec: 0,
+    sort_order: 30,
+    featured: 1,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'cyber-eye-core.glb',
+        storage_name: '2026/12/a11100000000000001.glb',
+        original_name: 'cyber-eye-core.glb',
+        mime: 'model/gltf-binary',
+      },
+      {
+        role: 'poster',
+        srcFile: 'cyber-eye-core-poster.png',
+        storage_name: '2026/12/a11100000000000002.png',
+        original_name: 'cyber-eye-core-poster.png',
+        mime: 'image/png',
+      },
+    ],
+  },
+  {
+    kind: 'model',
+    title: '神经双螺旋 // QUANTUM SYNAPSE',
+    summary: '高密度量子基因双螺旋雕塑 3D 模型：碳纤生物装甲主链、20 组青/品红发光碱基桥、金色氢键耦合核、28 颗悬空突触晶格与三道倾角数据扫描轨道环。',
+    tags: ['3D模型', 'GLB', '双螺旋', '赛博生物', '策展季'],
+    ai_tool: 'Antigravity + Procedural glTF 2.0 Generator',
+    gen_meta: {
+      pipeline: 'Procedural glTF 2.0 Binary Generator (Node.js 24 ESM)',
+      materials: (curatedModelBySlug['neural-helix']?.material_names || []).join(' / '),
+      animation: 'Embedded 12s helical rotation + orbital ring sweep',
+      poster_renderer: '2x2 SSAA PBR Software Rasterizer + Multi-Scale Bloom',
+    },
+    stats_json: {
+      triangles: curatedModelBySlug['neural-helix']?.triangles || 33708,
+      vertices: curatedModelBySlug['neural-helix']?.vertices || 21552,
+      materials: curatedModelBySlug['neural-helix']?.materials || 5,
+      textures: 0,
+      animations: 1,
+    },
+    duration_sec: 0,
+    sort_order: 31,
+    featured: 1,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'neural-helix.glb',
+        storage_name: '2026/12/a11200000000000001.glb',
+        original_name: 'neural-helix.glb',
+        mime: 'model/gltf-binary',
+      },
+      {
+        role: 'poster',
+        srcFile: 'neural-helix-poster.png',
+        storage_name: '2026/12/a11200000000000002.png',
+        original_name: 'neural-helix-poster.png',
+        mime: 'image/png',
+      },
+    ],
+  },
+  {
+    kind: 'model',
+    title: '维度超立方体 // HYPERCUBE ARCHIVE',
+    summary: '嵌套双层 4D 超立方体几何奇观 3D 模型：外层深空黑曜石桁架、8 组金色约束斜拉光束、中央悬空品红奇点八面体与反向旋转内晶格，在全息模式下极具空间折叠冲击力。',
+    tags: ['3D模型', 'GLB', '超立方体', '几何雕塑', '策展季'],
+    ai_tool: 'Antigravity + Procedural glTF 2.0 Generator',
+    gen_meta: {
+      pipeline: 'Procedural glTF 2.0 Binary Generator (Node.js 24 ESM)',
+      materials: (curatedModelBySlug['holo-tesseract']?.material_names || []).join(' / '),
+      animation: 'Embedded 12s dual-axis counter-rotating inner/outer cube',
+      poster_renderer: '2x2 SSAA PBR Software Rasterizer + Multi-Scale Bloom',
+    },
+    stats_json: {
+      triangles: curatedModelBySlug['holo-tesseract']?.triangles || 17056,
+      vertices: curatedModelBySlug['holo-tesseract']?.vertices || 12000,
+      materials: curatedModelBySlug['holo-tesseract']?.materials || 5,
+      textures: 0,
+      animations: 1,
+    },
+    duration_sec: 0,
+    sort_order: 32,
+    featured: 0,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'holo-tesseract.glb',
+        storage_name: '2026/12/a11300000000000001.glb',
+        original_name: 'holo-tesseract.glb',
+        mime: 'model/gltf-binary',
+      },
+      {
+        role: 'poster',
+        srcFile: 'holo-tesseract-poster.png',
+        storage_name: '2026/12/a11300000000000002.png',
+        original_name: 'holo-tesseract-poster.png',
+        mime: 'image/png',
+      },
+    ],
+  },
+  {
+    kind: 'model',
+    title: '赤霄聚变炉 // MECHA CORE MK-IX',
+    summary: '重装机甲能源核心 3D 雕塑：六边形钨钢约束装甲舱、双层三叶高速反向旋转等离子涡轮、赤红过载核心能量柱、熔金螺旋线圈与 6 组百叶散热鳍片。',
+    tags: ['3D模型', 'GLB', '机甲核心', '聚变炉', '策展季'],
+    ai_tool: 'Antigravity + Procedural glTF 2.0 Generator',
+    gen_meta: {
+      pipeline: 'Procedural glTF 2.0 Binary Generator (Node.js 24 ESM)',
+      materials: (curatedModelBySlug['mecha-reactor']?.material_names || []).join(' / '),
+      animation: 'Embedded 12s counter-spinning twin plasma turbines',
+      poster_renderer: '2x2 SSAA PBR Software Rasterizer + Multi-Scale Bloom',
+    },
+    stats_json: {
+      triangles: curatedModelBySlug['mecha-reactor']?.triangles || 18368,
+      vertices: curatedModelBySlug['mecha-reactor']?.vertices || 11680,
+      materials: curatedModelBySlug['mecha-reactor']?.materials || 5,
+      textures: 0,
+      animations: 1,
+    },
+    duration_sec: 0,
+    sort_order: 33,
+    featured: 0,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'mecha-reactor.glb',
+        storage_name: '2026/12/a11400000000000001.glb',
+        original_name: 'mecha-reactor.glb',
+        mime: 'model/gltf-binary',
+      },
+      {
+        role: 'poster',
+        srcFile: 'mecha-reactor-poster.png',
+        storage_name: '2026/12/a11400000000000002.png',
+        original_name: 'mecha-reactor-poster.png',
+        mime: 'image/png',
+      },
+    ],
+  },
+
+  /* ==================== Cyber Atelier 跨模态策展季：5 首原创赛博黑胶音乐 ==================== */
+  {
+    kind: 'audio',
+    title: '霓虹雨夜序曲 // NEON RAIN OVERTURE',
+    summary: '离线多轨波表合成器打造的 108 BPM Synthwave 原创纯音乐：温暖失谐锯齿波铺底、A 小调复古琶音与细腻雨声白噪滤波，搭配 1024×1024 密纹赛博黑胶封面，支持挂入跨页不断音 HUD 播放器循环聆听。',
+    tags: ['赛博音乐', 'Synthwave', '黑胶专辑', '程序化音频', '策展季'],
+    ai_tool: 'Antigravity + Node.js 24 Multi-Track PCM Synth',
+    gen_meta: {
+      genre: 'Synthwave',
+      bpm: curatedAudioBySlug['neon-rain-overture']?.bpm || 108,
+      key: curatedAudioBySlug['neon-rain-overture']?.key || 'A Minor',
+      format: '16-bit Signed PCM Stereo WAV · 22050 Hz · Ping-Pong Delay + Schroeder Reverb',
+      rms_dbfs: curatedAudioBySlug['neon-rain-overture']?.rms_dbfs ?? -14.2,
+    },
+    waveform_json: JSON.stringify(curatedAudioBySlug['neon-rain-overture']?.waveform || []),
+    stats_json: { bpm: 108, key: 'A Minor', genre: 'Synthwave', sampleRate: 22050, channels: 2 },
+    duration_sec: Math.round(curatedAudioBySlug['neon-rain-overture']?.duration_sec || 20),
+    sort_order: 34,
+    featured: 1,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'neon-rain-overture.wav',
+        storage_name: '2026/12/a11500000000000001.wav',
+        original_name: 'neon-rain-overture.wav',
+        mime: 'audio/wav',
+      },
+      {
+        role: 'poster',
+        srcFile: 'neon-rain-overture-poster.png',
+        storage_name: '2026/12/a11500000000000002.png',
+        original_name: 'neon-rain-overture-poster.png',
+        mime: 'image/png',
+      },
+    ],
+  },
+  {
+    kind: 'audio',
+    title: '午夜黑客电台 // MIDNIGHT NETRUNNER',
+    summary: '86 BPM Cyber Lo-fi 深夜专注纯音乐：温润电钢琴 D 小调七和弦、慵懒切分鼓点与细腻复古黑胶底噪，专为深夜敲代码与刷灵感打造。',
+    tags: ['赛博音乐', 'Lo-fi', '黑胶专辑', '专注BGM', '策展季'],
+    ai_tool: 'Antigravity + Node.js 24 Multi-Track PCM Synth',
+    gen_meta: {
+      genre: 'Cyber Lo-fi',
+      bpm: curatedAudioBySlug['midnight-netrunner']?.bpm || 86,
+      key: curatedAudioBySlug['midnight-netrunner']?.key || 'D Minor',
+      format: '16-bit Signed PCM Stereo WAV · 22050 Hz · Warm EP + Vinyl Crackle',
+      rms_dbfs: curatedAudioBySlug['midnight-netrunner']?.rms_dbfs ?? -13.5,
+    },
+    waveform_json: JSON.stringify(curatedAudioBySlug['midnight-netrunner']?.waveform || []),
+    stats_json: { bpm: 86, key: 'D Minor', genre: 'Cyber Lo-fi', sampleRate: 22050, channels: 2 },
+    duration_sec: Math.round(curatedAudioBySlug['midnight-netrunner']?.duration_sec || 20),
+    sort_order: 35,
+    featured: 0,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'midnight-netrunner.wav',
+        storage_name: '2026/12/a11600000000000001.wav',
+        original_name: 'midnight-netrunner.wav',
+        mime: 'audio/wav',
+      },
+      {
+        role: 'poster',
+        srcFile: 'midnight-netrunner-poster.png',
+        storage_name: '2026/12/a11600000000000002.png',
+        original_name: 'midnight-netrunner-poster.png',
+        mime: 'image/png',
+      },
+    ],
+  },
+  {
+    kind: 'audio',
+    title: '黑墙深空脉冲 // BLACKWALL PULSE',
+    summary: '72 BPM Dark Ambient 暗黑科幻音景：深沉次低音无人机铺底、冷峻金属声呐回响与缓慢呼吸的低通滤波扫频，还原黑墙边界的压迫与静谧。',
+    tags: ['赛博音乐', 'Dark Ambient', '黑胶专辑', '氛围音景', '策展季'],
+    ai_tool: 'Antigravity + Node.js 24 Multi-Track PCM Synth',
+    gen_meta: {
+      genre: 'Dark Ambient',
+      bpm: curatedAudioBySlug['blackwall-pulse']?.bpm || 72,
+      key: curatedAudioBySlug['blackwall-pulse']?.key || 'F# Minor',
+      format: '16-bit Signed PCM Stereo WAV · 22050 Hz · Sub-Drone + Metallic Sonar',
+      rms_dbfs: curatedAudioBySlug['blackwall-pulse']?.rms_dbfs ?? -13.4,
+    },
+    waveform_json: JSON.stringify(curatedAudioBySlug['blackwall-pulse']?.waveform || []),
+    stats_json: { bpm: 72, key: 'F# Minor', genre: 'Dark Ambient', sampleRate: 22050, channels: 2 },
+    duration_sec: Math.round(curatedAudioBySlug['blackwall-pulse']?.duration_sec || 20),
+    sort_order: 36,
+    featured: 0,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'blackwall-pulse.wav',
+        storage_name: '2026/12/a11700000000000001.wav',
+        original_name: 'blackwall-pulse.wav',
+        mime: 'audio/wav',
+      },
+      {
+        role: 'poster',
+        srcFile: 'blackwall-pulse-poster.png',
+        storage_name: '2026/12/a11700000000000002.png',
+        original_name: 'blackwall-pulse-poster.png',
+        mime: 'image/png',
+      },
+    ],
+  },
+  {
+    kind: 'audio',
+    title: '过载追缉令 // OVERDRIVE CHASE',
+    summary: '132 BPM 高能 Cyberpunk Bass 战斗原声：饱和失真脉冲低音、疾驰十六分音符合成音序与硬核四拍底鼓，切入 OVERDRIVE 荒坂红主题时的最佳战歌。',
+    tags: ['赛博音乐', 'Cyberpunk Bass', '黑胶专辑', '高能战歌', '策展季'],
+    ai_tool: 'Antigravity + Node.js 24 Multi-Track PCM Synth',
+    gen_meta: {
+      genre: 'Cyberpunk Bass',
+      bpm: curatedAudioBySlug['overdrive-chase']?.bpm || 132,
+      key: curatedAudioBySlug['overdrive-chase']?.key || 'E Minor',
+      format: '16-bit Signed PCM Stereo WAV · 22050 Hz · Driven Acid Bass + 16th Arp',
+      rms_dbfs: curatedAudioBySlug['overdrive-chase']?.rms_dbfs ?? -13.6,
+    },
+    waveform_json: JSON.stringify(curatedAudioBySlug['overdrive-chase']?.waveform || []),
+    stats_json: { bpm: 132, key: 'E Minor', genre: 'Cyberpunk Bass', sampleRate: 22050, channels: 2 },
+    duration_sec: Math.round(curatedAudioBySlug['overdrive-chase']?.duration_sec || 22),
+    sort_order: 37,
+    featured: 0,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'overdrive-chase.wav',
+        storage_name: '2026/12/a11800000000000001.wav',
+        original_name: 'overdrive-chase.wav',
+        mime: 'audio/wav',
+      },
+      {
+        role: 'poster',
+        srcFile: 'overdrive-chase-poster.png',
+        storage_name: '2026/12/a11800000000000002.png',
+        original_name: 'overdrive-chase-poster.png',
+        mime: 'image/png',
+      },
+    ],
+  },
+  {
+    kind: 'audio',
+    title: '轨道休眠舱摇篮曲 // ORBITAL LULLABY',
+    summary: '92 BPM Space Synth 太空治愈系纯音乐：清澈 FM 晶体钟琴旋律与漂浮星云垫音层层交织，带你在失重轨道舱里彻底放松。',
+    tags: ['赛博音乐', 'Space Synth', '黑胶专辑', '治愈星海', '策展季'],
+    ai_tool: 'Antigravity + Node.js 24 Multi-Track PCM Synth',
+    gen_meta: {
+      genre: 'Space Synth',
+      bpm: curatedAudioBySlug['orbital-lullaby']?.bpm || 92,
+      key: curatedAudioBySlug['orbital-lullaby']?.key || 'C Major',
+      format: '16-bit Signed PCM Stereo WAV · 22050 Hz · FM Crystal Bell + Nebula Pad',
+      rms_dbfs: curatedAudioBySlug['orbital-lullaby']?.rms_dbfs ?? -12.8,
+    },
+    waveform_json: JSON.stringify(curatedAudioBySlug['orbital-lullaby']?.waveform || []),
+    stats_json: { bpm: 92, key: 'C Major', genre: 'Space Synth', sampleRate: 22050, channels: 2 },
+    duration_sec: Math.round(curatedAudioBySlug['orbital-lullaby']?.duration_sec || 21),
+    sort_order: 38,
+    featured: 0,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'orbital-lullaby.wav',
+        storage_name: '2026/12/a11900000000000001.wav',
+        original_name: 'orbital-lullaby.wav',
+        mime: 'audio/wav',
+      },
+      {
+        role: 'poster',
+        srcFile: 'orbital-lullaby-poster.png',
+        storage_name: '2026/12/a11900000000000002.png',
+        original_name: 'orbital-lullaby-poster.png',
+        mime: 'image/png',
+      },
+    ],
+  },
+
+  /* ==================== Cyber Atelier 跨模态策展季：4 幅同世界观概念视觉画册 ==================== */
+  {
+    kind: 'image',
+    title: '九龙暗网夜市 · 霓虹摊位 // CYBER KOWLOON MARKET',
+    summary: '同世界观赛博概念画册 No.01：午夜骤雨后的立体地下夜市，温暖琥珀全息小吃摊与义体小铺沿着层叠湿滑石巷向深处延伸，青与品红几何霓虹在雨雾中泛出电影级景深。',
+    tags: ['概念画册', '赛博朋克', '九龙夜市', '电影光影', '策展季'],
+    ai_tool: 'Antigravity (Nano Banana)',
+    gen_meta: {
+      prompt: '16:9 widescreen cinematic cyberpunk concept art: rain-slicked neon cyber-Kowloon underground night market alley at midnight, warm hologram food and cybernetics stalls, glowing cyan/amber/magenta geometric neon signage, rising steam, wet cobblestone reflections',
+      aspect: '16:9',
+      series: 'NEON WORLD ATLAS · 01',
+    },
+    stats_json: { style: 'concept-art', series: 'NEON WORLD ATLAS' },
+    duration_sec: 0,
+    sort_order: 39,
+    featured: 1,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'cyber-market-alley.jpg',
+        storage_name: '2026/12/a12000000000000001.jpg',
+        original_name: 'cyber-market-alley.jpg',
+        mime: 'image/jpeg',
+      },
+    ],
+  },
+  {
+    kind: 'image',
+    title: '神经造物工坊 · 义体雕塑室 // CYBER ATELIER STUDIO',
+    summary: '同世界观赛博概念画册 No.02：俯瞰雨夜摩天霓虹天际线的全景落地窗数字工坊，青金全息雕塑悬浮于精密光学镜片与合成器工作台之上，映照出站长的造物美学。',
+    tags: ['概念画册', '造物工坊', '赛博室内', '全息雕塑', '策展季'],
+    ai_tool: 'Antigravity (Nano Banana)',
+    gen_meta: {
+      prompt: '16:9 widescreen cinematic cyberpunk concept art: high-tech Cyber Atelier artist studio overlooking a rainy neon megacity skyline through panoramic glass, levitating cyan-and-gold holographic sculpture over dark workbench with optical lenses and synth modules',
+      aspect: '16:9',
+      series: 'NEON WORLD ATLAS · 02',
+    },
+    stats_json: { style: 'concept-art', series: 'NEON WORLD ATLAS' },
+    duration_sec: 0,
+    sort_order: 40,
+    featured: 0,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'cyber-atelier-studio.jpg',
+        storage_name: '2026/12/a12100000000000001.jpg',
+        original_name: 'cyber-atelier-studio.jpg',
+        mime: 'image/jpeg',
+      },
+    ],
+  },
+  {
+    kind: 'image',
+    title: '天穹轨道电梯 · 晨曦发射台 // ORBITAL ELEVATOR DAWN',
+    summary: '同世界观赛博概念画册 No.03：矗立在远洋锚泊平台上的巨型白钛轨道天梯刺破平流层云海，青色磁悬浮爬升导轨与金青破晓丁达尔光束交织出硬科幻巨构浪漫。',
+    tags: ['概念画册', '硬科幻', '轨道电梯', '巨构美学', '策展季'],
+    ai_tool: 'Antigravity (Nano Banana)',
+    gen_meta: {
+      prompt: '16:9 widescreen hard sci-fi concept art: immense white-and-titanium orbital space elevator launch complex rising from an ocean platform into stratosphere at golden-cyan dawn with glowing cyan magnetic climb rails and subtle magenta beacons',
+      aspect: '16:9',
+      series: 'NEON WORLD ATLAS · 03',
+    },
+    stats_json: { style: 'hard-scifi', series: 'NEON WORLD ATLAS' },
+    duration_sec: 0,
+    sort_order: 41,
+    featured: 0,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'orbital-elevator.jpg',
+        storage_name: '2026/12/a12200000000000001.jpg',
+        original_name: 'orbital-elevator.jpg',
+        mime: 'image/jpeg',
+      },
+    ],
+  },
+  {
+    kind: 'image',
+    title: '黑墙巨门 · 数据边界 // BLACKWALL DATA GATE',
+    summary: '同世界观赛博概念画册 No.04：零依赖 Node.js 24 HDR 浮点渲染器直出的 1920×1080 巨构算法海报——黑曜石巨门封锁着赤红电弧翻涌的数据深渊，三架侦察无人机在镜像赛博网格前静默巡航。',
+    tags: ['概念画册', '生成艺术', '黑墙巨门', 'HDR渲染', '策展季'],
+    ai_tool: 'Antigravity + Node.js 24 HDR Procedural Renderer',
+    gen_meta: {
+      algorithm: '5-octave fBm storm sky + procedural monolith SDF + perspective grid + plasma arcs + ACES Filmic',
+      resolution: '1920x1080 Lossless 24-bit PNG',
+      series: 'NEON WORLD ATLAS · 04',
+    },
+    stats_json: { style: 'procedural-hdr', series: 'NEON WORLD ATLAS' },
+    duration_sec: 0,
+    sort_order: 42,
+    featured: 0,
+    assets: [
+      {
+        role: 'main',
+        srcFile: 'blackwall-gate.png',
+        storage_name: '2026/12/a12300000000000001.png',
+        original_name: 'blackwall-gate.png',
+        mime: 'image/png',
+      },
+    ],
+  },
 ];
 
 function copyAssetToStorage(asset) {
@@ -389,14 +841,14 @@ const insertWorkStmt = db.prepare(
    ) VALUES (
      ?, ?, ?, '', '', ?,
      ?, ?, 1,
-     ?, ?, ?, '', ?,
+     ?, ?, ?, ?, ?,
      'public', ?, 1, 'CC BY-NC 4.0', ?, 0, 0
    )`
 );
 const updateWorkStmt = db.prepare(
   `UPDATE works
    SET summary = ?, tags = ?, ai_tool = ?, gen_meta = ?,
-       width = ?, height = ?, duration_sec = ?, stats_json = ?,
+       width = ?, height = ?, duration_sec = ?, waveform_json = ?, stats_json = ?,
        featured = ?, sort_order = ?, updated_at = datetime('now', '+8 hours')
    WHERE id = ?`
 );
@@ -430,6 +882,8 @@ try {
     const workW = posterOrImg.width || 1280;
     const workH = posterOrImg.height || 720;
 
+    const waveformJson = typeof item.waveform_json === 'string' ? item.waveform_json : '';
+
     const existing = findWorkStmt.get(item.kind, item.title);
     let workId;
     if (!existing) {
@@ -443,6 +897,7 @@ try {
         workW,
         workH,
         item.duration_sec,
+        waveformJson,
         JSON.stringify(item.stats_json),
         item.featured,
         item.sort_order
@@ -460,6 +915,7 @@ try {
           workW,
           workH,
           item.duration_sec,
+          waveformJson,
           JSON.stringify(item.stats_json),
           item.featured,
           item.sort_order,
