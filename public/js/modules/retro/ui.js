@@ -1,0 +1,426 @@
+/* ==========================================================================
+   NEON RETRO POD // UI 渲染与诊断面板
+   ========================================================================== */
+
+import { $, $$, escapeHtml, showToast } from '../../api.js';
+import {
+  NES_ACTION_LIST,
+  RETRO_EMOTES,
+  STREAM_QUALITY_PRESETS,
+  formatKeyCodeLabel,
+  rst,
+} from './state.js';
+
+let emoteTimer = null;
+
+export function getRetroInviteUrl(code) {
+  const clean = String(code || '').trim().toUpperCase();
+  if (!clean) return `${window.location.origin}/#arcade/retro`;
+  return `${window.location.origin}/?retroRoom=${encodeURIComponent(clean)}#arcade/retro/${encodeURIComponent(clean)}`;
+}
+
+export function copyRetroText(text, successMsg = '📋 已复制到剪贴板') {
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).then(
+      () => showToast(successMsg, 'ok'),
+      () => prompt('请手动复制：', text)
+    );
+  } else {
+    prompt('请手动复制：', text);
+  }
+}
+
+export function showRetroNotice(msg, isError = false) {
+  const bar = $('#retroNoticeBar');
+  const txt = $('#retroNoticeText');
+  if (!bar || !txt) return;
+  if (!msg) {
+    bar.style.display = 'none';
+    return;
+  }
+  txt.textContent = msg;
+  bar.classList.toggle('is-error', Boolean(isError));
+  bar.style.display = 'flex';
+}
+
+export function showRetroEmoteToast(sender, text) {
+  const el = $('#retroEmoteToast');
+  if (!el) return;
+  el.innerHTML = `<span class="retro-emote-who">${escapeHtml(sender)}</span> ${escapeHtml(text)}`;
+  el.style.display = 'inline-flex';
+  el.classList.remove('is-pop');
+  void el.offsetWidth;
+  el.classList.add('is-pop');
+  if (emoteTimer) clearTimeout(emoteTimer);
+  emoteTimer = setTimeout(() => {
+    el.style.display = 'none';
+  }, 2600);
+}
+
+export function isRetroTouchDevice() {
+  return Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)').matches);
+}
+
+export function syncRetroVirtualPad() {
+  const vpad = $('#retroVirtualPad');
+  const toggleBtn = $('#retroVpadToggleBtn');
+  const isTouch = isRetroTouchDevice();
+  if (toggleBtn) {
+    toggleBtn.style.display = 'inline-flex';
+    toggleBtn.setAttribute('aria-pressed', String(!rst.gamepadHidden && (isTouch || toggleBtn.dataset.manualShow === '1')));
+  }
+  if (!vpad) return;
+  const shouldShow = (isTouch || toggleBtn?.dataset.manualShow === '1') && !rst.gamepadHidden;
+  vpad.style.display = shouldShow ? 'flex' : 'none';
+}
+
+export function renderRetroTopbar() {
+  const isOnline = rst.mode === 'online' && Boolean(rst.roomCode);
+  const isHost = rst.isHost;
+  const romName = isHost ? rst.engine?.romMeta?.name : (rst.remoteRomName || rst.room?.romMeta?.name);
+
+  const titleEl = $('#retroTitle');
+  if (titleEl) {
+    titleEl.textContent = romName || 'NEON RETRO POD // 红白机联机舱';
+  }
+
+  const roleEl = $('#retroRoleBadge');
+  if (roleEl) {
+    if (!isOnline) {
+      roleEl.textContent = rst.localCoop ? '本地双人' : '单机插卡';
+      roleEl.className = 'badge badge-primary';
+    } else if (isHost) {
+      roleEl.textContent = rst.swappedPorts ? 'P1 房主 (操控2P)' : 'P1 房主主机';
+      roleEl.className = 'badge badge-primary';
+    } else {
+      roleEl.textContent = rst.swappedPorts ? 'P2 远程 (操控1P)' : 'P2 远程玩家';
+      roleEl.className = 'badge badge-highlight';
+    }
+  }
+
+  const codePill = $('#retroRoomCodePill');
+  if (codePill) {
+    codePill.style.display = isOnline ? 'inline-flex' : 'none';
+    if (isOnline) codePill.textContent = `RETRO: ${rst.roomCode}`;
+  }
+
+  const setVis = (sel, show) => {
+    const el = $(sel);
+    if (el) el.style.display = show ? 'inline-flex' : 'none';
+  };
+
+  setVis('#retroCreateRoomTopBtn', !isOnline);
+  setVis('#retroInviteBtn', isOnline);
+  setVis('#retroSwapPortsBtn', isOnline && isHost);
+  setVis('#retroLoadRomTopBtn', isHost);
+  setVis('#retroResetBtn', isHost && Boolean(rst.engine?.romLoaded));
+  setVis('#retroPauseBtn', isHost && Boolean(rst.engine?.romLoaded));
+
+  const pauseBtn = $('#retroPauseBtn');
+  if (pauseBtn) {
+    pauseBtn.textContent = rst.paused ? '▶ 继续' : '⏸ 暂停';
+  }
+  const muteBtn = $('#retroMuteBtn');
+  if (muteBtn) {
+    muteBtn.textContent = rst.muted ? '🔇 静音' : '🔊 声音';
+  }
+  const swapBtn = $('#retroSwapPortsBtn');
+  if (swapBtn) {
+    swapBtn.classList.toggle('is-active', rst.swappedPorts);
+    swapBtn.textContent = rst.swappedPorts ? '⇄ 已互换(2P主控)' : '⇄ 互换 1P/2P';
+  }
+
+  renderRetroNetPill();
+}
+
+export function renderRetroNetPill() {
+  const pill = $('#retroNetPill');
+  if (!pill) return;
+  if (rst.mode !== 'online') {
+    const fps = rst.diag.fps || 0;
+    pill.textContent = fps > 0 ? `⚪ 本地 ${fps} FPS` : '⚪ 本地待机';
+    pill.dataset.state = 'local';
+    return;
+  }
+
+  const st = rst.diag.iceState;
+  const rtt = rst.diag.rttMs;
+  const cType = rst.diag.candidateType;
+  const routeLabel =
+    cType === 'relay'
+      ? 'TURN中继'
+      : cType === 'srflx' || cType === 'prflx'
+        ? 'P2P打洞'
+        : cType === 'host'
+          ? '局域网直连'
+          : 'P2P';
+
+  if (st === 'connected' || st === 'completed') {
+    pill.textContent = `🟢 ${rtt != null ? `${rtt}ms` : '已连'} · ${routeLabel}`;
+    pill.dataset.state = rtt != null && rtt > 140 ? 'warn' : 'ok';
+  } else if (st === 'checking' || st === 'connecting' || st === 'reconnecting') {
+    pill.textContent = '🟡 正在建立 P2P 信道…';
+    pill.dataset.state = 'warn';
+  } else if (st === 'disconnected' || st === 'failed') {
+    pill.textContent = '🔴 链路中断，重连中…';
+    pill.dataset.state = 'err';
+  } else {
+    const hasGuest = Boolean(rst.room?.seats?.some((s) => s.seat === 1));
+    pill.textContent = hasGuest ? '🟡 等待协商…' : '🔵 等待 2P 加入';
+    pill.dataset.state = 'wait';
+  }
+}
+
+export function renderRetroStageOverlays() {
+  const canvas = $('#retroNesCanvas');
+  const video = $('#retroRemoteVideo');
+  const dropOverlay = $('#retroDropOverlay');
+  const waitPeerOverlay = $('#retroWaitPeerOverlay');
+  const waitPeerText = $('#retroWaitPeerText');
+  const guestBar = $('#retroGuestJoinBar');
+  const reconnectBar = $('#retroReconnectBar');
+
+  const isOnline = rst.mode === 'online' && Boolean(rst.roomCode);
+  const isHost = rst.isHost;
+
+  if (canvas) canvas.style.display = isHost ? 'block' : 'none';
+  if (video) video.style.display = !isHost ? 'block' : 'none';
+
+  // 房主未插卡时显示拖卡引导槽
+  if (dropOverlay) {
+    dropOverlay.style.display = isHost && !rst.engine?.romLoaded ? 'flex' : 'none';
+  }
+
+  // 客机未收到视频流时显示等待提示
+  if (waitPeerOverlay) {
+    const hasVideo = Boolean(video?.srcObject && video.readyState >= 2);
+    const needGuestAuth = isOnline && !isHost && rst.mySeat < 0 && !rst.getUserFn();
+    waitPeerOverlay.style.display = !isHost && !hasVideo && !needGuestAuth ? 'flex' : 'none';
+    if (waitPeerText) {
+      if (rst.diag.iceState === 'failed') {
+        waitPeerText.textContent = 'P2P 穿透失败（可能处于严格对称 NAT），请尝试重连或配置 TURN 中继';
+      } else {
+        waitPeerText.textContent = '正在与房主建立 WebRTC 60fps 像素画面信道…';
+      }
+    }
+  }
+
+  // 未登录用户进入联机房时展示免注册一键入座条
+  if (guestBar) {
+    const showGuestBar = isOnline && !rst.getUserFn() && rst.mySeat < 0;
+    guestBar.style.display = showGuestBar ? 'flex' : 'none';
+  }
+
+  if (reconnectBar) {
+    reconnectBar.style.display = isOnline && rst.sseDisconnected ? 'flex' : 'none';
+  }
+}
+
+export function renderRetroSidebarRoom() {
+  const soloCard = $('#retroSoloRoomCard');
+  const onlineCard = $('#retroOnlineRoomCard');
+  const emoteCard = $('#retroEmoteCard');
+  const qualityCard = $('#retroQualityCard');
+  const seatsList = $('#retroSeatsList');
+  const romInfoLine = $('#retroRomInfoLine');
+  const isOnline = rst.mode === 'online' && Boolean(rst.roomCode);
+
+  if (soloCard) soloCard.style.display = isOnline ? 'none' : 'block';
+  if (onlineCard) onlineCard.style.display = isOnline ? 'block' : 'none';
+  if (qualityCard) qualityCard.style.display = rst.isHost ? 'block' : 'none';
+
+  const localCoopToggle = $('#retroLocalCoopToggle');
+  if (localCoopToggle) localCoopToggle.checked = Boolean(rst.localCoop);
+
+  const hostGuestWrap = $('#retroHostGuestNickWrap');
+  if (hostGuestWrap) {
+    hostGuestWrap.style.display = !isOnline && !rst.getUserFn() ? 'block' : 'none';
+  }
+
+  if (isOnline && seatsList && rst.room) {
+    const seat0 = rst.room.seats.find((s) => s.seat === 0);
+    const seat1 = rst.room.seats.find((s) => s.seat === 1);
+    const renderSeat = (idx, s, label) => {
+      if (!s) {
+        return `
+          <div class="retro-seat-item is-empty">
+            <span class="retro-seat-tag">${label}</span>
+            <span class="retro-seat-name">等待玩家加入…</span>
+            <span class="retro-seat-dot is-off">空位</span>
+          </div>
+        `;
+      }
+      const isMe = rst.mySeat === idx;
+      const portTag =
+        idx === 0
+          ? rst.swappedPorts ? '操控 2P' : '操控 1P'
+          : rst.swappedPorts ? '操控 1P' : '操控 2P';
+      return `
+        <div class="retro-seat-item ${isMe ? 'is-me' : ''}">
+          <span class="retro-seat-avatar" style="background:${escapeHtml(s.avatarColor || '#00F3FF')}"></span>
+          <div class="retro-seat-main">
+            <strong>${escapeHtml(s.nickname)}${isMe ? ' (你)' : ''}</strong>
+            <span class="retro-seat-sub">${label} · ${portTag}</span>
+          </div>
+          <span class="retro-seat-dot ${s.online ? 'is-on' : 'is-off'}">${s.online ? '在线' : '离线'}</span>
+        </div>
+      `;
+    };
+    seatsList.innerHTML = renderSeat(0, seat0, '房主主机') + renderSeat(1, seat1, '远程客机');
+  }
+
+  if (romInfoLine) {
+    const meta = rst.isHost ? rst.engine?.romMeta : rst.room?.romMeta;
+    if (meta?.name) {
+      romInfoLine.innerHTML = `卡带：<strong>${escapeHtml(meta.name)}</strong> <span class="badge">${escapeHtml(meta.mapper || 'NES')}</span>`;
+    } else {
+      romInfoLine.textContent = rst.isHost ? '尚未插卡：请拖入本地 .nes 或试玩内置卡带' : '等待房主插入 .nes 卡带…';
+    }
+  }
+
+  if (emoteCard) {
+    const rtcConnected = isOnline && (rst.diag.iceState === 'connected' || rst.diag.iceState === 'completed');
+    emoteCard.style.display = rtcConnected ? 'block' : 'none';
+    const bar = $('#retroEmoteBar');
+    if (bar && !bar.dataset.rendered) {
+      bar.dataset.rendered = '1';
+      bar.innerHTML = RETRO_EMOTES.map(
+        (em) => `<button class="btn btn-sm btn-ghost retro-emote-btn" type="button" data-retro-emote="${escapeHtml(em.label)}">${escapeHtml(em.label)}</button>`
+      ).join('');
+    }
+  }
+
+  // 画质切换高亮
+  $$('#retroQualitySeg [data-retro-quality]').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.retroQuality === rst.qualityId);
+  });
+
+  renderRetroDiagnostics();
+}
+
+export function renderRetroDiagnostics() {
+  const box = $('#retroDiagBox');
+  const restartBtn = $('#retroIceRestartBtn');
+  if (!box) return;
+
+  const d = rst.diag;
+  const audioLabel =
+    d.audioMode === 'worklet'
+      ? 'AudioWorklet (低延迟)'
+      : d.audioMode === 'script-fallback'
+        ? 'HTTP 兼容音频引擎'
+        : d.audioMode === 'unavailable'
+          ? '不可用'
+          : '待解锁';
+
+  const candLabel =
+    d.candidateType === 'host'
+      ? '局域网直连 (host)'
+      : d.candidateType === 'srflx'
+        ? 'STUN 打洞直连 (srflx)'
+        : d.candidateType === 'prflx'
+          ? '对等穿透 (prflx)'
+          : d.candidateType === 'relay'
+            ? 'TURN 服务器中继 (relay)'
+            : rst.mode === 'online'
+              ? '协商中…'
+              : '未启用';
+
+  const qualityCfg = STREAM_QUALITY_PRESETS[rst.qualityId] || STREAM_QUALITY_PRESETS.standard;
+
+  box.innerHTML = `
+    <div class="retro-diag-row"><span>信道状态</span><strong>${escapeHtml(d.iceState || 'idle')}</strong></div>
+    <div class="retro-diag-row"><span>传输路径</span><strong>${escapeHtml(candLabel)}</strong></div>
+    <div class="retro-diag-row"><span>实时延迟</span><strong>${d.rttMs != null ? `${d.rttMs} ms` : '—'}</strong></div>
+    <div class="retro-diag-row"><span>画面帧率</span><strong>${d.fps ? `${d.fps} FPS` : '—'}</strong></div>
+    <div class="retro-diag-row"><span>实时码率</span><strong>${d.bitrateKbps ? `${d.bitrateKbps} kbps` : qualityCfg.label}</strong></div>
+    <div class="retro-diag-row"><span>音频引擎</span><strong>${escapeHtml(audioLabel)}</strong></div>
+    <div class="retro-diag-row"><span>中继兜底</span><strong>${d.hasTurn ? '已配置 TURN' : '仅 STUN 穿透'}</strong></div>
+  `;
+
+  if (restartBtn) {
+    restartBtn.style.display = rst.mode === 'online' && rst.isHost ? 'inline-flex' : 'none';
+  }
+}
+
+export function renderRetroSaveSlots() {
+  const card = $('#retroSaveSlotsCard');
+  const list = $('#retroSaveSlotsList');
+  if (!card || !list) return;
+
+  if (!rst.isHost) {
+    card.style.display = 'none';
+    return;
+  }
+  card.style.display = 'block';
+
+  const hasRom = Boolean(rst.engine?.romLoaded);
+  list.innerHTML = rst.saveSlots
+    .map((slot, idx) => {
+      const timeTxt = slot
+        ? new Date(slot.savedAt).toLocaleTimeString('zh-CN', { hour12: false })
+        : '空槽位';
+      const titleTxt = slot ? `${slot.romName.slice(0, 12)} · ${timeTxt}` : '空槽位';
+      return `
+        <div class="retro-slot-row">
+          <div class="retro-slot-meta">
+            <strong>槽位 ${idx + 1}</strong>
+            <span class="gb-time">${escapeHtml(titleTxt)}</span>
+          </div>
+          <div class="retro-slot-actions">
+            <button class="btn btn-sm btn-ghost" type="button" data-retro-save-slot="${idx}" ${hasRom ? '' : 'disabled'}>💾 存</button>
+            <button class="btn btn-sm btn-ghost-accent" type="button" data-retro-load-slot="${idx}" ${slot && hasRom ? '' : 'disabled'}>▶ 读</button>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+export function renderRetroKeymap() {
+  const list = $('#retroKeymapList');
+  const gpEl = $('#retroGamepadStatus');
+  if (gpEl) {
+    gpEl.textContent = rst.diag.gamepadName
+      ? `🎮 已接入物理手柄：${rst.diag.gamepadName}`
+      : '🎮 接入 USB/蓝牙手柄后按任意键自动激活';
+    gpEl.classList.toggle('is-active', Boolean(rst.diag.gamepadName));
+  }
+  if (!list) return;
+
+  list.innerHTML = NES_ACTION_LIST.map((action) => {
+    const codes = rst.keymap[action.id] || [];
+    const isBinding = rst.rebindingAction === action.id;
+    const keysText = isBinding
+      ? '请按键盘任意键… (Esc 取消)'
+      : codes.map(formatKeyCodeLabel).join(' / ') || '未绑定';
+    return `
+      <div class="retro-key-row">
+        <span>${escapeHtml(action.label)}</span>
+        <button class="btn btn-sm ${isBinding ? 'btn-primary' : 'btn-ghost'} retro-key-btn" type="button" data-rebind-action="${escapeHtml(action.id)}">${escapeHtml(keysText)}</button>
+      </div>
+    `;
+  }).join('');
+}
+
+export function switchRetroSideTab(tab) {
+  const target = tab === 'controls' ? 'controls' : 'room';
+  $$('#retroSideTabs [data-retro-tab]').forEach((btn) => {
+    const active = btn.dataset.retroTab === target;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  const roomPane = $('#retroPaneRoom');
+  const ctrlPane = $('#retroPaneControls');
+  if (roomPane) roomPane.style.display = target === 'room' ? 'block' : 'none';
+  if (ctrlPane) ctrlPane.style.display = target === 'controls' ? 'block' : 'none';
+}
+
+export function renderRetroAll() {
+  renderRetroTopbar();
+  renderRetroStageOverlays();
+  renderRetroSidebarRoom();
+  renderRetroSaveSlots();
+  renderRetroKeymap();
+  syncRetroVirtualPad();
+}

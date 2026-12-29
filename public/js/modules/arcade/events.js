@@ -277,13 +277,22 @@ export function initArcade(getUser, deps = {}) {
   };
   $('#arcadeAddGameBtn')?.addEventListener('click', triggerAdminCreate);
 
-  // 大厅联机入口：房间码加入、开设联机房、刷新活跃房、点击加入活跃房
+  // 大厅联机入口：房间码加入、开设联机房、刷新活跃房、点击加入活跃房、复古联机舱入口
   $('#arcadeJoinCodeBtn')?.addEventListener('click', openJoinCodeModal);
   $('#arcadeCreateRoomBtn')?.addEventListener('click', () => openCreateRoomModal(''));
   $('#arcadeRefreshRoomsBtn')?.addEventListener('click', () => refreshLiveRooms());
+  $('#arcadeRefreshRetroRoomsBtn')?.addEventListener('click', () => refreshLiveRooms());
   $('#arcadeLiveRoomsStrip')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-join-live-room]');
     if (btn) openArcadeRoom(btn.dataset.joinLiveRoom);
+  });
+  $('#arcadeRetroPodBtn')?.addEventListener('click', () => st.depsRef.onOpenRetroPod?.({}));
+  $('#arcadeRetroSoloBtn')?.addEventListener('click', () => st.depsRef.onOpenRetroPod?.({}));
+  $('#arcadeRetroDemoBtn')?.addEventListener('click', () => st.depsRef.onOpenRetroPod?.({ autoDemo: true }));
+  $('#arcadeRetroCreateBtn')?.addEventListener('click', () => st.depsRef.onOpenRetroPod?.({ autoCreateRoom: true }));
+  $('#arcadeRetroRoomsStrip')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-join-retro-room]');
+    if (btn) st.depsRef.onOpenRetroRoom?.(btn.dataset.joinRetroRoom);
   });
 
   // 开设联机房弹窗交互

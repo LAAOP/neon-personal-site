@@ -42,6 +42,7 @@ import {
   renderActiveFiltersBar,
   renderContinueStrip,
   renderLiveRoomsStrip,
+  renderRetroRoomsStrip,
   renderGamesGrid,
   syncFocusWarnBanner,
   renderDailyChallengeCard,
@@ -66,13 +67,14 @@ import {
 } from './render.js';
 
 export async function refreshLiveRooms() {
-  try {
-    const res = await api('/api/arcade/rooms');
-    st.liveRoomsCache = res.rooms || [];
-  } catch {
-    st.liveRoomsCache = [];
-  }
+  const [roomsRes, retroRes] = await Promise.all([
+    api('/api/arcade/rooms').catch(() => ({ rooms: [] })),
+    api('/api/arcade/retro/rooms').catch(() => ({ rooms: [] })),
+  ]);
+  st.liveRoomsCache = roomsRes.rooms || [];
+  st.retroRoomsCache = retroRes.rooms || [];
   renderLiveRoomsStrip();
+  renderRetroRoomsStrip();
 }
 
 export async function loadArcade(_user, options = {}) {
@@ -113,15 +115,17 @@ export async function loadArcade(_user, options = {}) {
       api('/api/arcade/games?sort=popular'),
       api('/api/arcade/rooms').catch(() => ({ rooms: [] })),
       api('/api/arcade/daily-challenge').catch(() => ({ challenge: null })),
+      api('/api/arcade/retro/rooms').catch(() => ({ rooms: [] })),
     ];
     if (needsSeparateFilterReq) {
       reqs.push(api(`/api/arcade/games?${qs.toString()}`));
     }
 
-    const [fullRes, roomsRes, dailyRes, filtRes] = await Promise.all(reqs);
+    const [fullRes, roomsRes, dailyRes, retroRoomsRes, filtRes] = await Promise.all(reqs);
     clearTimeout(loadingHintTimer);
     st.allGamesCache = fullRes.games || [];
     st.liveRoomsCache = roomsRes.rooms || [];
+    st.retroRoomsCache = retroRoomsRes?.rooms || [];
     st.dailyChallengeCache = dailyRes?.challenge || null;
     st.filteredGamesCache = needsSeparateFilterReq ? filtRes?.games || [] : st.allGamesCache;
     st.featuredGamesCache = computeFeaturedTop5(st.allGamesCache);
@@ -130,6 +134,7 @@ export async function loadArcade(_user, options = {}) {
     renderFeaturedStage(true);
     renderContinueStrip();
     renderLiveRoomsStrip();
+    renderRetroRoomsStrip();
     renderSortTabs();
     renderGenreBar();
     renderHotTagsBar();
@@ -137,7 +142,11 @@ export async function loadArcade(_user, options = {}) {
     renderActiveFiltersBar();
     renderGamesGrid();
 
-    if (options.deepLinkRoomCode) {
+    if (options.deepLinkRetroRoomCode) {
+      st.depsRef.onOpenRetroRoom?.(options.deepLinkRetroRoomCode);
+    } else if (options.deepLinkRetro) {
+      st.depsRef.onOpenRetroPod?.({});
+    } else if (options.deepLinkRoomCode) {
       await openArcadeRoom(options.deepLinkRoomCode);
     } else if (options.deepLinkSlug) {
       await openArcadeGame(options.deepLinkSlug);
@@ -880,6 +889,16 @@ export async function openArcadeRoom(rawCode) {
   try {
     payload = await api(`/api/arcade/rooms/${encodeURIComponent(code)}`);
   } catch (err) {
+    // 兼容在“房间码加入”弹窗中输入复古联机房 6 位房间码：自动探测复古房间并跳转
+    try {
+      const retroCheck = await api(`/api/arcade/retro/rooms/${encodeURIComponent(code)}`);
+      if (retroCheck?.room?.code && st.depsRef.onOpenRetroRoom) {
+        st.depsRef.onOpenRetroRoom(retroCheck.room.code);
+        return;
+      }
+    } catch {
+      // ignore fallback miss
+    }
     showToast(err.message || '房间不存在或已关闭', 'err');
     return;
   }

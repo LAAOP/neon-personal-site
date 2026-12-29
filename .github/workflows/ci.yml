@@ -44,9 +44,9 @@ jobs:
         run: |
           node scripts/verify-arcade-games.mjs
 
-      - name: Run Arcade Stage 1-5, Multiplayer, Sprint 15 Steam UI, Flagship Games, Player System & Built-in Games E2E tests
+      - name: Run Arcade Stage 1-5, Multiplayer, Retro Netplay Pod, Sprint 15 Steam UI, Flagship Games, Player System & Built-in Games E2E tests
         run: |
-          node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs scripts/test-arcade-flagship.mjs scripts/test-player-system.mjs
+          node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-retro.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs scripts/test-arcade-flagship.mjs scripts/test-player-system.mjs
 
       - name: Run Core Auth, Security Hardening, Perf, UI Polish, Pet Companion, Ops Growth, PWA, Works, Todos/Sparks/Undo, Chat & Foundry security & E2E regression tests
         run: |

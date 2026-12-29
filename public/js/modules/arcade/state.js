@@ -46,6 +46,7 @@ export const st = {
   filteredGamesCache: [],
   featuredGamesCache: [],
   liveRoomsCache: [],
+  retroRoomsCache: [],
   activeGenre: '',
   activePlayersMode: 'all',
   activeTag: '',

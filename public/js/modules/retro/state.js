@@ -1,0 +1,169 @@
+/* ==========================================================================
+   NEON RETRO POD // 前端状态、键位映射与协议常量
+   ========================================================================== */
+
+export const RETRO_KEYMAP_STORAGE_KEY = 'neon_retro_keymap_v1';
+export const RETRO_GUEST_NICK_KEY = 'neon_arcade_guest_nick';
+export const BUILTIN_DEMO_ROM_URL = '/vendor/jsnes/neon-pong-2p.nes';
+export const BUILTIN_DEMO_ROM_NAME = '霓虹乒乓 2P (内置测试卡带)';
+
+// 8-bit 主按键位掩码（顺序严格对应 jsnes Controller.BUTTON_* 0..7）
+export const BTN_A = 1 << 0;
+export const BTN_B = 1 << 1;
+export const BTN_SELECT = 1 << 2;
+export const BTN_START = 1 << 3;
+export const BTN_UP = 1 << 4;
+export const BTN_DOWN = 1 << 5;
+export const BTN_LEFT = 1 << 6;
+export const BTN_RIGHT = 1 << 7;
+
+// 2-bit 连发按键位掩码
+export const TURBO_A = 1 << 0;
+export const TURBO_B = 1 << 1;
+
+export const NES_ACTION_LIST = [
+  { id: 'up', label: '上 (UP)', bit: BTN_UP, turbo: false },
+  { id: 'down', label: '下 (DOWN)', bit: BTN_DOWN, turbo: false },
+  { id: 'left', label: '左 (LEFT)', bit: BTN_LEFT, turbo: false },
+  { id: 'right', label: '右 (RIGHT)', bit: BTN_RIGHT, turbo: false },
+  { id: 'a', label: 'A 键 (跳/确认)', bit: BTN_A, turbo: false },
+  { id: 'b', label: 'B 键 (攻/加速)', bit: BTN_B, turbo: false },
+  { id: 'turboA', label: '连发 A (Turbo)', bit: TURBO_A, turbo: true },
+  { id: 'turboB', label: '连发 B (Turbo)', bit: TURBO_B, turbo: true },
+  { id: 'start', label: 'START (开始)', bit: BTN_START, turbo: false },
+  { id: 'select', label: 'SELECT (选择)', bit: BTN_SELECT, turbo: false },
+];
+
+export const DEFAULT_KEYMAP = {
+  up: ['KeyW', 'ArrowUp'],
+  down: ['KeyS', 'ArrowDown'],
+  left: ['KeyA', 'ArrowLeft'],
+  right: ['KeyD', 'ArrowRight'],
+  a: ['KeyJ', 'KeyX'],
+  b: ['KeyK', 'KeyZ'],
+  turboA: ['KeyU', 'KeyC'],
+  turboB: ['KeyI', 'KeyV'],
+  start: ['Enter'],
+  select: ['ShiftRight', 'Backspace'],
+};
+
+// 本地双人同屏时 2P 专用副键位（单机同屏试玩用）
+export const LOCAL_P2_KEYMAP = {
+  up: ['ArrowUp'],
+  down: ['ArrowDown'],
+  left: ['ArrowLeft'],
+  right: ['ArrowRight'],
+  a: ['Numpad1', 'Period'],
+  b: ['Numpad2', 'Slash'],
+  turboA: ['Numpad4'],
+  turboB: ['Numpad5'],
+  start: ['NumpadEnter', 'BracketRight'],
+  select: ['Numpad0', 'BracketLeft'],
+};
+
+export const STREAM_QUALITY_PRESETS = {
+  smooth: { id: 'smooth', label: '流畅 (800k)', scale: 2, maxBitrate: 800_000 },
+  standard: { id: 'standard', label: '标准 (1.5M)', scale: 2, maxBitrate: 1_500_000 },
+  crisp: { id: 'crisp', label: '清晰 (2.5M)', scale: 3, maxBitrate: 2_500_000 },
+};
+
+export const RETRO_EMOTES = [
+  { id: 'nice', label: '🔥 漂亮！' },
+  { id: 'help', label: '🆘 救我！' },
+  { id: 'life', label: '❤️ 借条命！' },
+  { id: 'swap', label: '⇄ 换个 1P？' },
+];
+
+export function loadSavedKeymap() {
+  const base = {};
+  for (const [k, v] of Object.entries(DEFAULT_KEYMAP)) {
+    base[k] = [...v];
+  }
+  try {
+    const raw = localStorage.getItem(RETRO_KEYMAP_STORAGE_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return base;
+    for (const action of NES_ACTION_LIST) {
+      const list = parsed[action.id];
+      if (Array.isArray(list) && list.length > 0 && list.every((c) => typeof c === 'string' && c.length <= 24)) {
+        base[action.id] = list.slice(0, 2);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return base;
+}
+
+export function saveKeymap(map) {
+  try {
+    localStorage.setItem(RETRO_KEYMAP_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export function formatKeyCodeLabel(code) {
+  if (!code) return '未绑定';
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  const map = {
+    ArrowUp: '↑',
+    ArrowDown: '↓',
+    ArrowLeft: '←',
+    ArrowRight: '→',
+    Enter: 'Enter',
+    ShiftRight: 'R-Shift',
+    ShiftLeft: 'L-Shift',
+    Backspace: 'Back',
+    Space: 'Space',
+  };
+  return map[code] || code;
+}
+
+export const rst = {
+  initialized: false,
+  open: false,
+  getUserFn: () => null,
+  depsRef: {},
+
+  // 模式：'solo'（本地插卡单人/同屏）| 'online'（房间联机）
+  mode: 'solo',
+  localCoop: false,
+  roomCode: '',
+  room: null,
+  isHost: true,
+  mySeat: 0,
+  swappedPorts: false,
+  qualityId: 'standard',
+  infoCollapsed: false,
+  muted: false,
+  paused: false,
+  gamepadHidden: false,
+  rebindingAction: null,
+  remoteRomName: '',
+
+  keymap: loadSavedKeymap(),
+  saveSlots: [null, null, null, null],
+
+  // 引擎与网络实例
+  engine: null,
+  inputCtrl: null,
+  rtc: null,
+  sse: null,
+  sseReconnectTimer: null,
+  sseDisconnected: false,
+
+  // 诊断指标
+  diag: {
+    iceState: 'idle',
+    candidateType: '',
+    rttMs: null,
+    fps: 0,
+    bitrateKbps: 0,
+    audioMode: 'pending',
+    hasTurn: false,
+    gamepadName: '',
+  },
+};

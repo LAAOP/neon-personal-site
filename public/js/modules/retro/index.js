@@ -1,0 +1,935 @@
+/* ==========================================================================
+   NEON RETRO POD // 主编排模块（懒加载入口）
+   - 支持单机本地插卡试玩 / 本地双人同屏 / WebRTC 房主推流异地双人联机
+   ========================================================================== */
+
+import { $, api, assetUrl, showToast } from '../../api.js';
+import {
+  duckAmbientForMedia,
+  pauseParticlesForModal,
+  restoreAmbientAfterMedia,
+  resumeParticlesAfterModal,
+} from '../fx.js';
+import { pauseHomeHudLoop, resumeHomeHudLoop } from '../home/index.js';
+import {
+  BUILTIN_DEMO_ROM_NAME,
+  BUILTIN_DEMO_ROM_URL,
+  DEFAULT_KEYMAP,
+  RETRO_GUEST_NICK_KEY,
+  STREAM_QUALITY_PRESETS,
+  rst,
+  saveKeymap,
+} from './state.js';
+import { JsNesAdapter } from './nes-engine.js';
+import { RetroInputController } from './input.js';
+import { RetroRtcTransport } from './rtc-transport.js';
+import {
+  connectRetroStream,
+  createRetroGuestSession,
+  createRetroRoom,
+  disconnectRetroStream,
+  fetchRetroIceConfig,
+  getRetroRoom,
+  joinRetroRoom,
+  leaveRetroRoomApi,
+  sendRetroSignalApi,
+  updateRetroRoomMeta,
+} from './signaling.js';
+import {
+  copyRetroText,
+  getRetroInviteUrl,
+  renderRetroAll,
+  renderRetroDiagnostics,
+  renderRetroKeymap,
+  renderRetroNetPill,
+  renderRetroSaveSlots,
+  renderRetroSidebarRoom,
+  renderRetroStageOverlays,
+  renderRetroTopbar,
+  showRetroEmoteToast,
+  showRetroNotice,
+  switchRetroSideTab,
+  syncRetroVirtualPad,
+} from './ui.js';
+
+let hostRtcBooting = false;
+
+function resetDiagnostics() {
+  rst.diag = {
+    iceState: 'idle',
+    candidateType: '',
+    rttMs: null,
+    fps: 0,
+    bitrateKbps: 0,
+    audioMode: rst.engine?.audioMode || 'pending',
+    hasTurn: false,
+    gamepadName: rst.diag.gamepadName || '',
+  };
+}
+
+function teardownRtc() {
+  hostRtcBooting = false;
+  if (rst.rtc) {
+    rst.rtc.destroy();
+    rst.rtc = null;
+  }
+  rst.engine?.stopStreamingFlag();
+  rst.engine?.clearGuestInput();
+  const vid = $('#retroRemoteVideo');
+  if (vid) {
+    vid.pause();
+    vid.srcObject = null;
+  }
+  const audioOverlay = $('#retroGuestAudioOverlay');
+  if (audioOverlay) audioOverlay.style.display = 'none';
+  resetDiagnostics();
+}
+
+function ensureHostEngine() {
+  if (rst.engine) return rst.engine;
+  const canvas = $('#retroNesCanvas');
+  const preset = STREAM_QUALITY_PRESETS[rst.qualityId] || STREAM_QUALITY_PRESETS.standard;
+  rst.engine = new JsNesAdapter(canvas, {
+    streamScale: preset.scale,
+    muted: rst.muted,
+    onFpsUpdate: (fps) => {
+      rst.diag.fps = fps;
+      if (rst.mode !== 'online') renderRetroNetPill();
+      renderRetroDiagnostics();
+    },
+    onAudioMode: (mode) => {
+      rst.diag.audioMode = mode;
+      renderRetroDiagnostics();
+    },
+    onVisibilityPause: (hidden) => {
+      if (rst.mode === 'online' && rst.rtc) {
+        rst.rtc.sendCtrl({
+          type: 'rom_state',
+          romName: rst.engine?.romMeta?.name || '',
+          running: Boolean(rst.engine?.romLoaded),
+          paused: hidden || rst.paused,
+          swappedPorts: rst.swappedPorts,
+          hostHidden: hidden,
+        });
+      }
+    },
+  });
+  return rst.engine;
+}
+
+function ensureInputController() {
+  if (rst.inputCtrl) return rst.inputCtrl;
+  rst.inputCtrl = new RetroInputController({
+    onLocalInput: (btn, turbo) => {
+      if (rst.isHost) {
+        rst.engine?.setHostInput(btn, turbo);
+      } else if (rst.rtc) {
+        rst.rtc.sendInputMask(btn, turbo);
+      }
+    },
+    onLocalP2Input: (btn, turbo) => {
+      if (rst.mode === 'solo' && rst.localCoop && rst.isHost) {
+        rst.engine?.setGuestInput(btn, turbo);
+      }
+    },
+    onGamepadStatus: (gpName) => {
+      rst.diag.gamepadName = gpName;
+      renderRetroKeymap();
+      if (gpName) showToast(`🎮 已识别手柄：${gpName}`, 'ok');
+    },
+    onKeyRebindCapture: (code) => {
+      const action = rst.rebindingAction;
+      if (!action) return;
+      if (code === 'Escape') {
+        rst.rebindingAction = null;
+        renderRetroKeymap();
+        return;
+      }
+      // 从其他按键移除冲突，再写入主绑定
+      for (const key of Object.keys(rst.keymap)) {
+        rst.keymap[key] = (rst.keymap[key] || []).filter((c) => c !== code);
+      }
+      const prevSecond = rst.keymap[action]?.[1];
+      rst.keymap[action] = prevSecond ? [code, prevSecond] : [code];
+      saveKeymap(rst.keymap);
+      rst.rebindingAction = null;
+      renderRetroKeymap();
+      showToast('✅ 键位已更新并保存到本地', 'ok');
+    },
+  });
+  rst.inputCtrl.bindVirtualPad($('#retroVirtualPad'));
+  return rst.inputCtrl;
+}
+
+function syncRomStateToPeer() {
+  if (!rst.isHost || !rst.rtc) return;
+  rst.rtc.sendCtrl({
+    type: 'rom_state',
+    romName: rst.engine?.romMeta?.name || '',
+    running: Boolean(rst.engine?.romLoaded),
+    paused: rst.paused,
+    swappedPorts: rst.swappedPorts,
+  });
+}
+
+async function startHostRtcForPeer() {
+  if (!rst.open || rst.mode !== 'online' || !rst.isHost || !rst.roomCode) return;
+  if (rst.rtc || hostRtcBooting) return;
+  hostRtcBooting = true;
+
+  try {
+    const engine = ensureHostEngine();
+    const [iceCfg, mediaStream] = await Promise.all([
+      fetchRetroIceConfig(),
+      engine.getCaptureStream(),
+    ]);
+    if (!rst.open || rst.mode !== 'online' || !rst.isHost) {
+      hostRtcBooting = false;
+      return;
+    }
+
+    rst.diag.hasTurn = Boolean(iceCfg?.hasTurn);
+    const preset = STREAM_QUALITY_PRESETS[rst.qualityId] || STREAM_QUALITY_PRESETS.standard;
+    engine.setStreamScale(preset.scale);
+
+    const rtc = new RetroRtcTransport({
+      role: 'host',
+      iceServers: iceCfg?.iceServers || [],
+      maxBitrate: preset.maxBitrate,
+      sendSignal: async (kind, payload) => {
+        if (!rst.roomCode) return;
+        await sendRetroSignalApi(rst.roomCode, { toSeat: 1, kind, payload });
+      },
+      onRemoteInput: (btnMask, turboMask) => {
+        rst.engine?.setGuestInput(btnMask, turboMask);
+      },
+      onCtrlMessage: (msg) => {
+        if (msg.type === '__ctrl_ready') {
+          syncRomStateToPeer();
+          return;
+        }
+        if (msg.type === 'emote' && msg.text) {
+          const p2 = rst.room?.seats?.find((s) => s.seat === 1);
+          showRetroEmoteToast(p2?.nickname || '2P', String(msg.text).slice(0, 32));
+        }
+      },
+      onStateChange: (state) => {
+        rst.diag.iceState = state;
+        renderRetroNetPill();
+        renderRetroDiagnostics();
+        renderRetroSidebarRoom();
+      },
+      onStats: (stats) => {
+        rst.diag.iceState = stats.iceState || rst.diag.iceState;
+        rst.diag.candidateType = stats.candidateType || rst.diag.candidateType;
+        if (stats.rttMs != null) rst.diag.rttMs = stats.rttMs;
+        if (stats.fps) rst.diag.fps = stats.fps;
+        if (stats.bitrateKbps) rst.diag.bitrateKbps = stats.bitrateKbps;
+        renderRetroNetPill();
+        renderRetroDiagnostics();
+      },
+    });
+
+    rst.rtc = rtc;
+    await rtc.startAsHost(mediaStream);
+    renderRetroAll();
+  } catch (err) {
+    showRetroNotice(`建立 WebRTC 推流失败：${err.message || err}`, true);
+    teardownRtc();
+  } finally {
+    hostRtcBooting = false;
+  }
+}
+
+async function ensureGuestRtc() {
+  if (rst.rtc) return rst.rtc;
+  const iceCfg = await fetchRetroIceConfig();
+  rst.diag.hasTurn = Boolean(iceCfg?.hasTurn);
+
+  const rtc = new RetroRtcTransport({
+    role: 'guest',
+    iceServers: iceCfg?.iceServers || [],
+    getLocalMask: () => rst.inputCtrl?.getCurrentLocalMask() || { btn: 0, turbo: 0 },
+    sendSignal: async (kind, payload) => {
+      if (!rst.roomCode) return;
+      await sendRetroSignalApi(rst.roomCode, { toSeat: 0, kind, payload });
+    },
+    onRemoteStream: (stream) => {
+      const vid = $('#retroRemoteVideo');
+      const audioOverlay = $('#retroGuestAudioOverlay');
+      if (!vid) return;
+      vid.srcObject = stream;
+      vid.muted = rst.muted;
+      vid.play().then(
+        () => {
+          if (audioOverlay) audioOverlay.style.display = 'none';
+          renderRetroStageOverlays();
+        },
+        () => {
+          // 浏览器拦截带声音自动播放：先静音起播让画面秒出，再展示一键解锁声音按钮
+          vid.muted = true;
+          vid.play().catch(() => {});
+          if (audioOverlay) audioOverlay.style.display = 'flex';
+          renderRetroStageOverlays();
+        }
+      );
+      vid.onloadeddata = () => renderRetroStageOverlays();
+    },
+    onCtrlMessage: (msg) => {
+      if (msg.type === 'rom_state') {
+        rst.remoteRomName = msg.romName || '';
+        rst.swappedPorts = Boolean(msg.swappedPorts);
+        if (msg.hostHidden) {
+          showRetroNotice('房主暂时切换到了其他标签页，画面已暂停等待恢复…', false);
+        } else {
+          showRetroNotice('', false);
+        }
+        renderRetroTopbar();
+        renderRetroSidebarRoom();
+        return;
+      }
+      if (msg.type === 'emote' && msg.text) {
+        const p1 = rst.room?.seats?.find((s) => s.seat === 0);
+        showRetroEmoteToast(p1?.nickname || '房主', String(msg.text).slice(0, 32));
+      }
+    },
+    onStateChange: (state) => {
+      rst.diag.iceState = state;
+      renderRetroNetPill();
+      renderRetroStageOverlays();
+      renderRetroDiagnostics();
+      renderRetroSidebarRoom();
+    },
+    onStats: (stats) => {
+      rst.diag.iceState = stats.iceState || rst.diag.iceState;
+      rst.diag.candidateType = stats.candidateType || rst.diag.candidateType;
+      if (stats.rttMs != null) rst.diag.rttMs = stats.rttMs;
+      if (stats.fps) rst.diag.fps = stats.fps;
+      if (stats.bitrateKbps) rst.diag.bitrateKbps = stats.bitrateKbps;
+      renderRetroNetPill();
+      renderRetroDiagnostics();
+    },
+  });
+
+  rst.rtc = rtc;
+  return rtc;
+}
+
+function attachRetroRoomStream(code) {
+  connectRetroStream(code, {
+    onOpen: (wasDisconnected) => {
+      renderRetroStageOverlays();
+      if (wasDisconnected) {
+        showToast('✅ 复古联机房信令已自动重连', 'ok');
+      }
+    },
+    onDisconnect: () => {
+      renderRetroStageOverlays();
+    },
+    onRoomState: async (evt) => {
+      if (!evt?.room) return;
+      const prevHasP2 = Boolean(rst.room?.seats?.some((s) => s.seat === 1 && s.online));
+      rst.room = evt.room;
+      rst.mySeat = Number(evt.room.mySeat ?? -1);
+      rst.isHost = rst.mySeat === 0;
+
+      const p2Seat = evt.room.seats.find((s) => s.seat === 1);
+      const p2Online = Boolean(p2Seat && p2Seat.online);
+
+      if (rst.isHost) {
+        if (p2Online && !rst.rtc && !hostRtcBooting) {
+          showToast(`🎮 ${p2Seat.nickname} 已入座 2P，正在建立 60fps 画面推流…`, 'ok');
+          await startHostRtcForPeer();
+        } else if (!p2Seat && rst.rtc) {
+          teardownRtc();
+          showToast('👋 2P 玩家已离开，房间恢复等待状态', 'ok');
+        } else if (prevHasP2 && p2Seat && !p2Online && evt.reason === 'peer_disconnected') {
+          teardownRtc();
+          showToast('⚡ 2P 掉线超时已释放空位，可邀请新玩家加入', 'ok');
+        }
+      }
+      renderRetroAll();
+    },
+    onSignal: async (sig) => {
+      if (!sig || !sig.kind) return;
+      try {
+        if (rst.isHost) {
+          if (!rst.rtc) return;
+          await rst.rtc.handleSignal(sig.kind, sig.payload);
+        } else {
+          const rtc = await ensureGuestRtc();
+          await rtc.handleSignal(sig.kind, sig.payload);
+        }
+      } catch (err) {
+        console.warn('[RetroSignal] handle error:', err);
+      }
+    },
+    onRoomClosed: (evt) => {
+      teardownRtc();
+      const reason = evt?.reason === 'host_left' ? '房主已关闭复古联机房' : '复古联机房已结束';
+      showToast(`🚪 ${reason}`, 'ok');
+      closeRetroPod(true);
+    },
+  });
+}
+
+async function loadRomBytesAsHost(bytes, fileName) {
+  if (!rst.isHost) {
+    showToast('仅房主主机可插拔卡带', 'err');
+    return;
+  }
+  try {
+    const engine = ensureHostEngine();
+    const meta = await engine.loadRom(bytes, fileName);
+    rst.paused = false;
+    showRetroNotice('', false);
+    showToast(`📼 已插入卡带：${meta.name} (${meta.mapper})`, 'ok');
+
+    if (rst.mode === 'online' && rst.roomCode) {
+      updateRetroRoomMeta(rst.roomCode, { romMeta: meta }).catch(() => {});
+      syncRomStateToPeer();
+    }
+    renderRetroAll();
+  } catch (err) {
+    showRetroNotice(err.message || '加载 .nes 卡带失败', true);
+    showToast(err.message || '加载 .nes 卡带失败', 'err');
+  }
+}
+
+async function loadRomFileObject(file) {
+  if (!file) return;
+  if (file.size > 8 * 1024 * 1024) {
+    showToast('卡带文件过大（NES 卡带通常在 24KB–2MB 之间）', 'err');
+    return;
+  }
+  const buf = await file.arrayBuffer();
+  await loadRomBytesAsHost(new Uint8Array(buf), file.name);
+}
+
+async function loadBuiltinDemoRom() {
+  try {
+    const res = await fetch(assetUrl(BUILTIN_DEMO_ROM_URL, window.location.origin), {
+      credentials: 'same-origin',
+    });
+    if (!res.ok) throw new Error(`内置测试卡带加载失败 (${res.status})`);
+    const buf = await res.arrayBuffer();
+    await loadRomBytesAsHost(new Uint8Array(buf), BUILTIN_DEMO_ROM_NAME);
+  } catch (err) {
+    showRetroNotice(err.message || '加载内置测试卡带失败', true);
+  }
+}
+
+async function upgradeOrCreateOnlineRoom(isPrivate = false) {
+  let user = rst.getUserFn();
+  if (!user) {
+    const nickInput = $('#retroHostGuestNickInput');
+    let nick = String(nickInput?.value || '').trim().slice(0, 20);
+    if (!nick) {
+      try {
+        nick = String(localStorage.getItem(RETRO_GUEST_NICK_KEY) || '').trim().slice(0, 20);
+      } catch {
+        // ignore
+      }
+    }
+    if (!nick) {
+      // 未登录且未填写昵称：展开侧栏定位到免注册临时昵称输入框，零跳转门槛
+      rst.infoCollapsed = false;
+      $('#retroPodBody')?.classList.remove('info-collapsed');
+      $('#retroSideToggleBtn')?.setAttribute('aria-pressed', 'true');
+      switchRetroSideTab('room');
+      renderRetroSidebarRoom();
+      if (nickInput) {
+        nickInput.focus();
+      }
+      showToast('⚡ 请在右侧填写一个临时昵称即可免注册开房，或先登录正式账号', 'ok');
+      return;
+    }
+    try {
+      try {
+        localStorage.setItem(RETRO_GUEST_NICK_KEY, nick);
+      } catch {
+        // ignore
+      }
+      const authRes = await createRetroGuestSession(nick);
+      if (authRes?.user) {
+        user = authRes.user;
+        rst.depsRef.onGuestAuth?.(authRes.user);
+      }
+    } catch (err) {
+      showToast(err.message || '临时访客开房认证失败', 'err');
+      return;
+    }
+  }
+
+  try {
+    const romMeta = rst.engine?.romMeta || null;
+    const res = await createRetroRoom({ isPrivate, romMeta });
+    rst.mode = 'online';
+    rst.localCoop = false;
+    rst.roomCode = res.room.code;
+    rst.room = res.room;
+    rst.mySeat = 0;
+    rst.isHost = true;
+    rst.swappedPorts = false;
+
+    const nextUrl = `${window.location.pathname}#arcade/retro/${res.room.code}`;
+    history.replaceState(null, '', nextUrl);
+
+    attachRetroRoomStream(res.room.code);
+    renderRetroAll();
+    rst.depsRef.onRoomsChanged?.();
+
+    const inviteUrl = getRetroInviteUrl(res.room.code);
+    copyRetroText(inviteUrl, `🌐 复古联机房 ${res.room.code} 已创建，邀请链接已复制！`);
+  } catch (err) {
+    showToast(err.message || '创建复古联机房失败', 'err');
+  }
+}
+
+function enterPodShell() {
+  if (!rst.open) {
+    rst.open = true;
+    pauseParticlesForModal();
+    pauseHomeHudLoop();
+    duckAmbientForMedia();
+    document.body.classList.add('arcade-player-open');
+  }
+  const overlay = $('#retroPodOverlay');
+  if (overlay) overlay.style.display = 'flex';
+  ensureInputController();
+}
+
+export async function openRetroPod(options = {}) {
+  enterPodShell();
+  disconnectRetroStream();
+  teardownRtc();
+
+  rst.mode = 'solo';
+  rst.roomCode = '';
+  rst.room = null;
+  rst.mySeat = 0;
+  rst.isHost = true;
+  rst.swappedPorts = false;
+  rst.remoteRomName = '';
+  rst.paused = false;
+  showRetroNotice('', false);
+
+  ensureHostEngine();
+  switchRetroSideTab('room');
+  renderRetroAll();
+
+  if (window.location.hash !== '#arcade/retro') {
+    history.replaceState(null, '', `${window.location.pathname}#arcade/retro`);
+  }
+
+  if (options.autoDemo) {
+    await loadBuiltinDemoRom();
+  }
+  if (options.autoCreateRoom) {
+    await upgradeOrCreateOnlineRoom(Boolean(options.isPrivate));
+  }
+}
+
+export async function openRetroRoom(roomCode) {
+  const code = String(roomCode || '').trim().toUpperCase();
+  if (!/^[A-Z2-9]{6}$/.test(code)) {
+    showToast('无效的 6 位复古房间码', 'err');
+    return;
+  }
+
+  let data;
+  try {
+    data = await getRetroRoom(code);
+  } catch (err) {
+    showToast(err.message || '复古联机房不存在或已关闭', 'err');
+    return;
+  }
+
+  // 已登录用户若尚未入座，尝试自动入座 P2
+  if (rst.getUserFn() && data.room?.mySeat < 0) {
+    try {
+      data = await joinRetroRoom(code);
+    } catch (err) {
+      showToast(err.message || '无法入座该房间', 'err');
+      return;
+    }
+  }
+
+  enterPodShell();
+  disconnectRetroStream();
+  teardownRtc();
+
+  rst.mode = 'online';
+  rst.localCoop = false;
+  rst.roomCode = code;
+  rst.room = data.room;
+  rst.mySeat = Number(data.room?.mySeat ?? -1);
+  rst.isHost = rst.mySeat === 0;
+  rst.swappedPorts = false;
+  rst.remoteRomName = data.room?.romMeta?.name || '';
+  showRetroNotice('', false);
+
+  // 清除 URL ?retroRoom= 避免刷新反复触发
+  const qs = new URLSearchParams(window.location.search);
+  qs.delete('retroRoom');
+  const qsStr = qs.toString();
+  history.replaceState(null, '', `${window.location.pathname}${qsStr ? `?${qsStr}` : ''}#arcade/retro/${code}`);
+
+  if (rst.isHost) {
+    ensureHostEngine();
+  } else {
+    // 客机销毁本地模拟器释放资源
+    if (rst.engine) {
+      rst.engine.destroy();
+      rst.engine = null;
+    }
+  }
+
+  switchRetroSideTab('room');
+  renderRetroAll();
+
+  // 已入座立即建立 SSE 与信令通道
+  if (rst.mySeat >= 0) {
+    attachRetroRoomStream(code);
+  } else {
+    const nickInput = $('#retroGuestNickInput');
+    if (nickInput) {
+      try {
+        nickInput.value = localStorage.getItem(RETRO_GUEST_NICK_KEY) || '';
+      } catch {
+        // ignore
+      }
+      setTimeout(() => nickInput.focus(), 60);
+    }
+  }
+}
+
+export async function closeRetroPod(skipLeaveApi = false) {
+  if (!rst.open) return;
+
+  const codeToLeave = rst.mode === 'online' ? rst.roomCode : '';
+  disconnectRetroStream();
+  teardownRtc();
+
+  if (codeToLeave && !skipLeaveApi && rst.getUserFn() && rst.mySeat >= 0) {
+    leaveRetroRoomApi(codeToLeave).catch(() => {});
+  }
+
+  if (rst.engine) {
+    rst.engine.destroy();
+    rst.engine = null;
+  }
+  if (rst.inputCtrl) {
+    rst.inputCtrl.destroy();
+    rst.inputCtrl = null;
+  }
+
+  rst.open = false;
+  rst.mode = 'solo';
+  rst.roomCode = '';
+  rst.room = null;
+  rst.mySeat = 0;
+  rst.isHost = true;
+  rst.rebindingAction = null;
+
+  const overlay = $('#retroPodOverlay');
+  if (overlay) overlay.style.display = 'none';
+
+  document.body.classList.remove('arcade-player-open');
+  resumeParticlesAfterModal();
+  resumeHomeHudLoop();
+  restoreAmbientAfterMedia();
+
+  if (document.fullscreenElement) {
+    document.exitFullscreen().catch(() => {});
+  }
+
+  if (window.location.hash.startsWith('#arcade/retro')) {
+    history.replaceState(null, '', `${window.location.pathname}#arcade`);
+  }
+  rst.depsRef.onRoomsChanged?.();
+}
+
+export function initRetroPod(getUser, deps = {}) {
+  if (rst.initialized) return;
+  rst.initialized = true;
+  rst.getUserFn = getUser;
+  rst.depsRef = deps;
+
+  $('#retroBackBtn')?.addEventListener('click', () => closeRetroPod(false));
+  $('#retroLeaveRoomBtn')?.addEventListener('click', () => closeRetroPod(false));
+
+  $('#retroRoomCodePill')?.addEventListener('click', () => {
+    if (rst.roomCode) copyRetroText(rst.roomCode, `🔑 房间码 ${rst.roomCode} 已复制`);
+  });
+
+  $('#retroInviteBtn')?.addEventListener('click', () => {
+    if (rst.roomCode) copyRetroText(getRetroInviteUrl(rst.roomCode), '🔗 复古联机房邀请链接已复制，发给群友点开即可直连！');
+  });
+  $('#retroSideInviteBtn')?.addEventListener('click', () => {
+    if (rst.roomCode) copyRetroText(getRetroInviteUrl(rst.roomCode), '🔗 邀请链接已复制');
+  });
+
+  $('#retroCreateRoomTopBtn')?.addEventListener('click', () => {
+    const priv = Boolean($('#retroCreatePrivateCheck')?.checked);
+    upgradeOrCreateOnlineRoom(priv);
+  });
+  $('#retroStartRoomBtn')?.addEventListener('click', () => {
+    const priv = Boolean($('#retroCreatePrivateCheck')?.checked);
+    upgradeOrCreateOnlineRoom(priv);
+  });
+
+  $('#retroLocalCoopToggle')?.addEventListener('change', (e) => {
+    rst.localCoop = Boolean(e.target.checked);
+    if (!rst.localCoop) rst.engine?.clearGuestInput();
+    renderRetroTopbar();
+    showToast(rst.localCoop ? '👥 已开启本地同屏双人：P1 用 WASD+JK，P2 用方向键+小键盘 1/2' : '已切回单人操控模式', 'ok');
+  });
+
+  $('#retroSwapPortsBtn')?.addEventListener('click', () => {
+    if (!rst.isHost || !rst.engine) return;
+    rst.swappedPorts = !rst.swappedPorts;
+    rst.engine.setSwappedPorts(rst.swappedPorts);
+    syncRomStateToPeer();
+    renderRetroTopbar();
+    renderRetroSidebarRoom();
+    showToast(rst.swappedPorts ? '⇄ 已互换端口：现在由远程 2P 操控主机 1P 位！' : '⇄ 已恢复默认端口：房主操控 1P，远程操控 2P', 'ok');
+  });
+
+  // 选卡 / 拖卡 / 内置测试卡带
+  const romInput = $('#retroRomFileInput');
+  const openRomPicker = () => romInput?.click();
+  $('#retroPickRomBtn')?.addEventListener('click', openRomPicker);
+  $('#retroLoadRomTopBtn')?.addEventListener('click', openRomPicker);
+  $('#retroLoadDemoBtn')?.addEventListener('click', () => loadBuiltinDemoRom());
+
+  romInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) await loadRomFileObject(file);
+  });
+
+  const stageShell = $('#retroStageShell');
+  if (stageShell) {
+    stageShell.addEventListener('dragover', (e) => {
+      if (!rst.isHost) return;
+      e.preventDefault();
+      stageShell.classList.add('is-dragover');
+    });
+    stageShell.addEventListener('dragleave', () => {
+      stageShell.classList.remove('is-dragover');
+    });
+    stageShell.addEventListener('drop', async (e) => {
+      stageShell.classList.remove('is-dragover');
+      if (!rst.isHost) return;
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (file) await loadRomFileObject(file);
+    });
+  }
+
+  $('#retroResetBtn')?.addEventListener('click', () => {
+    if (!rst.isHost || !rst.engine?.romLoaded) return;
+    rst.engine.reset();
+    showToast('↻ 已复位卡带', 'ok');
+  });
+
+  $('#retroPauseBtn')?.addEventListener('click', () => {
+    if (!rst.isHost || !rst.engine?.romLoaded) return;
+    rst.paused = !rst.paused;
+    rst.engine.setPaused(rst.paused);
+    syncRomStateToPeer();
+    renderRetroTopbar();
+  });
+
+  $('#retroMuteBtn')?.addEventListener('click', () => {
+    rst.muted = !rst.muted;
+    if (rst.isHost) {
+      rst.engine?.setMuted(rst.muted);
+    } else {
+      const vid = $('#retroRemoteVideo');
+      if (vid) vid.muted = rst.muted;
+    }
+    renderRetroTopbar();
+  });
+
+  $('#retroGuestAudioBtn')?.addEventListener('click', () => {
+    const vid = $('#retroRemoteVideo');
+    const overlay = $('#retroGuestAudioOverlay');
+    if (vid) {
+      vid.muted = false;
+      rst.muted = false;
+      vid.play().catch(() => {});
+    }
+    if (overlay) overlay.style.display = 'none';
+    renderRetroTopbar();
+  });
+
+  $('#retroFsBtn')?.addEventListener('click', () => {
+    const frame = $('#retroCabinetFrame');
+    if (!frame) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      frame.requestFullscreen?.().catch(() => {});
+    }
+  });
+
+  $('#retroSideToggleBtn')?.addEventListener('click', () => {
+    rst.infoCollapsed = !rst.infoCollapsed;
+    $('#retroPodBody')?.classList.toggle('info-collapsed', rst.infoCollapsed);
+    $('#retroSideToggleBtn')?.setAttribute('aria-pressed', String(!rst.infoCollapsed));
+  });
+
+  $('#retroVpadToggleBtn')?.addEventListener('click', (e) => {
+    const btn = e.currentTarget;
+    if (btn.dataset.manualShow === '1') {
+      btn.dataset.manualShow = '0';
+      rst.gamepadHidden = true;
+    } else {
+      btn.dataset.manualShow = '1';
+      rst.gamepadHidden = false;
+    }
+    syncRetroVirtualPad();
+  });
+
+  $('#retroNoticeCloseBtn')?.addEventListener('click', () => showRetroNotice('', false));
+
+  // 右侧 Tab 切换
+  $('#retroSideTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-retro-tab]');
+    if (btn) switchRetroSideTab(btn.dataset.retroTab);
+  });
+
+  // 推流画质切换
+  $('#retroQualitySeg')?.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-retro-quality]');
+    if (!btn) return;
+    const id = btn.dataset.retroQuality;
+    const preset = STREAM_QUALITY_PRESETS[id];
+    if (!preset) return;
+    rst.qualityId = id;
+    rst.engine?.setStreamScale(preset.scale);
+    await rst.rtc?.setMaxBitrate(preset.maxBitrate);
+    renderRetroSidebarRoom();
+    showToast(`📺 推流画质已切换为：${preset.label}`, 'ok');
+  });
+
+  // 快捷互动气泡
+  $('#retroEmoteBar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-retro-emote]');
+    if (!btn || !rst.rtc) return;
+    const text = btn.dataset.retroEmote;
+    if (rst.rtc.sendCtrl({ type: 'emote', text })) {
+      showRetroEmoteToast('我', text);
+    }
+  });
+
+  // 手动 ICE Restart
+  $('#retroIceRestartBtn')?.addEventListener('click', async () => {
+    if (!rst.isHost) return;
+    if (rst.rtc) {
+      showToast('↻ 正在重建 WebRTC P2P 信道…', 'ok');
+      await rst.rtc.triggerIceRestart();
+    } else if (rst.room?.seats?.some((s) => s.seat === 1)) {
+      await startHostRtcForPeer();
+    }
+  });
+
+  // 即时存档 / 读档
+  $('#retroSaveSlotsList')?.addEventListener('click', (e) => {
+    const saveBtn = e.target.closest('[data-retro-save-slot]');
+    if (saveBtn) {
+      const idx = Number(saveBtn.dataset.retroSaveSlot);
+      if (!rst.engine?.romLoaded) return;
+      try {
+        rst.saveSlots[idx] = rst.engine.saveState();
+        renderRetroSaveSlots();
+        showToast(`💾 已保存到槽位 ${idx + 1}`, 'ok');
+      } catch (err) {
+        showToast(`存档失败：${err.message}`, 'err');
+      }
+      return;
+    }
+    const loadBtn = e.target.closest('[data-retro-load-slot]');
+    if (loadBtn) {
+      const idx = Number(loadBtn.dataset.retroLoadSlot);
+      const slot = rst.saveSlots[idx];
+      if (!slot || !rst.engine?.romLoaded) return;
+      try {
+        rst.engine.loadState(slot);
+        showToast(`▶ 已读取槽位 ${idx + 1} 存档`, 'ok');
+      } catch (err) {
+        showToast(err.message || '读档失败', 'err');
+      }
+    }
+  });
+
+  // 自定义改键 & 恢复默认
+  $('#retroKeymapList')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-rebind-action]');
+    if (!btn) return;
+    const action = btn.dataset.rebindAction;
+    rst.rebindingAction = rst.rebindingAction === action ? null : action;
+    renderRetroKeymap();
+  });
+
+  $('#retroResetKeymapBtn')?.addEventListener('click', () => {
+    const next = {};
+    for (const [k, v] of Object.entries(DEFAULT_KEYMAP)) next[k] = [...v];
+    rst.keymap = next;
+    rst.rebindingAction = null;
+    saveKeymap(rst.keymap);
+    renderRetroKeymap();
+    showToast('⌨ 已恢复默认红白机键位', 'ok');
+  });
+
+  // 免注册游客一键入座 2P
+  $('#retroGuestJoinForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!rst.roomCode) return;
+    const nick = String($('#retroGuestNickInput')?.value || '').trim().slice(0, 20);
+    if (!nick) return;
+    const btn = $('#retroGuestJoinBtn');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '入座中…';
+    }
+    try {
+      try {
+        localStorage.setItem(RETRO_GUEST_NICK_KEY, nick);
+      } catch {
+        // ignore
+      }
+      const authRes = await createRetroGuestSession(nick);
+      if (authRes?.user) {
+        rst.depsRef.onGuestAuth?.(authRes.user);
+      }
+      const joinRes = await joinRetroRoom(rst.roomCode);
+      rst.room = joinRes.room;
+      rst.mySeat = Number(joinRes.room?.mySeat ?? 1);
+      rst.isHost = rst.mySeat === 0;
+      attachRetroRoomStream(rst.roomCode);
+      renderRetroAll();
+      showToast(`🎮 欢迎 ${nick} 入座 2P，正在接入画面！`, 'ok');
+    } catch (err) {
+      showToast(err.message || '游客入座失败', 'err');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '一键入座 2P';
+      }
+    }
+  });
+
+  // 页面卸载前尽量通知离房，防止短暂僵尸房
+  window.addEventListener('beforeunload', () => {
+    if (rst.open && rst.mode === 'online' && rst.roomCode && rst.mySeat >= 0) {
+      try {
+        navigator.sendBeacon?.(`/api/arcade/retro/rooms/${encodeURIComponent(rst.roomCode)}/leave`, '{}');
+      } catch {
+        // ignore
+      }
+    }
+  });
+}

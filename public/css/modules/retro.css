@@ -1,0 +1,473 @@
+/* ==========================================================================
+   NEON RETRO POD // 复古联机舱样式（兼容 NETRUNNER / OVERDRIVE / lowFx）
+   ========================================================================== */
+
+.retro-pod {
+  position: fixed;
+  inset: 0;
+  z-index: 1250;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-0);
+  color: var(--fg-1);
+  overflow: hidden;
+}
+
+.retro-pod-bar {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.retro-pod-bar .arcade-player-left {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.retro-pod-bar .arcade-player-title {
+  max-width: 210px;
+}
+
+.retro-pod-bar .arcade-player-controls {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  gap: 5px;
+}
+
+.retro-pod-bar .btn-sm {
+  padding: 5px 8px;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.retro-pod-body {
+  grid-template-columns: minmax(0, 1fr) 300px;
+}
+
+.retro-pod-body.info-collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.retro-net-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--fg-2);
+  white-space: nowrap;
+}
+.retro-net-pill[data-state='ok'] {
+  border-color: var(--c-success);
+  color: var(--c-success);
+}
+.retro-net-pill[data-state='warn'] {
+  border-color: var(--c-highlight);
+  color: var(--c-highlight);
+}
+.retro-net-pill[data-state='err'] {
+  border-color: var(--c-danger);
+  color: var(--c-danger);
+}
+.retro-net-pill[data-state='wait'] {
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}
+
+#retroSwapPortsBtn.is-active {
+  border-color: var(--c-highlight);
+  color: var(--c-highlight);
+}
+
+.retro-stage-shell.is-dragover {
+  outline: 2px dashed var(--c-primary);
+  outline-offset: -8px;
+}
+
+.retro-guest-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.retro-guest-form input {
+  flex: 1;
+  min-width: 160px;
+}
+
+.retro-notice-bar:not(.is-error) {
+  border-color: var(--c-highlight);
+  background: color-mix(in srgb, var(--c-highlight) 14%, var(--bg-1));
+  color: var(--c-highlight);
+}
+
+.retro-cabinet-frame {
+  --arcade-aspect: 4 / 3;
+  aspect-ratio: 4 / 3;
+  width: min(100cqw, calc(100cqh * 4 / 3));
+  height: min(100cqh, calc(100cqw * 3 / 4));
+  max-width: 100%;
+  max-height: 100%;
+  position: relative;
+  background: #04050a;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.retro-nes-canvas,
+.retro-remote-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #000;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.retro-crt-scanlines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0px,
+    rgba(0, 0, 0, 0) 2px,
+    rgba(0, 0, 0, 0.16) 3px
+  );
+  opacity: 0.45;
+}
+
+[data-fx='low'] .retro-crt-scanlines {
+  display: none;
+}
+
+.retro-drop-overlay,
+.retro-wait-peer-overlay,
+.retro-guest-audio-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 6, 12, 0.84);
+}
+
+.retro-guest-audio-overlay {
+  background: rgba(5, 6, 12, 0.56);
+}
+
+.retro-drop-card,
+.retro-wait-box {
+  max-width: 460px;
+  width: 100%;
+  padding: 22px 24px;
+  border-radius: var(--radius-md, 10px);
+  border: 1px solid var(--border-strong, var(--border));
+  background: var(--deck-glass, var(--bg-1));
+  text-align: center;
+  box-shadow: var(--glow-primary);
+}
+
+.retro-drop-card h3 {
+  margin: 8px 0 10px;
+  font-size: 1.15rem;
+}
+
+.retro-drop-desc {
+  margin: 0 0 16px;
+  font-size: 0.88rem;
+  color: var(--fg-2);
+  line-height: 1.55;
+}
+
+.retro-drop-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.retro-privacy-note {
+  font-size: 0.76rem;
+  color: var(--fg-3);
+  line-height: 1.45;
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+}
+
+.retro-emote-toast {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--c-primary);
+  background: rgba(6, 10, 20, 0.92);
+  color: var(--fg-1);
+  font-size: 0.86rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+  box-shadow: var(--glow-primary);
+}
+.retro-emote-who {
+  color: var(--c-primary);
+  font-weight: 700;
+}
+
+.retro-sidebar {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.retro-divider {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 12px 0;
+}
+
+.retro-rom-info-line {
+  font-size: 0.82rem;
+  color: var(--fg-2);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.retro-seats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.retro-seat-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+}
+.retro-seat-item.is-me {
+  border-color: var(--c-primary);
+}
+.retro-seat-item.is-empty {
+  opacity: 0.72;
+  justify-content: space-between;
+}
+.retro-seat-avatar {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.retro-seat-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.retro-seat-main strong {
+  font-size: 0.86rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.retro-seat-sub,
+.retro-seat-tag {
+  font-size: 0.74rem;
+  color: var(--fg-3);
+}
+.retro-seat-dot {
+  font-size: 0.74rem;
+  font-family: var(--font-mono);
+}
+.retro-seat-dot.is-on {
+  color: var(--c-success);
+}
+.retro-seat-dot.is-off {
+  color: var(--fg-3);
+}
+
+.retro-emote-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.retro-diag-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+.retro-diag-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--border);
+}
+.retro-diag-row:last-child {
+  border-bottom: 0;
+}
+.retro-diag-row span {
+  color: var(--fg-3);
+}
+.retro-diag-row strong {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--fg-1);
+}
+
+.retro-slots-list,
+.retro-keymap-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.retro-slot-row,
+.retro-key-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  font-size: 0.82rem;
+}
+.retro-slot-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.retro-slot-actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.retro-gamepad-status {
+  font-size: 0.76rem;
+  color: var(--fg-3);
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+.retro-gamepad-status.is-active {
+  border-color: var(--c-success);
+  color: var(--c-success);
+}
+
+.retro-key-btn {
+  font-family: var(--font-mono);
+  min-width: 96px;
+  justify-content: center;
+}
+
+.btn-danger-outline {
+  border: 1px solid var(--c-danger);
+  color: var(--c-danger);
+  background: transparent;
+}
+.btn-danger-outline:hover {
+  background: color-mix(in srgb, var(--c-danger) 14%, transparent);
+}
+
+/* 复古红白机虚拟手柄布局 */
+.retro-vpad {
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 12px 10px;
+}
+.retro-vpad-center {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  pointer-events: auto;
+}
+.retro-vpill {
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong, var(--border));
+  background: rgba(10, 14, 24, 0.84);
+  color: var(--fg-2);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  touch-action: none;
+}
+.retro-vpill.is-pressed {
+  border-color: var(--c-primary);
+  color: var(--c-primary);
+}
+.retro-vpad-ab-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 54px);
+  gap: 10px;
+  pointer-events: auto;
+}
+.retro-turbo-btn {
+  width: 54px;
+  height: 44px;
+  font-size: 0.78rem;
+  border-color: var(--c-highlight);
+  color: var(--c-highlight);
+}
+
+@media (max-width: 1120px) {
+  .retro-pod-bar {
+    flex-wrap: wrap;
+  }
+  .retro-pod-bar .arcade-player-controls {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 960px) {
+  .retro-pod-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .retro-sidebar {
+    width: 100%;
+    max-height: 40vh;
+  }
+  .retro-cabinet-frame {
+    width: min(100%, calc(52vh * 4 / 3));
+    height: auto;
+    max-height: 52vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-crt-scanlines {
+    opacity: 0.2;
+  }
+}

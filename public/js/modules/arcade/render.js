@@ -487,6 +487,44 @@ export function renderLiveRoomsStrip() {
     .join('');
 }
 
+export function renderRetroRoomsStrip() {
+  const wrap = $('#arcadeRetroRoomsWrap');
+  const strip = $('#arcadeRetroRoomsStrip');
+  if (!wrap || !strip) return;
+
+  const list = Array.isArray(st.retroRoomsCache) ? st.retroRoomsCache : [];
+  if (!list.length) {
+    wrap.style.display = 'none';
+    strip.innerHTML = '';
+    return;
+  }
+
+  wrap.style.display = 'block';
+  strip.innerHTML = list
+    .map((r) => {
+      const romTitle = r.romMeta?.name ? `📼 ${r.romMeta.name}` : '📼 等待房主插卡 (FC)';
+      const isFull = Number(r.occupied || 0) >= 2 && !r.isMember;
+      const statusText = isFull ? '对局中' : '等 2P 加入';
+      const statusCls = isFull ? 'badge-highlight' : 'badge-success';
+      const btnText = r.isMember ? '回到联机舱' : isFull ? '房间已满' : '加入 2P';
+      return `
+        <div class="arcade-live-room-card">
+          <div class="arcade-live-room-top">
+            <strong class="arcade-live-room-title">${escapeHtml(romTitle)}</strong>
+            <span class="badge ${statusCls}">${statusText}</span>
+          </div>
+          <div class="arcade-live-room-meta">
+            <span class="arcade-live-room-code">RETRO ${escapeHtml(r.code)}</span>
+            <span>👥 ${Number(r.occupied || 0)}/2</span>
+            <span>房主: ${escapeHtml(r.hostNickname || '房主')}</span>
+          </div>
+          <button class="btn btn-sm ${r.canJoin || r.isMember ? 'btn-ghost-accent' : 'btn-ghost'}" type="button" data-join-retro-room="${escapeHtml(r.code)}" ${isFull ? 'disabled' : ''}>${btnText}</button>
+        </div>
+      `;
+    })
+    .join('');
+}
+
 export function renderControlsMiniList(controls) {
   const arr = (Array.isArray(controls) ? controls : [])
     .map((c) => ({

@@ -7,6 +7,7 @@ export const BUILTIN_GAMES_DIR = path.join(ROOT_DIR, 'public', 'games');
 export const UPLOADED_GAMES_DIR = path.join(ROOT_DIR, 'data', 'games');
 
 export const SLUG_REGEX = /^[a-z0-9-]{2,40}$/;
+export const RESERVED_GAME_SLUGS = new Set(['retro', 'room', 'rooms', 'games', 'daily-challenge', 'check-slug']);
 export const VALID_GENRES = new Set([
   'board',
   'card',

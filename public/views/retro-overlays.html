@@ -1,0 +1,207 @@
+<!-- 全屏复古联机舱 NEON RETRO POD（按需懒加载挂载至 body 顶层） -->
+<div class="retro-pod" id="retroPodOverlay" role="dialog" aria-modal="true" aria-label="NEON 复古联机舱" style="display:none;">
+  <header class="arcade-player-bar retro-pod-bar">
+    <div class="arcade-player-left">
+      <button class="btn btn-sm btn-ghost" id="retroBackBtn" type="button">← 返回游戏厅</button>
+      <span class="badge badge-primary">RETRO · FC</span>
+      <span class="badge badge-primary" id="retroRoleBadge">单机插卡</span>
+      <strong class="arcade-player-title" id="retroTitle">NEON RETRO POD</strong>
+      <button class="arcade-room-code-pill" id="retroRoomCodePill" type="button" style="display:none;" title="点击复制 6 位房间码">RETRO: ------</button>
+      <span class="retro-net-pill" id="retroNetPill" data-state="local">⚪ 本地待机</span>
+    </div>
+    <div class="arcade-player-controls">
+      <button class="btn btn-sm btn-primary" id="retroCreateRoomTopBtn" type="button" title="一键开设双人异地联机房">🌐 开设联机房</button>
+      <button class="btn btn-sm btn-ghost-accent" id="retroInviteBtn" type="button" style="display:none;" title="复制邀请朋友直连链接">🔗 复制邀请</button>
+      <button class="btn btn-sm btn-ghost-accent" id="retroSwapPortsBtn" type="button" style="display:none;" title="一键互换 1P 与 2P 手柄端口">⇄ 互换 1P/2P</button>
+      <button class="btn btn-sm btn-ghost" id="retroLoadRomTopBtn" type="button" title="拖入或选择本地 .nes 卡带">📂 换卡</button>
+      <button class="btn btn-sm btn-ghost" id="retroPauseBtn" type="button" style="display:none;" title="暂停或继续模拟器">⏸ 暂停</button>
+      <button class="btn btn-sm btn-ghost" id="retroResetBtn" type="button" style="display:none;" title="复位重启当前卡带">↻ 复位</button>
+      <button class="btn btn-sm btn-ghost" id="retroMuteBtn" type="button" title="静音或开启本地声音">🔊 声音</button>
+      <button class="btn btn-sm btn-ghost" id="retroVpadToggleBtn" type="button" title="显示或隐藏红白机虚拟手柄">🎮 手柄</button>
+      <button class="btn btn-sm btn-ghost" id="retroFsBtn" type="button" title="全屏切换">⛶ 全屏</button>
+      <button class="btn btn-sm btn-ghost" id="retroSideToggleBtn" type="button" aria-pressed="true" title="折叠或展开右侧面板">ℹ 面板</button>
+    </div>
+  </header>
+
+  <div class="arcade-player-body retro-pod-body" id="retroPodBody">
+    <!-- 中央 4:3 CRT 复古像素舞台 -->
+    <div class="arcade-stage-shell retro-stage-shell" id="retroStageShell">
+      <!-- 未登录群友受邀直达时：免注册一键入座 2P -->
+      <div class="arcade-mp-guest-bar" id="retroGuestJoinBar" style="display:none;">
+        <form class="retro-guest-form" id="retroGuestJoinForm">
+          <span class="arcade-mp-guest-label">⚡ 受邀联机（免注册直连 2P）：</span>
+          <input id="retroGuestNickInput" type="text" maxlength="20" placeholder="输入你的昵称直接入座…" required />
+          <button class="btn btn-sm btn-ghost-accent" id="retroGuestJoinBtn" type="submit">一键入座 2P</button>
+        </form>
+      </div>
+
+      <!-- SSE 断线重连提示 -->
+      <div class="arcade-mp-reconnect-bar" id="retroReconnectBar" style="display:none;" role="status">
+        <span>⚡ 联机信令连接中断，正在自动重连（P2P 画面信道不受影响）…</span>
+      </div>
+
+      <!-- 状态/错误提示条 -->
+      <div class="arcade-error-bar retro-notice-bar" id="retroNoticeBar" style="display:none;" role="alert">
+        <span id="retroNoticeText"></span>
+        <button class="arcade-err-close" id="retroNoticeCloseBtn" type="button" aria-label="关闭提示">×</button>
+      </div>
+
+      <!-- 4:3 CRT 复古显像管机台外框 -->
+      <div class="arcade-cabinet-frame retro-cabinet-frame" id="retroCabinetFrame" data-aspect="4:3">
+        <span class="arcade-hud-corner tl" aria-hidden="true"></span>
+        <span class="arcade-hud-corner tr" aria-hidden="true"></span>
+        <span class="arcade-hud-corner bl" aria-hidden="true"></span>
+        <span class="arcade-hud-corner br" aria-hidden="true"></span>
+
+        <canvas id="retroNesCanvas" class="retro-nes-canvas" width="256" height="240"></canvas>
+        <video id="retroRemoteVideo" class="retro-remote-video" playsinline autoplay style="display:none;"></video>
+        <div class="retro-crt-scanlines" aria-hidden="true"></div>
+
+        <!-- 快捷气泡弹窗 -->
+        <div class="retro-emote-toast" id="retroEmoteToast" style="display:none;" aria-live="polite"></div>
+
+        <!-- 房主未插卡槽位引导遮罩 -->
+        <div class="retro-drop-overlay" id="retroDropOverlay">
+          <div class="retro-drop-card">
+            <div class="arcade-go-kicker">CARTRIDGE SLOT // 红白机卡带插槽</div>
+            <h3>拖入本地 <code>.nes</code> 卡带即可开玩</h3>
+            <p class="retro-drop-desc">
+              采用纯本地 <code>jsnes</code> 模拟器 + 房主 WebRTC 60fps 像素推流，<strong>零不同步</strong>，2P 无需下载 ROM 即可点链直连。
+            </p>
+            <input id="retroRomFileInput" type="file" accept=".nes,application/octet-stream" hidden />
+            <div class="retro-drop-actions">
+              <button class="btn btn-primary" id="retroPickRomBtn" type="button">📂 选择本地 .nes 文件</button>
+              <button class="btn btn-ghost-accent" id="retroLoadDemoBtn" type="button">⚡ 一键试玩内置 2P 测试卡带</button>
+            </div>
+            <div class="retro-privacy-note">
+              🔒 隐私与合规声明：卡带文件仅在你的浏览器内存中运行，绝不上传至服务器。支持 21 种主流 NES Mapper（NROM/MMC1/UxROM/CNROM/MMC3/MMC5 等）。
+            </div>
+          </div>
+        </div>
+
+        <!-- P2 浏览器拦截自动播放音频时的点击解锁遮罩 -->
+        <div class="retro-guest-audio-overlay" id="retroGuestAudioOverlay" style="display:none;">
+          <button class="btn btn-primary retro-unlock-audio-btn" id="retroGuestAudioBtn" type="button">🔊 点击画面启用声音并接入 2P 控制</button>
+        </div>
+
+        <!-- P2 等待视频流建连遮罩 -->
+        <div class="retro-wait-peer-overlay" id="retroWaitPeerOverlay" style="display:none;">
+          <div class="retro-wait-box">
+            <div class="arcade-boot-kicker">WEBRTC P2P STREAM // 信号握手</div>
+            <p id="retroWaitPeerText">正在与房主建立 WebRTC 60fps 像素画面信道…</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 红白机风格多点触控虚拟手柄 -->
+      <div class="arcade-vpad retro-vpad" id="retroVirtualPad" style="display:none;" aria-label="红白机虚拟手柄">
+        <div class="arcade-vpad-dpad">
+          <button class="arcade-vbtn up" type="button" data-retro-action="up" aria-label="上">▲</button>
+          <button class="arcade-vbtn left" type="button" data-retro-action="left" aria-label="左">◀</button>
+          <button class="arcade-vbtn right" type="button" data-retro-action="right" aria-label="右">▶</button>
+          <button class="arcade-vbtn down" type="button" data-retro-action="down" aria-label="下">▼</button>
+        </div>
+        <div class="retro-vpad-center">
+          <button class="retro-vpill" type="button" data-retro-action="select">SELECT</button>
+          <button class="retro-vpill" type="button" data-retro-action="start">START</button>
+        </div>
+        <div class="retro-vpad-ab-grid">
+          <button class="arcade-vbtn retro-turbo-btn" type="button" data-retro-action="turboB" aria-label="连发B">TB</button>
+          <button class="arcade-vbtn retro-turbo-btn" type="button" data-retro-action="turboA" aria-label="连发A">TA</button>
+          <button class="arcade-vbtn ab-b" type="button" data-retro-action="b" aria-label="B键">B</button>
+          <button class="arcade-vbtn ab-a" type="button" data-retro-action="a" aria-label="A键">A</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧可折叠功能栏 -->
+    <aside class="arcade-sidebar retro-sidebar" id="retroSidebar" aria-label="联机座位、链路诊断与键位设置">
+      <div class="arcade-side-tabs" id="retroSideTabs" role="tablist">
+        <button class="arcade-side-tab active" type="button" role="tab" aria-selected="true" data-retro-tab="room">🌐 联机与诊断</button>
+        <button class="arcade-side-tab" type="button" role="tab" aria-selected="false" data-retro-tab="controls">⌨ 键位与存档</button>
+      </div>
+
+      <!-- Tab 1: 联机与链路诊断 -->
+      <div class="arcade-side-pane" id="retroPaneRoom">
+        <!-- 单机态：升级为联机房 / 本地双人同屏 -->
+        <div class="arcade-side-section" id="retroSoloRoomCard">
+          <div class="arcade-side-head">
+            <strong>🌐 邀请群友异地联机</strong>
+            <span class="badge badge-primary">P2P 推流</span>
+          </div>
+          <p class="gb-time" style="margin:0 0 8px;">房主推流 60fps 像素画面给 2P，永不同步，群友免找 ROM 点开链接即刻开黑。</p>
+          <div class="form-field" id="retroHostGuestNickWrap" style="display:none;margin:0 0 8px;">
+            <label for="retroHostGuestNickInput">免注册临时昵称（开房用）</label>
+            <input id="retroHostGuestNickInput" type="text" maxlength="20" placeholder="输入临时昵称即可直接开房…" />
+          </div>
+          <label class="trpg-check-row" for="retroCreatePrivateCheck" style="margin:0 0 8px;">
+            <input id="retroCreatePrivateCheck" type="checkbox" />
+            <span>🔒 私密房（仅凭房间码 / 链接加入）</span>
+          </label>
+          <button class="btn btn-sm btn-ghost-accent" id="retroStartRoomBtn" type="button" style="width:100%;">🚀 生成双人联机房并复制链接</button>
+          <hr class="retro-divider" />
+          <label class="trpg-check-row" for="retroLocalCoopToggle" style="margin:0;">
+            <input id="retroLocalCoopToggle" type="checkbox" />
+            <span>👥 本地同屏双人（P1 WASD+JK / P2 方向键+1/2）</span>
+          </label>
+        </div>
+
+        <!-- 联机态：座位与插卡信息 -->
+        <div class="arcade-side-section" id="retroOnlineRoomCard" style="display:none;">
+          <div class="arcade-side-head">
+            <strong>🎮 联机座位 (2P)</strong>
+            <button class="btn btn-sm btn-ghost" id="retroSideInviteBtn" type="button">🔗 复制邀请</button>
+          </div>
+          <div class="retro-rom-info-line" id="retroRomInfoLine">等待房主插卡…</div>
+          <div class="retro-seats-list" id="retroSeatsList"></div>
+          <button class="btn btn-sm btn-danger-outline" id="retroLeaveRoomBtn" type="button" style="width:100%;margin-top:8px;">🚪 离开 / 关闭复古房</button>
+        </div>
+
+        <!-- 快捷气泡互动 -->
+        <div class="arcade-side-section" id="retroEmoteCard" style="display:none;">
+          <div class="arcade-side-head"><strong>💬 快捷战局气泡</strong></div>
+          <div class="retro-emote-bar" id="retroEmoteBar"></div>
+        </div>
+
+        <!-- 推流画质档位（仅房主） -->
+        <div class="arcade-side-section" id="retroQualityCard">
+          <div class="arcade-side-head"><strong>📺 推流清晰度与码率</strong></div>
+          <div class="segmented-ctrl" id="retroQualitySeg">
+            <button class="seg-btn" type="button" data-retro-quality="smooth">流畅 800k</button>
+            <button class="seg-btn active" type="button" data-retro-quality="standard">标准 1.5M</button>
+            <button class="seg-btn" type="button" data-retro-quality="crisp">清晰 2.5M</button>
+          </div>
+        </div>
+
+        <!-- 实时 WebRTC 诊断面板 -->
+        <div class="arcade-side-section">
+          <div class="arcade-side-head">
+            <strong>📡 实时链路诊断</strong>
+            <button class="btn btn-sm btn-ghost" id="retroIceRestartBtn" type="button" style="display:none;">↻ 重连 P2P</button>
+          </div>
+          <div class="retro-diag-box" id="retroDiagBox"></div>
+        </div>
+      </div>
+
+      <!-- Tab 2: 即时存档与自定义键位 -->
+      <div class="arcade-side-pane" id="retroPaneControls" style="display:none;">
+        <div class="arcade-side-section" id="retroSaveSlotsCard">
+          <div class="arcade-side-head">
+            <strong>💾 即时存档 / 读档 (SL)</strong>
+            <span class="gb-time">当前会话内存</span>
+          </div>
+          <div class="retro-slots-list" id="retroSaveSlotsList"></div>
+        </div>
+
+        <div class="arcade-side-section">
+          <div class="arcade-side-head">
+            <strong>⌨ 键位映射与手柄</strong>
+            <button class="btn btn-sm btn-ghost" id="retroResetKeymapBtn" type="button">恢复默认</button>
+          </div>
+          <div class="retro-gamepad-status" id="retroGamepadStatus">🎮 接入 USB/蓝牙手柄后按任意键自动激活</div>
+          <div class="retro-keymap-list" id="retroKeymapList"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>

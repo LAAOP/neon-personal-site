@@ -115,6 +115,21 @@ const trustProxy = parseTrustProxy(process.env.TRUST_PROXY);
 const cookieSecure = /^(1|true)$/i.test(String(process.env.COOKIE_SECURE || '').trim());
 const hstsEnabled = /^(1|true)$/i.test(String(process.env.HSTS || '').trim());
 
+const DEFAULT_RETRO_STUN_URLS = [
+  'stun:stun.miwifi.com:3478',
+  'stun:stun.qq.com:3478',
+  'stun:stun.l.google.com:19302',
+];
+
+function parseCsvList(raw, fallback = []) {
+  const s = String(raw || '').trim();
+  if (!s) return [...fallback];
+  return s
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 export const config = {
   host: process.env.HOST || '0.0.0.0',
   port,
@@ -128,4 +143,11 @@ export const config = {
   adminPassword: process.env.ADMIN_PASSWORD || DEFAULT_ADMIN_PASSWORD,
   cookieName: 'ps_session',
   sessionMaxAgeMs: 7 * 24 * 60 * 60 * 1000,
+  retro: {
+    stunUrls: parseCsvList(process.env.RETRO_STUN_URLS, DEFAULT_RETRO_STUN_URLS),
+    turnUrls: parseCsvList(process.env.RETRO_TURN_URL, []),
+    turnUser: String(process.env.RETRO_TURN_USER || '').trim(),
+    turnPass: String(process.env.RETRO_TURN_PASS || '').trim(),
+    turnSecret: String(process.env.RETRO_TURN_SECRET || '').trim(),
+  },
 };

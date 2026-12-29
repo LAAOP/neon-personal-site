@@ -16,6 +16,7 @@ import {
   ALLOWED_PLAY_EXTENSIONS,
   BUILTIN_GAMES_DIR,
   PLAY_SECURITY_CSP,
+  RESERVED_GAME_SLUGS,
   SLUG_REGEX,
   UPLOADED_GAMES_DIR,
   VALID_ASPECTS,
@@ -36,6 +37,7 @@ import {
   sanitizeEntryFile,
 } from '../utils/arcade.js';
 import arcadeRoomsRouter, { scheduleArcadeRoomCleanup } from './arcade-rooms.js';
+import arcadeRetroRouter, { scheduleRetroRoomCleanup } from './arcade-retro.js';
 
 const UPLOADS_DIR = path.join(ROOT_DIR, 'data', 'uploads');
 const MAX_HTML_BYTES = 3 * 1024 * 1024; // 3 MB
@@ -484,7 +486,9 @@ arcadePlayRouter.get('/:slug/:version/*', (req, res) => {
    ========================================================================== */
 const router = Router();
 router.use('/rooms', arcadeRoomsRouter);
+router.use('/retro', arcadeRetroRouter);
 scheduleArcadeRoomCleanup();
+scheduleRetroRoomCleanup();
 
 // 游戏列表（访客仅见 published，站长见全部未软删；支持 5 种排序与 tag/creator/playersMode 筛选）
 router.get('/games', (req, res) => {
@@ -1426,6 +1430,14 @@ router.get('/check-slug', requireAdmin, (req, res) => {
       reason: '仅允许 2–40 位小写字母、数字和连字符',
     });
   }
+  if (RESERVED_GAME_SLUGS.has(slug)) {
+    return res.json({
+      slug,
+      valid: false,
+      available: false,
+      reason: '该 slug 为游戏厅系统保留路由，请更换名称',
+    });
+  }
   const db = getDb();
   const exists = db.prepare('SELECT id, deleted_at FROM games WHERE slug = ?').get(slug);
   if (exists) {
@@ -1482,6 +1494,9 @@ router.post('/games', requireAdmin, (req, res) => {
   const slug = String(req.body?.slug || '').trim().toLowerCase();
   if (!SLUG_REGEX.test(slug)) {
     return res.status(400).json({ error: 'slug 格式不合法（仅允许 2–40 位小写字母、数字和连字符）' });
+  }
+  if (RESERVED_GAME_SLUGS.has(slug)) {
+    return res.status(400).json({ error: '该 slug 为游戏厅系统保留路径，请更换其他 slug' });
   }
 
   const title = String(req.body?.title || '').trim().slice(0, 60);
