@@ -136,6 +136,7 @@ export class JsNesAdapter {
 
     this.nes = null;
     this.platform = 'nes';
+    this.fourScoreEnabled = Boolean(options.fourScore);
     this.romLoaded = false;
     this.romMeta = null;
     this.running = false;
@@ -153,14 +154,22 @@ export class JsNesAdapter {
     this.fpsLastCheck = performance.now();
     this.standbyPhase = 0;
 
-    // 端口按键状态缓存（用于差分推送给 jsnes）
+    // 端口按键状态缓存（1P..4P，支持标准 2P 与 NES Four Score 4P 扩展）
     this.portMasks = {
       1: { btn: 0, turbo: 0 },
       2: { btn: 0, turbo: 0 },
+      3: { btn: 0, turbo: 0 },
+      4: { btn: 0, turbo: 0 },
     };
+    this.seatMasks = [
+      { btn: 0, turbo: 0 },
+      { btn: 0, turbo: 0 },
+      { btn: 0, turbo: 0 },
+      { btn: 0, turbo: 0 },
+    ];
     this.logicalMasks = {
-      host: { btn: 0, turbo: 0 },
-      guest: { btn: 0, turbo: 0 },
+      host: this.seatMasks[0],
+      guest: this.seatMasks[1],
     };
 
     // 音频状态
@@ -484,9 +493,12 @@ export class JsNesAdapter {
     });
 
     this.nes.loadROM(bytes);
+    this._installFourScoreSupport();
     this.portMasks = {
       1: { btn: 0, turbo: 0 },
       2: { btn: 0, turbo: 0 },
+      3: { btn: 0, turbo: 0 },
+      4: { btn: 0, turbo: 0 },
     };
     this._syncLogicalInputsToPorts();
 
@@ -565,13 +577,65 @@ export class JsNesAdapter {
     }
   }
 
+  _installFourScoreSupport() {
+    if (!this.nes || !this.nes.mmap) return;
+    if (!this.nes.controllers[3]) this.nes.controllers[3] = new Controller();
+    if (!this.nes.controllers[4]) this.nes.controllers[4] = new Controller();
+    const mmap = this.nes.mmap;
+    if (mmap._neonFourScoreHooked) return;
+    const origJoy1 = mmap.joy1Read.bind(mmap);
+    const origJoy2 = mmap.joy2Read.bind(mmap);
+    const adapter = this;
+
+    // 标准 NES Four Score 24-bit 移位协议：
+    // $4016: 0..7=1P, 8..15=3P, 16..23=0x10 (MSB优先)
+    // $4017: 0..7=2P, 8..15=4P, 16..23=0x20 (MSB优先)
+    mmap.joy1Read = function () {
+      if (!adapter.fourScoreEnabled) return origJoy1();
+      this._syncJoypadOutput();
+      if (this.joypadOutputBit0) return this.nes.controllers[1].state[0];
+      const idx = this.joy1StrobeState;
+      let val = 1;
+      if (idx < 8) val = this.nes.controllers[1].state[idx];
+      else if (idx < 16) val = this.nes.controllers[3].state[idx - 8];
+      else if (idx < 24) val = (0x10 >> (23 - idx)) & 1;
+      if (this.joy1StrobeState < 24) this.joy1StrobeState += 1;
+      return val;
+    };
+
+    mmap.joy2Read = function () {
+      if (!adapter.fourScoreEnabled) return origJoy2();
+      this._syncJoypadOutput();
+      if (this.joypadOutputBit0) return this.nes.controllers[2].state[0];
+      const idx = this.joy2StrobeState;
+      let val = 1;
+      if (idx < 8) val = this.nes.controllers[2].state[idx];
+      else if (idx < 16) val = this.nes.controllers[4].state[idx - 8];
+      else if (idx < 24) val = (0x20 >> (23 - idx)) & 1;
+      if (this.joy2StrobeState < 24) this.joy2StrobeState += 1;
+      return val;
+    };
+
+    mmap._neonFourScoreHooked = true;
+  }
+
+  setFourScore(enabled) {
+    this.fourScoreEnabled = Boolean(enabled);
+    if (this.nes) {
+      this._installFourScoreSupport();
+    }
+  }
+
   reset() {
     if (!this.nes || !this.romLoaded) return;
     this._resetAudioBuffers();
     this.nes.reset();
+    this._installFourScoreSupport();
     this.portMasks = {
       1: { btn: 0, turbo: 0 },
       2: { btn: 0, turbo: 0 },
+      3: { btn: 0, turbo: 0 },
+      4: { btn: 0, turbo: 0 },
     };
     this._syncLogicalInputsToPorts();
   }
@@ -581,27 +645,39 @@ export class JsNesAdapter {
     this._syncLogicalInputsToPorts();
   }
 
-  setHostInput(btnMask, turboMask = 0) {
-    this.logicalMasks.host.btn = btnMask & 0xff;
-    this.logicalMasks.host.turbo = turboMask & 0x03;
+  setSeatInput(seatIdx, btnMask, turboMask = 0) {
+    const idx = Number(seatIdx);
+    if (idx < 0 || idx > 3) return;
+    this.seatMasks[idx].btn = btnMask & 0xff;
+    this.seatMasks[idx].turbo = turboMask & 0x03;
     this._syncLogicalInputsToPorts();
+  }
+
+  clearSeatInput(seatIdx) {
+    this.setSeatInput(seatIdx, 0, 0);
+  }
+
+  setHostInput(btnMask, turboMask = 0) {
+    this.setSeatInput(0, btnMask, turboMask);
   }
 
   setGuestInput(btnMask, turboMask = 0) {
-    this.logicalMasks.guest.btn = btnMask & 0xff;
-    this.logicalMasks.guest.turbo = turboMask & 0x03;
-    this._syncLogicalInputsToPorts();
+    this.setSeatInput(1, btnMask, turboMask);
   }
 
   clearGuestInput() {
-    this.setGuestInput(0, 0);
+    this.clearSeatInput(1);
+    this.clearSeatInput(2);
+    this.clearSeatInput(3);
   }
 
   _syncLogicalInputsToPorts() {
-    const p1Src = this.swappedPorts ? this.logicalMasks.guest : this.logicalMasks.host;
-    const p2Src = this.swappedPorts ? this.logicalMasks.host : this.logicalMasks.guest;
+    const p1Src = this.swappedPorts ? this.seatMasks[1] : this.seatMasks[0];
+    const p2Src = this.swappedPorts ? this.seatMasks[0] : this.seatMasks[1];
     this._applyPortMask(1, p1Src.btn, p1Src.turbo);
     this._applyPortMask(2, p2Src.btn, p2Src.turbo);
+    this._applyPortMask(3, this.seatMasks[2].btn, this.seatMasks[2].turbo);
+    this._applyPortMask(4, this.seatMasks[3].btn, this.seatMasks[3].turbo);
   }
 
   _applyPortMask(port, btnMask, turboMask) {

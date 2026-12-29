@@ -7,15 +7,15 @@
 ## 1. 架构概览（Phase 1 + Phase 2 · FC / NES & 街机 Neo Geo）
 
 - **双机种统一模拟器适配器（零改原版、零服务器算力）**：
-  - **FC / NES 核心（`JsNesAdapter`）**：房主（P1）浏览器本地运行自托管纯 JS 模拟器 `jsnes` v3.1.0（Apache-2.0，位于 `public/vendor/jsnes/`），以 60Hz 固定步长渲染 `256×240` 像素画面与立体声音频，支持 **21 种主流 Mapper**。
+  - **FC / NES 核心（`JsNesAdapter`）**：房主（P1）浏览器本地运行自托管纯 JS 模拟器 `jsnes` v3.1.0（Apache-2.0，位于 `public/vendor/jsnes/`），以 60Hz 固定步长渲染 `256×240` 像素画面与立体声音频，支持 **21 种主流 Mapper** 与 **标准 NES Four Score 24-bit 四手柄协议**（1P–4P 同时游玩）。
   - **街机 Neo Geo 核心（`FbNeoAdapter`，Phase 2）**：浏览器按需懒加载自托管单线程 `@mantou/fbneo` v0.0.4（位于 `public/vendor/fbneo/fbneo-neogeo.{js,wasm}`，~2.1 MB），**零 `SharedArrayBuffer` / 零 `Atomics` / 零 `eval`**，纯 HTTP 与 HTTPS 均可运行；原生支持《合金弹头 Metal Slug》系列、《拳皇 KOF 97/98》等 Neo Geo MVS/AES `.zip` 街机 ROM。玩家自行导入的 `neogeo.zip` BIOS 仅缓存在本地浏览器 `IndexedDB`（支持一键清除），绝不上传至服务器。
-- **双联机同步模式（Phase 2）**：
-  - **📺 像素推流模式（`stream`，FC / Neo Geo 通用）**：房主将画面做 **2× / 3× 最近邻整数放大**后经 **WebRTC MediaStream** 推送给 2P，2P 无需下载任何 ROM 或 BIOS 即可零门槛入座，通过不可靠乱序 DataChannel（`input`, `ordered: false, maxRetransmits: 0`）发送 12-bit 按键位掩码（含 50ms 心跳与房主侧 500ms 断线清零防卡键）。
-  - **⚡ 确定性帧同步模式（`lockstep`，FC 专属，Phase 2）**：主客机双方本地各自运行 `jsnes` 引擎（若选择站内开源卡带，客机凭 `catalogId` 自动静默拉取同款卡带，自备卡带则拖入同款 `.nes`），每帧仅通过不可靠 UDP DataChannel 交换 6 字节输入（附带 4 帧冗余包抗丢包，**带宽仅 ~4 KB/s**，可调 `2f/3f/4f/6f` 输入缓冲延迟），2P 享受 100% 本地无损像素画面与零延迟音频；每 180 帧比对 WRAM + CPU FNV-1a 哈希，发现漂移自动经 `CompressionStream('gzip')` 分片快照拉齐。
+- **双联机同步模式与 2–4 人星型拓扑（Phase 2 / 2.5）**：
+  - **📺 像素推流模式（`stream`，支持 FC 2–4P / Neo Geo 2P）**：房主将画面做 **2× / 3× 最近邻整数放大**后经 **WebRTC MediaStream 星型 1 对多拓扑（1 Host ↔ 最多 3 位客机）**并发推送给 2P/3P/4P，客机无需下载任何 ROM 或 BIOS 即可零门槛入座，通过不可靠乱序 DataChannel（`input`, `ordered: false, maxRetransmits: 0`）发送按键位掩码至对应 2P/3P/4P 端口（含 50ms 心跳与房主侧 500ms 断线清零防卡键）。
+  - **⚡ 确定性帧同步模式（`lockstep`，FC 2P 专属）**：主客机双方本地各自运行 `jsnes` 引擎（站内开源卡带凭 `catalogId` 自动静默拉取同款卡带），每帧仅交换 6 字节输入（附带 4 帧冗余包抗丢包，**带宽仅 ~4 KB/s**，可调 `2f/3f/4f/6f` 输入缓冲延迟），每 180 帧比对 WRAM + CPU FNV-1a 哈希并支持 `gzip` 分片快照自动纠偏。
 - **路由与安全隔离**：
-  - 独立后端模块：`src/routes/arcade-retro.js`（挂载于 `/api/arcade/retro/*`），支持 `platform: 'nes' | 'neogeo'`、`syncMode: 'stream' | 'lockstep'`（Neo Geo 自动锁定 `stream`）、`inputDelay`（1–8 帧）与 `catalogId`；纯内存房间池，SDP/ICE 候选永不落盘且严格按座位定向投递（未入座旁观者零接收）；
+  - 独立后端模块：`src/routes/arcade-retro.js`（挂载于 `/api/arcade/retro/*`），支持 `platform: 'nes' | 'neogeo'`、`maxPlayers: 2 | 4`、`fourScore: boolean`、`syncMode: 'stream' | 'lockstep'`（Neo Geo 与 4P 自动锁定 `stream`）、`inputDelay`（1–8 帧）与 `catalogId`；纯内存房间池，SDP/ICE 候选永不落盘且严格按座位定向投递（未入座旁观者与非目标座位零接收）；
   - **独立前端懒加载模块**：`#view-retro`（顶栏「互动 ▾ → 📼 复古卡带馆」）、`public/views/retro.html` + `retro-overlays.html`、`public/js/modules/retro/*`、`public/css/modules/retro.css`，同时兼容 `#arcade/retro` 旧路径自动跳转；主站 CSP 仅精准放开 `script-src 'self' 'wasm-unsafe-eval'` 用于编译同源 FBNeo WASM，绝不开 `unsafe-eval`，且**完全不放宽普通第三方游戏 `/play/*` 的零联网沙箱**；
-  - **版权与隐私红线**：站内开源卡带架（`public/vendor/retro-roms/`）仅收录 **10 款经许可证核验的开源免费自制 NES 作品**（`MIT / GPL-3.0 / Zlib / CC-BY-4.0 / GNU All-Permissive`）与 1 款本站原创 24 KB《霓虹乒乓 2P》测试卡带，全部在站内卡片、悬停面板、联机舱内及 `public/vendor/retro-roms/CREDITS.md` 中完整标注作者、开源协议与原项目仓库链接。玩家自备的 `.nes` / `.zip` 游戏 ROM 与 `neogeo.zip` BIOS 仅驻留本地浏览器内存或 `IndexedDB`，绝不上传或托管在服务器。
+  - **版权与隐私红线**：站内开源卡带架（`public/vendor/retro-roms/`）仅收录 **15 款经许可证核验的开源免费自制 NES 作品**（`MIT / GPL-3.0 / Zlib / WTFPL v2 / BSD-3-Clause / CC-BY-4.0 / GNU All-Permissive`，含 `Super Tilt Bro.`、`DABG 4P`、`Allpads 4P` 等 8 款多人游戏）与 **2 款本站原创测试卡带**（《霓虹乒乓 2P》与《霓虹四方乒乓 4P》），全部在站内卡片、悬停面板、联机舱内及 `public/vendor/retro-roms/CREDITS.md` 中完整标注作者、开源协议与原项目仓库链接。玩家自备的 `.nes` / `.zip` 游戏 ROM 与 `neogeo.zip` BIOS 仅驻留本地浏览器内存或 `IndexedDB`，绝不上传或托管在服务器。
 
 ---
 

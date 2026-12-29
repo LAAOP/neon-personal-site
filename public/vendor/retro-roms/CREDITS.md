@@ -17,5 +17,11 @@
 | 9 | 像素疾跑者 (NES Runner) | zorchenhimer | `MIT` | GitHub Open Source | https://github.com/zorchenhimer/nes-runner | MMC1 (Mapper 1) · 80 KB |
 | 10 | 双龙奇兵 (Twin Dragons (Open Alpha)) | Garydos | `Zlib` | GitHub Open Source | https://github.com/Garydos/twin-dragons-nes | NROM (Mapper 0) · 40 KB |
 | 11 | 霓虹乒乓 2P (本站原创测试卡) (NEON PONG 2P · Built-in) | NEON ARCADE (本站原创 6502 汇编) | `MIT / CC0` | NEON 霓虹游戏厅自研原创 | https://github.com/LAAOP/neon-personal-site | NROM (Mapper 0) · 24 KB |
+| 12 | 超级大乱斗 Bro. (Super Tilt Bro.) | Sylvain Gadrat (sgadrat) | `WTFPL v2` | GitHub Open Source / Official Release | https://github.com/sgadrat/super-tilt-bro | UxROM (Mapper 2) · 512 KB |
+| 13 | 四重爆破小子 (Double / Quadruple Action Blaster Guys · 4P) | NovaSquirrel | `Zlib` | GitHub Open Source / Action 53 | https://github.com/NovaSquirrel/DABG | NROM (Mapper 0) · 32 KB |
+| 14 | 空气曲棍球合集 (Zap Ruder / ZapPing 2P) | Damian Yerrick (pinobatch) | `GNU All-Permissive` | GitHub / NESdev Homebrew Hub | https://github.com/pinobatch/zap-ruder | NROM (Mapper 0) · 24 KB |
+| 15 | 经典双人乒乓 (NES Pong) | zorchenhimer | `BSD-3-Clause` | GitHub Open Source | https://github.com/zorchenhimer/nes-pong | NROM (Mapper 0) · 24 KB |
+| 16 | 四手柄联机校验台 (Allpads 4P Four Score) | Damian Yerrick (pinobatch) | `Zlib` | GitHub / NESdev Official Tool | https://github.com/pinobatch/allpads-nes | NROM (Mapper 0) · 32 KB |
+| 17 | 霓虹四方乒乓 4P (本站原创 4P 测试卡) (NEON QUAD ARENA 4P) | NEON ARCADE (本站原创 6502 汇编) | `MIT / CC0` | NEON 霓虹游戏厅自研原创 | https://github.com/LAAOP/neon-personal-site | NROM (Mapper 0) · 24 KB |
 
 > 若你是上述开源作品的原作者且希望更新署名、替换版本或下架收录，欢迎通过原仓库或本站留言板联系站长立即处理。

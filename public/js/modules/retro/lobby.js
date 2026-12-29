@@ -46,6 +46,7 @@ function getFilteredCatalog() {
   const lic = rst.hallLicense || '';
 
   return rst.catalogItems.filter((item) => {
+    if (filter === '4p' && !(item.fourScore || Number(item.maxPlayers || 2) >= 4)) return false;
     if (filter === 'multiplayer' && !item.multiplayer) return false;
     if (filter === 'action' && item.genre !== 'action') return false;
     if (filter === 'platform' && item.genre !== 'platform') return false;
@@ -88,14 +89,16 @@ export function renderRetroHallLiveRooms() {
   strip.innerHTML = rooms
     .map((r) => {
       const platTag = r.platform === 'neogeo' ? '🔥 NEO GEO' : '📼 FC';
-      const syncTag = r.syncMode === 'lockstep' ? '⚡ 帧同步' : '📺 推流';
+      const maxP = Number(r.maxPlayers || 2);
+      const syncTag = maxP >= 4 ? '🔥 4P Four Score' : r.syncMode === 'lockstep' ? '⚡ 帧同步' : '📺 推流';
       const romTitle = r.romMeta?.name
         ? `${r.platform === 'neogeo' ? '🔥' : '📼'} ${r.romMeta.name}`
         : `${platTag} 等待房主插卡`;
-      const isFull = Number(r.occupied || 0) >= 2 && !r.isMember;
-      const statusText = isFull ? '对局中' : '等 2P 加入';
+      const occupied = Number(r.occupied || 0);
+      const isFull = occupied >= maxP && !r.isMember;
+      const statusText = isFull ? '对局中' : `等 ${occupied + 1}P 加入`;
       const statusCls = isFull ? 'badge-highlight' : 'badge-success';
-      const btnText = r.isMember ? '回到联机舱' : isFull ? '房间已满' : '加入 2P';
+      const btnText = r.isMember ? '回到联机舱' : isFull ? '房间已满' : `加入 ${occupied + 1}P`;
       return `
         <div class="arcade-live-room-card">
           <div class="arcade-live-room-top">
@@ -105,7 +108,7 @@ export function renderRetroHallLiveRooms() {
           <div class="arcade-live-room-meta">
             <span class="arcade-live-room-code">RETRO ${escapeHtml(r.code)}</span>
             <span>${syncTag}</span>
-            <span>👥 ${Number(r.occupied || 0)}/2</span>
+            <span>👥 ${occupied}/${maxP}</span>
             <span>房主: ${escapeHtml(r.hostNickname || '房主')}</span>
           </div>
           <button class="btn btn-sm ${r.canJoin || r.isMember ? 'btn-ghost-accent' : 'btn-ghost'}" type="button" data-hall-join-room="${escapeHtml(r.code)}" ${isFull ? 'disabled' : ''}>${btnText}</button>
@@ -190,9 +193,12 @@ export function renderRetroHoverPreview() {
   }
 
   rst.previewCartId = item.id;
-  const mpBadge = item.multiplayer
-    ? `<span class="badge badge-success">👥 ${escapeHtml(item.players)} 双人联机</span>`
-    : `<span class="badge badge-primary">🎮 ${escapeHtml(item.players)} · 可换1P轮玩</span>`;
+  const is4p = Boolean(item.fourScore || Number(item.maxPlayers || 2) >= 4);
+  const mpBadge = is4p
+    ? `<span class="badge badge-success">🔥 ${escapeHtml(item.players)} 四人联机</span>`
+    : item.multiplayer
+      ? `<span class="badge badge-success">👥 ${escapeHtml(item.players)} 双人联机</span>`
+      : `<span class="badge badge-primary">🎮 ${escapeHtml(item.players)} · 可换1P轮玩</span>`;
 
   const tagsHtml = (item.tags || [])
     .map((t) => `<span class="retro-mini-tag">#${escapeHtml(t)}</span>`)
@@ -227,7 +233,7 @@ export function renderRetroHoverPreview() {
       <a class="btn btn-sm btn-ghost retro-repo-link" href="${escapeHtml(item.repoUrl)}" target="_blank" rel="noopener noreferrer">🔗 前往原项目仓库致谢 ↗</a>
     </div>
 
-    <div class="retro-preview-sync-row">
+    <div class="retro-preview-sync-row" style="${is4p ? 'display:none;' : ''}">
       <span class="gb-time">联机引擎：</span>
       <div class="segmented-ctrl" id="retroPreviewSyncSeg">
         <button class="seg-btn ${rst.syncMode === 'stream' ? 'active' : ''}" type="button" data-preview-sync="stream">📺 推流</button>
@@ -237,7 +243,7 @@ export function renderRetroHoverPreview() {
 
     <div class="retro-preview-actions">
       <button class="btn btn-ghost-accent btn-sm" type="button" data-cart-play-solo="${escapeHtml(item.id)}">▶ 单机插卡开玩</button>
-      <button class="btn btn-primary btn-sm" type="button" data-cart-play-online="${escapeHtml(item.id)}">🌐 插卡并开 2P 房</button>
+      <button class="btn btn-primary btn-sm" type="button" data-cart-play-online="${escapeHtml(item.id)}">${is4p ? '🔥 插卡并开 4P 房' : '🌐 插卡并开 2P 房'}</button>
     </div>
   `;
 }
@@ -248,9 +254,11 @@ export function renderRetroCatalogList() {
   if (!listEl) return;
 
   const openSourceCount = rst.catalogItems.filter((x) => !x.builtinOriginal).length;
+  const origCount = rst.catalogItems.filter((x) => x.builtinOriginal).length;
   const mpCount = rst.catalogItems.filter((x) => x.multiplayer).length;
+  const fourPCount = rst.catalogItems.filter((x) => x.fourScore || Number(x.maxPlayers || 2) >= 4).length;
   if (statsEl) {
-    statsEl.textContent = `${openSourceCount} 款开源卡带 + 1 款原创测试卡 · ${mpCount} 款原生双人`;
+    statsEl.textContent = `${openSourceCount} 款开源 + ${origCount} 款原创 · ${mpCount} 款多人（含 ${fourPCount} 款 3–4P）`;
   }
 
   $$('#retroHallTabs [data-retro-filter]').forEach((btn) => {
@@ -278,9 +286,12 @@ export function renderRetroCatalogList() {
   listEl.innerHTML = filtered
     .map((item) => {
       const isSelected = item.id === rst.previewCartId;
-      const mpTag = item.multiplayer
-        ? `<span class="badge badge-success">👥 ${escapeHtml(item.players)}</span>`
-        : `<span class="badge">${escapeHtml(item.players)}</span>`;
+      const is4p = Boolean(item.fourScore || Number(item.maxPlayers || 2) >= 4);
+      const mpTag = is4p
+        ? `<span class="badge badge-success">🔥 ${escapeHtml(item.players)}</span>`
+        : item.multiplayer
+          ? `<span class="badge badge-success">👥 ${escapeHtml(item.players)}</span>`
+          : `<span class="badge">${escapeHtml(item.players)}</span>`;
       const origTag = item.builtinOriginal
         ? '<span class="badge badge-primary">本站原创</span>'
         : `<span class="badge badge-highlight">${escapeHtml(item.license)}</span>`;
@@ -310,7 +321,7 @@ export function renderRetroCatalogList() {
           </div>
           <div class="retro-cart-actions">
             <button class="btn btn-sm btn-ghost-accent" type="button" data-cart-play-solo="${escapeHtml(item.id)}">▶ 单机</button>
-            <button class="btn btn-sm btn-ghost" type="button" data-cart-play-online="${escapeHtml(item.id)}" title="${item.multiplayer ? '插卡并创建 2P 异地联机房' : '插卡开房（支持 2P 围观或一键互换 1P 轮流玩）'}">🌐 联机</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-cart-play-online="${escapeHtml(item.id)}" title="${is4p ? '插卡并创建 4P Four Score 异地联机房' : item.multiplayer ? '插卡并创建 2P 异地联机房' : '插卡开房（支持 2P 围观或一键互换 1P 轮流玩）'}">${is4p ? '🔥 4P房' : '🌐 联机'}</button>
           </div>
         </article>
       `;
@@ -449,7 +460,12 @@ export function bindRetroHallEvents({ onOpenPod, onOpenRoom }) {
   };
   $('#retroHallDropBtn')?.addEventListener('click', pickLocalRom);
   $('#retroHallPickFileBtn')?.addEventListener('click', () => hallFileInput?.click());
-  $('#retroHallEmptyRoomBtn')?.addEventListener('click', () => onOpenPod({ platform: 'nes', autoCreateRoom: true }));
+  $('#retroHallEmptyRoomBtn')?.addEventListener('click', () =>
+    onOpenPod({ platform: 'nes', maxPlayers: 2, fourScore: false, autoCreateRoom: true })
+  );
+  $('#retroHallEmpty4pRoomBtn')?.addEventListener('click', () =>
+    onOpenPod({ platform: 'nes', maxPlayers: 4, fourScore: true, syncMode: 'stream', autoCreateRoom: true })
+  );
 
   hallFileInput?.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
@@ -527,13 +543,26 @@ export function bindRetroHallEvents({ onOpenPod, onOpenRoom }) {
     const soloBtn = e.target.closest('[data-cart-play-solo]');
     if (soloBtn) {
       const item = rst.catalogItems.find((x) => x.id === soloBtn.dataset.cartPlaySolo);
-      if (item) onOpenPod({ platform: 'nes', catalogItem: item });
+      if (item) {
+        const is4p = Boolean(item.fourScore || Number(item.maxPlayers || 2) >= 4);
+        onOpenPod({ platform: 'nes', catalogItem: item, maxPlayers: is4p ? 4 : 2, fourScore: is4p });
+      }
       return true;
     }
     const onlineBtn = e.target.closest('[data-cart-play-online]');
     if (onlineBtn) {
       const item = rst.catalogItems.find((x) => x.id === onlineBtn.dataset.cartPlayOnline);
-      if (item) onOpenPod({ platform: 'nes', catalogItem: item, syncMode: rst.syncMode, autoCreateRoom: true });
+      if (item) {
+        const is4p = Boolean(item.fourScore || Number(item.maxPlayers || 2) >= 4);
+        onOpenPod({
+          platform: 'nes',
+          catalogItem: item,
+          maxPlayers: is4p ? 4 : 2,
+          fourScore: is4p,
+          syncMode: is4p ? 'stream' : rst.syncMode,
+          autoCreateRoom: true,
+        });
+      }
       return true;
     }
     return false;

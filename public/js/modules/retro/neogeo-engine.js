@@ -690,6 +690,15 @@ export class FbNeoAdapter {
     this._syncLogicalInputsToPorts();
   }
 
+  setSeatInput(seatIdx, btnMask, extraMask = 0) {
+    if (seatIdx === 0) this.setHostInput(btnMask, extraMask);
+    else if (seatIdx === 1) this.setGuestInput(btnMask, extraMask);
+  }
+
+  clearSeatInput(seatIdx) {
+    if (seatIdx === 1) this.clearGuestInput();
+  }
+
   setHostInput(btnMask, extraMask = 0) {
     this.logicalMasks.host.btn = btnMask & 0xff;
     this.logicalMasks.host.turbo = extraMask & 0x0f;

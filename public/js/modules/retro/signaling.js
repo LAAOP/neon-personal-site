@@ -20,6 +20,8 @@ export async function fetchPublicRetroRooms() {
 
 export async function createRetroRoom({
   platform = 'nes',
+  maxPlayers = 2,
+  fourScore = false,
   syncMode = 'stream',
   inputDelay = 3,
   catalogId = '',
@@ -30,6 +32,8 @@ export async function createRetroRoom({
     method: 'POST',
     body: JSON.stringify({
       platform,
+      maxPlayers,
+      fourScore: Boolean(fourScore),
       syncMode,
       inputDelay,
       catalogId,

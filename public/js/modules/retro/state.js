@@ -184,10 +184,12 @@ export const rst = {
   previewCartId: '',
   activeCatalogItem: null,
 
-  // 平台与联机同步模式（Phase 2 多机种 + 双联机模式）
+  // 平台与联机同步模式（Phase 2 多机种 + 双联机模式 + Phase 2.5 四人 Four Score）
   platform: 'nes', // 'nes' | 'neogeo'
   syncMode: 'stream', // 'stream' | 'lockstep'
   inputDelay: 3,
+  maxPlayers: 2, // 2 | 4 (4P 仅 FC/NES 支持，启用 NES Four Score 协议)
+  fourScore: false,
   neogeoBiosReady: false,
   neogeoBiosName: '',
 
@@ -210,11 +212,12 @@ export const rst = {
   keymap: loadSavedKeymap(),
   saveSlots: [null, null, null, null],
 
-  // 引擎与网络实例
+  // 引擎与网络实例（房主侧 rtcPeers 支持 1 对多星型拓扑：seat 1/2/3 -> RetroRtcTransport）
   engine: null,
   lockstep: null,
   inputCtrl: null,
   rtc: null,
+  rtcPeers: new Map(),
   sse: null,
   sseReconnectTimer: null,
   sseDisconnected: false,
@@ -232,5 +235,6 @@ export const rst = {
     lockstepFrame: 0,
     lockstepStalls: 0,
     lockstepResyncs: 0,
+    connectedPeers: 0,
   },
 };

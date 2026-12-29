@@ -473,10 +473,12 @@ test('6. 独立模块「复古卡带馆」10 款开源卡带 + 原创卡完整�
 
   const catalog = JSON.parse(fs.readFileSync(catalogPath, 'utf8'));
   const creditsMd = fs.readFileSync(creditsPath, 'utf8');
-  assert.ok(Array.isArray(catalog.items) && catalog.items.length >= 11, '应至少收录 10 款开源卡带 + 1 款原创测试卡');
+  assert.ok(Array.isArray(catalog.items) && catalog.items.length >= 17, '应至少收录 15 款开源卡带 + 2 款原创测试卡');
 
   const openSourceItems = catalog.items.filter((x) => !x.builtinOriginal);
-  assert.ok(openSourceItems.length >= 10, `开源卡带应至少 10 款，当前 ${openSourceItems.length}`);
+  assert.ok(openSourceItems.length >= 15, `开源卡带应至少 15 款，当前 ${openSourceItems.length}`);
+  const fourPItems = catalog.items.filter((x) => x.fourScore || Number(x.maxPlayers || 2) >= 4);
+  assert.ok(fourPItems.length >= 3, `支持 3–4P Four Score 的卡带应至少 3 款，当前 ${fourPItems.length}`);
 
   const jsnesPath = path.join(ROOT_DIR, 'public', 'vendor', 'jsnes', 'jsnes.esm.min.js');
   const { NES } = await import(`file:///${jsnesPath.replace(/\\/g, '/')}`);
@@ -847,4 +849,129 @@ test('9. Phase 2 自托管 FBNeo Neo Geo 单线程 WASM 核心安全审计、真
   const arcadeUtilSrc = fs.readFileSync(path.join(ROOT_DIR, 'src', 'utils', 'arcade.js'), 'utf8');
   assert.ok(arcadeUtilSrc.includes("connect-src 'none'"), '/play/* 游戏沙箱必须继续保持 connect-src none');
   assert.equal(arcadeUtilSrc.includes("'wasm-unsafe-eval'"), false, '/play/* 隔离沙箱不应放开 wasm-unsafe-eval');
+});
+
+test('10. Phase 2.5 FC 3–4 人 Four Score 弹性房间、4 座位定向信令隔离与真机四手柄驱动验收', async () => {
+  resetRetroRoomsForTest();
+  const p1 = createClient(baseUrl);
+  const p2 = createClient(baseUrl);
+  const p3 = createClient(baseUrl);
+  const p4 = createClient(baseUrl);
+  const p5 = createClient(baseUrl);
+
+  await p1.post('/api/auth/guest', { nickname: '四方房主1P' });
+  await p2.post('/api/auth/guest', { nickname: '四方玩家2P' });
+  await p3.post('/api/auth/guest', { nickname: '四方玩家3P' });
+  await p4.post('/api/auth/guest', { nickname: '四方玩家4P' });
+  await p5.post('/api/auth/guest', { nickname: '迟到路人5P' });
+
+  // 4P 房自动启用 fourScore 并强制使用星型推流 stream
+  const createRes = await p1.post('/api/arcade/retro/rooms', {
+    platform: 'nes',
+    maxPlayers: 4,
+    syncMode: 'lockstep',
+    catalogId: 'dabg',
+    romMeta: { name: '四重爆破小子 (4P)', mapper: 'NROM', hashShort: '4444aaaa' },
+  });
+  assert.equal(createRes.status, 201);
+  const code = createRes.data.room.code;
+  assert.equal(createRes.data.room.maxPlayers, 4);
+  assert.equal(createRes.data.room.fourScore, true);
+  assert.equal(createRes.data.room.syncMode, 'stream');
+
+  // 2P / 3P / 4P 依次入座 1 / 2 / 3 号位，第 5 人返回 409
+  const j2 = await p2.post(`/api/arcade/retro/rooms/${code}/join`, {});
+  const j3 = await p3.post(`/api/arcade/retro/rooms/${code}/join`, {});
+  const j4 = await p4.post(`/api/arcade/retro/rooms/${code}/join`, {});
+  const j5 = await p5.post(`/api/arcade/retro/rooms/${code}/join`, {});
+  assert.equal(j2.status, 200);
+  assert.equal(j2.data.room.mySeat, 1);
+  assert.equal(j3.status, 200);
+  assert.equal(j3.data.room.mySeat, 2);
+  assert.equal(j4.status, 200);
+  assert.equal(j4.data.room.mySeat, 3);
+  assert.equal(j4.data.room.occupied, 4);
+  assert.equal(j5.status, 409);
+
+  // 严查 4 座位 SSE 定向信令隔离：P1 -> P3 offer 仅 P3 收到，P2 与 P4 零泄露
+  const sse2 = await openSse(port, `/api/arcade/retro/rooms/${code}/stream`, p2.getCookie());
+  const sse3 = await openSse(port, `/api/arcade/retro/rooms/${code}/stream`, p3.getCookie());
+  const sse4 = await openSse(port, `/api/arcade/retro/rooms/${code}/stream`, p4.getCookie());
+  try {
+    await waitForEvent(sse2, (e) => e.event === 'room_state');
+    await waitForEvent(sse3, (e) => e.event === 'room_state');
+    await waitForEvent(sse4, (e) => e.event === 'room_state');
+
+    const sigRes = await p1.post(`/api/arcade/retro/rooms/${code}/signal`, {
+      toSeat: 2,
+      kind: 'offer',
+      payload: { type: 'offer', sdp: 'v=0\r\ns=p3-only\r\n' },
+    });
+    assert.equal(sigRes.status, 200);
+    assert.equal(sigRes.data.delivered, 1);
+
+    const p3Offer = await waitForEvent(sse3, (e) => e.event === 'rtc_signal' && e.data.toSeat === 2);
+    assert.equal(p3Offer.data.fromSeat, 0);
+    assert.equal(sse2.events.filter((e) => e.event === 'rtc_signal').length, 0, 'P2 不得收到发给 P3 的信令');
+    assert.equal(sse4.events.filter((e) => e.event === 'rtc_signal').length, 0, 'P4 不得收到发给 P3 的信令');
+
+    // P3 离开后仅释放 2 号位，房间维持 playing，P5 可补位至 2 号位
+    const leave3 = await p3.post(`/api/arcade/retro/rooms/${code}/leave`, {});
+    assert.equal(leave3.status, 200);
+    assert.equal(leave3.data.closed, false);
+    assert.equal(leave3.data.room.occupied, 3);
+    assert.equal(leave3.data.room.status, 'playing');
+
+    const j5Again = await p5.post(`/api/arcade/retro/rooms/${code}/join`, {});
+    assert.equal(j5Again.status, 200);
+    assert.equal(j5Again.data.room.mySeat, 2);
+  } finally {
+    sse2.close();
+    sse3.close();
+    sse4.close();
+  }
+
+  // 真机校验 NES Four Score 24-bit 协议驱动 4 个独立手柄（霓虹四方乒乓 4P + DABG）
+  const jsnesPath = path.join(ROOT_DIR, 'public', 'vendor', 'jsnes', 'jsnes.esm.min.js');
+  const { NES, Controller } = await import(`file:///${jsnesPath.replace(/\\/g, '/')}`);
+  const quadBytes = new Uint8Array(fs.readFileSync(path.join(ROOT_DIR, 'public', 'vendor', 'retro-roms', 'neon-quad-4p.nes')));
+  const nes = new NES({ sampleRate: 44100, emulateSound: false, onFrame: () => {} });
+  nes.loadROM(quadBytes);
+  nes.controllers[3] = new Controller();
+  nes.controllers[4] = new Controller();
+  nes.mmap.joy1Read = function () {
+    this._syncJoypadOutput();
+    if (this.joypadOutputBit0) return this.nes.controllers[1].state[0];
+    const idx = this.joy1StrobeState;
+    let v = 1;
+    if (idx < 8) v = this.nes.controllers[1].state[idx];
+    else if (idx < 16) v = this.nes.controllers[3].state[idx - 8];
+    else if (idx < 24) v = (0x10 >> (23 - idx)) & 1;
+    if (this.joy1StrobeState < 24) this.joy1StrobeState += 1;
+    return v;
+  };
+  nes.mmap.joy2Read = function () {
+    this._syncJoypadOutput();
+    if (this.joypadOutputBit0) return this.nes.controllers[2].state[0];
+    const idx = this.joy2StrobeState;
+    let v = 1;
+    if (idx < 8) v = this.nes.controllers[2].state[idx];
+    else if (idx < 16) v = this.nes.controllers[4].state[idx - 8];
+    else if (idx < 24) v = (0x20 >> (23 - idx)) & 1;
+    if (this.joy2StrobeState < 24) this.joy2StrobeState += 1;
+    return v;
+  };
+
+  for (let i = 0; i < 8; i += 1) nes.frame();
+  const posBefore = [nes.cpu.mem[0x05], nes.cpu.mem[0x06], nes.cpu.mem[0x07], nes.cpu.mem[0x08]];
+  nes.controllers[1].buttonDown(Controller.BUTTON_UP);
+  nes.controllers[2].buttonDown(Controller.BUTTON_DOWN);
+  nes.controllers[3].buttonDown(Controller.BUTTON_LEFT);
+  nes.controllers[4].buttonDown(Controller.BUTTON_RIGHT);
+  for (let i = 0; i < 10; i += 1) nes.frame();
+  const posAfter = [nes.cpu.mem[0x05], nes.cpu.mem[0x06], nes.cpu.mem[0x07], nes.cpu.mem[0x08]];
+  assert.ok(posAfter[0] < posBefore[0], '1P 向上应移动左挡板');
+  assert.ok(posAfter[1] > posBefore[1], '2P 向下应移动右挡板');
+  assert.ok(posAfter[2] < posBefore[2], '3P 向左应移动上挡板（Four Score $4016 8..15）');
+  assert.ok(posAfter[3] > posBefore[3], '4P 向右应移动下挡板（Four Score $4017 8..15）');
 });

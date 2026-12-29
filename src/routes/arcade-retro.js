@@ -71,8 +71,14 @@ function clampInputDelay(raw, fallback = 3) {
   return Math.min(Math.max(n, 1), 8);
 }
 
-function normalizeSyncMode(platform, rawMode) {
-  if (platform === 'neogeo') return 'stream';
+function normalizeMaxPlayers(platform, rawMax) {
+  if (platform === 'neogeo') return 2;
+  const n = Number.parseInt(rawMax, 10);
+  return n >= 3 ? 4 : 2;
+}
+
+function normalizeSyncMode(platform, rawMode, maxPlayers = 2) {
+  if (platform === 'neogeo' || maxPlayers > 2) return 'stream';
   const m = String(rawMode || 'stream').trim().toLowerCase();
   return VALID_SYNC_MODES.has(m) ? m : 'stream';
 }
@@ -139,9 +145,14 @@ function clearTimerMap(map, key) {
 
 function clearAllRoomTimers(code) {
   clearTimerMap(hostDisconnectTimers, code);
-  clearTimerMap(peerDisconnectTimers, code);
   clearTimerMap(emptyRoomTimers, code);
   const prefix = `${code}:`;
+  for (const [k, timer] of peerDisconnectTimers.entries()) {
+    if (k === code || k.startsWith(prefix)) {
+      clearTimeout(timer);
+      peerDisconnectTimers.delete(k);
+    }
+  }
   for (const [k, timer] of offlineGraceTimers.entries()) {
     if (k.startsWith(prefix)) {
       clearTimeout(timer);
@@ -158,16 +169,24 @@ function clearAllRoomTimers(code) {
 function findUserSeatIndex(room, userId) {
   if (!room || !userId) return -1;
   const uid = Number(userId);
-  if (room.seats[0] && Number(room.seats[0].userId) === uid) return 0;
-  if (room.seats[1] && Number(room.seats[1].userId) === uid) return 1;
+  for (let i = 0; i < room.seats.length; i += 1) {
+    if (room.seats[i] && Number(room.seats[i].userId) === uid) return i;
+  }
   return -1;
+}
+
+function countOccupiedSeats(room) {
+  let n = 0;
+  for (const s of room.seats) {
+    if (s) n += 1;
+  }
+  return n;
 }
 
 function buildRoomPayloadForViewer(room, viewerUserId) {
   const mySeat = findUserSeatIndex(room, viewerUserId);
-  const seats = [0, 1]
-    .map((idx) => {
-      const s = room.seats[idx];
+  const seats = room.seats
+    .map((s, idx) => {
       if (!s) return null;
       return {
         seat: idx,
@@ -186,9 +205,10 @@ function buildRoomPayloadForViewer(room, viewerUserId) {
     syncMode: room.syncMode,
     inputDelay: room.inputDelay,
     catalogId: room.catalogId || '',
+    fourScore: Boolean(room.fourScore),
     status: room.status,
     isPrivate: room.isPrivate,
-    maxPlayers: 2,
+    maxPlayers: room.maxPlayers,
     occupied: seats.length,
     mySeat,
     isHost: mySeat === 0,
@@ -253,9 +273,8 @@ function cleanupHostDeadRooms(hostUserId) {
   const uid = Number(hostUserId);
   for (const [code, room] of retroRooms.entries()) {
     if (room.seats[0] && Number(room.seats[0].userId) === uid) {
-      const hostOnline = hasActiveSse(code, uid);
-      const guestOnline = room.seats[1] ? hasActiveSse(code, room.seats[1].userId) : false;
-      if (!hostOnline && !guestOnline) {
+      const anyOnline = room.seats.some((s) => s && hasActiveSse(code, s.userId));
+      if (!anyOnline) {
         closeRoomAndNotify(code, 'host_recreated');
       }
     }
@@ -290,23 +309,24 @@ function scheduleHostDisconnectClose(code, hostUserId) {
   hostDisconnectTimers.set(code, timer);
 }
 
-function schedulePeerDisconnectEvict(code, peerUserId) {
-  clearTimerMap(peerDisconnectTimers, code);
+function schedulePeerDisconnectEvict(code, seatIdx, peerUserId) {
+  const key = `${code}:${seatIdx}`;
+  clearTimerMap(peerDisconnectTimers, key);
   const delayMs = getTimingMs('RETRO_PEER_DISCONNECT_MS', 10_000, 100);
   const timer = setTimeout(() => {
-    peerDisconnectTimers.delete(code);
+    peerDisconnectTimers.delete(key);
     const room = retroRooms.get(code);
     if (!room) return;
-    if (!room.seats[1] || Number(room.seats[1].userId) !== Number(peerUserId)) return;
+    if (!room.seats[seatIdx] || Number(room.seats[seatIdx].userId) !== Number(peerUserId)) return;
     if (hasActiveSse(code, peerUserId)) return;
-    room.seats[1] = null;
-    room.status = 'waiting';
+    room.seats[seatIdx] = null;
+    room.status = countOccupiedSeats(room) >= 2 ? 'playing' : 'waiting';
     room.updatedAt = new Date().toISOString();
     room.updatedAtMs = Date.now();
     broadcastRoomState(room, 'peer_disconnected');
   }, delayMs);
   timer.unref?.();
-  peerDisconnectTimers.set(code, timer);
+  peerDisconnectTimers.set(key, timer);
 }
 
 function checkSignalRateLimit(code, seatIndex) {
@@ -373,7 +393,7 @@ router.get('/rooms', (req, res) => {
   for (const room of retroRooms.values()) {
     if (!isRoomPubliclyVisible(room)) continue;
     const hostSeat = room.seats[0];
-    const occupied = (room.seats[0] ? 1 : 0) + (room.seats[1] ? 1 : 0);
+    const occupied = countOccupiedSeats(room);
     const mySeat = findUserSeatIndex(room, req.user?.id);
     list.push({
       code: room.code,
@@ -381,12 +401,13 @@ router.get('/rooms', (req, res) => {
       syncMode: room.syncMode,
       inputDelay: room.inputDelay,
       catalogId: room.catalogId || '',
+      fourScore: Boolean(room.fourScore),
       status: room.status,
       romMeta: room.romMeta ? { ...room.romMeta } : null,
       hostNickname: hostSeat?.nickname || '房主',
       occupied,
-      maxPlayers: 2,
-      canJoin: occupied < 2 || mySeat >= 0,
+      maxPlayers: room.maxPlayers,
+      canJoin: occupied < room.maxPlayers || mySeat >= 0,
       isMember: mySeat >= 0,
       createdAt: room.createdAt,
       updatedAt: room.updatedAt,
@@ -409,7 +430,9 @@ router.post('/rooms', requireUser, (req, res) => {
   if (!VALID_PLATFORMS.has(platform)) {
     return res.status(400).json({ error: '当前复古卡带馆仅支持 nes (红白机) 与 neogeo (街机) 平台' });
   }
-  const syncMode = normalizeSyncMode(platform, req.body?.syncMode);
+  const maxPlayers = normalizeMaxPlayers(platform, req.body?.maxPlayers);
+  const fourScore = platform === 'nes' && (maxPlayers > 2 || Boolean(req.body?.fourScore));
+  const syncMode = normalizeSyncMode(platform, req.body?.syncMode, maxPlayers);
   const inputDelay = clampInputDelay(req.body?.inputDelay, 3);
   const catalogId = platform === 'nes' ? sanitizeCatalogId(req.body?.catalogId) : '';
 
@@ -431,9 +454,20 @@ router.post('/rooms', requireUser, (req, res) => {
   const hostNick = String(req.user.nickname || req.user.username || '房主').trim().slice(0, 24) || '房主';
   const hostColor = String(req.user.avatar_color || '#00F3FF').trim() || '#00F3FF';
 
+  const seats = new Array(maxPlayers).fill(null);
+  seats[0] = {
+    seat: 0,
+    userId: Number(req.user.id),
+    nickname: hostNick,
+    avatarColor: hostColor,
+    joinedAt: nowIso,
+  };
+
   const room = {
     code,
     platform,
+    maxPlayers,
+    fourScore,
     syncMode,
     inputDelay,
     catalogId,
@@ -441,16 +475,7 @@ router.post('/rooms', requireUser, (req, res) => {
     isPrivate: Boolean(req.body?.isPrivate),
     romMeta: sanitizeRomMeta(req.body?.romMeta),
     everConnected: false,
-    seats: [
-      {
-        seat: 0,
-        userId: Number(req.user.id),
-        nickname: hostNick,
-        avatarColor: hostColor,
-        joinedAt: nowIso,
-      },
-      null,
-    ],
+    seats,
     createdAt: nowIso,
     updatedAt: nowIso,
     createdAtMs: nowMs,
@@ -497,17 +522,25 @@ router.post('/rooms/:code/join', requireUser, (req, res) => {
     });
   }
 
-  if (room.seats[1]) {
-    return res.status(409).json({ error: '该复古联机房 P2 座位已被占用（当前支持 2 人联机）' });
+  let freeSeat = -1;
+  for (let i = 1; i < room.maxPlayers; i += 1) {
+    if (!room.seats[i]) {
+      freeSeat = i;
+      break;
+    }
+  }
+  if (freeSeat < 0) {
+    return res.status(409).json({ error: `该复古联机房已满员（当前支持 ${room.maxPlayers} 人联机）` });
   }
 
+  const SEAT_COLORS = ['#00F3FF', '#FF2A6D', '#FCEE0A', '#39FF14'];
   const nowIso = new Date().toISOString();
-  const nick = String(req.user.nickname || req.user.username || '玩家2P').trim().slice(0, 24) || '玩家2P';
-  const color = String(req.user.avatar_color || '#FF2A6D').trim() || '#FF2A6D';
+  const nick = String(req.user.nickname || req.user.username || `玩家${freeSeat + 1}P`).trim().slice(0, 24) || `玩家${freeSeat + 1}P`;
+  const color = String(req.user.avatar_color || SEAT_COLORS[freeSeat] || '#FF2A6D').trim() || '#FF2A6D';
 
-  clearTimerMap(peerDisconnectTimers, code);
-  room.seats[1] = {
-    seat: 1,
+  clearTimerMap(peerDisconnectTimers, `${code}:${freeSeat}`);
+  room.seats[freeSeat] = {
+    seat: freeSeat,
     userId: Number(req.user.id),
     nickname: nick,
     avatarColor: color,
@@ -517,7 +550,7 @@ router.post('/rooms/:code/join', requireUser, (req, res) => {
   room.updatedAt = nowIso;
   room.updatedAtMs = Date.now();
 
-  syncUserSeatInStreams(code, req.user.id, 1);
+  syncUserSeatInStreams(code, req.user.id, freeSeat);
   broadcastRoomState(room, 'peer_joined');
 
   return res.json({
@@ -541,11 +574,11 @@ router.post('/rooms/:code/leave', requireUser, (req, res) => {
     return res.json({ ok: true, closed: true });
   }
 
-  if (mySeat === 1) {
-    clearTimerMap(peerDisconnectTimers, code);
+  if (mySeat >= 1) {
+    clearTimerMap(peerDisconnectTimers, `${code}:${mySeat}`);
     clearTimerMap(offlineGraceTimers, `${code}:${req.user.id}`);
-    room.seats[1] = null;
-    room.status = 'waiting';
+    room.seats[mySeat] = null;
+    room.status = countOccupiedSeats(room) >= 2 ? 'playing' : 'waiting';
     room.updatedAt = new Date().toISOString();
     room.updatedAtMs = Date.now();
     syncUserSeatInStreams(code, req.user.id, -1);
@@ -576,8 +609,11 @@ router.patch('/rooms/:code/meta', requireUser, (req, res) => {
   if (Object.prototype.hasOwnProperty.call(req.body || {}, 'catalogId')) {
     room.catalogId = room.platform === 'nes' ? sanitizeCatalogId(req.body.catalogId) : '';
   }
+  if (Object.prototype.hasOwnProperty.call(req.body || {}, 'fourScore')) {
+    room.fourScore = room.platform === 'nes' && (room.maxPlayers > 2 || Boolean(req.body.fourScore));
+  }
   if (Object.prototype.hasOwnProperty.call(req.body || {}, 'syncMode')) {
-    room.syncMode = normalizeSyncMode(room.platform, req.body.syncMode);
+    room.syncMode = normalizeSyncMode(room.platform, req.body.syncMode, room.maxPlayers);
   }
   if (Object.prototype.hasOwnProperty.call(req.body || {}, 'inputDelay')) {
     room.inputDelay = clampInputDelay(req.body.inputDelay, room.inputDelay);
@@ -626,8 +662,9 @@ router.get('/rooms/:code/stream', (req, res) => {
     if (room.seats[0] && Number(room.seats[0].userId) === userId) {
       clearTimerMap(hostDisconnectTimers, code);
     }
-    if (room.seats[1] && Number(room.seats[1].userId) === userId) {
-      clearTimerMap(peerDisconnectTimers, code);
+    const reconnectSeat = findUserSeatIndex(room, userId);
+    if (reconnectSeat >= 1) {
+      clearTimerMap(peerDisconnectTimers, `${code}:${reconnectSeat}`);
     }
   }
 
@@ -646,7 +683,7 @@ router.get('/rooms/:code/stream', (req, res) => {
       if (peer === sub) continue;
       peer.seatIndex = findUserSeatIndex(room, peer.userId);
       sendSse(peer.res, 'room_state', {
-        reason: seatIndex === 1 ? 'peer_online' : 'presence',
+        reason: seatIndex >= 1 ? 'peer_online' : 'presence',
         room: buildRoomPayloadForViewer(room, peer.userId),
       });
     }
@@ -692,10 +729,11 @@ router.get('/rooms/:code/stream', (req, res) => {
 
     const latestRoom = retroRooms.get(code);
     if (!latestRoom) return;
-    if (latestRoom.seats[0] && Number(latestRoom.seats[0].userId) === userId) {
+    const latestSeat = findUserSeatIndex(latestRoom, userId);
+    if (latestSeat === 0) {
       scheduleHostDisconnectClose(code, userId);
-    } else if (latestRoom.seats[1] && Number(latestRoom.seats[1].userId) === userId) {
-      schedulePeerDisconnectEvict(code, userId);
+    } else if (latestSeat >= 1) {
+      schedulePeerDisconnectEvict(code, latestSeat, userId);
     }
   });
 });
@@ -715,8 +753,8 @@ router.post('/rooms/:code/signal', requireUser, (req, res) => {
   }
 
   const toSeat = Number(req.body?.toSeat);
-  if (!Number.isInteger(toSeat) || (toSeat !== 0 && toSeat !== 1) || toSeat === fromSeat) {
-    return res.status(400).json({ error: '目标座位 toSeat 必须为对端有效座位 (0 或 1)' });
+  if (!Number.isInteger(toSeat) || toSeat < 0 || toSeat >= room.maxPlayers || toSeat === fromSeat) {
+    return res.status(400).json({ error: `目标座位 toSeat 必须为对端有效座位 (0..${room.maxPlayers - 1})` });
   }
 
   const kind = String(req.body?.kind || '').trim();

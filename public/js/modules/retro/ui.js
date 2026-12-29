@@ -91,9 +91,15 @@ export function renderRetroTopbar() {
 
   const syncBadge = $('#retroSyncModeBadge');
   if (syncBadge) {
-    syncBadge.style.display = isOnline ? 'inline-flex' : 'none';
-    syncBadge.textContent = isLockstep ? `⚡ 帧同步 (${rst.inputDelay}f)` : '📺 像素推流';
-    syncBadge.className = isLockstep ? 'badge badge-success' : 'badge badge-highlight';
+    const is4p = Number(rst.room?.maxPlayers || rst.maxPlayers || 2) >= 4;
+    syncBadge.style.display = isOnline || (rst.platform === 'nes' && rst.fourScore) ? 'inline-flex' : 'none';
+    if (is4p || (!isOnline && rst.fourScore)) {
+      syncBadge.textContent = '🔥 4P Four Score';
+      syncBadge.className = 'badge badge-success';
+    } else {
+      syncBadge.textContent = isLockstep ? `⚡ 帧同步 (${rst.inputDelay}f)` : '📺 像素推流';
+      syncBadge.className = isLockstep ? 'badge badge-success' : 'badge badge-highlight';
+    }
   }
 
   const titleEl = $('#retroTitle');
@@ -104,13 +110,14 @@ export function renderRetroTopbar() {
   const roleEl = $('#retroRoleBadge');
   if (roleEl) {
     if (!isOnline) {
-      roleEl.textContent = rst.localCoop ? '本地双人' : '单机插卡';
+      roleEl.textContent = rst.fourScore ? '单机 · 4P 模式' : rst.localCoop ? '本地双人' : '单机插卡';
       roleEl.className = 'badge badge-primary';
     } else if (isHost) {
       roleEl.textContent = rst.swappedPorts ? 'P1 房主 (操控2P)' : 'P1 房主主机';
       roleEl.className = 'badge badge-primary';
     } else {
-      roleEl.textContent = rst.swappedPorts ? 'P2 远程 (操控1P)' : 'P2 远程玩家';
+      const pNum = Math.max(2, Number(rst.mySeat || 1) + 1);
+      roleEl.textContent = rst.mySeat === 1 && rst.swappedPorts ? 'P2 远程 (操控1P)' : `P${pNum} 远程玩家`;
       roleEl.className = 'badge badge-highlight';
     }
   }
@@ -181,7 +188,9 @@ export function renderRetroNetPill() {
           : 'P2P';
 
   if (st === 'connected' || st === 'completed') {
-    pill.textContent = `🟢 ${rtt != null ? `${rtt}ms` : '已连'} · ${routeLabel}`;
+    const is4pHost = rst.isHost && Number(rst.room?.maxPlayers || 2) >= 4;
+    const peerInfo = is4pHost ? ` · ${rst.diag.connectedPeers || 1}客机` : '';
+    pill.textContent = `🟢 ${rtt != null ? `${rtt}ms` : '已连'} · ${routeLabel}${peerInfo}`;
     pill.dataset.state = rtt != null && rtt > 140 ? 'warn' : 'ok';
   } else if (st === 'checking' || st === 'connecting' || st === 'reconnecting') {
     pill.textContent = '🟡 正在建立 P2P 信道…';
@@ -190,8 +199,9 @@ export function renderRetroNetPill() {
     pill.textContent = '🔴 链路中断，重连中…';
     pill.dataset.state = 'err';
   } else {
-    const hasGuest = Boolean(rst.room?.seats?.some((s) => s.seat === 1));
-    pill.textContent = hasGuest ? '🟡 等待协商…' : '🔵 等待 2P 加入';
+    const maxP = Number(rst.room?.maxPlayers || 2);
+    const hasGuest = Boolean(rst.room?.seats?.some((s) => s.seat >= 1));
+    pill.textContent = hasGuest ? '🟡 等待协商…' : maxP >= 4 ? '🔵 等待 2–4P 加入' : '🔵 等待 2P 加入';
     pill.dataset.state = 'wait';
   }
 }
@@ -308,13 +318,20 @@ export function renderRetroSidebarRoom() {
   if (onlineCard) onlineCard.style.display = isOnline ? 'block' : 'none';
   if (qualityCard) qualityCard.style.display = rst.isHost && rst.syncMode === 'stream' ? 'block' : 'none';
 
+  const maxPWrap = $('#retroMaxPlayersWrap');
   const syncWrap = $('#retroSyncModePickerWrap');
   const delayWrap = $('#retroInputDelayWrap');
+  if (maxPWrap) {
+    maxPWrap.style.display = rst.platform === 'nes' ? 'block' : 'none';
+  }
+  $$('#retroMaxPlayersSeg [data-max-players]').forEach((b) =>
+    b.classList.toggle('active', Number(b.dataset.maxPlayers) === Number(rst.maxPlayers || 2))
+  );
   if (syncWrap) {
-    syncWrap.style.display = rst.platform === 'nes' ? 'block' : 'none';
+    syncWrap.style.display = rst.platform === 'nes' && Number(rst.maxPlayers || 2) <= 2 ? 'block' : 'none';
   }
   if (delayWrap) {
-    delayWrap.style.display = rst.platform === 'nes' && rst.syncMode === 'lockstep' ? 'block' : 'none';
+    delayWrap.style.display = rst.platform === 'nes' && Number(rst.maxPlayers || 2) <= 2 && rst.syncMode === 'lockstep' ? 'block' : 'none';
   }
   $$('#retroSyncModeSeg [data-sync-mode]').forEach((b) =>
     b.classList.toggle('active', b.dataset.syncMode === rst.syncMode)
@@ -332,26 +349,34 @@ export function renderRetroSidebarRoom() {
   }
 
   if (isOnline && seatsList && rst.room) {
-    const seat0 = rst.room.seats.find((s) => s.seat === 0);
-    const seat1 = rst.room.seats.find((s) => s.seat === 1);
-    const renderSeat = (idx, s, label) => {
+    const maxP = Number(rst.room.maxPlayers || 2);
+    const seatsTitle = $('#retroSeatsHeadTitle');
+    if (seatsTitle) {
+      seatsTitle.textContent = maxP >= 4
+        ? `🎮 联机座位 (${rst.room.occupied || 1}/4P · Four Score)`
+        : `🎮 联机座位 (${rst.room.occupied || 1}/2P)`;
+    }
+    const seatLabels = ['房主主机', '远程 2P', '远程 3P', '远程 4P'];
+    const seatColors = ['#00F3FF', '#FF2A6D', '#FCEE0A', '#39FF14'];
+    const renderSeat = (idx) => {
+      const s = rst.room.seats.find((item) => item.seat === idx);
+      const label = seatLabels[idx] || `玩家 ${idx + 1}P`;
       if (!s) {
         return `
           <div class="retro-seat-item is-empty">
             <span class="retro-seat-tag">${label}</span>
-            <span class="retro-seat-name">等待玩家加入…</span>
+            <span class="retro-seat-name">等待 ${idx + 1}P 加入…</span>
             <span class="retro-seat-dot is-off">空位</span>
           </div>
         `;
       }
       const isMe = rst.mySeat === idx;
-      const portTag =
-        idx === 0
-          ? rst.swappedPorts ? '操控 2P' : '操控 1P'
-          : rst.swappedPorts ? '操控 1P' : '操控 2P';
+      let portTag = `操控 ${idx + 1}P`;
+      if (idx === 0) portTag = rst.swappedPorts ? '操控 2P' : '操控 1P';
+      else if (idx === 1) portTag = rst.swappedPorts ? '操控 1P' : '操控 2P';
       return `
         <div class="retro-seat-item ${isMe ? 'is-me' : ''}">
-          <span class="retro-seat-avatar" style="background:${escapeHtml(s.avatarColor || '#00F3FF')}"></span>
+          <span class="retro-seat-avatar" style="background:${escapeHtml(s.avatarColor || seatColors[idx] || '#00F3FF')}"></span>
           <div class="retro-seat-main">
             <strong>${escapeHtml(s.nickname)}${isMe ? ' (你)' : ''}</strong>
             <span class="retro-seat-sub">${label} · ${portTag}</span>
@@ -360,7 +385,9 @@ export function renderRetroSidebarRoom() {
         </div>
       `;
     };
-    seatsList.innerHTML = renderSeat(0, seat0, '房主主机') + renderSeat(1, seat1, '远程客机');
+    const rows = [];
+    for (let i = 0; i < maxP; i += 1) rows.push(renderSeat(i));
+    seatsList.innerHTML = rows.join('');
   }
 
   if (romInfoLine) {
@@ -443,12 +470,19 @@ export function renderRetroDiagnostics() {
 
   const qualityCfg = STREAM_QUALITY_PRESETS[rst.qualityId] || STREAM_QUALITY_PRESETS.standard;
   const isLockstep = rst.mode === 'online' && rst.syncMode === 'lockstep';
+  const is4p = Number(rst.room?.maxPlayers || rst.maxPlayers || 2) >= 4 || Boolean(rst.fourScore);
   const modeLabel =
     rst.platform === 'neogeo'
       ? 'Neo Geo · 像素推流'
-      : isLockstep
-        ? `FC · ⚡ 帧同步 (${rst.inputDelay}f 缓冲)`
-        : 'FC · 📺 像素推流';
+      : is4p
+        ? 'FC · 🔥 4P Four Score 星型推流'
+        : isLockstep
+          ? `FC · ⚡ 帧同步 (${rst.inputDelay}f 缓冲)`
+          : 'FC · 📺 像素推流';
+
+  const peerRows = is4p && rst.mode === 'online' && rst.isHost
+    ? `<div class="retro-diag-row"><span>已连客机</span><strong>${d.connectedPeers || 0} / 3 路并发</strong></div>`
+    : '';
 
   const lockstepRows = isLockstep
     ? `
@@ -459,6 +493,7 @@ export function renderRetroDiagnostics() {
   box.innerHTML = `
     <div class="retro-diag-row"><span>引擎模式</span><strong>${escapeHtml(modeLabel)}</strong></div>
     <div class="retro-diag-row"><span>信道状态</span><strong>${escapeHtml(d.iceState || 'idle')}</strong></div>
+    ${peerRows}
     <div class="retro-diag-row"><span>传输路径</span><strong>${escapeHtml(candLabel)}</strong></div>
     <div class="retro-diag-row"><span>实时延迟</span><strong>${d.rttMs != null ? `${d.rttMs} ms` : '—'}</strong></div>
     <div class="retro-diag-row"><span>画面帧率</span><strong>${d.fps ? `${d.fps} FPS` : '—'}</strong></div>

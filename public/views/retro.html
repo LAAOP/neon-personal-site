@@ -17,7 +17,7 @@
       <span class="retro-plat-ico">🕹</span>
       <span>
         <strong>FC / 红白机卡带架</strong>
-        <small>10 款开源免费卡带 + 自备 .nes · 支持推流 &amp; ⚡ 帧同步 (4KB/s)</small>
+        <small>15 款开源免费卡带 + 自备 .nes · 支持 2–4 人联机 &amp; ⚡ 帧同步</small>
       </span>
     </button>
     <button class="retro-plat-tab" type="button" role="tab" aria-selected="false" data-hall-platform="neogeo">
@@ -44,16 +44,17 @@
     <section class="retro-custom-slot cyber-card" id="retroHallDropBar" aria-label="本地 .nes 卡带插槽">
       <div class="retro-custom-slot-main">
         <div class="retro-custom-slot-info">
-          <div class="arcade-sub-kicker">OPEN CARTRIDGE SLOT // 自备卡带本地插槽 · 推流 / 帧同步双引擎</div>
-          <h3>直接拖入个人 <code>.nes</code> 文件即可单机试玩或拉群友 2P 异地联机</h3>
+          <div class="arcade-sub-kicker">OPEN CARTRIDGE SLOT // 自备卡带本地插槽 · 2–4P Four Score / 帧同步</div>
+          <h3>直接拖入个人 <code>.nes</code> 文件即可单机试玩或拉群友 2–4 人异地联机</h3>
           <p class="gb-time">
-            下方卡带架精选 <strong>10 款经许可证核验的开源自制 NES 作品</strong>（完整标注作者、协议与原仓库）+ 1 款原创 2P 测试卡；支持 <strong>📺 画面推流（2P免下卡）</strong> 与 <strong>⚡ 帧同步（原生无损画质、仅 ~4 KB/s 带宽）</strong> 双联机模式。
+            下方卡带架精选 <strong>15 款经许可证核验的开源自制 NES 作品</strong>（含 <strong>3–4 人 Four Score</strong> 与《超级大乱斗 Bro.》等联机佳作）+ 2 款原创测试卡；支持 <strong>📺 2–4P 像素推流</strong> 与 <strong>⚡ 2P 帧同步（仅 ~4 KB/s）</strong>。
           </p>
         </div>
         <div class="retro-custom-slot-actions">
           <input id="retroHallFileInput" type="file" accept=".nes,application/octet-stream" hidden />
           <button class="btn btn-ghost-accent btn-sm" id="retroHallPickFileBtn" type="button">📂 选择本地 .nes 开玩</button>
-          <button class="btn btn-ghost btn-sm" id="retroHallEmptyRoomBtn" type="button">🌐 开设空卡双人房</button>
+          <button class="btn btn-ghost btn-sm" id="retroHallEmptyRoomBtn" type="button">🌐 开设 2P 空卡房</button>
+          <button class="btn btn-ghost btn-sm" id="retroHallEmpty4pRoomBtn" type="button">🔥 开设 4P 四人房</button>
         </div>
       </div>
     </section>
@@ -62,7 +63,8 @@
     <div class="arcade-catalog-controls">
       <div class="arcade-sort-tabs" id="retroHallTabs" role="tablist" aria-label="复古卡带玩法筛选">
         <button class="arcade-sort-tab active" type="button" role="tab" aria-selected="true" data-retro-filter="all">📼 全部卡带</button>
-        <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="multiplayer">👥 双人联机推荐</button>
+        <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="4p">🔥 3–4P 四人联机</button>
+        <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="multiplayer">👥 多人联机推荐</button>
         <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="action">⚔ 动作射击</button>
         <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="platform">🏃 平台冒险</button>
         <button class="arcade-sort-tab" type="button" role="tab" aria-selected="false" data-retro-filter="strategy">🧩 策略益智</button>

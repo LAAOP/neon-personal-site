@@ -68,7 +68,8 @@ import {
   syncRetroVirtualPad,
 } from './ui.js';
 
-let hostRtcBooting = false;
+const hostRtcBootingSeats = new Set();
+let hostSharedStream = null;
 
 function resetDiagnostics() {
   rst.diag = {
@@ -83,6 +84,7 @@ function resetDiagnostics() {
     lockstepFrame: 0,
     lockstepStalls: 0,
     lockstepResyncs: 0,
+    connectedPeers: 0,
   };
 }
 
@@ -93,9 +95,50 @@ function teardownLockstep() {
   }
 }
 
+function refreshHostPeerAggregateState() {
+  let connected = 0;
+  let anyChecking = false;
+  let anyFailed = false;
+  for (const peer of rst.rtcPeers.values()) {
+    const st = peer.pc?.iceConnectionState || 'new';
+    if (st === 'connected' || st === 'completed') connected += 1;
+    else if (st === 'checking' || st === 'new') anyChecking = true;
+    else if (st === 'failed' || st === 'disconnected') anyFailed = true;
+  }
+  rst.diag.connectedPeers = connected;
+  if (connected > 0) rst.diag.iceState = 'connected';
+  else if (anyChecking) rst.diag.iceState = 'checking';
+  else if (anyFailed) rst.diag.iceState = 'disconnected';
+  else rst.diag.iceState = 'idle';
+}
+
+function teardownHostPeer(seatIdx) {
+  hostRtcBootingSeats.delete(seatIdx);
+  const peer = rst.rtcPeers.get(seatIdx);
+  if (peer) {
+    peer.destroy();
+    rst.rtcPeers.delete(seatIdx);
+  }
+  rst.engine?.clearSeatInput?.(seatIdx);
+  if (rst.rtcPeers.size === 0) {
+    rst.rtc = null;
+    hostSharedStream = null;
+    teardownLockstep();
+    rst.engine?.stopStreamingFlag();
+  } else {
+    rst.rtc = rst.rtcPeers.get(1) || rst.rtcPeers.values().next().value || null;
+  }
+  refreshHostPeerAggregateState();
+}
+
 function teardownRtc() {
-  hostRtcBooting = false;
+  hostRtcBootingSeats.clear();
+  hostSharedStream = null;
   teardownLockstep();
+  for (const peer of rst.rtcPeers.values()) {
+    peer.destroy();
+  }
+  rst.rtcPeers.clear();
   if (rst.rtc) {
     rst.rtc.destroy();
     rst.rtc = null;
@@ -112,6 +155,17 @@ function teardownRtc() {
   resetDiagnostics();
 }
 
+function broadcastCtrlToPeers(msg) {
+  if (rst.isHost) {
+    let sent = false;
+    for (const peer of rst.rtcPeers.values()) {
+      if (peer.sendCtrl(msg)) sent = true;
+    }
+    return sent;
+  }
+  return Boolean(rst.rtc?.sendCtrl(msg));
+}
+
 function ensureHostEngine(platform = rst.platform) {
   const targetPlatform = platform === 'neogeo' ? 'neogeo' : 'nes';
   if (rst.engine && rst.engine.platform === targetPlatform) return rst.engine;
@@ -125,6 +179,7 @@ function ensureHostEngine(platform = rst.platform) {
   const commonOpts = {
     streamScale: preset.scale,
     muted: rst.muted,
+    fourScore: rst.fourScore,
     onFpsUpdate: (fps) => {
       rst.diag.fps = fps;
       if (rst.mode !== 'online') renderRetroNetPill();
@@ -135,8 +190,8 @@ function ensureHostEngine(platform = rst.platform) {
       renderRetroDiagnostics();
     },
     onVisibilityPause: (hidden) => {
-      if (rst.mode === 'online' && rst.rtc && rst.syncMode === 'stream') {
-        rst.rtc.sendCtrl({
+      if (rst.mode === 'online' && rst.isHost && rst.syncMode === 'stream') {
+        broadcastCtrlToPeers({
           type: 'rom_state',
           romName: rst.engine?.romMeta?.name || '',
           running: Boolean(rst.engine?.romLoaded),
@@ -229,34 +284,44 @@ function ensureInputController() {
   return rst.inputCtrl;
 }
 
-function syncRomStateToPeer() {
-  if (!rst.isHost || !rst.rtc) return;
-  rst.rtc.sendCtrl({
+function syncRomStateToPeer(targetPeer = null) {
+  if (!rst.isHost) return;
+  const payload = {
     type: 'rom_state',
     romName: rst.engine?.romMeta?.name || '',
     running: Boolean(rst.engine?.romLoaded),
     paused: rst.paused,
     swappedPorts: rst.swappedPorts,
-  });
+  };
+  if (targetPeer) {
+    targetPeer.sendCtrl(payload);
+  } else {
+    broadcastCtrlToPeers(payload);
+  }
 }
 
-async function startHostRtcForPeer() {
+async function startHostRtcForSeat(seatIdx) {
   if (!rst.open || rst.mode !== 'online' || !rst.isHost || !rst.roomCode) return;
-  if (rst.rtc || hostRtcBooting) return;
-  hostRtcBooting = true;
+  if (rst.rtcPeers.has(seatIdx) || hostRtcBootingSeats.has(seatIdx)) return;
+  hostRtcBootingSeats.add(seatIdx);
 
   try {
     const engine = ensureHostEngine(rst.platform);
-    const isLockstep = rst.platform === 'nes' && rst.syncMode === 'lockstep';
+    const maxP = Number(rst.room?.maxPlayers || rst.maxPlayers || 2);
+    const isLockstep = rst.platform === 'nes' && maxP <= 2 && rst.syncMode === 'lockstep';
     const iceCfg = await fetchRetroIceConfig();
-    const mediaStream = isLockstep ? null : await engine.getCaptureStream();
+    if (!isLockstep && !hostSharedStream) {
+      hostSharedStream = await engine.getCaptureStream();
+    }
+    const mediaStream = isLockstep ? null : hostSharedStream;
     if (!rst.open || rst.mode !== 'online' || !rst.isHost) {
-      hostRtcBooting = false;
       return;
     }
 
     rst.diag.hasTurn = Boolean(iceCfg?.hasTurn);
     const preset = STREAM_QUALITY_PRESETS[rst.qualityId] || STREAM_QUALITY_PRESETS.standard;
+    // 4P 星型推流单路适度收敛码率以保障 3 路并发流畅不爆上行
+    const perPeerBitrate = maxP >= 4 ? Math.min(preset.maxBitrate, 900_000) : preset.maxBitrate;
     if (!isLockstep) engine.setStreamScale(preset.scale);
 
     const lockstepSession = isLockstep ? ensureLockstepSession('host') : null;
@@ -265,20 +330,20 @@ async function startHostRtcForPeer() {
       role: 'host',
       syncMode: isLockstep ? 'lockstep' : 'stream',
       iceServers: iceCfg?.iceServers || [],
-      maxBitrate: preset.maxBitrate,
+      maxBitrate: perPeerBitrate,
       sendSignal: async (kind, payload) => {
         if (!rst.roomCode) return;
-        await sendRetroSignalApi(rst.roomCode, { toSeat: 1, kind, payload });
+        await sendRetroSignalApi(rst.roomCode, { toSeat: seatIdx, kind, payload });
       },
       onRemoteInput: (btnMask, turboMask) => {
-        rst.engine?.setGuestInput(btnMask, turboMask);
+        rst.engine?.setSeatInput?.(seatIdx, btnMask, turboMask);
       },
       onLockstepPacket: (pkt) => {
         rst.lockstep?.handleRemoteInputPacket(pkt);
       },
       onCtrlMessage: async (msg) => {
         if (msg.type === '__ctrl_ready') {
-          syncRomStateToPeer();
+          syncRomStateToPeer(rtc);
           if (rst.lockstep && rst.engine?.romLoaded) {
             rst.lockstep.start();
           }
@@ -288,19 +353,27 @@ async function startHostRtcForPeer() {
           return;
         }
         if (msg.type === 'emote' && msg.text) {
-          const p2 = rst.room?.seats?.find((s) => s.seat === 1);
-          showRetroEmoteToast(p2?.nickname || '2P', String(msg.text).slice(0, 32));
+          const sender = rst.room?.seats?.find((s) => s.seat === seatIdx);
+          const who = sender?.nickname || `${seatIdx + 1}P`;
+          const cleanText = String(msg.text).slice(0, 32);
+          showRetroEmoteToast(who, cleanText);
+          // 4P 房间中将某位客机的快捷气泡同步转发给其余在线客机
+          for (const [otherSeat, otherPeer] of rst.rtcPeers.entries()) {
+            if (otherSeat !== seatIdx) {
+              otherPeer.sendCtrl({ type: 'emote', sender: who, text: cleanText });
+            }
+          }
         }
       },
-      onStateChange: (state) => {
-        rst.diag.iceState = state;
+      onStateChange: () => {
+        refreshHostPeerAggregateState();
         renderRetroNetPill();
         renderRetroDiagnostics();
         renderRetroSidebarRoom();
       },
       onStats: (stats) => {
-        rst.diag.iceState = stats.iceState || rst.diag.iceState;
-        rst.diag.candidateType = stats.candidateType || rst.diag.candidateType;
+        refreshHostPeerAggregateState();
+        if (stats.candidateType) rst.diag.candidateType = stats.candidateType;
         if (stats.rttMs != null) rst.diag.rttMs = stats.rttMs;
         if (stats.fps && !isLockstep) rst.diag.fps = stats.fps;
         if (stats.bitrateKbps) rst.diag.bitrateKbps = stats.bitrateKbps;
@@ -309,17 +382,19 @@ async function startHostRtcForPeer() {
       },
     });
 
-    rst.rtc = rtc;
+    rst.rtcPeers.set(seatIdx, rtc);
+    rst.rtc = rst.rtcPeers.get(1) || rtc;
     if (lockstepSession && rst.engine?.romLoaded) {
       lockstepSession.start();
     }
     await rtc.startAsHost(mediaStream);
+    refreshHostPeerAggregateState();
     renderRetroAll();
   } catch (err) {
-    showRetroNotice(`建立 WebRTC 联机通道失败：${err.message || err}`, true);
-    teardownRtc();
+    showRetroNotice(`与 ${seatIdx + 1}P 建立 WebRTC 通道失败：${err.message || err}`, true);
+    teardownHostPeer(seatIdx);
   } finally {
-    hostRtcBooting = false;
+    hostRtcBootingSeats.delete(seatIdx);
   }
 }
 
@@ -390,7 +465,7 @@ async function ensureGuestRtc() {
       }
       if (msg.type === 'emote' && msg.text) {
         const p1 = rst.room?.seats?.find((s) => s.seat === 0);
-        showRetroEmoteToast(p1?.nickname || '房主', String(msg.text).slice(0, 32));
+        showRetroEmoteToast(msg.sender || p1?.nickname || '房主', String(msg.text).slice(0, 32));
       }
     },
     onStateChange: (state) => {
@@ -428,24 +503,23 @@ function attachRetroRoomStream(code) {
     },
     onRoomState: async (evt) => {
       if (!evt?.room) return;
-      const prevHasP2 = Boolean(rst.room?.seats?.some((s) => s.seat === 1 && s.online));
       rst.room = evt.room;
+      rst.maxPlayers = Number(evt.room.maxPlayers || rst.maxPlayers || 2);
+      rst.fourScore = Boolean(evt.room.fourScore);
       rst.mySeat = Number(evt.room.mySeat ?? -1);
       rst.isHost = rst.mySeat === 0;
 
-      const p2Seat = evt.room.seats.find((s) => s.seat === 1);
-      const p2Online = Boolean(p2Seat && p2Seat.online);
-
       if (rst.isHost) {
-        if (p2Online && !rst.rtc && !hostRtcBooting) {
-          showToast(`🎮 ${p2Seat.nickname} 已入座 2P，正在建立 60fps 画面推流…`, 'ok');
-          await startHostRtcForPeer();
-        } else if (!p2Seat && rst.rtc) {
-          teardownRtc();
-          showToast('👋 2P 玩家已离开，房间恢复等待状态', 'ok');
-        } else if (prevHasP2 && p2Seat && !p2Online && evt.reason === 'peer_disconnected') {
-          teardownRtc();
-          showToast('⚡ 2P 掉线超时已释放空位，可邀请新玩家加入', 'ok');
+        for (let seatIdx = 1; seatIdx < rst.maxPlayers; seatIdx += 1) {
+          const seatObj = evt.room.seats.find((s) => s.seat === seatIdx);
+          const seatOnline = Boolean(seatObj && seatObj.online);
+          if (seatOnline && !rst.rtcPeers.has(seatIdx) && !hostRtcBootingSeats.has(seatIdx)) {
+            showToast(`🎮 ${seatObj.nickname} 已入座 ${seatIdx + 1}P，正在建立 60fps 联机信道…`, 'ok');
+            startHostRtcForSeat(seatIdx);
+          } else if (!seatObj && rst.rtcPeers.has(seatIdx)) {
+            teardownHostPeer(seatIdx);
+            showToast(`👋 ${seatIdx + 1}P 玩家已离开，空位已释放`, 'ok');
+          }
         }
       }
       renderRetroAll();
@@ -454,8 +528,9 @@ function attachRetroRoomStream(code) {
       if (!sig || !sig.kind) return;
       try {
         if (rst.isHost) {
-          if (!rst.rtc) return;
-          await rst.rtc.handleSignal(sig.kind, sig.payload);
+          const peer = rst.rtcPeers.get(Number(sig.fromSeat));
+          if (!peer) return;
+          await peer.handleSignal(sig.kind, sig.payload);
         } else {
           const rtc = await ensureGuestRtc();
           await rtc.handleSignal(sig.kind, sig.payload);
@@ -648,9 +723,13 @@ async function upgradeOrCreateOnlineRoom(isPrivate = false) {
 
   try {
     const romMeta = rst.engine?.romMeta || null;
-    const effectiveSync = rst.platform === 'neogeo' ? 'stream' : rst.syncMode;
+    const effectiveMaxPlayers = rst.platform === 'neogeo' ? 2 : (Number(rst.maxPlayers) >= 4 ? 4 : 2);
+    const effectiveFourScore = rst.platform === 'nes' && (effectiveMaxPlayers >= 4 || Boolean(rst.fourScore));
+    const effectiveSync = (rst.platform === 'neogeo' || effectiveMaxPlayers >= 4) ? 'stream' : rst.syncMode;
     const res = await createRetroRoom({
       platform: rst.platform,
+      maxPlayers: effectiveMaxPlayers,
+      fourScore: effectiveFourScore,
       syncMode: effectiveSync,
       inputDelay: rst.inputDelay,
       catalogId: rst.platform === 'nes' ? (rst.activeCatalogItem?.id || '') : '',
@@ -662,6 +741,9 @@ async function upgradeOrCreateOnlineRoom(isPrivate = false) {
     rst.roomCode = res.room.code;
     rst.room = res.room;
     rst.platform = res.room.platform || rst.platform;
+    rst.maxPlayers = Number(res.room.maxPlayers || effectiveMaxPlayers);
+    rst.fourScore = Boolean(res.room.fourScore);
+    rst.engine?.setFourScore?.(rst.fourScore);
     rst.syncMode = res.room.syncMode || effectiveSync;
     rst.inputDelay = Number(res.room.inputDelay || rst.inputDelay);
     rst.mySeat = 0;
@@ -676,7 +758,7 @@ async function upgradeOrCreateOnlineRoom(isPrivate = false) {
     rst.depsRef.onRoomsChanged?.();
 
     const inviteUrl = getRetroInviteUrl(res.room.code);
-    const modeHint = rst.syncMode === 'lockstep' ? '⚡ 帧同步' : '📺 像素推流';
+    const modeHint = rst.maxPlayers >= 4 ? '🔥 4P Four Score' : rst.syncMode === 'lockstep' ? '⚡ 帧同步' : '📺 像素推流';
     copyRetroText(inviteUrl, `🌐 复古联机房 ${res.room.code} (${modeHint}) 已创建，邀请链接已复制！`);
   } catch (err) {
     showToast(err.message || '创建复古联机房失败', 'err');
@@ -702,8 +784,13 @@ export async function openRetroPod(options = {}) {
   teardownRtc();
 
   const targetPlatform = options.platform === 'neogeo' ? 'neogeo' : 'nes';
+  const targetMaxP = targetPlatform === 'neogeo' ? 2 : (Number(options.maxPlayers) >= 4 || options.fourScore ? 4 : 2);
   rst.platform = targetPlatform;
-  rst.syncMode = targetPlatform === 'neogeo' ? 'stream' : (options.syncMode === 'lockstep' ? 'lockstep' : rst.syncMode || 'stream');
+  rst.maxPlayers = targetMaxP;
+  rst.fourScore = targetPlatform === 'nes' && (targetMaxP >= 4 || Boolean(options.fourScore));
+  rst.syncMode = (targetPlatform === 'neogeo' || targetMaxP >= 4)
+    ? 'stream'
+    : (options.syncMode === 'lockstep' ? 'lockstep' : rst.syncMode || 'stream');
   rst.mode = 'solo';
   rst.roomCode = '';
   rst.room = null;
@@ -721,7 +808,8 @@ export async function openRetroPod(options = {}) {
     rst.neogeoBiosName = cachedBios?.name || '';
   }
 
-  ensureHostEngine(targetPlatform);
+  const eng = ensureHostEngine(targetPlatform);
+  eng?.setFourScore?.(rst.fourScore);
   switchRetroSideTab('room');
   renderRetroAll();
 
@@ -771,7 +859,11 @@ export async function openRetroRoom(roomCode) {
   rst.roomCode = code;
   rst.room = data.room;
   rst.platform = data.room?.platform === 'neogeo' ? 'neogeo' : 'nes';
-  rst.syncMode = rst.platform === 'neogeo' ? 'stream' : (data.room?.syncMode === 'lockstep' ? 'lockstep' : 'stream');
+  rst.maxPlayers = Number(data.room?.maxPlayers || 2);
+  rst.fourScore = Boolean(data.room?.fourScore);
+  rst.syncMode = (rst.platform === 'neogeo' || rst.maxPlayers >= 4)
+    ? 'stream'
+    : (data.room?.syncMode === 'lockstep' ? 'lockstep' : 'stream');
   rst.inputDelay = Number(data.room?.inputDelay || 3);
   rst.mySeat = Number(data.room?.mySeat ?? -1);
   rst.isHost = rst.mySeat === 0;
@@ -986,10 +1078,25 @@ export function initRetroPod(getUser, deps = {}) {
     });
   }
 
-  // 同步模式与帧缓冲选择（单机开房前）
+  // 房间人数规格（2P / 4P Four Score）与同步模式选择
+  $('#retroMaxPlayersSeg')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-max-players]');
+    if (!btn || rst.platform === 'neogeo') return;
+    const nextMax = Number(btn.dataset.maxPlayers) >= 4 ? 4 : 2;
+    rst.maxPlayers = nextMax;
+    rst.fourScore = nextMax >= 4;
+    if (nextMax >= 4) rst.syncMode = 'stream';
+    rst.engine?.setFourScore?.(rst.fourScore);
+    if (rst.engine?.romLoaded && rst.mode === 'solo') {
+      rst.engine.reset();
+      showToast(rst.fourScore ? '🔥 已切换为 4P Four Score 模式并复位卡带以激活四手柄' : '👥 已切回 2P 双人模式', 'ok');
+    }
+    renderRetroAll();
+  });
+
   $('#retroSyncModeSeg')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-sync-mode]');
-    if (!btn || rst.platform === 'neogeo') return;
+    if (!btn || rst.platform === 'neogeo' || Number(rst.maxPlayers) >= 4) return;
     rst.syncMode = btn.dataset.syncMode === 'lockstep' ? 'lockstep' : 'stream';
     renderRetroSidebarRoom();
   });
@@ -1084,7 +1191,11 @@ export function initRetroPod(getUser, deps = {}) {
     if (!preset) return;
     rst.qualityId = id;
     rst.engine?.setStreamScale(preset.scale);
-    await rst.rtc?.setMaxBitrate(preset.maxBitrate);
+    const maxP = Number(rst.room?.maxPlayers || rst.maxPlayers || 2);
+    const perPeerBitrate = maxP >= 4 ? Math.min(preset.maxBitrate, 900_000) : preset.maxBitrate;
+    for (const peer of rst.rtcPeers.values()) {
+      await peer.setMaxBitrate(perPeerBitrate);
+    }
     renderRetroSidebarRoom();
     showToast(`📺 推流画质已切换为：${preset.label}`, 'ok');
   });
@@ -1092,9 +1203,9 @@ export function initRetroPod(getUser, deps = {}) {
   // 快捷互动气泡
   $('#retroEmoteBar')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-retro-emote]');
-    if (!btn || !rst.rtc) return;
+    if (!btn) return;
     const text = btn.dataset.retroEmote;
-    if (rst.rtc.sendCtrl({ type: 'emote', text })) {
+    if (broadcastCtrlToPeers({ type: 'emote', text })) {
       showRetroEmoteToast('我', text);
     }
   });
@@ -1102,11 +1213,18 @@ export function initRetroPod(getUser, deps = {}) {
   // 手动 ICE Restart
   $('#retroIceRestartBtn')?.addEventListener('click', async () => {
     if (!rst.isHost) return;
-    if (rst.rtc) {
-      showToast('↻ 正在重建 WebRTC P2P 信道…', 'ok');
-      await rst.rtc.triggerIceRestart();
-    } else if (rst.room?.seats?.some((s) => s.seat === 1)) {
-      await startHostRtcForPeer();
+    if (rst.rtcPeers.size > 0) {
+      showToast('↻ 正在重建全部 WebRTC P2P 信道…', 'ok');
+      for (const peer of rst.rtcPeers.values()) {
+        await peer.triggerIceRestart();
+      }
+    }
+    const maxP = Number(rst.room?.maxPlayers || 2);
+    for (let seatIdx = 1; seatIdx < maxP; seatIdx += 1) {
+      const s = rst.room?.seats?.find((item) => item.seat === seatIdx && item.online);
+      if (s && !rst.rtcPeers.has(seatIdx)) {
+        await startHostRtcForSeat(seatIdx);
+      }
     }
   });
 
@@ -1193,13 +1311,13 @@ export function initRetroPod(getUser, deps = {}) {
       }
       attachRetroRoomStream(rst.roomCode);
       renderRetroAll();
-      showToast(`🎮 欢迎 ${nick} 入座 2P，正在建立联机信道！`, 'ok');
+      showToast(`🎮 欢迎 ${nick} 入座 ${rst.mySeat + 1}P，正在建立联机信道！`, 'ok');
     } catch (err) {
       showToast(err.message || '游客入座失败', 'err');
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = '一键入座 2P';
+        btn.textContent = '一键入座';
       }
     }
   });

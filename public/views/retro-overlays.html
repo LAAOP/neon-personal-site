@@ -27,12 +27,12 @@
   <div class="arcade-player-body retro-pod-body" id="retroPodBody">
     <!-- 中央 4:3 CRT 复古像素舞台 -->
     <div class="arcade-stage-shell retro-stage-shell" id="retroStageShell">
-      <!-- 未登录群友受邀直达时：免注册一键入座 2P -->
+      <!-- 未登录群友受邀直达时：免注册一键入座 -->
       <div class="arcade-mp-guest-bar" id="retroGuestJoinBar" style="display:none;">
         <form class="retro-guest-form" id="retroGuestJoinForm">
-          <span class="arcade-mp-guest-label">⚡ 受邀联机（免注册直连 2P）：</span>
+          <span class="arcade-mp-guest-label" id="retroGuestJoinLabel">⚡ 受邀联机（免注册直连入座）：</span>
           <input id="retroGuestNickInput" type="text" maxlength="20" placeholder="输入你的昵称直接入座…" required />
-          <button class="btn btn-sm btn-ghost-accent" id="retroGuestJoinBtn" type="submit">一键入座 2P</button>
+          <button class="btn btn-sm btn-ghost-accent" id="retroGuestJoinBtn" type="submit">一键入座</button>
         </form>
       </div>
 
@@ -131,7 +131,14 @@
             <strong>🌐 邀请群友异地联机</strong>
             <span class="badge badge-primary">P2P 推流</span>
           </div>
-          <p class="gb-time" style="margin:0 0 8px;">房主推流 60fps 像素画面给 2P（免下 ROM），FC 开源卡带还支持 ⚡ 帧同步（~4 KB/s 无损画质）。</p>
+          <p class="gb-time" style="margin:0 0 8px;">房主推流 60fps 像素画面给 2–4P（免下 ROM），FC 2P 房还支持 ⚡ 帧同步（~4 KB/s 无损画质）。</p>
+          <div class="form-field" id="retroMaxPlayersWrap" style="margin:0 0 8px;">
+            <label>房间人数规格（4P 自动开启 NES Four Score 四手柄）</label>
+            <div class="segmented-ctrl" id="retroMaxPlayersSeg">
+              <button class="seg-btn active" type="button" data-max-players="2">👥 2P 双人</button>
+              <button class="seg-btn" type="button" data-max-players="4">🔥 4P 四人 (Four Score)</button>
+            </div>
+          </div>
           <div class="form-field" id="retroSyncModePickerWrap" style="margin:0 0 8px;">
             <label>联机同步引擎</label>
             <div class="segmented-ctrl" id="retroSyncModeSeg">
@@ -156,7 +163,7 @@
             <input id="retroCreatePrivateCheck" type="checkbox" />
             <span>🔒 私密房（仅凭房间码 / 链接加入）</span>
           </label>
-          <button class="btn btn-sm btn-ghost-accent" id="retroStartRoomBtn" type="button" style="width:100%;">🚀 生成双人联机房并复制链接</button>
+          <button class="btn btn-sm btn-ghost-accent" id="retroStartRoomBtn" type="button" style="width:100%;">🚀 生成联机房并复制邀请链接</button>
           <hr class="retro-divider" />
           <label class="trpg-check-row" for="retroLocalCoopToggle" style="margin:0;">
             <input id="retroLocalCoopToggle" type="checkbox" />
@@ -167,7 +174,7 @@
         <!-- 联机态：座位与插卡信息 -->
         <div class="arcade-side-section" id="retroOnlineRoomCard" style="display:none;">
           <div class="arcade-side-head">
-            <strong>🎮 联机座位 (2P)</strong>
+            <strong id="retroSeatsHeadTitle">🎮 联机座位 (2P)</strong>
             <button class="btn btn-sm btn-ghost" id="retroSideInviteBtn" type="button">🔗 复制邀请</button>
           </div>
           <div class="retro-rom-info-line" id="retroRomInfoLine">等待房主插卡…</div>
@@ -237,7 +244,7 @@
 <div class="modal-backdrop" id="retroJoinCodeModal" role="dialog" aria-modal="true" aria-label="输入复古房间码加入">
   <div class="modal-panel sm">
     <div class="modal-head">
-      <h3>🔑 输入复古房间码加入 2P</h3>
+      <h3>🔑 输入复古房间码加入联机</h3>
       <button class="modal-close-x" data-close-modal="retroJoinCodeModal" type="button" aria-label="关闭">×</button>
     </div>
     <form class="modal-body" id="retroJoinCodeForm">
