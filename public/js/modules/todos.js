@@ -113,6 +113,7 @@ async function recordPomodoroComplete(getUser) {
   }
   syncSceneWithActivity('rain');
   if (!selectedTodoId) {
+    window.dispatchEvent(new CustomEvent('neon:pet-reward', { detail: { type: 'pomodoro', label: '完成番茄钟专注' } }));
     showToast('🍅 25 分钟专注完成！点击任意任务可绑定累计时长', 'ok');
     showBreakArcadeToast();
     return;
@@ -122,6 +123,7 @@ async function recordPomodoroComplete(getUser) {
       method: 'PUT',
       body: JSON.stringify({ incrementPomodoro: true }),
     });
+    window.dispatchEvent(new CustomEvent('neon:pet-reward', { detail: { type: 'pomodoro', label: '完成番茄钟专注' } }));
     showToast('🍅 专注完成！已累计 +25 分钟', 'ok');
     showBreakArcadeToast();
     await loadTodos(getUser());
@@ -467,6 +469,7 @@ export function initTodos(getUser, onJumpToSparks, onOpenArcadeBreak = null) {
         method: 'PUT',
         body: JSON.stringify({ status: 'done' }),
       });
+      window.dispatchEvent(new CustomEvent('neon:pet-reward', { detail: { type: 'todo', label: '完成待办任务' } }));
       showToast('🎉 任务已完成！', 'ok');
       await loadTodos(getUser());
       return;
@@ -480,6 +483,9 @@ export function initTodos(getUser, onJumpToSparks, onOpenArcadeBreak = null) {
           method: 'PUT',
           body: JSON.stringify({ status: moveBtn.dataset.nextStatus }),
         });
+        if (moveBtn.dataset.nextStatus === 'done') {
+          window.dispatchEvent(new CustomEvent('neon:pet-reward', { detail: { type: 'todo', label: '完成待办任务' } }));
+        }
         await loadTodos(getUser());
       } catch (err) {
         showToast(err.message, 'err');
@@ -517,6 +523,9 @@ export function initTodos(getUser, onJumpToSparks, onOpenArcadeBreak = null) {
       method: 'PUT',
       body: JSON.stringify({ status: order[nextIdx] }),
     });
+    if (order[nextIdx] === 'done') {
+      window.dispatchEvent(new CustomEvent('neon:pet-reward', { detail: { type: 'todo', label: '完成待办任务' } }));
+    }
     await loadTodos(getUser());
   });
 
@@ -527,6 +536,9 @@ export function initTodos(getUser, onJumpToSparks, onOpenArcadeBreak = null) {
       method: 'PUT',
       body: JSON.stringify({ status: chk.checked ? 'done' : 'todo' }),
     });
+    if (chk.checked) {
+      window.dispatchEvent(new CustomEvent('neon:pet-reward', { detail: { type: 'todo', label: '完成待办任务' } }));
+    }
     await loadTodos(getUser());
   });
 
@@ -552,10 +564,14 @@ export function initTodos(getUser, onJumpToSparks, onOpenArcadeBreak = null) {
       const id = e.dataTransfer.getData('text/plain') || draggingId;
       draggingId = null;
       if (!id) return;
+      const prevTodo = cachedTodos.find((t) => String(t.id) === String(id));
       await api(`/api/todos/${id}`, {
         method: 'PUT',
         body: JSON.stringify({ status: col.dataset.kanbanCol }),
       });
+      if (col.dataset.kanbanCol === 'done' && prevTodo?.status !== 'done') {
+        window.dispatchEvent(new CustomEvent('neon:pet-reward', { detail: { type: 'todo', label: '完成待办任务' } }));
+      }
       await loadTodos(getUser());
     });
   });
@@ -570,18 +586,23 @@ export function initTodos(getUser, onJumpToSparks, onOpenArcadeBreak = null) {
     if (!selectedTodoId || !drawerOpen) return;
     const title = $('#inspTitle').value.trim();
     if (!title) return;
+    const prevTodo = cachedTodos.find((t) => t.id === selectedTodoId);
+    const nextStatus = $('#inspStatus').value;
     try {
       await api(`/api/todos/${selectedTodoId}`, {
         method: 'PUT',
         body: JSON.stringify({
           title,
-          status: $('#inspStatus').value,
+          status: nextStatus,
           priority: $('#inspPriority').value,
           category: $('#inspCategory').value,
           due_date: $('#inspDue').value,
           note: $('#inspNote').value,
         }),
       });
+      if (nextStatus === 'done' && prevTodo?.status !== 'done') {
+        window.dispatchEvent(new CustomEvent('neon:pet-reward', { detail: { type: 'todo', label: '完成待办任务' } }));
+      }
       const tag = $('#inspAutoSaveState');
       if (tag) {
         tag.textContent = '已自动保存 ✓';

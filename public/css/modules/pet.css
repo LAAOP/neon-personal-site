@@ -1,4 +1,4 @@
-/* ==================== NEON-NEKO // 可扩展赛博黑猫桌面宠物 ==================== */
+/* ==================== NEON-NEKO // 多伙伴与羁绊养成桌面宠物 ==================== */
 .cyber-pet-root {
   --pet-accent: var(--c-primary);
   --pet-accent2: var(--c-accent);
@@ -28,6 +28,10 @@
   touch-action: none;
   will-change: transform;
   outline: none;
+}
+
+.cyber-pet-root.is-laser-active .cyber-pet-actor {
+  cursor: crosshair;
 }
 
 .cyber-pet-actor:focus-visible .cyber-pet-svg {
@@ -138,6 +142,40 @@
   opacity: 1;
 }
 
+/* 羁绊配饰动态特效 */
+.pet-bond-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: petHaloFloat 2.8s ease-in-out infinite;
+}
+
+.pet-wing-left {
+  transform-box: fill-box;
+  transform-origin: 95% 55%;
+  animation: petWingFlapL 2.4s ease-in-out infinite;
+}
+
+.pet-wing-right {
+  transform-box: fill-box;
+  transform-origin: 5% 55%;
+  animation: petWingFlapR 2.4s ease-in-out infinite;
+}
+
+@keyframes petHaloFloat {
+  0%, 100% { transform: translateY(0); opacity: 0.92; }
+  50% { transform: translateY(-2.8px); opacity: 1; }
+}
+
+@keyframes petWingFlapL {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(7deg); }
+}
+
+@keyframes petWingFlapR {
+  0%, 100% { transform: rotate(4deg); }
+  50% { transform: rotate(-7deg); }
+}
+
 /* 音景同步脉冲 */
 .cyber-pet-stage.music-synced .pet-collar-gem {
   transform-box: fill-box;
@@ -179,7 +217,7 @@
   transform-origin: center;
 }
 
-/* ==================== 14 套黑猫动作动画关键帧 ==================== */
+/* ==================== 14 套伙伴动作动画关键帧 + 激光追逐 ==================== */
 @keyframes petBreathe {
   0%, 100% { transform: translateY(0) scaleY(1); }
   50% { transform: translateY(-2.4px) scaleY(1.018); }
@@ -206,6 +244,17 @@
 @keyframes petPatrolBounce {
   0%, 100% { transform: translateY(0) rotate(-1.5deg); }
   50% { transform: translateY(-5px) rotate(2deg); }
+}
+
+@keyframes petChaseSprint {
+  0%, 100% { transform: translateY(0) rotate(4deg) scale(1.03, 0.97); }
+  50% { transform: translateY(-7px) rotate(-2deg) scale(0.97, 1.04); }
+}
+
+@keyframes petChasePounce {
+  0% { transform: translateY(0) scale(1, 1); }
+  38% { transform: translateY(-16px) scale(1.12, 0.92); }
+  100% { transform: translateY(0) scale(1, 1); }
 }
 
 @keyframes petPawStepL {
@@ -314,6 +363,12 @@
 .cyber-pet-stage.act-patrol .pet-paw-right { animation: petPawStepR 0.44s ease-in-out infinite; }
 .cyber-pet-stage.act-patrol .pet-tail-group { animation: petTailSway 0.9s ease-in-out infinite; }
 
+.cyber-pet-stage.act-laser-chase .pet-rig { animation: petChaseSprint 0.28s ease-in-out infinite; }
+.cyber-pet-stage.act-laser-chase .pet-paw-left { animation: petPawStepL 0.22s ease-in-out infinite; }
+.cyber-pet-stage.act-laser-chase .pet-paw-right { animation: petPawStepR 0.22s ease-in-out infinite; }
+.cyber-pet-stage.act-laser-chase .pet-tail-group { animation: petTailSway 0.3s ease-in-out infinite; }
+.cyber-pet-stage.is-laser-pounce .pet-rig { animation: petChasePounce 0.32s cubic-bezier(0.22, 1, 0.36, 1) 1; }
+
 .cyber-pet-stage.act-dance .pet-rig { animation: petDanceGroove 0.7s ease-in-out infinite; }
 .cyber-pet-stage.act-dance .pet-head-group { animation: petHeadBob 0.35s ease-in-out infinite; }
 .cyber-pet-stage.act-dance .pet-tail-group { animation: petTailSway 0.35s ease-in-out infinite; }
@@ -338,8 +393,8 @@
 .cyber-pet-stage.act-laser .pet-acc-laser { animation: petLaserDart 1.2s ease-in-out infinite; }
 .cyber-pet-stage.act-laser .pet-rig { animation: petLaserPounce 0.85s ease-in-out infinite; }
 .cyber-pet-stage.act-laser .pet-tail-group { animation: petTailSway 0.35s ease-in-out infinite; }
-.pet-laser-halo { fill: rgba(255, 42, 109, 0.35); }
-.pet-laser-dot { fill: #ff2a6d; filter: drop-shadow(0 0 6px #ff2a6d); }
+.pet-laser-halo { fill: color-mix(in srgb, var(--c-danger) 35%, transparent); }
+.pet-laser-dot { fill: var(--c-danger); filter: drop-shadow(0 0 6px var(--c-danger)); }
 
 .cyber-pet-stage.act-hack .pet-hand-left { animation: petHackTypeL 0.22s ease-in-out infinite; }
 .cyber-pet-stage.act-hack .pet-hand-right { animation: petHackTypeR 0.22s ease-in-out infinite; }
@@ -355,14 +410,14 @@
 .cyber-pet-stage.act-drag .pet-paw-right { animation: petDragDangle 0.24s ease-in-out 0.12s infinite; }
 .cyber-pet-stage.act-drag .pet-shadow { opacity: 0.18; transform: scale(0.6); }
 
-/* ==================== 台词气泡与粒子 ==================== */
+/* ==================== 台词气泡与粒子（含浮动 XP 奖励） ==================== */
 .cyber-pet-bubble {
   position: absolute;
   bottom: calc(100% + 10px);
   left: 50%;
   transform: translate(-50%, 6px) scale(0.95);
   min-width: 150px;
-  max-width: 248px;
+  max-width: 256px;
   padding: 8px 12px;
   border-radius: 12px;
   background: color-mix(in srgb, var(--bg-1) 94%, transparent);
@@ -410,6 +465,7 @@
   inset: 0;
   pointer-events: none;
   overflow: visible;
+  z-index: 4;
 }
 
 .pet-particle {
@@ -428,17 +484,140 @@
 .pet-particle.p-hearts { color: var(--pet-accent2); text-shadow: 0 0 8px var(--pet-accent2); }
 .pet-particle.p-stars { color: var(--pet-collar); text-shadow: 0 0 8px var(--pet-collar); }
 
+.pet-float-reward {
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  transform: translate(-50%, 0);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--pet-accent);
+  background: color-mix(in srgb, var(--bg-1) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pet-accent) 62%, var(--border));
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), 0 0 10px color-mix(in srgb, var(--pet-accent) 28%, transparent);
+  animation: petRewardFloat 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pet-float-reward.is-levelup {
+  color: var(--c-highlight);
+  border-color: var(--c-highlight);
+}
+
+.pet-float-reward.is-hit {
+  color: var(--c-danger);
+  border-color: color-mix(in srgb, var(--c-danger) 70%, var(--border));
+}
+
 @keyframes petParticleRise {
   0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
   20% { opacity: 1; }
   100% { opacity: 0; transform: translate(calc(-50% + var(--px)), var(--py)) scale(1.1); }
 }
 
-/* ==================== 右键自定义赛博菜单 ==================== */
+@keyframes petRewardFloat {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.84); }
+  18% { opacity: 1; transform: translate(-50%, -6px) scale(1.03); }
+  78% { opacity: 1; transform: translate(-50%, -30px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -44px) scale(0.95); }
+}
+
+/* ==================== 追逐激光点 15 秒实时小游戏 UI ==================== */
+.cyber-pet-laser-dot {
+  position: fixed;
+  top: -9px;
+  left: -9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, var(--c-danger) 42%, color-mix(in srgb, var(--c-danger) 12%, transparent) 100%);
+  box-shadow: 0 0 12px var(--c-danger), 0 0 24px color-mix(in srgb, var(--c-danger) 72%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  z-index: 97;
+  will-change: transform;
+  animation: petLaserBeacon 0.7s ease-in-out infinite alternate;
+}
+
+.cyber-pet-root.is-laser-active .cyber-pet-laser-dot {
+  opacity: 1;
+  visibility: visible;
+}
+
+@keyframes petLaserBeacon {
+  0% { box-shadow: 0 0 10px var(--c-danger), 0 0 20px color-mix(in srgb, var(--c-danger) 60%, transparent); }
+  100% { box-shadow: 0 0 16px var(--c-danger), 0 0 32px color-mix(in srgb, var(--c-danger) 85%, transparent); }
+}
+
+.cyber-pet-laser-hud {
+  position: fixed;
+  top: calc(var(--header-h, 64px) + 10px);
+  right: 14px;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-1) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c-danger) 62%, var(--border));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.58), 0 0 18px color-mix(in srgb, var(--c-danger) 24%, transparent);
+  backdrop-filter: blur(12px);
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  color: var(--fg-1);
+  pointer-events: auto;
+  z-index: 98;
+}
+
+.cyber-pet-root.is-laser-active .cyber-pet-laser-hud {
+  display: inline-flex;
+}
+
+.pet-laser-hud-stat {
+  font-weight: 700;
+  color: var(--fg-1);
+}
+
+.pet-laser-hud-best {
+  color: var(--c-highlight);
+  font-weight: 600;
+}
+
+.pet-laser-hud-sep {
+  color: var(--fg-3);
+}
+
+.pet-laser-exit-btn {
+  padding: 4px 10px;
+  min-height: 28px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--c-danger) 65%, var(--border));
+  background: color-mix(in srgb, var(--c-danger) 14%, transparent);
+  color: var(--fg-1);
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.pet-laser-exit-btn:hover {
+  background: color-mix(in srgb, var(--c-danger) 26%, transparent);
+  border-color: var(--c-danger);
+}
+
+/* ==================== 右键自定义赛博菜单（含羁绊档案与切换器） ==================== */
 .cyber-pet-menu {
   position: fixed;
-  width: 264px;
-  max-width: calc(100vw - 24px);
+  width: 288px;
+  max-width: calc(100vw - 20px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   padding: 10px;
   border-radius: 14px;
   background: color-mix(in srgb, var(--bg-1) 96%, transparent);
@@ -468,7 +647,7 @@
   border-bottom: 1px solid var(--border);
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--pet-accent);
 }
 
@@ -485,13 +664,232 @@
 
 .pet-menu-close:hover {
   color: var(--fg-1);
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--fg-1) 10%, transparent);
+}
+
+/* 伙伴档案 & 羁绊摘要卡 */
+.pet-bond-card {
+  margin-top: 8px;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg-2) 84%, transparent);
+  border: 1px solid var(--border-subtle, var(--border));
+}
+
+.pet-bond-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.pet-bond-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pet-bond-lv {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--pet-accent) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pet-accent) 52%, var(--border));
+  color: var(--pet-accent);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.pet-bond-rank {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--fg-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pet-bond-snacks {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--c-highlight);
+  flex-shrink: 0;
+}
+
+.pet-bond-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-0) 76%, transparent);
+  border: 1px solid var(--border-subtle, var(--border));
+  overflow: hidden;
+}
+
+.pet-bond-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--pet-accent), var(--pet-accent2));
+  transition: width 0.28s ease;
+}
+
+.pet-bond-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--fg-3);
+}
+
+.pet-bond-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.pet-bond-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 6px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--pet-accent) 46%, var(--border));
+  background: color-mix(in srgb, var(--pet-accent) 12%, transparent);
+  color: var(--fg-1);
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.pet-bond-btn:hover {
+  background: color-mix(in srgb, var(--pet-accent) 22%, transparent);
+  border-color: var(--pet-accent);
+}
+
+.pet-bond-btn.is-empty {
+  border-color: var(--border-subtle, var(--border));
+  background: transparent;
+  color: var(--fg-3);
+}
+
+.pet-bond-btn.is-daily.is-ready {
+  border-color: color-mix(in srgb, var(--c-highlight) 55%, var(--border));
+  background: color-mix(in srgb, var(--c-highlight) 12%, transparent);
+  color: var(--fg-1);
+}
+
+.pet-bond-btn.is-daily.is-claimed {
+  border-color: var(--border-subtle, var(--border));
+  background: transparent;
+  color: var(--fg-3);
+}
+
+/* 5 宫格形态/配饰紧凑切换行 */
+.pet-switch-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.pet-switch-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, var(--border));
+  background: color-mix(in srgb, var(--bg-2) 60%, transparent);
+  color: var(--fg-2);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.pet-switch-pill:hover {
+  border-color: color-mix(in srgb, var(--pet-accent) 60%, var(--border));
+  color: var(--fg-1);
+}
+
+.pet-switch-pill.is-active {
+  border-color: var(--pet-accent);
+  background: color-mix(in srgb, var(--pet-accent) 18%, transparent);
+  color: var(--fg-1);
+}
+
+.pet-switch-pill.is-locked {
+  opacity: 0.56;
+  border-style: dashed;
+}
+
+.pet-switch-ico {
+  font-size: 0.92rem;
+  line-height: 1.1;
+}
+
+.pet-switch-txt {
+  font-size: 0.64rem;
+  font-family: var(--font-mono);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* 追逐激光点高亮入口 */
+.pet-laser-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--c-danger) 52%, var(--border));
+  background: color-mix(in srgb, var(--c-danger) 12%, transparent);
+  color: var(--fg-1);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.pet-laser-cta:hover {
+  background: color-mix(in srgb, var(--c-danger) 22%, transparent);
+  border-color: var(--c-danger);
+}
+
+.pet-laser-cta-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.pet-laser-cta-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-danger);
+  box-shadow: 0 0 8px var(--c-danger);
+  flex-shrink: 0;
+}
+
+.pet-laser-cta-best {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--c-highlight);
 }
 
 .pet-menu-section-label {
-  margin: 8px 4px 6px;
+  margin: 8px 4px 5px;
   font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-size: 0.64rem;
   letter-spacing: 0.08em;
   color: var(--fg-3);
 }
@@ -509,7 +907,7 @@
   padding: 6px 8px;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--bg-2) 55%, transparent);
   color: var(--fg-2);
   font-size: 0.76rem;
   cursor: pointer;
@@ -603,6 +1001,16 @@
   border-color: var(--pet-accent);
 }
 
+.cyber-pet-dock-pill.is-reward-pulse {
+  animation: petDockRewardPulse 0.9s ease-out 1;
+}
+
+@keyframes petDockRewardPulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pet-accent) 70%, transparent); }
+  70% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--pet-accent) 0%, transparent); }
+  100% { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55); }
+}
+
 .cyber-pet-root.is-docked .cyber-pet-dock-pill {
   display: inline-flex;
 }
@@ -619,15 +1027,31 @@
 }
 
 /* 低特效 / 减弱动效适配 */
-html[data-fx="low"] .cyber-pet-stage * {
+html[data-fx="low"] .cyber-pet-stage *,
+html[data-fx="low"] .cyber-pet-laser-dot,
+html[data-fx="low"] .cyber-pet-dock-pill.is-reward-pulse {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
 }
 
+html[data-fx="low"] .pet-float-reward {
+  animation: none !important;
+  opacity: 1;
+  transform: translate(-50%, -18px);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .cyber-pet-stage * {
+  .cyber-pet-stage *,
+  .cyber-pet-laser-dot,
+  .cyber-pet-dock-pill.is-reward-pulse {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
+  }
+
+  .pet-float-reward {
+    animation: none !important;
+    opacity: 1;
+    transform: translate(-50%, -18px);
   }
 }
 
@@ -645,9 +1069,24 @@ html[data-fx="low"] .cyber-pet-stage * {
     bottom: 76px;
     right: 10px;
   }
+  .cyber-pet-menu {
+    width: min(312px, calc(100vw - 20px));
+  }
+  .pet-bond-btn,
+  .pet-laser-cta {
+    min-height: 38px;
+  }
+  .pet-laser-exit-btn {
+    min-height: 34px;
+    padding: 5px 12px;
+  }
+  .cyber-pet-laser-hud {
+    left: 10px;
+    right: 10px;
+    justify-content: space-between;
+    font-size: 0.72rem;
+  }
 }
-
-
 
 /* 1. 桌宠避让平滑位移动效、缩边半透明小头像、隐藏 24 小时与移动端 40px 圆标 */
 .cyber-pet-root.is-hidden-24h {
@@ -685,10 +1124,6 @@ html[data-fx="low"] .cyber-pet-stage * {
   display: none;
 }
 
-.cyber-pet-dock-pill {
-  position: fixed;
-}
-
 .cyber-pet-dock-pill::after {
   content: '';
   position: absolute;
@@ -698,7 +1133,6 @@ html[data-fx="low"] .cyber-pet-stage * {
 }
 
 @media (max-width: 768px) {
-
   .cyber-pet-dock-pill,
   .cyber-pet-root.is-edge-minimized .cyber-pet-dock-pill {
     width: 40px;
@@ -713,8 +1147,6 @@ html[data-fx="low"] .cyber-pet-stage * {
   .cyber-pet-dock-label {
     display: none;
   }
-
-
 }
 
 [data-fx="low"] .cyber-pet-actor.is-avoid-gliding { transition: none; animation: none; }

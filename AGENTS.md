@@ -21,11 +21,11 @@
 | 服务与底座 | `src/server.js`, `src/config.js`, `src/middleware/compress.js`, `src/db/index.js`, `src/db/init.js`, `src/db/backup.js` | Express 路由挂载、CSP/安全头、`br/gzip` 零依赖 LRU 压缩与 `ASSET_VERSION` 版本注入、SQLite 建表与增量迁移、`VACUUM INTO` 热备份 |
 | 鉴权与账号自助 | `src/middleware/auth.js`, `src/routes/auth.js`, `src/routes/account.js`, `src/utils/security.js`, `src/utils/llm.js` | Session Cookie / `requireUser` / `requireRegisteredUser`（拦未登录与 `is_guest=1` 游客）/ `requireAdmin`、纯用户名失败锁、`getClientIp(req)`、密钥持久化、账号导出/游客转正/注销、AES-256-GCM 加密、图片魔数与 EXIF 剥离、共享 OpenAI 兼容 LLM/生图客户端 |
 | 主页 & 驾驶舱 | `src/routes/profile.js`, `slides.js`, `guestbook.js`, `health.js`；`public/js/modules/home/*`, `today.js`, `cmdk.js`, `fx.js` | 偏游戏旗舰舰桥主页（8 套用户专属人物模板 HUD + 主打街机舞台 + 精选造物/战神榜 + 氛围音景 + 黑客终端）、置顶寄语留言板、`/api/undo` 软删撤销、`Ctrl+K` 命令面板、粒子背景与低配自动降级 |
-| 桌面宠物 | `public/js/modules/pet/*`, `public/css/modules/pet.css` | 可扩展赛博黑猫 NEON-NEKO（14 套动作/台词/粒子、三身份文案、≤4 次/秒节流障碍避让、模态/游戏舱缩边、右键隐藏 24h 与移动端 40px 圆标） |
-| 成果展示 | `src/routes/works.js`；`public/js/modules/works.js`, `works-inspect.js`, `works-processing.js`, `works-publish/*`, `works-viewers/*`, `public/vendor/three/` | Cyber Atelier Gallery 美术馆五态差异化陈列（图/视频/3D/音频/剧本）与服务端分页、流式二进制上传、`/media/works/*` 权限 Range 输出、`/w/:id` OG 短链；详见 `docs/WORKS_GUIDE.md` |
+| 桌面宠物 | `public/js/modules/pet/*`, `public/css/modules/pet.css` | 可扩展多伙伴赛博桌宠 NEON-NEKO（5 位可切换伙伴、14 套动作/三身份文案、10 级全站联动羁绊养成与 4 款解锁配饰、15 秒追逐激光点互动小游戏、≤4 次/秒节流障碍避让、模态/游戏舱缩边、右键隐藏 24h 与移动端 40px 圆标） |
+| 成果展示 | `src/routes/works.js`；`public/js/modules/works.js`, `works-inspect.js`, `works-processing.js`, `works-publish/*`, `works-viewers/*`, `public/vendor/three/` | Cyber Atelier Gallery 美术馆五态差异化陈列（23 件全五模态策展展品：图/视频/3D/黑胶音频 + 11 剧本）与服务端分页、流式二进制上传、`/media/works/*` 权限 Range 输出、`/w/:id` OG 短链；详见 `docs/WORKS_GUIDE.md` |
 | 待办 & 灵感 | `src/routes/todos.js`, `sparks.js`；`public/js/modules/todos.js`, `sparks.js`, `spark-offline-queue.js`, `markdown.js` | 三栏工作台/看板/番茄钟、12 周热力图/标签树/灵感↔待办双向同步、IndexedDB 离线灵感队列与 `client_id` 幂等补交 |
 | 聊天助手 | `src/routes/chat.js`；`public/js/modules/chat.js` | SSE 流式对话、站内实时上下文注入、斜杠指令（`/todo` `/spark` `/intel` `/review` `/newroom` `/roll` `/status`） |
-| 剧本杀 / 跑团 | `src/routes/trpg.js`, `src/utils/trpgAi.js`；`public/js/modules/trpg/*` | Steam 分屏剧场大厅（5 套原创剧本包一键开房）与 1440×900 一屏三栏桌面、原生 SSE 推演流、AI KP 随时召唤与结构化动作、多 AI NPC **五层防共振调度器**；详见 `docs/TRPG_AI_GUIDE.md` |
+| 剧本杀 / 跑团 | `src/routes/trpg.js`, `src/utils/trpgAi.js`；`public/js/modules/trpg/*` | Steam 分屏剧场大厅（11 套原创剧本包一键开房：5 剧本杀 + 6 跑团）与 1440×900 一屏三栏桌面、原生 SSE 推演流、AI KP 随时召唤与结构化动作、多 AI NPC **五层防共振调度器**；详见 `docs/TRPG_AI_GUIDE.md` |
 | 霓虹游戏厅 | `src/routes/arcade.js`, `arcade-rooms.js`, `src/utils/arcade.js`；`public/js/modules/arcade/*`, `arcade-bridge.js`, `arcade-studio.js`, `arcade-prompts.js`, `public/games/_sdk/neon-game-sdk.js`, `public/games/*` | 47 款内置游戏（46 公开 + 1 自检，含 3 款旗舰游戏）、Steam 商店风大厅与分页、`/play/:slug/:version/*` 隔离托管、SDK v2 (`NeonGame.room` / `NeonGame.daily`)、2–6 人按座位隐私隔离 SSE 联机中继、成就持久化、每日挑战/周赛与站长游戏仓库；详见 `docs/ARCADE_GUIDE.md` |
 | 开源软件推荐 | `src/routes/oss.js`, `src/utils/oss.js`；`public/js/modules/oss/*`, `markdown.js` | Steam 风格 `#oss` / `#oss/<slug>` 列表与详情（16 款兵器库精选种子 + 草稿待补图隔离）、防 SSRF 的 GitHub 元数据抓取（锁定 `api.github.com`）、图片魔数清洗上传、指纹限赞、`/o/:slug` OG 落地页与 `Ctrl+K` 联动 |
 | NEON FOUNDRY 工坊 | `src/routes/foundry.js`, `src/utils/foundrySchemas.js`, `foundryPublishers.js`, `foundryOssPublisher.js`；`public/js/modules/admin-foundry.js`；`scripts/foundry/**` | AI 产出草稿导入与反馈/上下文接口（`FOUNDRY_TOKEN` 鉴权与 404 开关、9 种 `kind` Schema 与危险协议拦截、敏感词拦截）、懒加载站长「🧪 AI 工坊」审核台、发布到 `#garden` 情报站与 `oss_projects` 草稿，以及本机 Hub `free_only` Runner（F1 情报站三段式流水线 + 独立本地 Git 仓归档） |
@@ -34,7 +34,7 @@
 | 增长、花园与监控 | `src/routes/telemetry.js`, `growth.js`；`public/js/modules/telemetry.js`, `garden.js` | 前端错误指纹上报（2 KB 堆栈截断 + 30 天清理）、无 Cookie/无 IP 落库的日汇总 PV/UV 与站长「📈 数据」SVG 看板、`#garden` 数字花园、`/feed.xml` RSS 2.0、`/robots.txt`、动态 `/sitemap.xml` 与 `/g/:slug` & `/o/:slug` 零脚本 OG 落地页 |
 | PWA 与视图拆分 | `public/manifest.webmanifest`, `public/sw.js`, `public/icons/*`, `public/views/*.html`, `public/css/base.css`, `public/css/modules/*.css`, `public/js/modules/pwa.js` | 零 Workbox 原生 Service Worker（外壳版本缓存 + 已发布单机游戏离线原样缓存 + `/api` 与草稿永不缓存）、`/share` Web Share Target、路由级 CSS/HTML/JS 统一按需加载 |
 
-历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 22），发版前视觉走查规范见 `docs/VISUAL_QA_CHECKLIST.md`。
+历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 23），发版前视觉走查规范见 `docs/VISUAL_QA_CHECKLIST.md`。
 
 ---
 
@@ -95,7 +95,7 @@ Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-smoke.db, ./data/ci-s
 
 # 3. 跑团 AI 防共振、精选剧本包与安全回归测试
 node --test scripts/test-trpg-scripts.mjs scripts/test-trpg-ai-anti-resonance.mjs scripts/test-trpg-ai-regression.mjs
-# 剧本杀/跑团 5 套精选原创剧本包一键幂等导入（测试务必用临时库）
+# 剧本杀/跑团 11 套精选原创剧本包一键幂等导入（测试务必用临时库）
 $env:DB_PATH="./data/ci-seed-trpg.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-trpg-scripts.mjs
 Remove-Item -Force -ErrorAction SilentlyContinue ./data/ci-seed-trpg.db, ./data/ci-seed-trpg.db-wal, ./data/ci-seed-trpg.db-shm
 
@@ -104,8 +104,8 @@ node scripts/verify-arcade-games.mjs
 # 新增或外部 Agent 交付的游戏请额外跑严格模式：node scripts/verify-arcade-games.mjs --strict <slug>
 node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs scripts/test-arcade-flagship.mjs scripts/test-player-system.mjs
 
-# 5. 核心模块、NEON FOUNDRY、开源软件推荐、赛博聊天室、PWA 与增长监控全量回归测试（与 CI 完全一致）
-node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-works-showcase.mjs scripts/test-chat.mjs scripts/test-foundry.mjs
+# 5. 核心模块、桌宠养成、NEON FOUNDRY、开源软件推荐、赛博聊天室、PWA 与增长监控全量回归测试（与 CI 完全一致）
+node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-pet-companion.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-works-showcase.mjs scripts/test-chat.mjs scripts/test-foundry.mjs
 # 开源兵器库 16 款精选项目一键幂等导入（测试务必用临时库）
 $env:DB_PATH="./data/ci-seed-oss.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-oss.mjs
 $env:DB_PATH="./data/ci-seed-oss.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-oss.mjs

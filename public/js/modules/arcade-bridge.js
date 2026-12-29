@@ -500,6 +500,9 @@ export function createGameBridge(iframe, options = {}) {
         unlockedAchIds.add(achId);
         const ach = res.achievement || null;
         const already = Boolean(res.already);
+        if (!already) {
+          window.dispatchEvent(new CustomEvent('neon:pet-reward', { detail: { type: 'achievement', label: '解锁游戏成就' } }));
+        }
         if (typeof onAchievement === 'function') {
           onAchievement({ id: achId, unlocked: !already, already, achievement: ach });
         } else if (!already && ach) {

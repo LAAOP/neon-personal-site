@@ -409,6 +409,7 @@ export function initSparks(getUser, onTodoCreated, deps = {}) {
         renderSparksStream();
         showToast('📴 离线模式：灵感已存入本地队列（待同步）', 'ok');
       } else {
+        window.dispatchEvent(new CustomEvent('neon:pet-reward', { detail: { type: 'spark', label: '记录一条新灵感' } }));
         showToast('⚡ 灵感已捕捉归档', 'ok');
         await loadSparks(user);
       }
