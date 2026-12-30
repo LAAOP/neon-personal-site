@@ -48,9 +48,9 @@ jobs:
         run: |
           node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-retro.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs scripts/test-arcade-flagship.mjs scripts/test-player-system.mjs
 
-      - name: Run Core Auth, Security Hardening, Perf, UI Polish, Pet Companion, Ops Growth, PWA, Works, Todos/Sparks/Undo, Chat & Foundry security & E2E regression tests
+      - name: Run Core Auth, Security Hardening, Perf, UI Polish, Pet Companion, Ops Growth, PWA, Works, Todos/Sparks/Undo, Chat, Foundry & Megastructure security & E2E regression tests
         run: |
-          node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-pet-companion.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-works-showcase.mjs scripts/test-chat.mjs scripts/test-foundry.mjs
+          node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-pet-companion.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-works-showcase.mjs scripts/test-chat.mjs scripts/test-foundry.mjs scripts/test-mega.mjs
 
       - name: Verify OSS Seed 16 curated items & idempotency
         run: |

@@ -29,6 +29,7 @@ const ALLOWED_TOP_ROUTES = new Set([
   'sparks',
   'chat',
   'garden',
+  'mega',
   'u',
 ]);
 
@@ -118,6 +119,9 @@ export function normalizePvRoute(raw) {
   }
   if (head === 'oss' && parts[1] && /^[a-z0-9-]{2,60}$/.test(parts[1])) {
     return `oss/${parts[1]}`;
+  }
+  if (head === 'mega' && parts[1] && /^[a-z0-9-]{2,40}$/.test(parts[1])) {
+    return `mega/${parts[1]}`;
   }
   return head;
 }

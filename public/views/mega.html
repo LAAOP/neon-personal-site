@@ -1,0 +1,59 @@
+<div class="container page-pad mega-lobby-shell" id="megaLobbyShell">
+  <!-- 顶栏区：Kicker + 主标题 + 环境状态芯片 + 唯一主 CTA -->
+  <header class="mega-lobby-head">
+    <div class="mega-lobby-title-wrap">
+      <span class="section-kicker">MEGASTRUCTURE // WEBGL 视觉交互实验室</span>
+      <h1 class="mega-lobby-title">🏛 巨构实验室</h1>
+      <p class="mega-lobby-lead">
+        自托管 Three.js 与自定义 GLSL 着色器驱动的大型视觉交互与空间实验舱。大厅零常驻 WebGL 负担，点击任意已上线巨构即进入 100vw × 100dvh 独立沉浸舞台。
+      </p>
+    </div>
+
+    <div class="mega-lobby-head-right">
+      <div class="mega-env-chips" id="megaEnvChips" aria-label="图形渲染环境状态">
+        <span class="mega-env-chip" id="megaWebglStatusChip" data-state="checking">
+          <span class="mega-env-dot" aria-hidden="true"></span>
+          <span id="megaWebglStatusText">探测 WebGL…</span>
+        </span>
+        <span class="mega-env-chip" id="megaQualityPresetChip">
+          <span id="megaQualityPresetText">画质预设：高</span>
+        </span>
+      </div>
+      <button class="btn btn-primary mega-launch-primary" id="megaLaunchFeaturedBtn" type="button">
+        ⚡ 启动主推巨构
+      </button>
+    </div>
+  </header>
+
+  <!-- 主推巨构横幅区（Featured Bay） -->
+  <section class="mega-featured-bay cyber-card" id="megaFeaturedBay" aria-label="主推巨构实验舱"></section>
+
+  <!-- 分类筛选条 -->
+  <section class="mega-filter-bar" aria-label="巨构筛选栏">
+    <div class="mega-status-tabs" id="megaStatusTabs" role="tablist" aria-label="状态筛选">
+      <button class="mega-filter-tab active" type="button" role="tab" aria-selected="true" data-mega-status="all">
+        全部 <span class="mega-tab-count" id="megaCountAll">0</span>
+      </button>
+      <button class="mega-filter-tab" type="button" role="tab" aria-selected="false" data-mega-status="online">
+        已上线 <span class="mega-tab-count" id="megaCountOnline">0</span>
+      </button>
+      <button class="mega-filter-tab" type="button" role="tab" aria-selected="false" data-mega-status="blueprint">
+        蓝图规划 <span class="mega-tab-count" id="megaCountBlueprint">0</span>
+      </button>
+    </div>
+
+    <div class="mega-tag-filters" id="megaTagFilters" aria-label="技术标签筛选"></div>
+  </section>
+
+  <!-- 巨构序列矩阵 -->
+  <section class="mega-matrix-section" aria-label="巨构序列矩阵">
+    <div class="mega-matrix-head">
+      <span class="section-kicker" style="margin:0;">SEQUENCE MATRIX // 巨构实验序列</span>
+      <span class="mega-matrix-summary" id="megaMatrixSummary">共 0 座巨构</span>
+    </div>
+    <div class="mega-matrix-grid" id="megaMatrixGrid"></div>
+  </section>
+
+  <!-- 蓝图槽位说明面板（点击规划中蓝图卡时展开/更新） -->
+  <section class="mega-blueprint-drawer cyber-card" id="megaBlueprintBrief" style="display:none;" aria-live="polite"></section>
+</div>

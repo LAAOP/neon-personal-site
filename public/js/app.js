@@ -52,6 +52,7 @@ let pendingArcadeRoomCode = null;
 let pendingRetroRoomCode = null;
 let pendingRetroCartId = null;
 let pendingOssDeepLinkSlug = null;
+let pendingMegaSceneId = null;
 let pendingPlayerUsername = '';
 let currentProfile = null;
 let selectedMood = '👋 路过';
@@ -85,6 +86,7 @@ const LAZY_MODULE_SPECIFIERS = {
   lounge: './modules/lounge.js',
   player: './modules/player.js',
   garden: './modules/garden.js',
+  mega: './modules/mega/index.js',
 };
 
 const VIEW_MODULE_LABELS = {
@@ -100,6 +102,7 @@ const VIEW_MODULE_LABELS = {
   lounge: '赛博聊天室',
   player: '玩家档案',
   garden: '数字花园',
+  mega: '巨构实验室',
 };
 
 const VIEW_CSS_DEPS = {
@@ -116,6 +119,7 @@ const VIEW_CSS_DEPS = {
   lounge: ['/css/modules/lounge.css'],
   player: ['/css/modules/player.css'],
   garden: ['/css/modules/garden.css'],
+  mega: ['/css/modules/mega.css'],
 };
 
 const VIEW_TEMPLATE_DEPS = {
@@ -131,6 +135,7 @@ const VIEW_TEMPLATE_DEPS = {
   oss: { viewId: 'oss', template: '/views/oss.html', overlays: '/views/oss-overlays.html' },
   lounge: { viewId: 'lounge', template: '/views/lounge.html' },
   garden: { viewId: 'garden', template: '/views/garden.html' },
+  mega: { viewId: 'mega', template: '/views/mega.html', overlays: '/views/mega-overlays.html' },
   player: { viewId: 'player', template: '/views/player.html' },
 };
 
@@ -264,8 +269,16 @@ function leaveLoungeIfLoaded() {
   }
 }
 
+function leaveMegaIfLoaded() {
+  const megaMod = loadedLazyModules.get('mega');
+  if (megaMod && initializedLazyModules.has('mega')) {
+    megaMod.leaveMega?.();
+  }
+}
+
 const openWorkById = (workId) => switchView('works', { workId });
 const openOssBySlug = (slug) => (slug ? switchView('oss', { ossSlug: slug }) : switchView('oss'));
+const openMegaScene = (sceneId) => (sceneId ? switchView('mega', { megaSceneId: sceneId }) : switchView('mega'));
 const launchArcadeGame = (slug) =>
   slug ? switchView('arcade', { arcadeSlug: slug }) : switchView('arcade');
 const openPlayerProfile = (username) => {
@@ -279,6 +292,7 @@ const openPlayerProfile = (username) => {
   if (retroMod && initializedLazyModules.has('retro')) {
     retroMod.closeRetroPod?.(false);
   }
+  leaveMegaIfLoaded();
   switchView('player', { playerUsername: clean });
 };
 
@@ -358,6 +372,10 @@ async function ensureModuleInitialized(name) {
     });
   } else if (name === 'garden') {
     mod.initGarden();
+  } else if (name === 'mega') {
+    mod.initMega(getUser, {
+      switchView,
+    });
   } else if (name === 'arcade') {
     mod.initArcade(getUser, {
       switchView,
@@ -523,6 +541,7 @@ const NAV_GROUPS = {
       { view: 'works', icon: '🧬', label: '成果展示', shortLabel: '成果展示', desc: '图像、视频、3D、音频与剧本档案' },
       { view: 'oss', icon: '📦', label: '开源推荐', shortLabel: '开源推荐', desc: 'GitHub 精选开源项目与速览' },
       { view: 'garden', icon: '🌱', label: '数字花园', shortLabel: '数字花园', desc: '站长公开灵感、随想与常青笔记' },
+      { view: 'mega', icon: '🏛', label: '巨构实验室', shortLabel: '巨构', desc: 'WebGL 大型视觉交互与空间实验舱' },
     ],
   },
   social: {
@@ -1223,6 +1242,7 @@ function openAccountCenter({ focusPassword = false } = {}) {
 
 async function performLogout() {
   leaveLoungeIfLoaded();
+  leaveMegaIfLoaded();
   await api('/api/auth/logout', { method: 'POST' });
   currentUser = null;
   adminMustChangePassword = false;
@@ -1261,7 +1281,57 @@ function parseHashRoute(rawHash) {
     return { view: 'oss', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: ossDetailMatch[1].toLowerCase(), playerUsername: '', keepHash: true };
   }
   if (cleaned.startsWith('oss?')) {
-    return { view: 'oss', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, playerUsername: '', keepHash: true };
+    return { view: 'oss', workId: null, arcadeSlug: null, arcadeRoomCode: null, ossSlug: null, megaSceneId: null, playerUsername: '', keepHash: true };
+  }
+  const megaAliasSceneMatch = /^megastructure\/([a-z0-9-]{2,40})(?:$|[/?])/i.exec(cleaned);
+  if (megaAliasSceneMatch) {
+    return {
+      view: 'mega',
+      workId: null,
+      arcadeSlug: null,
+      arcadeRoomCode: null,
+      ossSlug: null,
+      megaSceneId: megaAliasSceneMatch[1].toLowerCase(),
+      playerUsername: '',
+      keepHash: false,
+    };
+  }
+  if (/^megastructure(?:$|[/?])/i.test(cleaned)) {
+    return {
+      view: 'mega',
+      workId: null,
+      arcadeSlug: null,
+      arcadeRoomCode: null,
+      ossSlug: null,
+      megaSceneId: null,
+      playerUsername: '',
+      keepHash: false,
+    };
+  }
+  const megaSceneMatch = /^mega\/([a-z0-9-]{2,40})(?:$|[/?])/i.exec(cleaned);
+  if (megaSceneMatch) {
+    return {
+      view: 'mega',
+      workId: null,
+      arcadeSlug: null,
+      arcadeRoomCode: null,
+      ossSlug: null,
+      megaSceneId: megaSceneMatch[1].toLowerCase(),
+      playerUsername: '',
+      keepHash: true,
+    };
+  }
+  if (/^mega(?:$|[/?])/i.test(cleaned)) {
+    return {
+      view: 'mega',
+      workId: null,
+      arcadeSlug: null,
+      arcadeRoomCode: null,
+      ossSlug: null,
+      megaSceneId: null,
+      playerUsername: '',
+      keepHash: false,
+    };
   }
   // 独立复古卡带馆路由：#retro / #retro/room/<CODE> / #retro/<CODE> / #retro/<cartId>（并兼容旧 #arcade/retro* 重定向）
   const retroRoomMatch = /^(?:retro\/room|arcade\/retro)\/([a-z0-9]{6})(?:$|[/?])/i.exec(cleaned);
@@ -1420,15 +1490,22 @@ async function refreshCurrentView() {
     await runLazyView('player', (mod) => mod.loadPlayerProfile(uname));
   } else if (currentView === 'garden') {
     await runLazyView('garden', (mod) => mod.loadGarden());
+  } else if (currentView === 'mega') {
+    const deepScene = pendingMegaSceneId;
+    pendingMegaSceneId = null;
+    await runLazyView('mega', (mod) => mod.loadMega(currentUser, { deepLinkSceneId: deepScene }));
   }
 }
 
 export function switchView(view, options = {}) {
-  const valid = ['today', 'home', 'works', 'oss', 'todos', 'chat', 'sparks', 'trpg', 'arcade', 'retro', 'lounge', 'player', 'garden'];
+  const valid = ['today', 'home', 'works', 'oss', 'todos', 'chat', 'sparks', 'trpg', 'arcade', 'retro', 'lounge', 'player', 'garden', 'mega'];
   let target = valid.includes(view) ? view : 'home';
   if (target === 'today' && !currentUser) target = 'home';
   if (currentView === 'lounge' && target !== 'lounge') {
     leaveLoungeIfLoaded();
+  }
+  if (currentView === 'mega' && target !== 'mega') {
+    leaveMegaIfLoaded();
   }
   currentView = target;
 
@@ -1450,6 +1527,11 @@ export function switchView(view, options = {}) {
   if (options.ossSlug) {
     pendingOssDeepLinkSlug = String(options.ossSlug).toLowerCase();
   }
+  if (options.megaSceneId !== undefined) {
+    pendingMegaSceneId = options.megaSceneId ? String(options.megaSceneId).trim().toLowerCase() : null;
+  } else if (target === 'mega') {
+    pendingMegaSceneId = null;
+  }
   if (options.playerUsername !== undefined) {
     pendingPlayerUsername = String(options.playerUsername || '').trim().toLowerCase();
   }
@@ -1469,6 +1551,8 @@ export function switchView(view, options = {}) {
           ? `#works/${pendingWorkDeepLinkId}`
           : currentView === 'oss' && pendingOssDeepLinkSlug
             ? `#oss/${pendingOssDeepLinkSlug}`
+            : currentView === 'mega' && pendingMegaSceneId
+              ? `#mega/${pendingMegaSceneId}`
             : currentView === 'retro' && pendingRetroRoomCode
               ? `#retro/room/${pendingRetroRoomCode}`
               : currentView === 'retro' && pendingRetroCartId
@@ -1488,6 +1572,8 @@ export function switchView(view, options = {}) {
       ? `works/${pendingWorkDeepLinkId}`
       : currentView === 'oss' && pendingOssDeepLinkSlug
         ? `oss/${pendingOssDeepLinkSlug}`
+        : currentView === 'mega' && pendingMegaSceneId
+          ? `mega/${pendingMegaSceneId}`
         : currentView === 'arcade' && pendingArcadeDeepLinkSlug && !pendingArcadeRoomCode
           ? `arcade/${pendingArcadeDeepLinkSlug}`
           : currentView === 'player'
@@ -1499,6 +1585,7 @@ export function switchView(view, options = {}) {
 
 export function jumpToTrpgRoom(roomId) {
   if (currentView === 'lounge') leaveLoungeIfLoaded();
+  if (currentView === 'mega') leaveMegaIfLoaded();
   currentView = 'trpg';
   closeAllDropdowns();
   closeMobileNavSheet();
@@ -2678,7 +2765,8 @@ async function bootstrap() {
     openWorkById,
     launchArcadeGame,
     openOssBySlug,
-    openPlayerProfile
+    openPlayerProfile,
+    openMegaScene
   );
   initNotifications(getUser, {
     onNavigateLink: (item) => {
@@ -2696,6 +2784,7 @@ async function bootstrap() {
           switchView(parsed.view, {
             workId: parsed.workId,
             ossSlug: parsed.ossSlug,
+            megaSceneId: parsed.megaSceneId,
             arcadeSlug: parsed.arcadeSlug,
             arcadeRoomCode: parsed.arcadeRoomCode,
             retroRoomCode: parsed.retroRoomCode,
@@ -2759,6 +2848,8 @@ async function bootstrap() {
       switchView('works', { workId: parsed.workId, keepHash: true });
     } else if (parsed.view === 'oss' && parsed.ossSlug) {
       switchView('oss', { ossSlug: parsed.ossSlug, keepHash: true });
+    } else if (parsed.view === 'mega' && parsed.megaSceneId) {
+      switchView('mega', { megaSceneId: parsed.megaSceneId, keepHash: parsed.keepHash });
     } else if (parsed.view === 'retro' && parsed.retroRoomCode) {
       switchView('retro', { retroRoomCode: parsed.retroRoomCode, keepHash: true });
     } else if (parsed.view === 'retro' && parsed.retroCartId) {
@@ -2777,6 +2868,7 @@ async function bootstrap() {
     switchView(parsedInit.view, {
       workId: parsedInit.workId,
       ossSlug: parsedInit.ossSlug,
+      megaSceneId: parsedInit.megaSceneId,
       arcadeSlug: parsedInit.arcadeSlug,
       arcadeRoomCode: parsedInit.arcadeRoomCode,
       retroRoomCode: parsedInit.retroRoomCode,
