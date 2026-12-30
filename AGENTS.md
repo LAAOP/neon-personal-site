@@ -28,6 +28,7 @@
 | 剧本杀 / 跑团 | `src/routes/trpg.js`, `src/utils/trpgAi.js`；`public/js/modules/trpg/*` | Steam 分屏剧场大厅（11 套原创剧本包一键开房：5 剧本杀 + 6 跑团）与 1440×900 一屏三栏桌面、原生 SSE 推演流、AI KP 随时召唤与结构化动作、多 AI NPC **五层防共振调度器**；详见 `docs/TRPG_AI_GUIDE.md` |
 | 霓虹游戏厅 | `src/routes/arcade.js`, `arcade-rooms.js`, `src/utils/arcade.js`；`public/js/modules/arcade/*`, `arcade-bridge.js`, `arcade-studio.js`, `arcade-prompts.js`, `public/games/_sdk/neon-game-sdk.js`, `public/games/*` | 47 款内置游戏（46 公开 + 1 自检，含 3 款旗舰游戏）、Steam 商店风大厅与分页、`/play/:slug/:version/*` 隔离托管、SDK v2 (`NeonGame.room` / `NeonGame.daily`)、2–6 人按座位隐私隔离 SSE 联机中继、成就持久化、每日挑战/周赛与站长游戏仓库；详见 `docs/ARCADE_GUIDE.md` |
 | 复古卡带馆 | `src/routes/arcade-retro.js`；`public/views/retro.html`, `retro-overlays.html`, `public/css/modules/retro.css`, `public/js/modules/retro/*`, `public/vendor/jsnes/*`, `public/vendor/fbneo/*`, `public/vendor/retro-roms/*` | 独立 `#retro` 一级模块（顶栏「互动 ▾」）：双机种支持（FC/NES 15 款核验开源卡带 + 2 款原创 2P/4P 测试卡 + 自备 `.nes`，支持 2–4P NES Four Score 星型推流与 2P 4 KB/s 确定性帧同步；街机 Neo Geo 自托管单线程 FBNeo WASM + 本地 `IndexedDB` `neogeo.zip` BIOS 缓存 + 自备 `.zip`）；详见 `docs/ARCADE_RETRO_GUIDE.md` |
+| 巨构实验室 | `public/views/mega.html`, `mega-overlays.html`, `public/css/modules/mega.css`, `public/js/modules/mega/{registry,engine,hud,ui,index}.js`, `public/js/modules/mega/scenes/*`, `public/vendor/three/` | 独立 `#mega`（别名 `#megastructure`）一级模块（顶栏「陈列 ▾」）：大厅零常驻 WebGL + 100vw × 100dvh 插槽式 WebGL 沉浸实验舱底座（单 `WebGLRenderer`、DPR 画质钳位、4Hz 遥测、双主题色板实时联动、音频桥接预留、纯净模式 `H`、截图与严格 `dispose`）、首发原型 `01 · 等距赛博控制台 (iso-console)` 与 4 座蓝图规划槽位；详见 `docs/MEGASTRUCTURE_GUIDE.md` |
 | 开源软件推荐 | `src/routes/oss.js`, `src/utils/oss.js`；`public/js/modules/oss/*`, `markdown.js` | Steam 风格 `#oss` / `#oss/<slug>` 列表与详情（16 款兵器库精选种子 + 草稿待补图隔离）、防 SSRF 的 GitHub 元数据抓取（锁定 `api.github.com`）、图片魔数清洗上传、指纹限赞、`/o/:slug` OG 落地页与 `Ctrl+K` 联动 |
 | NEON FOUNDRY 工坊 | `src/routes/foundry.js`, `src/utils/foundrySchemas.js`, `foundryPublishers.js`, `foundryOssPublisher.js`；`public/js/modules/admin-foundry.js`；`scripts/foundry/**` | AI 产出草稿导入与反馈/上下文接口（`FOUNDRY_TOKEN` 鉴权与 404 开关、9 种 `kind` Schema 与危险协议拦截、敏感词拦截）、懒加载站长「🧪 AI 工坊」审核台、发布到 `#garden` 情报站与 `oss_projects` 草稿，以及本机 Hub `free_only` Runner（F1 情报站三段式流水线 + 独立本地 Git 仓归档） |
 | 赛博聊天室 | `src/routes/lounge.js`, `src/utils/loungeGuard.js`；`public/js/modules/lounge.js` | `#lounge` 仅限正式注册用户（`requireRegisteredUser`）、三频道原生 SSE 实时推送、纯文本与最多 3 条安全链接约束、敏感词 `NFKC`/去分隔符防绕过、多层防刷屏与站长风控审计 |
@@ -35,7 +36,7 @@
 | 增长、花园与监控 | `src/routes/telemetry.js`, `growth.js`；`public/js/modules/telemetry.js`, `garden.js` | 前端错误指纹上报（2 KB 堆栈截断 + 30 天清理）、无 Cookie/无 IP 落库的日汇总 PV/UV 与站长「📈 数据」SVG 看板、`#garden` 数字花园、`/feed.xml` RSS 2.0、`/robots.txt`、动态 `/sitemap.xml` 与 `/g/:slug` & `/o/:slug` 零脚本 OG 落地页 |
 | PWA 与视图拆分 | `public/manifest.webmanifest`, `public/sw.js`, `public/icons/*`, `public/views/*.html`, `public/css/base.css`, `public/css/modules/*.css`, `public/js/modules/pwa.js` | 零 Workbox 原生 Service Worker（外壳版本缓存 + 已发布单机游戏离线原样缓存 + `/api` 与草稿永不缓存）、`/share` Web Share Target、路由级 CSS/HTML/JS 统一按需加载 |
 
-历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 23），发版前视觉走查规范见 `docs/VISUAL_QA_CHECKLIST.md`。
+历史迭代里程碑见 `docs/SPRINT_BOARD.md`（当前已完成至 Sprint 25A），发版前视觉走查规范见 `docs/VISUAL_QA_CHECKLIST.md`。
 
 ---
 
@@ -105,8 +106,8 @@ node scripts/verify-arcade-games.mjs
 # 新增或外部 Agent 交付的游戏请额外跑严格模式：node scripts/verify-arcade-games.mjs --strict <slug>
 node --test scripts/test-arcade-stage1.mjs scripts/test-arcade-stage2.mjs scripts/test-arcade-stage4.mjs scripts/test-arcade.mjs scripts/test-arcade-multiplayer.mjs scripts/test-arcade-retro.mjs scripts/test-arcade-steam.mjs scripts/test-arcade-games-e2e.mjs scripts/test-arcade-flagship.mjs scripts/test-player-system.mjs
 
-# 5. 核心模块、桌宠养成、NEON FOUNDRY、开源软件推荐、赛博聊天室、PWA 与增长监控全量回归测试（与 CI 完全一致）
-node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-pet-companion.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-works-showcase.mjs scripts/test-chat.mjs scripts/test-foundry.mjs
+# 5. 核心模块、桌宠养成、NEON FOUNDRY、巨构实验室、开源软件推荐、赛博聊天室、PWA 与增长监控全量回归测试（与 CI 完全一致）
+node --test scripts/test-auth.mjs scripts/test-security-hardening.mjs scripts/test-perf.mjs scripts/test-ui-polish.mjs scripts/test-pet-companion.mjs scripts/test-ops-growth.mjs scripts/test-pwa.mjs scripts/test-todos-sparks-undo.mjs scripts/test-works.mjs scripts/test-works-showcase.mjs scripts/test-chat.mjs scripts/test-foundry.mjs scripts/test-mega.mjs
 # 开源兵器库 16 款精选项目一键幂等导入（测试务必用临时库）
 $env:DB_PATH="./data/ci-seed-oss.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-oss.mjs
 $env:DB_PATH="./data/ci-seed-oss.db"; $env:SESSION_SECRET="ci-test-secret-0123456789abcdef"; node scripts/seed-oss.mjs

@@ -1902,13 +1902,19 @@ class CyberPetEngine {
         document.getElementById('arcadePlayer') &&
           getComputedStyle(document.getElementById('arcadePlayer')).display !== 'none'
       );
+    const inMegaStage =
+      document.body.classList.contains('mega-stage-open') ||
+      Boolean(
+        document.getElementById('megaStageOverlay') &&
+          getComputedStyle(document.getElementById('megaStageOverlay')).display !== 'none'
+      );
     const hasOpenOverlay = Boolean(
       document.querySelector(
-        '.modal-backdrop.open, .works-inspect-backdrop.open, .works-drawer-backdrop.open, .arcade-player.open, .arcade-studio-backdrop.open, .cmdk-backdrop.open, .oss-drawer-backdrop.open, .oss-detail-backdrop.open'
+        '.modal-backdrop.open, .works-inspect-backdrop.open, .works-drawer-backdrop.open, .arcade-player.open, .arcade-studio-backdrop.open, .cmdk-backdrop.open, .oss-drawer-backdrop.open, .oss-detail-backdrop.open, .mega-stage-overlay.open'
       )
     );
 
-    const shouldMinimize = hasOpenOverlay || inArcadePlayer || inTrpgDesktop || inLounge;
+    const shouldMinimize = hasOpenOverlay || inArcadePlayer || inMegaStage || inTrpgDesktop || inLounge;
     if (shouldMinimize !== this.edgeMinimized) {
       this.edgeMinimized = shouldMinimize;
       this.applyDockedUI();

@@ -1,0 +1,142 @@
+<!-- 巨构实验室全屏沉浸舱 MEGASTRUCTURE STAGE（按需懒加载挂载至 body 顶层） -->
+<div class="mega-stage-overlay" id="megaStageOverlay" role="dialog" aria-modal="true" aria-label="巨构实验室全屏沉浸舱" style="display:none;">
+  <!-- WebGL Canvas 全屏舞台容器 -->
+  <div class="mega-canvas-host" id="megaCanvasHost"></div>
+
+  <!-- 场景专属玻璃态覆盖层插槽（随 H 键纯净模式同步显隐） -->
+  <div class="mega-scene-overlay-slot" id="megaSceneOverlaySlot" aria-live="polite"></div>
+
+  <!-- 场景加载中遮罩 -->
+  <div class="mega-stage-loading" id="megaStageLoading" style="display:none;" role="status" aria-live="polite">
+    <div class="mega-loading-core">
+      <span class="mega-loading-ring" aria-hidden="true"></span>
+      <div class="mega-loading-copy">
+        <span class="section-kicker" style="margin:0;">MEGASTRUCTURE // INIT</span>
+        <strong id="megaLoadingText">正在初始化 WebGL 实验舱…</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- WebGL 不可用 / 上下文丢失 赛博降级提示卡 -->
+  <div class="mega-stage-fallback" id="megaStageFallback" style="display:none;" role="alert">
+    <div class="mega-fallback-card cyber-card">
+      <span class="section-kicker">WEBGL_FALLBACK // 图形上下文异常</span>
+      <h3 id="megaFallbackTitle">当前环境无法创建 WebGL 渲染上下文</h3>
+      <p id="megaFallbackDesc">
+        请确认浏览器已开启硬件加速，或尝试关闭占用过多显存的标签页后重新进入实验舱。
+      </p>
+      <div class="mega-fallback-actions">
+        <button class="btn btn-ghost-accent" id="megaFallbackRetryBtn" type="button">↻ 重试初始化</button>
+        <button class="btn btn-ghost" id="megaFallbackBackBtn" type="button">← 返回巨构大厅</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 顶层四角极简 HUD（纯净模式 H 隐藏） -->
+  <header class="mega-hud-bar" id="megaHudBar">
+    <!-- 左上：返回大厅 + 当前巨构标题/编号 + 已上线巨构快切下拉 -->
+    <div class="mega-hud-tl">
+      <button class="mega-hud-btn mega-hud-back" id="megaBackBtn" type="button" title="返回巨构大厅 (Esc)" aria-label="返回巨构大厅">
+        <span aria-hidden="true">←</span>
+        <span class="mega-hud-btn-text">返回大厅</span>
+      </button>
+
+      <div class="mega-hud-identity">
+        <span class="mega-hud-code" id="megaHudCode">01</span>
+        <div class="mega-hud-titles">
+          <strong id="megaHudTitle">等距赛博控制台</strong>
+          <small id="megaHudSubtitle">ISOMETRIC CYBER CONSOLE</small>
+        </div>
+      </div>
+
+      <label class="mega-hud-switch-wrap" aria-label="切换已上线巨构">
+        <select class="mega-hud-select" id="megaSceneSwitchSelect" aria-label="快速切换已上线巨构"></select>
+      </label>
+    </div>
+
+    <!-- 右上：可折叠遥测芯片 + 画质 + 暂停 + 复位 + 截图 + 纯净 + 全屏 + 参数抽屉 -->
+    <div class="mega-hud-tr">
+      <div class="mega-telemetry-chip" id="megaTelemetryChip">
+        <button class="mega-tele-toggle" id="megaTeleToggleBtn" type="button" aria-expanded="true" title="展开或折叠实时渲染遥测">
+          <span class="mega-tele-dot" aria-hidden="true"></span>
+          <span class="mega-tele-fps" id="megaTeleFps">-- FPS</span>
+        </button>
+        <div class="mega-tele-details" id="megaTeleDetails">
+          <span id="megaTeleMs">-- ms</span>
+          <span class="mega-tele-sep" aria-hidden="true">·</span>
+          <span id="megaTeleCalls">-- DC</span>
+          <span class="mega-tele-sep" aria-hidden="true">·</span>
+          <span id="megaTeleTris">-- Δ</span>
+        </div>
+      </div>
+
+      <div class="mega-hud-actions">
+        <div class="mega-quality-group" id="megaQualityGroup" role="group" aria-label="渲染画质切换">
+          <button class="mega-q-btn" type="button" data-mega-quality="high" title="高画质 (抗锯齿 / DPR≤2)">高</button>
+          <button class="mega-q-btn" type="button" data-mega-quality="medium" title="中画质 (抗锯齿 / DPR≤1.5)">中</button>
+          <button class="mega-q-btn" type="button" data-mega-quality="low" title="低画质 (节能模式 / DPR=1)">低</button>
+        </div>
+
+        <button class="mega-hud-btn" id="megaPauseBtn" type="button" aria-pressed="false" title="暂停 / 继续 (Space)">
+          <span aria-hidden="true">⏸</span>
+          <span class="mega-hud-btn-label">暂停</span>
+        </button>
+        <button class="mega-hud-btn" id="megaResetCamBtn" type="button" title="复位相机视角 (R)">
+          <span aria-hidden="true">↺</span>
+          <span class="mega-hud-btn-label">复位</span>
+        </button>
+        <button class="mega-hud-btn" id="megaShotBtn" type="button" title="导出当前画面 PNG 截图">
+          <span aria-hidden="true">📷</span>
+          <span class="mega-hud-btn-label">截图</span>
+        </button>
+        <button class="mega-hud-btn" id="megaPureModeBtn" type="button" aria-pressed="false" title="纯净模式：隐藏所有 HUD 与玻璃浮层 (H)">
+          <span aria-hidden="true">◎</span>
+          <span class="mega-hud-btn-label">纯净</span>
+        </button>
+        <button class="mega-hud-btn mega-hide-xs" id="megaFullscreenBtn" type="button" aria-pressed="false" title="切换浏览器全屏">
+          <span aria-hidden="true">⛶</span>
+          <span class="mega-hud-btn-label">全屏</span>
+        </button>
+        <button class="mega-hud-btn is-accent" id="megaDrawerToggleBtn" type="button" aria-expanded="false" aria-controls="megaParamsDrawer" title="展开或折叠参数调校抽屉">
+          <span aria-hidden="true">⚙</span>
+          <span class="mega-hud-btn-label">参数</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 右侧可折叠玻璃态参数抽屉（≤900px 自动转为底部抽屉） -->
+  <aside class="mega-params-drawer" id="megaParamsDrawer" aria-label="巨构场景参数抽屉" aria-hidden="true">
+    <div class="mega-drawer-head">
+      <div>
+        <span class="section-kicker" style="margin:0;">PARAMETERS // 实时调校</span>
+        <strong class="mega-drawer-title" id="megaDrawerTitle">场景控制台</strong>
+      </div>
+      <button class="mega-hud-btn mega-drawer-close" id="megaDrawerCloseBtn" type="button" aria-label="关闭参数抽屉">✕</button>
+    </div>
+
+    <!-- 窄屏快捷画质与工具同步区 -->
+    <div class="mega-drawer-quick-row">
+      <span class="mega-ctrl-label">画质预设</span>
+      <div class="mega-quality-group" id="megaDrawerQualityGroup" role="group" aria-label="抽屉画质切换">
+        <button class="mega-q-btn" type="button" data-mega-quality="high">高</button>
+        <button class="mega-q-btn" type="button" data-mega-quality="medium">中</button>
+        <button class="mega-q-btn" type="button" data-mega-quality="low">低</button>
+      </div>
+    </div>
+
+    <div class="mega-drawer-body" id="megaControlsMount"></div>
+
+    <div class="mega-drawer-foot">
+      <span><kbd>Esc</kbd> 返回</span>
+      <span><kbd>Space</kbd> 暂停</span>
+      <span><kbd>H</kbd> 纯净</span>
+      <span><kbd>R</kbd> 复位</span>
+    </div>
+  </aside>
+
+  <!-- 纯净模式退出浮标（仅纯净模式下显示，兼顾触屏与键盘） -->
+  <button class="mega-pure-exit-btn" id="megaPureExitBtn" type="button" title="退出纯净模式 (H)" aria-label="退出纯净模式">
+    ◎ 退出纯净模式 <kbd>H</kbd>
+  </button>
+</div>

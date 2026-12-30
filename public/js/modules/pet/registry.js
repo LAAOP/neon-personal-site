@@ -483,6 +483,11 @@ export const ROUTE_GREETINGS = {
     user: ['今日驾驶舱巡检完毕，全系统绿灯 🧭'],
     admin: ['站长今日驾驶舱巡检完毕，全部指标绿灯在线 🧭'],
   },
+  mega: {
+    guest: ['欢迎来到巨构实验室！点开实验舱看 3D 赛博光效时，我会自动缩边让出整块舞台 🏛'],
+    user: ['巨构实验舱已待命！支持双主题实时变色与纯净模式，祝你沉浸漫游 🏛'],
+    admin: ['站长的 WebGL 巨构底座在线！随时可以插入更多 3D 场景与着色器实验 🏛'],
+  },
 };
 
 export function pickRouteGreeting(view, user, characterId = 'neko') {

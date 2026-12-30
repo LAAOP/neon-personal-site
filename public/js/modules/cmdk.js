@@ -1,8 +1,21 @@
-import { $, api, closeModal, escapeHtml, openModal, parseQuickTodoInput, showToast } from '../api.js';
+import { $, api, assetUrl, closeModal, escapeHtml, openModal, parseQuickTodoInput, showToast } from '../api.js';
 
 let cmdItems = [];
 let activeIdx = 0;
 let initialized = false;
+let megaRegistryPromise = null;
+
+function loadMegaRegistryLazy() {
+  if (!megaRegistryPromise) {
+    megaRegistryPromise = import(assetUrl('./mega/registry.js', import.meta.url))
+      .then((m) => m.MEGA_SCENES || [])
+      .catch(() => {
+        megaRegistryPromise = null;
+        return [];
+      });
+  }
+  return megaRegistryPromise;
+}
 
 const WORK_KIND_TAG = {
   image: 'IMG',
@@ -20,7 +33,8 @@ export function initCommandPalette(
   onOpenWork = null,
   onLaunchGame = null,
   onOpenOss = null,
-  onOpenPlayer = null
+  onOpenPlayer = null,
+  onOpenMega = null
 ) {
   if (initialized) return;
   initialized = true;
@@ -36,6 +50,7 @@ export function initCommandPalette(
       { icon: '🧬', title: '前往：成果展示 // WORKS ARCHIVE', sub: 'AI 图像、视频、3D 模型、音频与剧本造物档案', run: () => onSwitchView('works') },
       { icon: '📦', title: '前往：开源软件推荐 // OPEN SOURCE', sub: 'GitHub 精选开源项目、简介、截图与外链', run: () => onSwitchView('oss') },
       { icon: '🌱', title: '前往：数字花园 // DIGITAL GARDEN', sub: '站长公开灵感流、标签云与 RSS 订阅', run: () => onSwitchView('garden') },
+      { icon: '🏛', title: '前往：巨构实验室 // MEGASTRUCTURE', sub: 'WebGL 大型视觉交互与空间实验舱', run: () => onSwitchView('mega') },
       { icon: '🕹', title: '前往：游戏厅 // NEON ARCADE', sub: '街机大厅、娱乐排行榜与隔离沙箱游戏舱', run: () => onSwitchView('arcade') },
       { icon: '📼', title: '前往：复古卡带馆 // NEON RETRO', sub: '10 款开源 FC 卡带库、协议溯源与 WebRTC 异地双人联机', run: () => onSwitchView('retro') },
       { icon: '🎲', title: '前往：剧本杀 / 跑团大厅', sub: 'SSE 实时联机推演桌面与防作弊掷骰', run: () => onSwitchView('trpg') },
@@ -99,6 +114,41 @@ export function initCommandPalette(
           title: kw ? `未找到公开玩家「${kw}」` : '输入用户名或昵称搜索公开玩家',
           sub: '仅检索已开启公开档案的正式玩家',
           run: () => {},
+        });
+      }
+      cmdItems = items;
+      activeIdx = 0;
+      renderList();
+      return;
+    }
+
+    if (q.startsWith('/mega')) {
+      const kw = q.slice(5).trim().toLowerCase();
+      const scenes = await loadMegaRegistryLazy();
+      const items = [
+        {
+          icon: '🏛',
+          title: kw ? `打开巨构实验室（筛选：「${kw}」）` : '打开巨构实验室 // MEGASTRUCTURE',
+          sub: 'WebGL 大型视觉交互与空间实验舱大厅',
+          run: () => onSwitchView('mega'),
+        },
+      ];
+      for (const s of scenes) {
+        const hay = `${s.code} ${s.id} ${s.title} ${s.subtitleEn} ${s.summary} ${(s.tags || []).join(' ')}`.toLowerCase();
+        if (kw && !hay.includes(kw)) continue;
+        const isOnline = s.status === 'online';
+        items.push({
+          icon: isOnline ? '⚡' : '📐',
+          kindKey: isOnline ? 'model' : 'mega',
+          kindTag: isOnline ? 'ONLINE' : 'BLUEPRINT',
+          title: `${s.code} · ${s.title} (${s.id})`,
+          sub: `${isOnline ? '点击直达全屏实验舱' : '蓝图规划中 · 查看大厅槽位'} · ${s.summary}`,
+          run: () => {
+            if (isOnline) {
+              return onOpenMega ? onOpenMega(s.id) : onSwitchView('mega', { megaSceneId: s.id });
+            }
+            return onSwitchView('mega');
+          },
         });
       }
       cmdItems = items;
@@ -291,13 +341,30 @@ export function initCommandPalette(
 
     if (q.length >= 1) {
       try {
-        const [{ rooms }, worksRes, arcadeRes, ossRes, playersRes] = await Promise.all([
+        const [{ rooms }, worksRes, arcadeRes, ossRes, playersRes, megaScenes] = await Promise.all([
           api('/api/trpg/rooms'),
           api(`/api/works?q=${encodeURIComponent(q)}&limit=6`).catch(() => ({ works: [] })),
           api(`/api/arcade/games?q=${encodeURIComponent(q)}`).catch(() => ({ games: [] })),
           api(`/api/oss?q=${encodeURIComponent(q)}&limit=6`).catch(() => ({ projects: [] })),
           api(`/api/players?q=${encodeURIComponent(q)}&limit=5`).catch(() => ({ players: [] })),
+          loadMegaRegistryLazy(),
         ]);
+        for (const s of megaScenes || []) {
+          const isOnline = s.status === 'online';
+          pool.push({
+            icon: isOnline ? '🏛' : '📐',
+            kindKey: isOnline ? 'model' : 'mega',
+            kindTag: isOnline ? 'MEGA' : 'PLAN',
+            title: `巨构 ${s.code} · ${s.title}`,
+            sub: `${s.id} · ${s.subtitleEn} · ${s.summary}`,
+            run: () =>
+              isOnline
+                ? onOpenMega
+                  ? onOpenMega(s.id)
+                  : onSwitchView('mega', { megaSceneId: s.id })
+                : onSwitchView('mega'),
+          });
+        }
         for (const p of playersRes.players || []) {
           pool.push({
             icon: '👤',
